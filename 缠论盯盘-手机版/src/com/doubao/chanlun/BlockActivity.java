@@ -125,7 +125,7 @@ public class BlockActivity extends Activity {
     void addProLines(List<JSONObject> ps, java.util.HashMap<String, JSONObject> rm) {
         java.util.ArrayList<Double> chs = new java.util.ArrayList<Double>();
         java.util.ArrayList<String[]> ranked = new java.util.ArrayList<String[]>();
-        int upLimit = 0, dnLimit = 0;
+        int upLimit = 0, dnLimit = 0, upN = 0, dnN = 0, flatN = 0;
         double absTop3 = 0, absSum = 0;
         double posSum = 0; int posN = 0;
         int above20 = 0, maN = 0;
@@ -139,6 +139,7 @@ public class BlockActivity extends Activity {
             chs.add(ch);
             ranked.add(new String[]{ch + "", o.optString("name", code)});
             absSum += Math.abs(ch);
+            if (ch > 0) upN++; else if (ch < 0) dnN++; else flatN++;
             boolean wide = code.startsWith("30") || code.startsWith("68");
             double lim = wide ? 19.8 : 9.8;
             if (ch >= lim) upLimit++;
@@ -151,7 +152,14 @@ public class BlockActivity extends Activity {
                 if (ma20 > 0 && px > 0) { maN++; if (px > ma20) above20++; }
             }
         }
-        if (chs.size() < 5) return;      // 样本不足：上面已说明，不在这里再凑口径
+
+        // 11.8.1：改成「分区卡片」——每块一个标题、一个色条，块与块之间留白。
+        // 原先六行同样大小的灰字连排，读起来分不出哪块是强度、哪块是我的仓位。
+        if (chs.size() < 5) {
+            LinearLayout b0 = secCard("本机样本");
+            kv(b0, "样本", "不足 5 只（" + chs.size() + " 只），四问从略；整体强弱看上面「全板块」那一行", Palette.TXT4);
+            return;
+        }
 
         java.util.Collections.sort(ranked, new java.util.Comparator<String[]>() {
             @Override public int compare(String[] a, String[] b) {
@@ -160,24 +168,10 @@ public class BlockActivity extends Activity {
         });
         for (int i = 0; i < Math.min(3, ranked.size()); i++) absTop3 += Math.abs(Double.parseDouble(ranked.get(i)[0]));
 
-        // ① 相对强度：只做当日。大盘取缓存里的沪深300，取不到就不写这一行
-        double med = 0;
         java.util.ArrayList<Double> s1 = new java.util.ArrayList<Double>(chs);
         java.util.Collections.sort(s1);
-        med = s1.size() % 2 == 1 ? s1.get(s1.size() / 2) : (s1.get(s1.size() / 2 - 1) + s1.get(s1.size() / 2)) / 2.0;
-        JSONObject hs = Data.idxSnap(this, "sh000300");
-        double hsChg = hs == null ? Double.NaN : hs.optDouble("chgp", Double.NaN);
-        if (!Double.isNaN(hsChg)) {
-            double rs = med - hsChg;
-            double avg = 0;
-            for (int i = 0; i < chs.size(); i++) avg += chs.get(i);
-            avg /= chs.size();
-            addLine("相对强度 中位" + sgn(med) + "% − 沪深300 " + sgn(hsChg) + "% = "
-                    + sgn(rs) + "pct" + (rs > 0 ? "（跑赢）" : rs < 0 ? "（跑输）" : ""),
-                    rs > 0 ? Palette.UP : rs < 0 ? Palette.DOWN : Palette.TXT3);
-        }
+        double med = s1.size() % 2 == 1 ? s1.get(s1.size() / 2) : (s1.get(s1.size() / 2 - 1) + s1.get(s1.size() / 2)) / 2.0;
 
-        // ② 内部分化：σ + 涨跌停 + 领涨占比（占比 >60% 说明是靠头部撑起来的）
         double avg = 0;
         for (int i = 0; i < chs.size(); i++) avg += chs.get(i);
         avg /= chs.size();
@@ -186,20 +180,68 @@ public class BlockActivity extends Activity {
         double sd = Math.sqrt(var / chs.size());
         String dis = sd < 1.5 ? "低" : sd < 3 ? "中" : "高";
         double topShare = absSum > 0 ? absTop3 / absSum : 0;
-        addLine("分化 " + dis + "（σ" + Fmt.fmt(sd, 1) + "）｜涨停 " + upLimit + " 跌停 " + dnLimit
-                + "｜领涨 " + ranked.get(0)[1] + " " + sgn(Double.parseDouble(ranked.get(0)[0])) + "%",
-                topShare > 0.6 ? Palette.WARN : Palette.TXT3);
-        if (topShare > 0.6 && ranked.size() >= 5) {
-            addLine("前三只占全部涨跌幅 " + Math.round(topShare * 100) + "%——一枝独秀，跟风盘弱，别按板块整体强读",
-                    Palette.WARN);
+
+        // ── 卡①：强度（主数字放大，副信息降级） ──
+        LinearLayout b1 = secCard("板块强度");
+        big(b1, "中位 " + sgn(med) + "%", med > 0 ? Palette.UP : med < 0 ? Palette.DOWN : Palette.TXT2,
+                chs.size() + " 只样本 · " + upN + " 涨 " + dnN + " 跌"
+                        + (flatN > 0 ? " " + flatN + " 平" : "")
+                        + (upLimit + dnLimit > 0 ? " · 涨停 " + upLimit + " 跌停 " + dnLimit : ""));
+        JSONObject hs = Data.idxSnap(this, "sh000300");
+        double hsChg = hs == null ? Double.NaN : hs.optDouble("chgp", Double.NaN);
+        if (!Double.isNaN(hsChg)) {
+            double rs = med - hsChg;
+            kv(b1, "相对强度", sgn(med) + "% − 沪深300 " + sgn(hsChg) + "% = " + sgn(rs) + "pct"
+                    + (rs > 0 ? "（跑赢）" : rs < 0 ? "（跑输）" : ""),
+                    rs > 0 ? Palette.UP : rs < 0 ? Palette.DOWN : Palette.TXT3);
         }
 
-        // ③ 我的暴露：池 / 名单占比 + 持仓等权浮盈（成本没记的票不参与，不猜）
+        // ── 卡②：结构（分化 / 位置 / 历史） ──
+        LinearLayout b2 = secCard("结构");
+        kv(b2, "分化", dis + "（σ" + Fmt.fmt(sd, 1) + "）｜涨停 " + upLimit + " 跌停 " + dnLimit
+                + "｜领涨 " + ranked.get(0)[1] + " " + sgn(Double.parseDouble(ranked.get(0)[0])) + "%",
+                topShare > 0.6 ? Palette.WARN : Palette.TXT2);
+        if (topShare > 0.6 && ranked.size() >= 5) {
+            kv(b2, "集中", "前三只占全部涨跌幅 " + Math.round(topShare * 100) + "%——一枝独秀，跟风盘弱，别按板块整体强读",
+                    Palette.WARN);
+        }
+        if (posN > 0 && maN > 0) {
+            double pm = posSum / posN;
+            String zone = pm >= 0.7 ? "高位" : pm <= 0.3 ? "低位" : "中段";
+            kv(b2, "位置", Math.round(pm * 100) + "% 分位（" + zone + "）｜站上 MA20 的 " + above20 + "/" + maN
+                    + "（本机 " + maN + " 只）", Palette.TXT2);
+        } else {
+            kv(b2, "位置", "本机没有日线，分位与 MA20 宽度给不了", Palette.TXT4);
+        }
+
+        // 顺带把今天这一刻记进板块强度历史（交易日、样本 ≥5 才记；非交易日不记，避免同一 T 日重复）
+        double amtT = 0, amtP = 0;
+        for (int i = 0; i < ps.size(); i++) {
+            JSONObject r = rm.get(ps.get(i).optString("code", ""));
+            if (r == null) continue;
+            double a = r.optDouble("amt", 0), p = r.optDouble("amtp", 0);
+            if (a > 0 && p > 0) { amtT += a; amtP += p; }
+        }
+        final double ratio = amtP > 0 ? amtT / amtP : 0;
+        if (PickLocal.tradeDay()) {
+            BkHist.note(this, _bk, Data.todayYmd(), chs.size(), med, above20, maN, ratio);
+        }
+        JSONArray hser = BkHist.series(this, _bk);
+        if (hser.length() >= 3) {
+            StringBuilder hb = new StringBuilder();
+            double c5 = BkHist.cum(hser, 5), c10 = BkHist.cum(hser, 10);
+            if (!Double.isNaN(c5)) hb.append("5 日累计 ").append(sgn(c5)).append("%");
+            if (!Double.isNaN(c10)) hb.append(hb.length() > 0 ? " ｜ " : "").append("10 日累计 ").append(sgn(c10)).append("%");
+            hb.append("（").append(hser.length()).append(" 个交易日）");
+            int[] rk = BkHist.rank(this, _bk);
+            if (rk != null) hb.append(" ｜ 本机 ").append(rk[1]).append(" 板块第 ").append(rk[0]);
+            kv(b2, "强度历史", hb.toString(), Palette.TXT3);
+        }
+
+        // ── 卡③：我的（只有真有池/名单/持仓时才出现） ──
         int inPool = 0, poolAll = 0;
         List<String[]> pl = Data.poolList(this);
         poolAll = pl.size();
-        java.util.HashSet<String> pcode = new java.util.HashSet<String>();
-        for (int i = 0; i < pl.size(); i++) pcode.add(pl.get(i)[0]);
         double flSum = 0; int flN = 0;
         for (int i = 0; i < ps.size(); i++) {
             JSONObject o = ps.get(i);
@@ -212,52 +254,16 @@ public class BlockActivity extends Activity {
             if (cost > 0 && px > 0) { flSum += (px / cost - 1) * 100; flN++; }
         }
         int[] pkx = pkStat(_bk);
-        StringBuilder eb = new StringBuilder("我的暴露 占池 " + inPool + "/" + poolAll);
-        if (pkx[0] > 0) eb.append(" ｜ 占名单 ").append(pkx[1]).append("/").append(pkx[0]);
-        if (flN > 0) eb.append(" ｜ 持仓浮盈 ").append(sgn(flSum / flN)).append("%（").append(flN).append(" 只等权）");
-        addLine(eb.toString(), Palette.TXT3);
-
-        // ④ 位置与宽度：60 日分位中位 + 站上 MA20 的占比
-        // 顺带把今天这一刻记进板块强度历史（交易日、样本 ≥5 才记；非交易日不记，避免同一 T 日重复）
-        double amtRatio = 0;
-        for (int i = 0; i < ps.size(); i++) {
-            JSONObject r = rm.get(ps.get(i).optString("code", ""));
-            if (r == null) continue;
-            double a = r.optDouble("amt", 0), p = r.optDouble("amtp", 0);
-            if (a > 0 && p > 0) { amtRatio += a; }
-        }
-        // 用样本合计额比（Σ收/Σ前）作为量能趋势，两日不全就不记
-        double amtT = 0, amtP = 0;
-        for (int i = 0; i < ps.size(); i++) {
-            JSONObject r = rm.get(ps.get(i).optString("code", ""));
-            if (r == null) continue;
-            double a = r.optDouble("amt", 0), p = r.optDouble("amtp", 0);
-            if (a > 0 && p > 0) { amtT += a; amtP += p; }
-        }
-        final double ratio = amtP > 0 ? amtT / amtP : 0;
-        final double fmed = med, fwidth = maN > 0 ? above20 * 1.0 / maN : -1;
-        final int fn = chs.size(), fabove = above20, fmaN = maN;
-        if (PickLocal.tradeDay()) {
-            BkHist.note(this, _bk, Data.todayYmd(), fn, fmed, fabove, fmaN, ratio);
-        }
-        JSONArray hser = BkHist.series(this, _bk);
-        if (hser.length() >= 3) {
-            StringBuilder hb = new StringBuilder("强度历史 ");
-            double c5 = BkHist.cum(hser, 5), c10 = BkHist.cum(hser, 10);
-            if (!Double.isNaN(c5)) hb.append("5 日累计 ").append(sgn(c5)).append("%");
-            if (!Double.isNaN(c10)) hb.append(hb.indexOf("累计") >= 0 ? " ｜ " : "").append("10 日累计 ").append(sgn(c10)).append("%");
-            hb.append("（").append(hser.length()).append(" 个交易日）");
-            int[] rk = BkHist.rank(this, _bk);
-            if (rk != null) hb.append(" ｜ 本机 ").append(rk[1]).append(" 板块第 ").append(rk[0]);
-            addLine(hb.toString(), Palette.TXT4);
-        }
-
-        if (posN > 0 && maN > 0) {
-            double pm = posSum / posN;
-            String zone = pm >= 0.7 ? "高位" : pm <= 0.3 ? "低位" : "中段";
-            addLine("位置 " + Math.round(pm * 100) + "% 分位（" + zone + "）｜站上 MA20 的 "
-                    + above20 + "/" + maN,
-                    pm >= 0.7 ? Palette.TXT3 : Palette.TXT3);
+        if (inPool > 0 || pkx[1] > 0 || flN > 0) {
+            LinearLayout b3 = secCard("我的");
+            StringBuilder eb = new StringBuilder();
+            eb.append("占池 ").append(inPool).append("/").append(poolAll);
+            if (pkx[0] > 0) eb.append(" ｜ 占名单 ").append(pkx[1]).append("/").append(pkx[0]);
+            kv(b3, "我的暴露", eb.toString(), Palette.TXT2);
+            if (flN > 0) {
+                double fl = flSum / flN;
+                kv(b3, "持仓浮盈", sgn(fl) + "%（" + flN + " 只等权）", fl > 0 ? Palette.UP : fl < 0 ? Palette.DOWN : Palette.TXT3);
+            }
         }
     }
 
@@ -597,8 +603,9 @@ public class BlockActivity extends Activity {
         });
         int mine = ks.indexOf(_bk);
         // 11.7.8：本板块不在榜也照列前 5——否则 0 只样本的板块页一条横向参照都没有
-        if (mine < 0) addLine("观察板块强度 本板块样本不足 5 只，未进榜（下面列本机最强的几个）", Palette.TXT4);
-        else addLine("观察板块强度 本板块第 " + (mine + 1) + "/" + ks.size(), Palette.TXT3);
+        LinearLayout rb = secCard("横向对比");
+        if (mine < 0) kv(rb, "观察板块强度", "本板块样本不足 5 只，未进榜（下面列本机最强的几个）", Palette.TXT4);
+        else kv(rb, "观察板块强度", "本板块第 " + (mine + 1) + "/" + ks.size(), Palette.TXT3);
         int show = Math.min(ks.size(), 5);
         StringBuilder b = new StringBuilder();
         for (int i = 0; i < show; i++) {
@@ -612,20 +619,81 @@ public class BlockActivity extends Activity {
             b.append("\n").append(mine + 1).append(" ").append(_bk).append(" ").append(sgn(meds.get(_bk)))
                     .append("%（").append(ns.get(_bk)).append(" 只） ← 本板块");
         }
-        addLine(b.toString(), Palette.TXT4);
+        kv(rb, "榜单", b.toString().replace("\n", " ／ "), Palette.TXT2);
+    }
+
+    /** 11.8.1：一张分区卡——左侧 2dp 色条 + 卡片底 + 小标题，块间留白。返回内部容器 */
+    LinearLayout secCard(String tag) {
+        LinearLayout outer = new LinearLayout(this);
+        outer.setOrientation(LinearLayout.HORIZONTAL);
+        LinearLayout.LayoutParams olp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        olp.topMargin = dp(6);
+        outer.setLayoutParams(olp);
+
+        View bar = new View(this);
+        bar.setBackgroundColor(Palette.ACCENT_40);
+        LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(dp(2), LinearLayout.LayoutParams.MATCH_PARENT);
+        blp.rightMargin = dp(8);
+        outer.addView(bar, blp);
+
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setBackground(Ui.bg(Palette.CARD, Palette.LINE, Ui.R_CARD, this));
+        box.setPadding(dp(10), dp(7), dp(10), dp(7));
+        outer.addView(box, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+
+        TextView t = new TextView(this);
+        t.setText(tag);
+        t.setTextSize(10f);
+        t.setTextColor(Palette.TXT4);
+        t.setPadding(0, 0, 0, dp(3));
+        box.addView(t);
+        _head.addView(outer);
+        return box;
+    }
+
+    /** 11.8.1：卡内一行「标签 + 值」。标签固定宽，值占满剩余，长句自然折行 */
+    void kv(LinearLayout box, String label, String value, int color) {
+        LinearLayout r = new LinearLayout(this);
+        r.setOrientation(LinearLayout.HORIZONTAL);
+        r.setPadding(0, dp(2), 0, dp(2));
+        TextView l = new TextView(this);
+        l.setText(label);
+        l.setTextSize(10f);
+        l.setTextColor(Palette.TXT4);
+        l.setSingleLine(true);
+        r.addView(l, new LinearLayout.LayoutParams(dp(60), LinearLayout.LayoutParams.WRAP_CONTENT));
+        TextView v = new TextView(this);
+        v.setText(value);
+        v.setTextSize(11.5f);
+        v.setTextColor(color);
+        v.setLineSpacing(dp(2), 1f);
+        r.addView(v, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+        box.addView(r);
+    }
+
+    /** 11.8.1：卡内主数字（放大加粗）+ 一行副信息 */
+    void big(LinearLayout box, String main, int color, String sub) {
+        TextView m = new TextView(this);
+        m.setText(main);
+        m.setTextSize(15f);
+        m.setTextColor(color);
+        m.setTypeface(Typeface.DEFAULT_BOLD);
+        box.addView(m);
+        if (sub != null && !sub.isEmpty()) {
+            TextView s = new TextView(this);
+            s.setText(sub);
+            s.setTextSize(11f);
+            s.setTextColor(Palette.TXT4);
+            s.setLineSpacing(dp(2), 1f);
+            s.setPadding(0, dp(1), 0, dp(2));
+            box.addView(s);
+        }
     }
 
     static String sgn(double v) { return (v >= 0 ? "+" : "") + Fmt.fmt(v, 2); }
 
-    void addLine(String txt, int color) {
-        TextView t = new TextView(this);
-        t.setText(txt);
-        t.setTextSize(10.5f);
-        t.setTextColor(color);
-        t.setLineSpacing(dp(2), 1f);
-        t.setPadding(0, dp(1), 0, dp(2));
-        _head.addView(t);
-    }
 
     /** 11.7.1：今日名单覆盖到的其他板块（按只数降序，最多 8 个，排除当前页） */
     List<String> siblingBlocks(String cur) {

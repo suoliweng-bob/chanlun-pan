@@ -616,6 +616,13 @@ def main():
     ok("W28-3 无行情行也有价格格", "_bqCell.put(code, px)" in bk_ and "rowThin" in bk_)
     ok("W28-4 报价无效不说成 0", "行情无效（接口没给收盘价）" in bk_ and "行情没取到" in bk_)
 
+    # ---------------- 11.8.1 分区卡片（区分度） ----------------
+    ok("W29-1 头部按卡片分区", "LinearLayout secCard(String tag)" in bk_ and bk_.count("secCard(") >= 5)
+    ok("W29-2 卡内标签与值分列", "void kv(LinearLayout box" in bk_ and "new LinearLayout.LayoutParams(dp(60)" in bk_)
+    ok("W29-3 主数字放大加粗", "void big(LinearLayout box" in bk_ and "setTextSize(15f)" in bk_
+       and "Typeface.DEFAULT_BOLD" in bk_)
+    ok("W29-4 不再用一行行 addLine 堆头部", "addLine(" not in bk_)
+
     # ---------------- 附加发现（不判失败） ----------------
     zz = sum(len(re.findall(r"0xFF[0-9A-Fa-f]{6}", rd(f))) for f in files if f.startswith(("Zz", "St")))
     if zz > 100:
