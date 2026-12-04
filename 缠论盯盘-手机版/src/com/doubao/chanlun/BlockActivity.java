@@ -255,6 +255,86 @@ public class BlockActivity extends Activity {
                     + above20 + "/" + maN,
                     pm >= 0.7 ? Palette.TXT3 : Palette.TXT3);
         }
+        addAnnCard(ps);
+    }
+
+    /**
+     * 11.7.4：本板块近 3 日公告聚合。
+     * 只查样本里涨幅波动最大的 10 只（有行情才进样本），串行拉，异步回填。
+     * 接口全失败时写「接口无数据」，不写「无公告」——两者含义不同。
+     */
+    void addAnnCard(List<JSONObject> ps) {
+        final TextView tv = new TextView(this);
+        tv.setText("近 3 日公告 取数中…");
+        tv.setTextSize(10.5f);
+        tv.setTextColor(Palette.TXT4);
+        tv.setLineSpacing(dp(2), 1f);
+        tv.setPadding(0, dp(1), 0, dp(2));
+        _head.addView(tv);
+
+        final java.util.ArrayList<String[]> picks = new java.util.ArrayList<String[]>();
+        java.util.ArrayList<JSONObject> tmp = new ArrayList<JSONObject>(ps);
+        java.util.Collections.sort(tmp, new java.util.Comparator<JSONObject>() {
+            @Override public int compare(JSONObject a, JSONObject b) {
+                return Double.compare(Math.abs(b.optDouble("chg", 0)), Math.abs(a.optDouble("chg", 0)));
+            }
+        });
+        for (int i = 0; i < tmp.size() && picks.size() < 10; i++) {
+            String code = tmp.get(i).optString("code", "");
+            if (code.length() != 6) continue;
+            String nm = tmp.get(i).optString("name", "");
+            if (nm.isEmpty()) nm = code;
+            picks.add(new String[]{code, nm});
+        }
+        if (picks.isEmpty()) {
+            tv.setText("近 3 日公告 无样本，不查");
+            return;
+        }
+
+        new Thread(new Runnable() { @Override public void run() {
+            final java.util.ArrayList<String[]> hits = new java.util.ArrayList<String[]>();
+            int fail = 0;
+            for (int i = 0; i < picks.size(); i++) {
+                java.util.List<String[]> l = null;
+                try { l = Data.annList(BlockActivity.this, picks.get(i)[0], 3); } catch (Throwable ignore) { }
+                if (l == null) { fail++; continue; }
+                for (int k = 0; k < l.size(); k++) {
+                    hits.add(new String[]{picks.get(i)[1], l.get(k)[0], l.get(k)[1]});
+                }
+            }
+            // 风险向排前面，其余按日期新→旧
+            java.util.Collections.sort(hits, new java.util.Comparator<String[]>() {
+                @Override public int compare(String[] a, String[] b) {
+                    boolean ra = Data.annRisk(a[2]), rb = Data.annRisk(b[2]);
+                    if (ra != rb) return ra ? -1 : 1;
+                    return b[1].compareTo(a[1]);
+                }
+            });
+            final int fFail = fail;
+            runOnUiThread(new Runnable() { @Override public void run() {
+                int n = picks.size();
+                if (hits.isEmpty()) {
+                    tv.setText(fFail >= n
+                            ? "近 3 日公告 接口无数据（" + n + " 只均失败，等下次刷新）"
+                            : "近 3 日公告 无（查了 " + n + " 只）");
+                    return;
+                }
+                StringBuilder b = new StringBuilder("近 3 日公告 " + hits.size() + " 条 / 查了 " + n + " 只");
+                int show = Math.min(hits.size(), 5);
+                for (int i = 0; i < show; i++) {
+                    String[] h = hits.get(i);
+                    String d = h[1].length() >= 10 ? h[1].substring(5) : h[1];
+                    String t = h[2];
+                    if (t.length() > 26) t = t.substring(0, 26) + "…";
+                    b.append("\n").append(Data.annRisk(h[2]) ? "⚠ " : "· ").append(h[0]).append(" ")
+                            .append(d).append(" ").append(t);
+                }
+                if (hits.size() > show) b.append("\n· 还有 ").append(hits.size() - show).append(" 条，去个股详情页看");
+                if (fFail > 0) b.append("\n（" + fFail + " 只取数失败，已跳过）");
+                b.append("\n公告只作事件提示，影响要自己看原文");
+                tv.setText(b.toString());
+            } });
+        } }).start();
     }
 
     static String sgn(double v) { return (v >= 0 ? "+" : "") + Fmt.fmt(v, 2); }

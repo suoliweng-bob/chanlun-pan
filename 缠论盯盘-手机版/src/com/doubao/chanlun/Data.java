@@ -2550,6 +2550,56 @@ public class Data {
         } catch (Exception e) { return null; }
     }
 
+    /** 11.7.4：近 N 日公告清单，返回 {{日期 yyyy-MM-dd, 标题},...}（板块页聚合用；失败返回 null，不拿空当无） */
+    static final java.util.HashMap<String, java.util.List<String[]>> ANN_CACHE = new java.util.HashMap<String, java.util.List<String[]>>();
+
+    public static java.util.List<String[]> annList(Context c, String code, int days) {
+        String key = code + "@" + days;
+        synchronized (ANN_CACHE) {
+            if (ANN_CACHE.containsKey(key)) return ANN_CACHE.get(key);
+        }
+        java.util.List<String[]> out = null;
+        try {
+            String s = http("https://np-anotice-stock.eastmoney.com/api/security/ann?sr=-1&page_size=30&page_index=1"
+                    + "&ann_type=A&client_source=web&stock_list=" + code, "https://data.eastmoney.com/", "UTF-8");
+            JSONObject j = new JSONObject(s);
+            JSONObject d = j.optJSONObject("data");
+            JSONArray l = d == null ? null : d.optJSONArray("list");
+            if (l == null) return null;
+            // 只留近 days 个自然日（含今天）
+            java.util.Calendar cut = java.util.Calendar.getInstance();
+            cut.add(java.util.Calendar.DAY_OF_MONTH, -days);
+            java.text.SimpleDateFormat ymd = new java.text.SimpleDateFormat("yyyy-MM-dd");
+            java.text.SimpleDateFormat iso = new java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss");
+            java.util.Date floor = cut.getTime();
+            out = new java.util.ArrayList<String[]>();
+            for (int i = 0; i < l.length(); i++) {
+                JSONObject o = l.optJSONObject(i);
+                if (o == null) continue;
+                String raw = o.optString("notice_date", "");
+                java.util.Date dt = null;
+                try { dt = raw.length() >= 19 ? iso.parse(raw.substring(0, 19)) : (raw.length() >= 10 ? ymd.parse(raw.substring(0, 10)) : null); }
+                catch (Exception ignore) { }
+                if (dt == null || dt.before(floor)) continue;
+                String t = o.optString("title", "").trim();
+                if (t.isEmpty()) continue;
+                out.add(new String[]{ymd.format(dt), t});
+            }
+        } catch (Throwable t) { out = null; }
+        synchronized (ANN_CACHE) { ANN_CACHE.put(key, out); }
+        return out;
+    }
+
+    /** 风险向关键词（只做字面匹配并标 ⚠，不判断利空利好的幅度） */
+    static final String[] ANN_RISK = {"减持", "立案", "问询", "处罚", "诉讼", "冻结", "质押", "退市",
+            "终止", "下修", "减值", "预亏", "预减", "违规"};
+
+    public static boolean annRisk(String t) {
+        if (t == null) return false;
+        for (int i = 0; i < ANN_RISK.length; i++) if (t.indexOf(ANN_RISK[i]) >= 0) return true;
+        return false;
+    }
+
     /** 从腾讯行情取名称（新增股票用） */
     /** 按代码/名称/拼音搜索 A 股，返回 {{code,name},...}（东财 suggest） */
     public static List<String[]> search(String q) {

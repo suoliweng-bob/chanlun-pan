@@ -565,6 +565,13 @@ def main():
     ok("W21-3 只在交易日记账且页面读回", "PickLocal.tradeDay()" in bk_ and "BkHist.note(" in bk_
        and "BkHist.series(" in bk_)
 
+    # ---------------- 11.7.4 板块公告聚合 ----------------
+    ok("W22-1 公告接口失败与真无公告分开表述", "接口无数据" in bk_ and "近 3 日公告 无（查了" in bk_
+       and "return null;" in ds_ and "annList" in ds_)
+    ok("W22-2 只查近 3 日且最多 10 只", 'annList(BlockActivity.this, picks.get(i)[0], 3)' in bk_
+       and "picks.size() < 10" in bk_)
+    ok("W22-3 风险词只字面匹配并标警示", "ANN_RISK" in ds_ and "annRisk" in ds_ and 'Data.annRisk(h[2]) ? "⚠ " : "· "' in bk_)
+
     # ---------------- 附加发现（不判失败） ----------------
     zz = sum(len(re.findall(r"0xFF[0-9A-Fa-f]{6}", rd(f))) for f in files if f.startswith(("Zz", "St")))
     if zz > 100:
