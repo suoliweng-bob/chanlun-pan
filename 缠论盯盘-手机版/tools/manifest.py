@@ -44,6 +44,12 @@ DEFAULT = [
     "stock_net_zigzag.json", "stock_net_strict.json",
     # 11.4.0：全市场代码→板块（5194 只 / 397 个细分行业），板块页与三处标签换源
     "board.json",
+    # 11.5.13：这四张一直在产线出、也一直在 cdn_map 里，却没进 manifest 默认清单——
+    # 结果是口径归属和 md5 只有 cdn_map 那半边知道，manifest 侧完全看不见。
+    # 名单从 24 补齐到 28，与 verify_cdn 的并集口径对齐（24 + 4 = 28）。
+    "wr_zigzag.json", "wr_strict.json",     # 判定表原始件（客户端真读的是这两份，不是 winrate2_*）
+    "prof.txt",                             # 画像卡的紧凑文本件
+    "maxexp.json",                          # 三口径展示表（两口径共用）
 ]
 
 

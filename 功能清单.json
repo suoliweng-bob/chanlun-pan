@@ -1035,7 +1035,7 @@
    },
    "risk": "",
    "related": [],
-   "last_ver": "11.5.12"
+   "last_ver": "11.5.13"
   },
   {
    "id": "F-053",
@@ -4119,7 +4119,7 @@
     "F-076",
     "F-172"
    ],
-   "last_ver": "11.4.0",
+   "last_ver": "11.5.13",
    "since": "8.34.0",
    "status": "active"
   },
@@ -4178,7 +4178,7 @@
     "F-173",
     "F-070"
    ],
-   "last_ver": "11.5.9",
+   "last_ver": "11.5.13",
    "since": "9.0.0",
    "status": "active"
   },
@@ -4206,7 +4206,7 @@
     "F-176",
     "F-160"
    ],
-   "last_ver": "11.5.11",
+   "last_ver": "11.5.13",
    "desc": "每只票各自的六档净期望与笔数"
   },
   {
@@ -4470,7 +4470,7 @@
    "code": "Digest.java / WrSync.fetch / assets/tbl_digest.json / tools/build_cdn_map.py",
    "spec": "10.7.41：原来 18 项映射里一键拉 16 张，判据只有「非空」就覆盖缓存，且回执只数 4 张核心表。改为：新增 assets/tbl_digest.json（18 项 md5+字节数，manifest 取 14 张、4 张现算），App 拉每张过四关（非空 / 字节数 / 原始字节 md5 / 结构可解析，大表只做轻结构校验），任一不过不写缓存、不动内存、不 apply；回执改「落地 N/16 · 不符 k：表名(原因)」；设置页 wrFull 末尾追加一行完整性（不新增控件行）；指纹按原始字节算（Data.httpRaw），指针 latest.json 的 md5 一并保存不再丢弃。",
    "since": "10.7.41",
-   "last_ver": "11.4.0",
+   "last_ver": "11.5.13",
    "status": "on",
    "checks": [],
    "deps": [
@@ -4772,7 +4772,7 @@
    "code": "assets/board.json；Data.ensureBk/bkName/bkCount/uniName/peers；BlockActivity 四段；StMainActivity.pickDist",
    "spec": "11.4.0 方案 B+F。B：产线 tools/cache/board.json（5194 只 code→细分行业名，397 个板块，零空值）原样下发作 APK 内置表，随 manifest/cdn_map/tbl_digest 三份清单一起登记；手机只读文件、运行时零网络（东财 clist 在手机网络取不到成分，这条路已实测走不通）。板块页按板块名反查全市场成分，分四段：今日名单 > 自选池 > 扫描缓存（这三段有本地行情，按涨跌降序）> 全市场其余（只有名称与代码的细行，按代码升序，名称取 universe.json）；行点击一律按当前口径进详情。不给板块当日涨幅：细分行业涨幅本地没有数据源，拿东财一级涨幅贴上去就是错信息。F：名单弹窗顶部一行「N 只压在 M 个板块上」并点出重复板块（同一板块两只＝一个方向押两次），板块页顶部同样给分布并标本板块几只；只陈述不排序、不建议换谁。",
    "since": "11.4.0",
-   "last_ver": "11.4.0",
+   "last_ver": "11.5.13",
    "status": "on",
    "checks": [
     "板块表随包内置且四份清单口径一致",

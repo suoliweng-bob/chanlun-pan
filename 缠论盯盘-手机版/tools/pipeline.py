@@ -40,7 +40,14 @@ import subprocess
 import sys
 import time
 
-HERE = os.path.dirname(os.path.abspath(__file__))
+# 11.5.13：分发清单的唯一来源就是 manifest.DEFAULT，这里不再另抄一份。
+# 先把自身目录塞进 sys.path，这样无论被 `python3 pipeline.py` 还是被测试 import 都能找到同目录模块。
+_HERE = os.path.dirname(os.path.abspath(__file__))
+if _HERE not in sys.path:
+    sys.path.insert(0, _HERE)
+import manifest  # noqa: E402
+
+HERE = _HERE
 PROJ = os.path.dirname(HERE)
 STATE = os.path.join(HERE, ".pipeline_state.json")
 LOG = os.path.join(HERE, "pipeline_log.jsonl")
@@ -224,15 +231,10 @@ LAYERS = [
       note="manifest 校验 md5 后才回填；内置表整体替换，不做部分写入"),
 ]
 
-MANIFEST_FILES = ["pick.json", "pick_strict.json", "track.json", "track_strict.json",
-                  "tactics.json", "tactics_strict.json", "model_pick.json",
-                  "winrate_zigzag_pool.json", "winrate_strict.json",
-                  "winrate2_zigzag.json", "winrate2_strict.json",
-                  "bucket_alpha.json", "bucket_alpha_strict.json", "regime.json",
-                  "profile/zigzag.json", "profile/strict.json", "profile/schema.json",
-                  "sample_check_zigzag.json", "sample_check_strict.json",
-                  "profiles_zigzag.json", "profiles_strict.json",
-                  "stock_net_zigzag.json", "stock_net_strict.json"]
+# 11.5.13：名单只许有一份。以前这里另抄了一份 23 项，manifest.py 的 DEFAULT 是 24 项，
+# 两个数不一样——publish 传自己的列表过去，等于把 DEFAULT 覆盖掉，于是 board.json 和
+# wr_*/prof.txt/maxexp 永远进不了清单。现在统一引用 manifest.DEFAULT（28 项）。
+MANIFEST_FILES = manifest.DEFAULT
 
 # 8.46.2：内置兜底表从 5 份扩到 11 份 —— 手机端「服务器一份、包里一份」，断网/首装/清缓存
 # 时名单、判定表、模型线都不再是空的。

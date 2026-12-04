@@ -220,7 +220,8 @@ def main():
     if isinstance(mf, dict):
         ok("清单版本格式 YYYYMMDD-HHMM", isinstance(mf.get("ver"), str) and "-" in mf["ver"], mf.get("ver"))
         files = mf.get("files") or []
-        ok("清单文件数 = 23（两套口径各含 sample_check + 个股画像，9.1.0 起加按票净期望两份）", len(files) == 23, len(files))
+        ok("清单文件数 = 28（11.5.13：补齐 wr_*/prof.txt/maxexp 四张，与 cdn_map 并集口径对齐）",
+           len(files) == 28, len(files))
         names = [f.get("name") for f in files]
         need = {"pick.json", "pick_strict.json", "track.json", "track_strict.json",
                 "tactics.json", "tactics_strict.json", "model_pick.json", "winrate2_zigzag.json", "winrate2_strict.json",
@@ -229,11 +230,22 @@ def main():
                 "profile/zigzag.json", "profile/strict.json", "profile/schema.json",
                 "sample_check_zigzag.json", "sample_check_strict.json",
                 "profiles_zigzag.json", "profiles_strict.json",
-                "stock_net_zigzag.json", "stock_net_strict.json"}
-        ok("清单覆盖 23 个必需文件名", need.issubset(set(names)), sorted(need - set(names)))
-        # 设计如此：判定表走 App 直连路由（/wr_zigzag.json、/wr_strict.json），不进 manifest
-        ok("判定表不在清单里（App 走直连路由，避免双写）",
-           "wr_zigzag.json" not in names and "wr_strict.json" not in names)
+                "stock_net_zigzag.json", "stock_net_strict.json",
+                "wr_zigzag.json", "wr_strict.json", "prof.txt", "maxexp.json"}
+        ok("清单覆盖 28 个必需文件名", need.issubset(set(names)), sorted(need - set(names)))
+        # 11.5.13：判定表原本只走 App 直连、不进 manifest，导致它没有口径归属也没有 md5 守卫。
+        # 进清单不等于双写——写表的还是同一个产线脚本，两个清单只是两个分发渠道。
+        ok("判定表进清单且口径归属正确",
+           any(f.get("name") == "wr_zigzag.json" and f.get("caliber") == "zigzag" for f in files)
+           and any(f.get("name") == "wr_strict.json" and f.get("caliber") == "strict" for f in files))
+        # 名单单一来源：pipeline 不许自己再抄一份
+        try:
+            import importlib.util as _u
+            _sp = _u.spec_from_file_location("pl", os.path.join(os.path.dirname(__file__), "..", "..", "tools", "pipeline.py"))
+            _pl = _u.module_from_spec(_sp); _sp.loader.exec_module(_pl)
+            ok("pipeline 清单与 manifest.DEFAULT 同源", _pl.MANIFEST_FILES is _pl.manifest.DEFAULT, len(_pl.MANIFEST_FILES))
+        except Exception as e:
+            ok("pipeline 清单与 manifest.DEFAULT 同源", False, str(e)[:60])
         ok("每个文件都有 url", all(str(f.get("url", "")).startswith("http") for f in files))
         ok("每个文件都有 md5 与 size", all(len(str(f.get("md5", ""))) == 32 and f.get("size", 0) > 0 for f in files))
         ok("caliber 字段只出现 zigzag/strict/shared",
