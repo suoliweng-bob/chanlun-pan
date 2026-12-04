@@ -2590,7 +2590,7 @@ public class Data {
                 if (d8.length() != 8 || d8.compareTo(cutoff) < 0) continue;
                 String t = o.optString("title", "").trim();
                 if (t.isEmpty()) continue;
-                out.add(new String[]{day, t});
+                out.add(new String[]{day, t, o.optString("art_code", "")});   // 11.7.8：第三位带 art_code，页面用它拼原文链接
             }
             // 接口给了数据却一条都认不出来：当作取数异常，不冒充「没有公告」
             if (out.isEmpty() && rows > 0) out = null;
@@ -2601,7 +2601,7 @@ public class Data {
 
     /** 风险向关键词（只做字面匹配并标 ⚠，不判断利空利好的幅度） */
     static final String[] ANN_RISK = {"减持", "立案", "问询", "处罚", "诉讼", "冻结", "质押", "退市",
-            "终止", "下修", "减值", "预亏", "预减", "违规"};
+            "终止", "下修", "减值", "预亏", "预减", "违规", "异常波动", "风险提示"};
 
     public static boolean annRisk(String t) {
         if (t == null) return false;

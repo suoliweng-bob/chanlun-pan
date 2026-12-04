@@ -570,13 +570,13 @@ def main():
        and "return null;" in ds_ and "annList" in ds_)
     ok("W22-2 只查近 3 日且最多 10 只", 'annList(BlockActivity.this, picks.get(i)[0], 3)' in bk_
        and "picks.size() < 10" in bk_)
-    ok("W22-3 风险词只字面匹配并标警示", "ANN_RISK" in ds_ and "annRisk" in ds_ and 'Data.annRisk(h[2]) ? "⚠ " : "· "' in bk_)
+    ok("W22-3 风险词只字面匹配并标警示", "ANN_RISK" in ds_ and "annRisk" in ds_ and '(risk ? "⚠ " : "· ")' in bk_)
 
     # ---------------- 11.7.5 观察板块强度榜 ----------------
     ok("W23-1 板块榜样本不足 5 只不进榜", "a.size() < 5) continue;" in bk_ and "addRankLines" in bk_)
     ok("W23-2 板块榜纯本地不发网络", "Data.bkName(this, code)" in bk_ and "不发网络" in bk_
        and "http(" not in bk_.split("void addRankLines")[1].split("static String sgn")[0])
-    ok("W23-3 本板块不在前 5 也补一行", "if (mine >= show)" in bk_)
+    ok("W23-3 本板块不在前 5 也补一行", "if (mine >= show && mine >= 0)" in bk_)
 
     # ---------------- 11.7.6 小板块退化页修复 ----------------
     seg_pro = bk_.split("void addProLines")[1].split("void addAnnCard")[0]
@@ -593,6 +593,13 @@ def main():
     ok("W25-2 近 N 个交易日按周末跳过", "DAY_OF_WEEK" in seg_ann and "SATURDAY" in seg_ann
        and "d8.compareTo(cutoff)" in seg_ann)
     ok("W25-3 有数据却认不出来不冒充无公告", "if (out.isEmpty() && rows > 0) out = null;" in seg_ann)
+
+    # ---------------- 11.7.8 公告可点 + 榜单兜底 ----------------
+    ok("W26-1 公告行可点且带原文链接", "View annRow(" in bk_ and "notices/detail/" in bk_
+       and "ACTION_VIEW" in bk_ and "Router.detail(BlockActivity.this, Data.BID, code)" in bk_)
+    ok("W26-2 art_code 由接口带回", 'o.optString("art_code", "")' in ds_ and "it.length > 2" in bk_)
+    ok("W26-3 异动类公告算风险提示", '"异常波动"' in ds_ and '"风险提示"' in ds_)
+    ok("W26-4 本板块不在榜也列前 5", "未进榜（下面列本机最强的几个）" in bk_ and "mine >= show && mine >= 0" in bk_)
 
     # ---------------- 附加发现（不判失败） ----------------
     zz = sum(len(re.findall(r"0xFF[0-9A-Fa-f]{6}", rd(f))) for f in files if f.startswith(("Zz", "St")))
