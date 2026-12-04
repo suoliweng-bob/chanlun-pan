@@ -572,6 +572,12 @@ def main():
        and "picks.size() < 10" in bk_)
     ok("W22-3 风险词只字面匹配并标警示", "ANN_RISK" in ds_ and "annRisk" in ds_ and 'Data.annRisk(h[2]) ? "⚠ " : "· "' in bk_)
 
+    # ---------------- 11.7.5 观察板块强度榜 ----------------
+    ok("W23-1 板块榜样本不足 5 只不进榜", "a.size() < 5) continue;" in bk_ and "addRankLines" in bk_)
+    ok("W23-2 板块榜纯本地不发网络", "Data.bkName(this, code)" in bk_ and "不发网络" in bk_
+       and "http(" not in bk_.split("void addRankLines")[1].split("static String sgn")[0])
+    ok("W23-3 本板块不在前 5 也补一行", "if (mine >= show)" in bk_)
+
     # ---------------- 附加发现（不判失败） ----------------
     zz = sum(len(re.findall(r"0xFF[0-9A-Fa-f]{6}", rd(f))) for f in files if f.startswith(("Zz", "St")))
     if zz > 100:

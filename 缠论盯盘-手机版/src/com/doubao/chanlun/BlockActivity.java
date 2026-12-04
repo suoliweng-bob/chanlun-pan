@@ -255,6 +255,7 @@ public class BlockActivity extends Activity {
                     + above20 + "/" + maN,
                     pm >= 0.7 ? Palette.TXT3 : Palette.TXT3);
         }
+        addRankLines(rm);
         addAnnCard(ps);
     }
 
@@ -335,6 +336,68 @@ public class BlockActivity extends Activity {
                 tv.setText(b.toString());
             } });
         } }).start();
+    }
+
+    /**
+     * 11.7.5：观察板块强度榜——把本机缓存里所有票按板块归堆，样本 ≥5 的板块排队。
+     * 这是「你正在看的这些板块里谁最强」，不是全市场排名；board.json 一股一归属、无产业链映射，
+     * 真正的「上下游相邻」本机没有可信数据，不编。
+     * 纯本地计算，不发网络。
+     */
+    void addRankLines(HashMap<String, JSONObject> rm) {
+        final java.util.HashMap<String, java.util.ArrayList<Double>> m =
+                new java.util.HashMap<String, java.util.ArrayList<Double>>();
+        java.util.Iterator<String> it = rm.keySet().iterator();
+        while (it.hasNext()) {
+            String code = it.next();
+            JSONObject r = rm.get(code);
+            if (r == null || !r.has("chgp")) continue;
+            double chg = r.optDouble("chgp", Double.NaN);
+            if (Double.isNaN(chg)) continue;
+            String k = Data.bkName(this, code);
+            if (k.isEmpty()) continue;
+            java.util.ArrayList<Double> a = m.get(k);
+            if (a == null) { a = new java.util.ArrayList<Double>(); m.put(k, a); }
+            a.add(chg);
+        }
+        final java.util.ArrayList<String> ks = new java.util.ArrayList<String>();
+        final java.util.HashMap<String, Double> meds = new java.util.HashMap<String, Double>();
+        final java.util.HashMap<String, Integer> ns = new java.util.HashMap<String, Integer>();
+        for (String k : m.keySet()) {
+            java.util.ArrayList<Double> a = m.get(k);
+            if (a.size() < 5) continue;                       // 样本不足不排队
+            java.util.Collections.sort(a);
+            int n = a.size();
+            double med = n % 2 == 1 ? a.get(n / 2) : (a.get(n / 2 - 1) + a.get(n / 2)) / 2;
+            ks.add(k); meds.put(k, med); ns.put(k, n);
+        }
+        if (ks.size() < 2) return;                            // 只有一个板块谈不上「比」
+        java.util.Collections.sort(ks, new java.util.Comparator<String>() {
+            @Override public int compare(String a, String b) {
+                int c = Double.compare(meds.get(b), meds.get(a));
+                return c != 0 ? c : a.compareTo(b);
+            }
+        });
+        int mine = ks.indexOf(_bk);
+        if (mine < 0) {                                       // 本板块样本不足 5：只报一句位置
+            addLine("观察板块 本机 " + ks.size() + " 个板块里有样本，本板块不足 5 只不进榜", Palette.TXT4);
+            return;
+        }
+        addLine("观察板块强度 本板块第 " + (mine + 1) + "/" + ks.size(), Palette.TXT3);
+        int show = Math.min(ks.size(), 5);
+        StringBuilder b = new StringBuilder();
+        for (int i = 0; i < show; i++) {
+            String k = ks.get(i);
+            if (b.length() > 0) b.append("\n");
+            b.append(i + 1).append(" ").append(k).append(" ").append(sgn(meds.get(k)))
+                    .append("%（").append(ns.get(k)).append(" 只）");
+            if (k.equals(_bk)) b.append(" ← 本板块");
+        }
+        if (mine >= show) {
+            b.append("\n").append(mine + 1).append(" ").append(_bk).append(" ").append(sgn(meds.get(_bk)))
+                    .append("%（").append(ns.get(_bk)).append(" 只） ← 本板块");
+        }
+        addLine(b.toString(), Palette.TXT4);
     }
 
     static String sgn(double v) { return (v >= 0 ? "+" : "") + Fmt.fmt(v, 2); }
