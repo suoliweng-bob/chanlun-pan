@@ -835,12 +835,13 @@ CHECKS = {
 
     # ---------- 11.2.2 首页名单入口 ----------
     '首页结论块有名单入口且不抢「点一下拉表」': lambda: has(
-        'StMainActivity.java', 'pickRows()', 'showPickList(pkRows)', 'pgo.setOnClickListener',
+        'StMainActivity.java', 'pickRows()', 'Router.pick(StMainActivity.this)', 'pgo.setOnClickListener',
         '正在拉表…')
         and rd('StMainActivity.java').index('pgo.setOnClickListener')
         > rd('StMainActivity.java').index('gbox.setOnClickListener'),
-    '名单弹窗逐只给价格止损净期望且可进详情': lambda: has(
-        'StMainActivity.java', 'void showPickList(', 'Router.detail(StMainActivity.this, Data.BID',
+    # 11.6.0：名单从首页弹窗搬成独立页面（弹窗点进详情只能先关掉，返回就回不到名单）
+    '名单页逐只给价格止损净期望且可进详情': lambda: has(
+        'StPickActivity.java', 'class StPickActivity', 'Router.detail(StPickActivity.this, Data.BID',
         '结构A 加', '分桶 ', '不构成投资建议'),
 
     # ---------- 11.3.0 板块三处显示 + 板块页 ----------
@@ -875,8 +876,8 @@ CHECKS = {
         'Data.java', 'public static String uniName(Context c, String code)', 'universe.json')
         and has('BlockActivity.java', 'View rowThin(', 'Router.detail(BlockActivity.this, Data.BID'),
     '板块页不显示未经数据源的板块涨幅': lambda: 'bchg' not in rd('BlockActivity.java'),
-    '名单弹窗给出板块分布与重复板块': lambda: has(
-        'StMainActivity.java', 'String pickDist(', '只压在', '重复：', '没有同一板块押两只'),
+    '名单页给出板块分布与重复板块': lambda: has(
+        'StPickActivity.java', 'String distLine(', '只压在', '重复：', '没有同一板块押两只'),
 }
 
 

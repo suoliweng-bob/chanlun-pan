@@ -66,11 +66,11 @@ def main():
 
     # ---------------- W2 路由集中 ----------------
     r = rd("Router.java")
-    ok("Router 覆盖 9 类页面", r.count("case K_") == 9, r.count("case K_"))
+    ok("Router 覆盖 10 类页面", r.count("case K_") == 10, r.count("case K_"))
     routed = re.findall(r"return (\w+)\.class;", r)
     bad = [c for c in routed if (not c.startswith("St") and c != "ScanLogActivity")
            or not os.path.exists(os.path.join(SRC, c + ".java"))]
-    ok("路由目标都是单实现且类文件存在", len(routed) == 9 and not bad, (len(routed), bad))
+    ok("路由目标都是单实现且类文件存在", len(routed) == 10 and not bad, (len(routed), bad))
     ok("路由不再按口径分家（没有 d == 1 ? ... : ... 三元）", "d == 1 ?" not in r)
     # 只管「跳转到 Zz/St 页面时手写类名」，跳 Help/History 等公共页不算
     PAGE = r"(?:Zz|St)(?:Main|Track|Detail|List|ScanPool|Scan|Compare|Tac)Activity|ScanLogActivity"
@@ -483,19 +483,18 @@ def main():
     ok("W15-2 分档文案复用 plainTag", "Data.plainTag(" in tac)
     ok("W15-3 只标注不改判定（不含名额/降级写入）", "PKP.add(" not in tac and "grade =" not in tac)
 
-    # 11.5.17：名单弹窗。三个体验问题各留一条断言，防止后面的改动把它退回去
+    # 11.5.17 → 11.6.0：名单从首页弹窗搬成独立页面。四个体验问题各留一条断言，防止改回去
     msrc = rd("StMainActivity.java")
-    # 从 showPickList 一直到文件尾：它和两个配套方法（startPickTick/applyPickPx）必须一起看
-    pick = msrc.split("void showPickList(")[1] if "void showPickList(" in msrc else ""
-    # ① 点行先 dismiss 再 startActivity，详情页返回时弹窗已销毁、落回首页（用户报的「一退出就回主界面」）
-    ok("W16-1 点行只隐藏不销毁弹窗", "dlg.hide()" in pick and
-       not re.search(r"dlg\s*\.\s*dismiss\(\)[\s\S]{0,160}?startActivity", pick))
-    ok("W16-2 回前台还原弹窗", "pickDlg.show()" in msrc and "if (pickDlg != null)" in msrc)
-    # ② 名单弹窗原来纯静态，卡片里只有名单快照价；现价必须走与首页同一条报价链
-    ok("W16-3 现价走统一报价链且 10 秒一轮", "PickTrack.quoteBatch" in pick and "postDelayed(pickTick, 10000)" in pick)
-    # ③ 名单不是当天定稿还叫「可做」，会把持仓说成待买
-    ok("W16-4 非今日名单不叫可做", "名单 · 非今日" in pick and "Data.PKDAY.equals(today)" in pick)
-    ok("W16-5 取不到现价就明说，不拿名单价冒充", "现价取不到" in pick and "较成本" in pick)
+    pk = rd("StPickActivity.java")
+    ok("W16-1 名单是独立页面，不再走弹窗", bool(pk) and "extends Activity" in pk
+       and "android.app.Dialog" not in pk and "showPickList" not in msrc)
+    ok("W16-2 首页入口走 Router，不直接 new Intent", "Router.pick(StMainActivity.this)" in msrc)
+    ok("W16-3 现价走统一报价链且 10 秒一轮",
+       "PickTrack.quoteBatch" in pk and "postDelayed(ptick, 10000)" in pk and "isTradingSession()" in pk)
+    ok("W16-4 非今日名单不叫可做", "名单 · 非今日" in pk and "Data.PKDAY.equals(today)" in pk)
+    ok("W16-5 取不到现价就明说，不拿名单价冒充", "现价取不到" in pk and "较成本" in pk)
+    # 只陈列不推荐：页面不许自己重排/增删名单，判定与名额的唯一来源仍是产线名单
+    ok("W16-6 页面不重算名单", "PKP.add(" not in pk and "Collections.sort" not in pk and "grade =" not in pk)
 
     # ---------------- 附加发现（不判失败） ----------------
     zz = sum(len(re.findall(r"0xFF[0-9A-Fa-f]{6}", rd(f))) for f in files if f.startswith(("Zz", "St")))

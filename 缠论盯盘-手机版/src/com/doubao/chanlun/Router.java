@@ -15,7 +15,7 @@ import android.content.Intent;
  */
 class Router {
     static final int K_TRACK = 1, K_SCAN = 2, K_SCANPOOL = 3, K_LIST = 4,
-            K_TAC = 5, K_DETAIL = 6, K_MAIN = 7, K_COMPARE = 8, K_SCANLOG = 9;
+            K_TAC = 5, K_DETAIL = 6, K_MAIN = 7, K_COMPARE = 8, K_SCANLOG = 9, K_PICK = 10;
 
     /** d 保留在签名里是为了不改调用点；页面已合并成一套，口径只由 Data.BID 决定 */
     static Class<?> of(int kind, int d) {
@@ -29,6 +29,7 @@ class Router {
             case K_MAIN:     return StMainActivity.class;
             case K_COMPARE:  return StCompareActivity.class;
             case K_SCANLOG:  return ScanLogActivity.class;
+            case K_PICK:     return StPickActivity.class;
             default:         return null;
         }
     }
@@ -65,5 +66,7 @@ class Router {
     static Intent tac(Activity a) { return same(a, Data.BID, K_TAC); }
     static Intent compare(Activity a) { return same(a, Data.BID, K_COMPARE); }
     static Intent scanLog(Activity a) { return same(a, Data.BID, K_SCANLOG); }
+    /** 11.6.0：今日名单整页。名单内容来自 Data.PKP，不需要传参，口径由 Data.BID 决定 */
+    static Intent pick(Activity a) { return same(a, Data.BID, K_PICK); }
     static Intent detail(Activity a, String code) { return detail(a, Data.BID, code); }
 }

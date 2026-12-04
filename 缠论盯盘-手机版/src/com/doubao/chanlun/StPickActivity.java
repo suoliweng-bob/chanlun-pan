@@ -1,0 +1,344 @@
+package com.doubao.chanlun;
+
+import android.app.Activity;
+import android.graphics.Typeface;
+import android.os.Bundle;
+import android.view.Gravity;
+import android.view.View;
+import android.widget.LinearLayout;
+import android.widget.ScrollView;
+import android.widget.TextView;
+
+import org.json.JSONObject;
+
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+
+/**
+ * 11.6.0：今日名单页（原首页「看这 N 只」弹窗整块搬出来）。
+ *
+ * 为什么必须从 Dialog 改成 Activity：弹窗挂在首页的窗口上，点一只进详情时只能
+ * ① dismiss → 返回时弹窗已经没了，落回首页；或 ② hide 再 show → 得自己管生命周期，
+ * 系统回收窗口后还还原不回来。独立页面返回走的是 activity 栈，天然回到原处，
+ * 滚动位置由 Activity 自己保留，不需要任何补偿逻辑。
+ *
+ * 顺带解决「看不到当天行情」：弹窗原来只在打开那一刻读名单快照价，之后一动不动。
+ * 这里每 10 秒拉一轮现价（走 PickTrack.quoteBatch，与首页池行同一条报价链、同一个
+ * 3 秒复用窗口），只改文本；取不到就明写「取不到」，绝不拿名单价冒充今天。
+ *
+ * 只陈列不推荐：名单的分档、排序、名额全部来自产线名单（Data.PKP），本页不重算、
+ * 不排序、不增删，也不出现「建议买/卖」。
+ */
+public class StPickActivity extends Activity {
+
+    int dp(int v) { return (int) (v * getResources().getDisplayMetrics().density); }
+
+    final android.os.Handler ph = new android.os.Handler();
+    Runnable ptick;
+    final java.util.HashMap<String, TextView> rows = new java.util.HashMap<String, TextView>();
+    final java.util.HashMap<String, Double> cost = new java.util.HashMap<String, Double>();
+    TextView liveNote;
+    boolean fresh = false;
+
+    @Override protected void onCreate(Bundle b) {
+        Crash.note("名单");
+        super.onCreate(b);
+        // 直接冷启动（比如以后加深链）时静态池可能是空的，先让缓存落回内存
+        try { if (pickRows().isEmpty()) WrSync.applyCache(this); } catch (Throwable ignore) { }
+        render();
+    }
+
+    static List<JSONObject> pickRows() {
+        List<JSONObject> r = new ArrayList<JSONObject>();
+        try {
+            synchronized (Data.PKP) { r.addAll(Data.PKP); }
+        } catch (Throwable ignore) { }
+        return r;
+    }
+
+    void render() {
+        final List<JSONObject> ps = pickRows();
+        final String today = Fmt.now().substring(0, 10).replace("-", "");
+        fresh = !Data.PKDAY.isEmpty() && Data.PKDAY.equals(today);
+        final String dayTxt = Data.PKDAY.length() == 8
+                ? Data.PKDAY.substring(4, 6) + "-" + Data.PKDAY.substring(6, 8) : "—";
+
+        LinearLayout root = new LinearLayout(this);
+        root.setOrientation(LinearLayout.VERTICAL);
+        root.setBackgroundColor(Palette.BG);
+        root.setPadding(dp(14), dp(10), dp(14), dp(20));
+
+        // ── 标题行：返回 / 名单名 / 排序口径 ──
+        LinearLayout h = new LinearLayout(this);
+        h.setOrientation(LinearLayout.HORIZONTAL);
+        h.setGravity(Gravity.CENTER_VERTICAL);
+        TextView back = new TextView(this);
+        back.setText("‹ 返回");
+        back.setTextSize(13);
+        back.setTextColor(Palette.ACCENT);
+        back.setPadding(0, dp(4), dp(10), dp(4));
+        back.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { finish(); }
+        });
+        h.addView(back);
+        TextView title = new TextView(this);
+        title.setText(ps.isEmpty() ? "今日名单"
+                : (fresh ? ("可做 " + ps.size() + " 只") : (dayTxt + " 名单 · 非今日")));
+        title.setTextSize(16);
+        title.setTextColor(fresh || ps.isEmpty() ? Palette.TXT0 : Palette.KEY);
+        title.setTypeface(null, Typeface.BOLD);
+        title.setMaxLines(1);
+        title.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        title.setLayoutParams(new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1));
+        h.addView(title);
+        TextView ord = new TextView(this);
+        ord.setText(fresh ? "净期望 ÷ ATR 排序" : "预期净期望 ÷ ATR 排序");
+        ord.setTextSize(10);
+        ord.setTextColor(Palette.CODE);
+        h.addView(ord);
+        root.addView(h);
+
+        if (ps.isEmpty()) {
+            TextView empty = new TextView(this);
+            empty.setText("本机还没有名单。\n首页「今日状态」块尾的「看这 N 只」只有在拉到名单后才会出现；"
+                    + "先在首页点一次拉表，或等收盘定稿。");
+            empty.setTextSize(12);
+            empty.setTextColor(Palette.TXT2);
+            empty.setLineSpacing(dp(3), 1f);
+            empty.setPadding(0, dp(14), 0, 0);
+            root.addView(empty);
+            ScrollView sc0 = new ScrollView(this);
+            sc0.addView(root);
+            setContentView(sc0);
+            return;
+        }
+
+        String cell = ps.get(0).optString("cell", "");
+        int hold = ps.get(0).optInt("hold", 0);
+        TextView sub = new TextView(this);
+        sub.setText(fresh
+                ? ("同格 " + (cell.isEmpty() ? "—" : cell) + "，行业各一只；当日收盘买、T+" + hold
+                    + " 收盘卖；收盘破止损次日开盘清，盘中插针不动。点一行看详情。")
+                : ("名单定稿于 " + dayTxt + " 收盘，今天已过建仓日——这 " + ps.size()
+                    + " 只现在是持仓，不再是「可做」。按 T+" + hold
+                    + " 收盘卖，收盘破止损次日开盘清。点一行看详情。"));
+        sub.setTextSize(10.3f);
+        sub.setTextColor(Palette.TXT3);
+        sub.setLineSpacing(dp(2), 1f);
+        sub.setPadding(0, dp(4), 0, dp(8));
+        root.addView(sub);
+
+        // 这 N 只压在几个板块上：同板块两只＝一个方向押两次，净期望相加不等于风险相加。
+        // 只陈述集中度，不做「换掉谁」的判断。
+        String dline = distLine(ps);
+        if (!dline.isEmpty()) {
+            TextView dv = new TextView(this);
+            dv.setText(dline);
+            dv.setTextSize(10.3f);
+            dv.setTextColor(Palette.TXT2);
+            dv.setLineSpacing(dp(2), 1f);
+            dv.setBackground(Ui.bg(Palette.BG, Palette.LINE, Ui.R_BTN, this));
+            dv.setPadding(dp(9), dp(7), dp(9), dp(7));
+            LinearLayout.LayoutParams dlp = new LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+            dlp.bottomMargin = dp(8);
+            dv.setLayoutParams(dlp);
+            root.addView(dv);
+        }
+
+        rows.clear();
+        cost.clear();
+        for (int i = 0; i < ps.size(); i++) {
+            final JSONObject o = ps.get(i);
+            int ok = o.optInt("ok", 1);
+            LinearLayout row = new LinearLayout(this);
+            row.setOrientation(LinearLayout.VERTICAL);
+            row.setPadding(dp(11), dp(9), dp(11), dp(9));
+            row.setBackground(Ui.bg(Palette.CARD, Palette.LINE, Ui.R_BTN, this));
+            LinearLayout.LayoutParams rlp = new LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+            rlp.bottomMargin = dp(6);
+            row.setLayoutParams(rlp);
+
+            LinearLayout l1 = new LinearLayout(this);
+            l1.setOrientation(LinearLayout.HORIZONTAL);
+            l1.setGravity(Gravity.CENTER_VERTICAL);
+            TextView nm = new TextView(this);
+            nm.setText((i + 1) + "　" + o.optString("name") + "　" + o.optString("code"));
+            nm.setTextSize(14);
+            nm.setTypeface(null, Typeface.BOLD);
+            nm.setTextColor(ok == 1 ? Palette.TXT0 : Palette.TXT3);
+            l1.addView(nm, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+            TextView net = new TextView(this);
+            net.setText(Fmt.fmt(o.optDouble("net"), 2) + "%");
+            net.setTextSize(13.5f);
+            net.setTypeface(null, Typeface.BOLD);
+            net.setTextColor(ok == 1 ? Palette.KEY : Palette.TXT3);
+            l1.addView(net);
+            row.addView(l1);
+
+            double ch = o.optDouble("ch", 0);
+            TextView l2 = new TextView(this);
+            // 盘中预判名单的 price 是那一刻的价，不是收盘价，写「现」才对得上
+            l2.setText(o.optString("bname", "—") + " · " + (Data.PKPROV == 1 ? "现 " : "收 ")
+                    + Fmt.fmt(o.optDouble("price"), 2)
+                    + " · " + (ch >= 0 ? "+" : "") + Fmt.fmt(ch, 2) + "%"
+                    + (fresh ? "" : "（" + dayTxt + "）"));
+            l2.setTextSize(10.8f);
+            l2.setTextColor(ch >= 0 ? Palette.UP : Palette.DOWN);
+            l2.setPadding(0, dp(3), 0, 0);
+            row.addView(l2);
+
+            String cd = o.optString("code");
+            TextView l2b = new TextView(this);
+            l2b.setText(Data.isTradingSession() ? "现 — 取价中" : "现 — 非交易时段");
+            l2b.setTextSize(10.8f);
+            l2b.setTextColor(Palette.TXT3);
+            l2b.setPadding(0, dp(2), 0, 0);
+            row.addView(l2b);
+            if (!cd.isEmpty()) {
+                rows.put(cd, l2b);
+                double cp = o.optDouble("price", 0);
+                // 只有「非今日」才谈得上「较成本」——当天名单还没建仓，成本就是名单价本身
+                if (!fresh && cp > 0) cost.put(cd, cp);
+            }
+
+            double stop = o.optDouble("stop", 0);
+            double balp = o.optDouble("balp", 0);
+            boolean bsig = o.optInt("balp_sig", 0) < 0;
+            StringBuilder b3 = new StringBuilder();
+            b3.append("止损 ").append(stop > 0 ? Fmt.fmt(stop, 2) : "—")
+                    .append(" · 结构A 加").append(o.optInt("b", 0)).append("/5")
+                    .append(" · T+").append(o.optInt("hold", 0));
+            if (bsig) b3.append(" · 分桶 ").append(Fmt.fmt(balp, 2)).append("% 显著更差");
+            TextView l3 = new TextView(this);
+            l3.setText(b3.toString());
+            l3.setTextSize(10.3f);
+            l3.setTextColor(bsig ? Palette.STOP : Palette.TXT3);
+            l3.setPadding(0, dp(2), 0, 0);
+            row.addView(l3);
+
+            row.setOnClickListener(new View.OnClickListener() {
+                @Override public void onClick(View v) {
+                    // 独立页面：直接跳，返回由栈负责，不需要 hide/show 的补偿
+                    try {
+                        startActivity(Router.detail(StPickActivity.this, Data.BID, o.optString("code")));
+                    } catch (Throwable ignore) { }
+                }
+            });
+            root.addView(row);
+        }
+
+        liveNote = new TextView(this);
+        liveNote.setText(Data.isTradingSession() ? "现价 取价中 · 每 10 秒一轮" : "非交易时段 · 下面是名单价");
+        liveNote.setTextSize(9.5f);
+        liveNote.setTextColor(Palette.TXT3);
+        liveNote.setPadding(0, dp(6), 0, 0);
+        root.addView(liveNote);
+
+        TextView foot = new TextView(this);
+        foot.setText(Data.PKVER + " · " + Data.PKDAY + " 收盘定稿　｜　信息整理，不构成投资建议");
+        foot.setTextSize(9.5f);
+        foot.setTextColor(Palette.CODE);
+        foot.setPadding(0, dp(7), 0, 0);
+        root.addView(foot);
+
+        ScrollView sc = new ScrollView(this);
+        sc.addView(root);
+        setContentView(sc);
+    }
+
+    /** 今日名单压在几个板块上。8 只分在 5 个板块 → 实际只有 5 个独立赌注 */
+    String distLine(List<JSONObject> ps) {
+        final HashMap<String, Integer> c = new HashMap<String, Integer>();
+        int miss = 0;
+        for (int i = 0; i < ps.size(); i++) {
+            String bk = ps.get(i).optString("bname", "");
+            if (bk.isEmpty()) { miss++; continue; }
+            Integer v = c.get(bk);
+            c.put(bk, v == null ? 1 : v + 1);
+        }
+        List<String> dup = new ArrayList<String>();
+        for (java.util.Map.Entry<String, Integer> en : c.entrySet()) {
+            if (en.getValue() > 1) dup.add(en.getKey());
+        }
+        StringBuilder sb = new StringBuilder();
+        sb.append("分布：").append(ps.size()).append(" 只压在 ").append(c.size()).append(" 个板块上");
+        if (dup.isEmpty()) sb.append("，没有同一板块押两只");
+        else {
+            sb.append("；重复：");
+            for (int i = 0; i < dup.size(); i++) {
+                if (i > 0) sb.append("、");
+                sb.append(dup.get(i)).append(" ×").append(c.get(dup.get(i)));
+            }
+        }
+        if (miss > 0) sb.append("（").append(miss).append(" 只无板块名）");
+        return sb.toString();
+    }
+
+    @Override protected void onResume() {
+        super.onResume();
+        startTick();
+    }
+
+    @Override protected void onPause() {
+        super.onPause();
+        ph.removeCallbacksAndMessages(null);
+    }
+
+    /** 现价 10 秒一轮。非交易时段根本不发请求，免得把昨收当成「现价」 */
+    void startTick() {
+        if (rows.isEmpty()) return;
+        if (ptick == null) {
+            ptick = new Runnable() { @Override public void run() {
+                if (isFinishing()) return;
+                if (!Data.isTradingSession()) return;
+                final ArrayList<String> cs = new ArrayList<String>(rows.keySet());
+                new Thread(new Runnable() { @Override public void run() {
+                    final HashMap<String, double[]> m = PickTrack.quoteBatch(cs);
+                    runOnUiThread(new Runnable() { @Override public void run() {
+                        apply(m);
+                        if (!isFinishing()) ph.postDelayed(ptick, 10000);
+                    } });
+                } }).start();
+            } };
+        }
+        ph.removeCallbacksAndMessages(null);
+        ph.post(ptick);
+    }
+
+    /** 只改现价那一行的文本：取不到的票保持「取不到」，绝不写 0、也绝不把名单价当今天 */
+    void apply(HashMap<String, double[]> m) {
+        if (m == null || m.isEmpty()) {
+            if (liveNote != null) liveNote.setText("现价取不到 · 下面是名单价，不是今天的价");
+            return;
+        }
+        int got = 0;
+        for (java.util.Map.Entry<String, double[]> en : m.entrySet()) {
+            TextView tv = rows.get(en.getKey());
+            double[] v = en.getValue();
+            if (tv == null || v == null || v.length < 3 || v[2] <= 0) continue;
+            double px = v[2];
+            double chg = v[1] > 0 ? (px / v[1] - 1) * 100 : 0;
+            Double cp = cost.get(en.getKey());
+            StringBuilder b = new StringBuilder();
+            b.append("现 ").append(Fmt.fmt(px, 2)).append(" · ")
+             .append(chg >= 0 ? "+" : "").append(Fmt.fmt(chg, 2)).append("%");
+            int col = chg >= 0 ? Palette.UP : Palette.DOWN;
+            if (cp != null && cp > 0) {
+                double cg = (px / cp - 1) * 100;
+                b.append(" · 较成本 ").append(cg >= 0 ? "+" : "").append(Fmt.fmt(cg, 2)).append("%");
+                col = cg >= 0 ? Palette.UP : Palette.DOWN;
+            }
+            tv.setText(b.toString());
+            tv.setTextColor(col);
+            got++;
+        }
+        if (liveNote != null) {
+            liveNote.setText(got > 0
+                    ? ("现价 " + Fmt.now().substring(11, 19) + " · 10 秒一轮")
+                    : "现价取不到 · 下面是名单价，不是今天的价");
+        }
+    }
+}

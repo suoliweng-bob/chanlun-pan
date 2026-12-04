@@ -269,7 +269,11 @@ public class StMainActivity extends Activity {
             pgo.setGravity(Gravity.RIGHT);
             pgo.setPadding(0, dp(3), 0, 0);
             pgo.setOnClickListener(new View.OnClickListener() {
-                @Override public void onClick(View v) { showPickList(pkRows); }
+                @Override public void onClick(View v) {
+                    // 11.6.0：名单从弹窗改成独立页面。弹窗挂在首页窗口上，点进详情只能
+                    // 先关掉、返回时再补；页面返回走 activity 栈，天然回到原处
+                    try { startActivity(Router.pick(StMainActivity.this)); } catch (Throwable ignore) { }
+                }
             });
             gbox.addView(pgo);
         }
@@ -1079,17 +1083,6 @@ public class StMainActivity extends Activity {
     // 11.5.6：上一次画出来的票集合，用来算「这次新增了谁」
     final java.util.HashSet<String> p5Known = new java.util.HashSet<String>();
 
-    // 11.5.17：名单弹窗不再「关了再跳」。原来点行先 dlg.dismiss() 再 startActivity，
-    // 详情页返回时弹窗已经销毁，落回首页，用户感知就是「一退出就回主界面」。
-    // 现在只 hide，返回时 show，滚动位置和实时价都还在。
-    android.app.Dialog pickDlg;
-    final android.os.Handler pickH = new android.os.Handler();
-    Runnable pickTick;
-    // code → 该行现价 TextView；10 秒一轮只改文本，不重建弹窗
-    final java.util.HashMap<String, TextView> pickPx = new java.util.HashMap<String, TextView>();
-    // code → 名单建仓基准价（成本），算「较成本」用
-    final java.util.HashMap<String, Double> pickCost = new java.util.HashMap<String, Double>();
-    TextView pickNote;
 
     /** 池内现价跟随实时：一次批量取，失败就退回快照价（不明说实时） */
     void refreshLivePx() {
@@ -2296,8 +2289,6 @@ public class StMainActivity extends Activity {
     @Override protected void onPause() {
         super.onPause();
         pxH.removeCallbacksAndMessages(null);
-        // 11.5.17：名单弹窗的 10 秒轮询跟着页面一起停，回前台由 onResume 重新点火
-        pickH.removeCallbacksAndMessages(null);
     }
 
 
@@ -2423,16 +2414,6 @@ public class StMainActivity extends Activity {
         if (pxTick == null) pxTick = new Runnable() { @Override public void run() { refreshLivePx(); } };
         pxH.removeCallbacksAndMessages(null);
         pxH.post(pxTick);
-        // 11.5.17：从这个名单点进详情页时只 hide、没 dismiss，回到这里把弹窗原样还原：
-        // 滚动位置、实时价都还在，不再「一退出就回主界面」
-        try {
-            // Dialog.show() 自身对「已显示」是幂等的（内部 if (mShowing) 只把 decor 置 VISIBLE），
-            // 所以这里不判 isShowing —— Activity 被详情页盖住时它可能仍算 showing 但装饰不可见
-            if (pickDlg != null) {
-                pickDlg.show();
-                startPickTick();
-            }
-        } catch (Throwable ignore) { }
         try { rebuildPool(); } catch (Throwable ignore) { }
         try { renderMarket(); } catch (Throwable ignore) { }
         try { renderFresh(); } catch (Throwable ignore) { }
@@ -2728,316 +2709,6 @@ public class StMainActivity extends Activity {
             synchronized (Data.PKP) { r.addAll(Data.PKP); }
         } catch (Throwable ignore) { }
         return r;
-    }
-
-    /** 11.2.2：「看这 N 只」弹窗。不用 AlertDialog.setItems——8.32.3 已确认部分 ROM 上选项行不渲染；
-     *  这里 8 张卡片全手画，卡面就是战法页候选卡的那套信息，行点击按当前口径进详情。 */
-    /**
-     * 11.4.0（F）：名单的板块分布。
-     *
-     * 8 只分在 5 个板块 = 5 个独立赌注；同一板块两只，净期望是相加的、风险也是相加的。
-     * 只陈述事实，不排序、不建议换谁——那是人的决定。
-     */
-    String pickDist(final List<JSONObject> ps) {
-        if (ps == null || ps.size() < 2) return "";
-        final java.util.HashMap<String, Integer> c = new java.util.HashMap<String, Integer>();
-        int miss = 0;
-        for (int i = 0; i < ps.size(); i++) {
-            JSONObject o = ps.get(i);
-            String k = o.optString("bname", "");
-            if (k.isEmpty()) k = Data.bkName(this, o.optString("code", ""));
-            if (k.isEmpty()) { miss++; continue; }
-            Integer v = c.get(k);
-            c.put(k, v == null ? 1 : v + 1);
-        }
-        if (c.isEmpty()) return "";
-        List<String> dup = new ArrayList<String>();
-        for (String k : c.keySet()) if (c.get(k) >= 2) dup.add(k);
-        java.util.Collections.sort(dup, new java.util.Comparator<String>() {
-            @Override public int compare(String a, String b) {
-                int x = c.get(a), y = c.get(b);
-                if (x != y) return y - x;
-                return a.compareTo(b);
-            }
-        });
-        StringBuilder sb = new StringBuilder();
-        sb.append("分布：").append(ps.size()).append(" 只压在 ").append(c.size()).append(" 个板块上");
-        if (dup.isEmpty()) sb.append("，没有同一板块押两只");
-        else {
-            sb.append("；重复：");
-            for (int i = 0; i < dup.size(); i++) {
-                if (i > 0) sb.append("、");
-                sb.append(dup.get(i)).append(" ×").append(c.get(dup.get(i)));
-            }
-        }
-        if (miss > 0) sb.append("（").append(miss).append(" 只无板块名）");
-        return sb.toString();
-    }
-
-    /** 11.5.17：名单弹窗。三件事一起改——
-     *  ① 点行只 hide 不 dismiss：原来先关弹窗再 startActivity，详情返回时弹窗已销毁，
-     *     落回首页，用户感知是「一退出就回主界面」。现在返回后原样还原，滚动位置也在；
-     *  ② 每行加一行实时价（10 秒一轮，只改文本），取不到就写「取不到」，不拿收盘价冒充现价；
-     *  ③ 名单不是今天定稿的，标题就不再叫「可做」——那批票按规则已经是持仓，不是待买。 */
-    void showPickList(final List<JSONObject> ps) {
-        if (ps == null || ps.isEmpty()) { toast("还没有名单 · 先点一次拉表"); return; }
-        final String today = Fmt.now().substring(0, 10).replace("-", "");
-        final boolean fresh = !Data.PKDAY.isEmpty() && Data.PKDAY.equals(today);
-        final String dayTxt = Data.PKDAY.length() == 8
-                ? Data.PKDAY.substring(4, 6) + "-" + Data.PKDAY.substring(6, 8) : "—";
-
-        final android.app.Dialog dlg = new android.app.Dialog(this);
-        LinearLayout box = new LinearLayout(this);
-        box.setOrientation(LinearLayout.VERTICAL);
-        box.setBackground(Ui.bg(Palette.CARD2, Palette.LINE, Ui.R_CARD, this));
-        box.setPadding(dp(14), dp(12), dp(14), dp(10));
-
-        LinearLayout hd = new LinearLayout(this);
-        hd.setOrientation(LinearLayout.HORIZONTAL);
-        hd.setGravity(Gravity.CENTER_VERTICAL);
-        TextView t1 = new TextView(this);
-        t1.setText(fresh ? ("可做 " + ps.size() + " 只") : (dayTxt + " 名单 · 非今日"));
-        t1.setTextSize(17);
-        t1.setTypeface(null, Typeface.BOLD);
-        t1.setTextColor(Palette.KEY);
-        hd.addView(t1, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
-        TextView t1b = new TextView(this);
-        t1b.setText(fresh ? "净期望 ÷ ATR 排序" : "预期净期望 ÷ ATR 排序");
-        t1b.setTextSize(10f);
-        t1b.setTextColor(Palette.CODE);
-        t1b.setGravity(Gravity.RIGHT);
-        hd.addView(t1b);
-        box.addView(hd);
-
-        String cell = ps.get(0).optString("cell", "");
-        int hold = ps.get(0).optInt("hold", 0);
-        TextView sub = new TextView(this);
-        sub.setText(fresh
-                ? ("同格 " + (cell.isEmpty() ? "—" : cell) + "，行业各一只；当日收盘买、T+" + hold
-                    + " 收盘卖；收盘破止损次日开盘清，盘中插针不动。点一行看详情。")
-                : ("名单定稿于 " + dayTxt + " 收盘，今天已过建仓日——这 " + ps.size()
-                    + " 只现在是持仓，不再是「可做」。按 T+" + hold
-                    + " 收盘卖，收盘破止损次日开盘清。点一行看详情。"));
-        sub.setTextSize(10.3f);
-        sub.setTextColor(Palette.TXT3);
-        sub.setLineSpacing(dp(2), 1f);
-        sub.setPadding(0, dp(4), 0, dp(8));
-        box.addView(sub);
-
-        // 11.4.0（F）：这 8 只压在几个板块上。同一个板块两只＝一个方向押两次，
-        // 净期望相加不等于风险相加——这一行就是给这件事看的，不做任何"建议换掉谁"的判断。
-        String dline = pickDist(ps);
-        if (!dline.isEmpty()) {
-            TextView dv = new TextView(this);
-            dv.setText(dline);
-            dv.setTextSize(10.3f);
-            dv.setTextColor(Palette.TXT2);
-            dv.setLineSpacing(dp(2), 1f);
-            dv.setBackground(Ui.bg(Palette.BG, Palette.LINE, Ui.R_BTN, this));
-            dv.setPadding(dp(9), dp(7), dp(9), dp(7));
-            LinearLayout.LayoutParams dlp = new LinearLayout.LayoutParams(
-                    LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-            dlp.bottomMargin = dp(8);
-            dv.setLayoutParams(dlp);
-            box.addView(dv);
-        }
-
-        ScrollView sv = new ScrollView(this);
-        int sh = (int) (getResources().getDisplayMetrics().heightPixels * 0.56f);
-        sv.setLayoutParams(new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, sh));
-        LinearLayout list = new LinearLayout(this);
-        list.setOrientation(LinearLayout.VERTICAL);
-        sv.addView(list);
-
-        pickPx.clear();
-        pickCost.clear();
-        for (int i = 0; i < ps.size(); i++) {
-            final JSONObject o = ps.get(i);
-            int ok = o.optInt("ok", 1);
-            LinearLayout row = new LinearLayout(this);
-            row.setOrientation(LinearLayout.VERTICAL);
-            row.setPadding(dp(11), dp(9), dp(11), dp(9));
-            row.setBackground(Ui.bg(Palette.CARD, Palette.LINE, Ui.R_BTN, this));
-            LinearLayout.LayoutParams rlp = new LinearLayout.LayoutParams(
-                    LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-            rlp.bottomMargin = dp(6);
-            row.setLayoutParams(rlp);
-
-            LinearLayout l1 = new LinearLayout(this);
-            l1.setOrientation(LinearLayout.HORIZONTAL);
-            l1.setGravity(Gravity.CENTER_VERTICAL);
-            TextView nm = new TextView(this);
-            nm.setText((i + 1) + "　" + o.optString("name") + "　" + o.optString("code"));
-            nm.setTextSize(14);
-            nm.setTypeface(null, Typeface.BOLD);
-            nm.setTextColor(ok == 1 ? Palette.TXT0 : Palette.TXT3);
-            l1.addView(nm, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
-            TextView net = new TextView(this);
-            net.setText(Fmt.fmt(o.optDouble("net"), 2) + "%");
-            net.setTextSize(13.5f);
-            net.setTypeface(null, Typeface.BOLD);
-            net.setTextColor(ok == 1 ? Palette.KEY : Palette.TXT3);
-            l1.addView(net);
-            row.addView(l1);
-
-            double ch = o.optDouble("ch", 0);
-            TextView l2 = new TextView(this);
-            // 11.5.17：盘中预判名单的 price 是那一刻的价，不是收盘价，写「现」才对得上
-            l2.setText(o.optString("bname", "—") + " · " + (Data.PKPROV == 1 ? "现 " : "收 ")
-                    + Fmt.fmt(o.optDouble("price"), 2)
-                    + " · " + (ch >= 0 ? "+" : "") + Fmt.fmt(ch, 2) + "%"
-                    + (fresh ? "" : "（" + dayTxt + "）"));
-            l2.setTextSize(10.8f);
-            l2.setTextColor(ch >= 0 ? Palette.UP : Palette.DOWN);
-            l2.setPadding(0, dp(3), 0, 0);
-            row.addView(l2);
-
-            String cd = o.optString("code");
-            TextView l2b = new TextView(this);
-            l2b.setText(Data.isTradingSession() ? "现 — 取价中" : "现 — 非交易时段");
-            l2b.setTextSize(10.8f);
-            l2b.setTextColor(Palette.TXT3);
-            l2b.setPadding(0, dp(2), 0, 0);
-            row.addView(l2b);
-            if (!cd.isEmpty()) {
-                pickPx.put(cd, l2b);
-                double cp = o.optDouble("price", 0);
-                // 只有「非今日」才谈得上「较成本」——当天名单还没建仓，成本就是名单价本身
-                if (!fresh && cp > 0) pickCost.put(cd, cp);
-            }
-
-            double stop = o.optDouble("stop", 0);
-            double balp = o.optDouble("balp", 0);
-            boolean bsig = o.optInt("balp_sig", 0) < 0;
-            StringBuilder b3 = new StringBuilder();
-            b3.append("止损 ").append(stop > 0 ? Fmt.fmt(stop, 2) : "—")
-                    .append(" · 结构A 加").append(o.optInt("b", 0)).append("/5")
-                    .append(" · T+").append(o.optInt("hold", 0));
-            if (bsig) b3.append(" · 分桶 ").append(Fmt.fmt(balp, 2)).append("% 显著更差");
-            TextView l3 = new TextView(this);
-            l3.setText(b3.toString());
-            l3.setTextSize(10.3f);
-            l3.setTextColor(bsig ? Palette.STOP : Palette.TXT3);
-            l3.setPadding(0, dp(2), 0, 0);
-            row.addView(l3);
-
-            row.setOnClickListener(new View.OnClickListener() {
-                @Override public void onClick(View v) {
-                    // 11.5.17：只隐藏不销毁，详情页返回时 onResume 里 show 回来
-                    try { dlg.hide(); } catch (Throwable ignore) { }
-                    pickH.removeCallbacksAndMessages(null);
-                    try {
-                        startActivity(Router.detail(StMainActivity.this, Data.BID, o.optString("code")));
-                    } catch (Throwable ignore) { }
-                }
-            });
-            list.addView(row);
-        }
-        box.addView(sv);
-
-        pickNote = new TextView(this);
-        pickNote.setText(Data.isTradingSession() ? "现价 取价中 · 每 10 秒一轮" : "非交易时段 · 下面是名单价");
-        pickNote.setTextSize(9.5f);
-        pickNote.setTextColor(Palette.TXT3);
-        pickNote.setPadding(0, dp(6), 0, 0);
-        box.addView(pickNote);
-
-        TextView foot = new TextView(this);
-        foot.setText(Data.PKVER + " · " + Data.PKDAY + " 收盘定稿　｜　信息整理，不构成投资建议");
-        foot.setTextSize(9.5f);
-        foot.setTextColor(Palette.CODE);
-        foot.setPadding(0, dp(7), 0, dp(4));
-        box.addView(foot);
-
-        TextView close = new TextView(this);
-        close.setText("关闭");
-        close.setTextSize(13);
-        close.setTextColor(Palette.CODE);
-        close.setGravity(Gravity.CENTER);
-        close.setPadding(0, dp(8), 0, 0);
-        close.setOnClickListener(new View.OnClickListener() {
-            @Override public void onClick(View v) { dlg.dismiss(); }
-        });
-        box.addView(close);
-
-        dlg.setContentView(box);
-        dlg.setCancelable(true);
-        dlg.setOnDismissListener(new android.content.DialogInterface.OnDismissListener() {
-            @Override public void onDismiss(android.content.DialogInterface d) {
-                // 真的关掉了：停刷、放引用。hide() 不走这里，从详情页回来还能 show
-                pickH.removeCallbacksAndMessages(null);
-                pickPx.clear();
-                pickCost.clear();
-                pickNote = null;
-                pickDlg = null;
-            }
-        });
-        dlg.show();
-        pickDlg = dlg;
-        android.view.Window w = dlg.getWindow();
-        if (w != null) {
-            int sw = getResources().getDisplayMetrics().widthPixels;
-            w.setLayout((int) (sw * 0.93f), android.view.WindowManager.LayoutParams.WRAP_CONTENT);
-        }
-        startPickTick();
-    }
-
-    /** 11.5.17：名单弹窗的实时价，10 秒一轮。
-     *  走 PickTrack.quoteBatch（跟首页同一条报价链、同一个 3 秒复用窗口），不另开口径；
-     *  非交易时段根本不发请求，免得把昨收当成「现价」。 */
-    void startPickTick() {
-        if (pickDlg == null || pickPx.isEmpty()) return;
-        if (pickTick == null) {
-            pickTick = new Runnable() { @Override public void run() {
-                if (pickDlg == null || !pickDlg.isShowing()) return;
-                if (!Data.isTradingSession()) return;
-                final java.util.ArrayList<String> cs =
-                        new java.util.ArrayList<String>(pickPx.keySet());
-                new Thread(new Runnable() { @Override public void run() {
-                    final java.util.HashMap<String, double[]> m = PickTrack.quoteBatch(cs);
-                    runOnUiThread(new Runnable() { @Override public void run() {
-                        applyPickPx(m);
-                        if (pickDlg != null && pickDlg.isShowing()) pickH.postDelayed(pickTick, 10000);
-                    } });
-                } }).start();
-            } };
-        }
-        pickH.removeCallbacksAndMessages(null);
-        pickH.post(pickTick);
-    }
-
-    /** 只改现价那一行的文本：取不到的票保持「取不到」，绝不写 0、也绝不把名单价当今天 */
-    void applyPickPx(java.util.HashMap<String, double[]> m) {
-        if (m == null || m.isEmpty()) {
-            if (pickNote != null) pickNote.setText("现价取不到 · 下面是名单价，不是今天的价");
-            return;
-        }
-        int got = 0;
-        for (java.util.Map.Entry<String, double[]> en : m.entrySet()) {
-            TextView tv = pickPx.get(en.getKey());
-            double[] v = en.getValue();
-            if (tv == null || v == null || v.length < 3 || v[2] <= 0) continue;
-            double px = v[2];
-            double chg = v[1] > 0 ? (px / v[1] - 1) * 100 : 0;
-            Double cost = pickCost.get(en.getKey());
-            StringBuilder b = new StringBuilder();
-            b.append("现 ").append(Fmt.fmt(px, 2)).append(" · ")
-             .append(chg >= 0 ? "+" : "").append(Fmt.fmt(chg, 2)).append("%");
-            int col = chg >= 0 ? Palette.UP : Palette.DOWN;
-            if (cost != null && cost > 0) {
-                double cg = (px / cost - 1) * 100;
-                b.append(" · 较成本 ").append(cg >= 0 ? "+" : "").append(Fmt.fmt(cg, 2)).append("%");
-                col = cg >= 0 ? Palette.UP : Palette.DOWN;
-            }
-            tv.setText(b.toString());
-            tv.setTextColor(col);
-            got++;
-        }
-        if (pickNote != null) {
-            pickNote.setText(got > 0
-                    ? ("现价 " + Fmt.now().substring(11, 19) + " · 10 秒一轮")
-                    : "现价取不到 · 下面是名单价，不是今天的价");
-        }
     }
 
     int dp(int v) { return (int) (v * getResources().getDisplayMetrics().density); }
