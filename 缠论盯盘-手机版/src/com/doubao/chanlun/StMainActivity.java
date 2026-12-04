@@ -1397,9 +1397,12 @@ public class StMainActivity extends Activity {
                         // 11.6.6：非交易日只有一条口径——T 与 T-1 都是全天量，两个绝对量一起上屏，
                         // 只给倍数等于让人猜 8 亿还是 800 万在比。同刻量比周末没有「今天」，绝不回退到它。
                         if (_vrd > 0) {
+                            // 11.6.7：池行宽度只够一行，「收 X / 前 Y」会把状态列挤成两行、顶掉「诊断 ›」。
+                            // 量对改走 volPair（单位只写一次）：1.18× · 11.9/10.1万手。
+                            // 「收/前」的完整说法留在诊断页与详情页，池行靠上一行的额序（收…/前…）承接。
                             vb.append(Diagnose.mulTxt(_vrd));
-                            if (_vq > 0) vb.append(" · 收 ").append(Diagnose.volTxt(_vq));
-                            if (_vpt > 0) vb.append(" / 前 ").append(Diagnose.volTxt(_vpt));
+                            if (_vq > 0) vb.append(" · ")
+                                    .append(_vpt > 0 ? Diagnose.volPair(_vq, _vpt) : Diagnose.volTxt(_vq));
                         } else {
                             vb.append("量 —");   // 日线不足两根：宁可缺，不拿同刻假数顶
                         }
@@ -1419,6 +1422,8 @@ public class StMainActivity extends Activity {
                     vtv.setText(vb.toString());
                     vtv.setTextSize(10f);
                     vtv.setSingleLine(true);
+                    // 11.6.7：宁可显「…」也别硬裁半个字——量格是最后一个被压的元素，兜底交给它
+                    vtv.setEllipsize(android.text.TextUtils.TruncateAt.END);
                     double _rv = _off ? _vrd : (_vr > 0 ? _vr : _dj.optDouble("volr1", 0));
                     vtv.setTextColor(_rv >= 1.30 ? Palette.KEY : Palette.TXT5);
                     vtv.setPadding(dp(6), 0, 0, 0);

@@ -528,8 +528,10 @@ def main():
        and "\n        }" in ds_[_i_blk:_i_qd])
     ok("W18-8 日线两日量比例与落盘", "r.volrD = Tech.round2(rr)" in ds_
        and 'o.put("vrd", r.volrD)' in ds_ and 'o.put("vpt", r.volP)' in ds_)
-    ok("W18-9 非交易日量能格只认日线量对", "if (_off) {" in msrc and "Diagnose.volTxt(_vq)" in msrc
-       and " / 前 " in msrc and 'vb.append("量 —")' in msrc)
+    ok("W18-9 非交易日量能格只认日线量对", "if (_off) {" in msrc
+       and "Diagnose.volPair(_vq, _vpt)" in msrc and 'vb.append("量 —")' in msrc)
+    # 11.6.7：池行只有一行宽——量格不许再拼「收 X / 前 Y」长文案，否则状态列折行、诊断入口被顶掉
+    ok("W18-10 量格走 volPair 且不拼全称", '" · 收 "' not in msrc and '" / 前 "' not in msrc)
 
     # ---------------- 附加发现（不判失败） ----------------
     zz = sum(len(re.findall(r"0xFF[0-9A-Fa-f]{6}", rd(f))) for f in files if f.startswith(("Zz", "St")))
