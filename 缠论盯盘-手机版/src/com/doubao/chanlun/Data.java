@@ -2599,6 +2599,36 @@ public class Data {
         return out;
     }
 
+    /** 11.7.9：公告正文（东财 content 接口，notice_content 本身是纯文本）。失败返回 null，页面说失败不说空 */
+    static final java.util.HashMap<String, String> ANN_BODY = new java.util.HashMap<String, String>();
+
+    public static String annBody(Context c, String art) {
+        if (art == null || art.length() < 6) return null;
+        synchronized (ANN_BODY) {
+            if (ANN_BODY.containsKey(art)) return ANN_BODY.get(art);
+        }
+        String out = null;
+        try {
+            String s = http("https://np-cnotice-stock.eastmoney.com/api/content/ann?art_code=" + art
+                    + "&client_source=web&page_index=1", "https://data.eastmoney.com/", "UTF-8");
+            JSONObject j = new JSONObject(s);
+            JSONObject d = j.optJSONObject("data");
+            if (d != null) {
+                String t = d.optString("notice_content", "");
+                if (t != null && !t.trim().isEmpty()) {
+                    t = t.replace("\u00a0", " ").replace("\r", "");
+                    t = t.replaceAll("[ \\t]{3,}", "\n");     // 正文用大段空格排版，压成换行更好读
+                    t = t.replaceAll("\\n[ \\t]*\\n+", "\n");
+                    t = t.trim();
+                    if (t.length() > 6000) t = t.substring(0, 6000) + "\n\n（正文过长已截断，完整内容点「原文网页」）";
+                    out = t;
+                }
+            }
+        } catch (Throwable t) { out = null; }
+        synchronized (ANN_BODY) { ANN_BODY.put(art, out); }
+        return out;
+    }
+
     /** 风险向关键词（只做字面匹配并标 ⚠，不判断利空利好的幅度） */
     static final String[] ANN_RISK = {"减持", "立案", "问询", "处罚", "诉讼", "冻结", "质押", "退市",
             "终止", "下修", "减值", "预亏", "预减", "违规", "异常波动", "风险提示"};

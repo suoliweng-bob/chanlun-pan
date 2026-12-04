@@ -601,6 +601,21 @@ def main():
     ok("W26-3 异动类公告算风险提示", '"异常波动"' in ds_ and '"风险提示"' in ds_)
     ok("W26-4 本板块不在榜也列前 5", "未进榜（下面列本机最强的几个）" in bk_ and "mine >= show && mine >= 0" in bk_)
 
+    # ---------------- 11.7.9 应用内读公告正文 ----------------
+    ok("W27-1 点开走应用内正文不走浏览器", "void showAnn(" in bk_ and "Data.annBody(" in bk_
+       and "AlertDialog.Builder" in bk_ and "正文没取到" in bk_)
+    ok("W27-2 正文接口与截断提示", "np-cnotice-stock.eastmoney.com" in ds_ and "正文过长已截断" in ds_
+       and "notice_content" in ds_)
+    ok("W27-3 浏览器只作退路", "annUrl(code, art)" in bk_ and "setPositiveButton(\"原文网页\"" in bk_)
+
+    # ---------------- 11.8.0 全板块实时口径 ----------------
+    ok("W28-1 板块强度改吃全成分报价", "loadBlockQuotes" in bk_ and "PickTrack.quoteBatch(" in bk_
+       and "int CH = 30;" in bk_)
+    ok("W28-2 头部标明只数与数据时点", '"全板块 ").append(n).append("/").append(totalCodes)' in bk_
+       and "qtWord(qtv)" in bk_)
+    ok("W28-3 无行情行也有价格格", "_bqCell.put(code, px)" in bk_ and "rowThin" in bk_)
+    ok("W28-4 报价无效不说成 0", "行情无效（接口没给收盘价）" in bk_ and "行情没取到" in bk_)
+
     # ---------------- 附加发现（不判失败） ----------------
     zz = sum(len(re.findall(r"0xFF[0-9A-Fa-f]{6}", rd(f))) for f in files if f.startswith(("Zz", "St")))
     if zz > 100:

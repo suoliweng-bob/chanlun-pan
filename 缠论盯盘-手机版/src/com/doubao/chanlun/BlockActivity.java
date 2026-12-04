@@ -44,6 +44,10 @@ public class BlockActivity extends Activity {
     String _bk = "";
     String _self = "";
     int _rankK = 0, _rankN = 0;
+    // 11.8.0：全板块实时报价（本机没缓存的票也有价），code -> {开,昨收,现价,量(股),额(亿),报价时刻}
+    final HashMap<String, double[]> _bq = new HashMap<String, double[]>();
+    final HashMap<String, TextView> _bqCell = new HashMap<String, TextView>();
+    TextView _qLine = null;
 
     /** 缓存行（code → 完整 JSON）：状态、量、额都从这里取，口径与池行同源 */
     java.util.HashMap<String, JSONObject> rowsMap() {
@@ -357,7 +361,128 @@ public class BlockActivity extends Activity {
         } }).start();
     }
 
-    /** 11.7.8：一条公告。点开优先看原文（东财公告页），拿不到 art_code 就进个股详情 */
+    /** 11.8.0：板块全部成分的实时报价（一次分片请求，60 秒内复用），拿到后刷新头部与无行情行的价格 */
+    void loadBlockQuotes() {
+        final java.util.ArrayList<String> codes = new java.util.ArrayList<String>();
+        for (int i = 0; i < _ps.size(); i++) {
+            String c = _ps.get(i).optString("code", "");
+            if (c.length() == 6) codes.add(c);
+        }
+        if (codes.isEmpty()) return;
+        new Thread(new Runnable() { @Override public void run() {
+            final HashMap<String, double[]> m = new HashMap<String, double[]>();
+            try {
+                int CH = 30;                                  // 分片：一次 30 只，避免长串被截
+                for (int s = 0; s < codes.size(); s += CH) {
+                    int e = Math.min(codes.size(), s + CH);
+                    java.util.HashMap<String, double[]> part = PickTrack.quoteBatch(
+                            new java.util.ArrayList<String>(codes.subList(s, e)));
+                    if (part != null) m.putAll(part);
+                }
+            } catch (Throwable ignore) { }
+            if (m.isEmpty()) {
+                runOnUiThread(new Runnable() { @Override public void run() {
+                    if (_qLine != null) {
+                        _qLine.setText("全板块 " + codes.size() + " 只 行情没取到（网络或接口问题，稍后重进）");
+                    }
+                } });
+                return;
+            }
+            runOnUiThread(new Runnable() { @Override public void run() {
+                _bq.clear();
+                _bq.putAll(m);
+                applyBlockQuotes(codes.size());
+            } });
+        } }).start();
+    }
+
+    /** 用全成分报价算板块整体强度：中位、涨跌家数、涨跌停、领涨。数据时点写清楚，不冒充今日 */
+    void applyBlockQuotes(int totalCodes) {
+        if (_qLine == null) return;
+        java.util.ArrayList<Double> chs = new java.util.ArrayList<Double>();
+        java.util.ArrayList<String[]> rank = new java.util.ArrayList<String[]>();
+        int up = 0, dn = 0, limUp = 0, limDn = 0, zero = 0;
+        double qtv = 0;
+        java.util.Iterator<String> it = _bq.keySet().iterator();
+        while (it.hasNext()) {
+            String code = it.next();
+            double[] v = _bq.get(code);
+            if (v == null || v.length < 6) continue;
+            double px = v[2], pc = v[1];
+            if (px <= 0 || pc <= 0) continue;
+            double chg = (px / pc - 1) * 100;
+            chs.add(chg);
+            if (chg > 0) up++; else if (chg < 0) dn++; else zero++;
+            boolean wide = code.startsWith("30") || code.startsWith("68");
+            if (chg >= (wide ? 19.8 : 9.8)) limUp++;
+            if (chg <= -(wide ? 19.8 : 9.8)) limDn++;
+            rank.add(new String[]{chg + "", _nameOf(code)});
+            if (v[5] > qtv) qtv = v[5];
+        }
+        if (chs.isEmpty()) {
+            _qLine.setText("全板块 " + totalCodes + " 只 行情无效（接口没给收盘价）");
+            return;
+        }
+        java.util.Collections.sort(chs);
+        int n = chs.size();
+        double med = n % 2 == 1 ? chs.get(n / 2) : (chs.get(n / 2 - 1) + chs.get(n / 2)) / 2;
+        java.util.Collections.sort(rank, new java.util.Comparator<String[]>() {
+            @Override public int compare(String[] a, String[] b) {
+                return Double.compare(Double.parseDouble(b[0]), Double.parseDouble(a[0]));
+            }
+        });
+        String when = qtWord(qtv);
+        StringBuilder b = new StringBuilder();
+        b.append("全板块 ").append(n).append("/").append(totalCodes).append(" 只");
+        if (!when.isEmpty()) b.append(" · ").append(when);
+        b.append(" ｜ 中位 ").append(sgn(med)).append("% ｜ ").append(up).append(" 涨 ")
+                .append(dn).append(" 跌");
+        if (zero > 0) b.append(" ").append(zero).append(" 平");
+        if (limUp + limDn > 0) b.append(" ｜ 涨停 ").append(limUp).append(" 跌停 ").append(limDn);
+        if (!rank.isEmpty()) b.append(" ｜ 领涨 ").append(rank.get(0)[1]).append(" ")
+                .append(sgn(Double.parseDouble(rank.get(0)[0]))).append("%");
+        _qLine.setText(b.toString());
+        _qLine.setTextColor(med > 0 ? Palette.UP : med < 0 ? Palette.DOWN : Palette.TXT3);
+
+        // 无本机行情的行：补上价格与涨跌
+        java.util.Iterator<String> c2 = _bqCell.keySet().iterator();
+        while (c2.hasNext()) {
+            String code = c2.next();
+            TextView cell = _bqCell.get(code);
+            double[] v = _bq.get(code);
+            if (cell == null) continue;
+            if (v == null || v.length < 3 || v[2] <= 0 || v[1] <= 0) {
+                cell.setText("—");
+                cell.setTextColor(Palette.TXT4);
+                continue;
+            }
+            double chg = (v[2] / v[1] - 1) * 100;
+            cell.setText(Fmt.fmt(v[2], 2) + "  " + sgn(chg) + "%");
+            cell.setTextColor(chg > 0 ? Palette.UP : chg < 0 ? Palette.DOWN : Palette.TXT3);
+        }
+    }
+
+    /** 报价时刻 → 「12-04 收盘」这种能看懂的词；取不到就空串 */
+    static String qtWord(double qt) {
+        try {
+            String s = String.valueOf((long) qt);
+            if (s.length() < 12) return "";
+            return s.substring(4, 6) + "-" + s.substring(6, 8);
+        } catch (Throwable t) { return ""; }
+    }
+
+    String _nameOf(String code) {
+        for (int i = 0; i < _ps.size(); i++) {
+            JSONObject o = _ps.get(i);
+            if (code.equals(o.optString("code", ""))) {
+                String nm = o.optString("name", "");
+                return nm.isEmpty() ? code : nm;
+            }
+        }
+        return code;
+    }
+
+    /** 11.7.8：一条公告。11.7.9：点开在应用内读正文（不再甩给浏览器），读不到才给外部退路 */
     View annRow(final String[] h) {
         final String name = h[0], day = h[1], title = h[2], art = h[3], code = h[4];
         final boolean risk = Data.annRisk(title);
@@ -370,22 +495,64 @@ public class BlockActivity extends Activity {
         t1.setLineSpacing(dp(2), 1f);
         t1.setPadding(0, dp(2), 0, dp(2));
         t1.setOnClickListener(new View.OnClickListener() {
-            @Override public void onClick(View v) {
-                if (art != null && art.length() > 4 && code != null && code.length() == 6) {
-                    try {
-                        android.content.Intent i = new android.content.Intent(android.content.Intent.ACTION_VIEW,
-                                android.net.Uri.parse("https://data.eastmoney.com/notices/detail/" + code + "/" + art + ".html"));
-                        startActivity(i);
-                        return;
-                    } catch (Throwable ignore) { }
-                }
-                // 没有原文链接（或没装浏览器）：退回个股详情页，那里有最新一条公告
-                try {
-                    startActivity(Router.detail(BlockActivity.this, Data.BID, code));
-                } catch (Throwable ignore) { }
-            }
+            @Override public void onClick(View v) { showAnn(name, title, art, code); }
         });
         return t1;
+    }
+
+    static String annUrl(String code, String art) {
+        return "https://data.eastmoney.com/notices/detail/" + code + "/" + art + ".html";
+    }
+
+    /**
+     * 11.7.9：应用内看公告正文。
+     * 手机浏览器打开东财详情页常常只看到导航/加载不出来，所以正文走接口直读；浏览器只作为退路。
+     */
+    void showAnn(final String name, final String title, final String art, final String code) {
+        final TextView body = new TextView(this);
+        body.setTextSize(11.5f);
+        body.setTextColor(Palette.TXT2);
+        body.setLineSpacing(dp(3), 1f);
+        body.setPadding(dp(14), dp(10), dp(14), dp(10));
+        body.setText("正在取正文…");
+        ScrollView sc = new ScrollView(this);
+        sc.addView(body);
+
+        final android.app.AlertDialog dlg = new android.app.AlertDialog.Builder(this)
+                .setTitle(name + " · " + title)
+                .setView(sc)
+                .setPositiveButton("原文网页", new android.content.DialogInterface.OnClickListener() {
+                    @Override public void onClick(android.content.DialogInterface d, int w) {
+                        if (art == null || art.length() < 5) return;
+                        try {
+                            startActivity(new android.content.Intent(android.content.Intent.ACTION_VIEW,
+                                    android.net.Uri.parse(annUrl(code, art))));
+                        } catch (Throwable ignore) { }
+                    }
+                })
+                .setNeutralButton("个股详情", new android.content.DialogInterface.OnClickListener() {
+                    @Override public void onClick(android.content.DialogInterface d, int w) {
+                        try { startActivity(Router.detail(BlockActivity.this, Data.BID, code)); } catch (Throwable ignore) { }
+                    }
+                })
+                .setNegativeButton("关闭", null)
+                .show();
+
+        if (art == null || art.length() < 5) {
+            body.setText("这条公告没有正文编号，点「原文网页」看不了就点「个股详情」——那里有最新一条公告。");
+            return;
+        }
+        new Thread(new Runnable() { @Override public void run() {
+            String t = null;
+            try { t = Data.annBody(BlockActivity.this, art); } catch (Throwable ignore) { }
+            final String ft = t;
+            runOnUiThread(new Runnable() { @Override public void run() {
+                if (isFinishing()) return;
+                body.setText(ft != null ? ft
+                        : "正文没取到（接口没返回或网络不通）。\n点「原文网页」用浏览器打开，或点「个股详情」看最新一条。");
+            } });
+        } }).start();
+        dlg.setCanceledOnTouchOutside(true);
     }
 
     /**
@@ -696,6 +863,15 @@ public class BlockActivity extends Activity {
         _head.setOrientation(LinearLayout.VERTICAL);
         _head.setPadding(0, dp(1), 0, dp(4));
         root.addView(_head);
+        // 11.8.0：先给一行「全板块」口径——用板块全部成分的实时报价，不要求本机有缓存。
+        // 本机 0 只样本的板块（如只有代码没有日线的）也能看出这个板块今天是强是弱。
+        _qLine = new TextView(this);
+        _qLine.setText("全板块 " + total + " 只 取行情中…");
+        _qLine.setTextSize(11);
+        _qLine.setTextColor(Palette.TXT4);
+        _qLine.setLineSpacing(dp(2), 1f);
+        _qLine.setPadding(0, dp(2), 0, dp(4));
+        _head.addView(_qLine);
         addProLines(ps, rm);
         // 11.7.6：这两个不依赖样本数——公告与横向排队在小板块同样成立。
         // 原先挂在 addProLines 末尾，被「样本 <5 只早退」挡住，本机 0 只行情的板块完全看不到。
@@ -787,6 +963,7 @@ public class BlockActivity extends Activity {
         _body.setOrientation(LinearLayout.VERTICAL);
         root.addView(_body);
         renderBody();
+        loadBlockQuotes();
 
         TextView foot = new TextView(this);
         foot.setText("分类来源：产线 board.json（东财细分行业，397 个；5194 只，零空值）。"
@@ -922,6 +1099,8 @@ public class BlockActivity extends Activity {
                 _body.addView(more);
             }
         }
+        // 11.8.0：列表重建后把已取到的报价补进新行（筛选/搜索不会让价格消失）
+        if (!_bq.isEmpty()) applyBlockQuotes(_ps.size());
     }
 
     /**
@@ -1077,26 +1256,46 @@ public class BlockActivity extends Activity {
         return c;
     }
 
-    /** 全市场其余：只有名称与代码的细行。120 只的板块也不会把页面撑得看不完 */
+    /** 全市场其余：只有名称与代码的细行。11.8.0：右侧补实时价格与涨跌（本机没缓存也能看到） */
     View rowThin(final JSONObject o) {
         final String code = o.optString("code", "");
         String name = o.optString("name", "");
         if (name.isEmpty() || name.equals(code)) name = "";
+
+        LinearLayout r = new LinearLayout(this);
+        r.setOrientation(LinearLayout.HORIZONTAL);
+        r.setGravity(Gravity.CENTER_VERTICAL);
+        r.setPadding(dp(11), dp(6), dp(11), dp(6));
+
         TextView t = new TextView(this);
-        // 11.7.6：名称查不到时只写代码，不写成「300205  300205」
         t.setText(name.isEmpty() ? code + "  · 仅代码" : name + "  " + code);
         t.setTextSize(11.5f);
         t.setTextColor(Palette.TXT2);
         t.setSingleLine(true);
         t.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        t.setPadding(dp(11), dp(7), dp(11), dp(7));
-        t.setOnClickListener(new View.OnClickListener() {
-            @Override public void onClick(View v) {
-                try {
-                    startActivity(Router.detail(BlockActivity.this, Data.BID, code));
-                } catch (Throwable ignore) { }
+        r.addView(t, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+
+        TextView px = new TextView(this);
+        double[] v = _bq.get(code);
+        if (v != null && v.length >= 3 && v[2] > 0 && v[1] > 0) {
+            double chg = (v[2] / v[1] - 1) * 100;
+            px.setText(Fmt.fmt(v[2], 2) + "  " + sgn(chg) + "%");
+            px.setTextColor(chg > 0 ? Palette.UP : chg < 0 ? Palette.DOWN : Palette.TXT3);
+        } else {
+            px.setText("—");
+            px.setTextColor(Palette.TXT4);
+        }
+        px.setTextSize(11.5f);
+        px.setSingleLine(true);
+        px.setPadding(dp(6), 0, 0, 0);
+        r.addView(px);
+        _bqCell.put(code, px);
+
+        r.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v2) {
+                try { startActivity(Router.detail(BlockActivity.this, Data.BID, code)); } catch (Throwable ignore) { }
             }
         });
-        return t;
+        return r;
     }
 }
