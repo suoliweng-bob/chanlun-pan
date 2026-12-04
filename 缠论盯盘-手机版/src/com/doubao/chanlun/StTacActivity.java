@@ -734,9 +734,10 @@ public class StTacActivity extends Activity {
             if (b.length() > 0) b.append(" · ");
             b.append("额 ").append(Fmt.fmt(lv[4], lv[4] < 10 ? 2 : 1)).append("亿");
         }
+        // 11.5.10（D-10）：「已破位」原来挂在句尾，卡片右对齐 + 单行，窄屏先被裁掉的正是这两个字。
+        // 前提消失是这行的最高优先级信息，必须放句首——裁剪只会吃尾部。
         if (stop > 0 && lv[2] < stop) {
-            if (b.length() > 0) b.append(" · ");
-            b.append("已破位");
+            b.insert(0, b.length() > 0 ? "已破位 · " : "已破位");
         }
         return b.toString();
     }

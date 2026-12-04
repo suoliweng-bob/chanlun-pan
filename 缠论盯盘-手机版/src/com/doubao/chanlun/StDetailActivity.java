@@ -2110,19 +2110,44 @@ public class StDetailActivity extends Activity {
 
     /** 结构表一行（8.9.2）：周期 / 笔向 / 中枢 / 买卖点，三个周期同构，摊平才看得出一致性 */
     LinearLayout levelRow(String lv, int color, String dir, String zs, String bs) {
-        LinearLayout r = new LinearLayout(this);
-        r.setOrientation(LinearLayout.HORIZONTAL);
-        r.setPadding(0, dp(3), 0, dp(3));
-        r.addView(cellTxt(lv, color, 0.7f));
-        r.addView(cellTxt(dir, Palette.TXT2, 1.0f));
-        // 10.7.22：中枢这一格（ZG~ZD 两个价）原来是 10.5sp 灰字，和旁边「笔向」「买卖点」一个色阶，
-        // 一眼扫过去抓不到区间。单独放大到 12sp、加粗、上蓝色，让它成为这一行的视觉锚点。
-        TextView zc = cellTxt(zs, zs != null && !zs.equals("--") ? Palette.ACCENT : Palette.TXT5, 1.35f);
+        // 11.5.10（D-10）：窄屏（<380dp）四列挤在一行会被折成三行再上省略号，
+        // 「买 B1 · 卖 --」这类关键信息最先被吃掉。窄屏改成「两行两列」：
+        // 第一行 级别 + 方向，第二行 中枢 + 买卖点（买卖点单独占宽，长句能完整落下）。
+        boolean narrow = getResources().getConfiguration().screenWidthDp < 380;
+        LinearLayout out = new LinearLayout(this);
+        out.setOrientation(LinearLayout.VERTICAL);
+        if (!narrow) {
+            LinearLayout r = new LinearLayout(this);
+            r.setOrientation(LinearLayout.HORIZONTAL);
+            r.setPadding(0, dp(3), 0, dp(3));
+            r.addView(cellTxt(lv, color, 0.7f));
+            r.addView(cellTxt(dir, Palette.TXT2, 1.0f));
+            r.addView(zsCell(zs, 1.35f));
+            r.addView(cellTxt(bs, Palette.TXT4, 1.55f));
+            out.addView(r);
+            return out;
+        }
+        LinearLayout r1 = new LinearLayout(this);
+        r1.setOrientation(LinearLayout.HORIZONTAL);
+        r1.setPadding(0, dp(4), 0, 0);
+        r1.addView(cellTxt(lv, color, 0.8f));
+        r1.addView(cellTxt(dir, Palette.TXT2, 2.2f));
+        out.addView(r1);
+        LinearLayout r2 = new LinearLayout(this);
+        r2.setOrientation(LinearLayout.HORIZONTAL);
+        r2.setPadding(0, 0, 0, dp(4));
+        r2.addView(zsCell(zs, 1.0f));
+        r2.addView(cellTxt(bs, Palette.TXT4, 1.8f));
+        out.addView(r2);
+        return out;
+    }
+
+    /** 10.7.22：中枢这一格（ZG~ZD 两个价）单独放大加粗上蓝，作为一行的视觉锚点 */
+    TextView zsCell(String zs, float w) {
+        TextView zc = cellTxt(zs, zs != null && !zs.equals("--") ? Palette.ACCENT : Palette.TXT5, w);
         zc.setTextSize(12f);
         zc.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
-        r.addView(zc);
-        r.addView(cellTxt(bs, Palette.TXT4, 1.55f));
-        return r;
+        return zc;
     }
 
     TextView cellTxt(String t, int c, float w) {

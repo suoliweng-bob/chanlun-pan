@@ -438,6 +438,14 @@ def main():
     ok("W9-5 旧日期目录会清掉", "deleteTree(" in dp and "P5_CLEAN_DAY" in dp)
     ok("W9-6 昨量落盘不吞异常成灾", d.count("catch (Throwable ignore)") < 200)
 
+    # ---------------- W10 窄屏不吞关键信息（11.5.10 / D-10） ----------------
+    tac = rd("StTacActivity.java")
+    ok("W10-1 破位旗标在句首", "b.insert(0," in tac and "已破位 · " in tac,
+       "句尾会被单行右对齐裁掉，前提消失必须放开头")
+    det = rd("StDetailActivity.java")
+    ok("W10-2 结构表有窄屏两行分支", "screenWidthDp < 380" in det)
+    ok("W10-3 中枢格抽成 zsCell", "TextView zsCell(" in det)
+
     # ---------------- 附加发现（不判失败） ----------------
     zz = sum(len(re.findall(r"0xFF[0-9A-Fa-f]{6}", rd(f))) for f in files if f.startswith(("Zz", "St")))
     if zz > 100:
