@@ -34,6 +34,11 @@ public class BlockActivity extends Activity {
 
     // 11.6.8：页面级共享——本机缓存行、从池行进来的那只票、它在板块内的涨幅排名
     java.util.HashMap<String, JSONObject> _rm = new java.util.HashMap<String, JSONObject>();
+    List<JSONObject> _ps = new ArrayList<JSONObject>();
+    LinearLayout _body;
+    int _filter = 0;            // 0 全部 / 1 只看有行情 / 2 只看名单+池
+    String _q = "";             // 本地搜索串
+    TextView[] _pills = new TextView[2];
     String _self = "";
     int _rankK = 0, _rankN = 0;
 
@@ -102,6 +107,34 @@ public class BlockActivity extends Activity {
         double m = chs.size() % 2 == 1 ? chs.get(chs.size() / 2)
                 : (chs.get(chs.size() / 2 - 1) + chs.get(chs.size() / 2)) / 2.0;
         return (m >= 0 ? "+" : "") + Fmt.fmt(m, 2) + "%";
+    }
+
+    /** 11.7.1：今日名单覆盖到的其他板块（按只数降序，最多 8 个，排除当前页） */
+    List<String> siblingBlocks(String cur) {
+        final java.util.HashMap<String, Integer> c = new java.util.HashMap<String, Integer>();
+        try {
+            synchronized (Data.PKP) {
+                for (int i = 0; i < Data.PKP.size(); i++) {
+                    JSONObject p = Data.PKP.get(i);
+                    String code = p.optString("code", "");
+                    if (code.isEmpty()) continue;
+                    String k = p.optString("bname", "");
+                    if (k.isEmpty()) k = Data.bkName(this, code);
+                    if (k.isEmpty() || k.equals(cur)) continue;
+                    Integer v = c.get(k);
+                    c.put(k, v == null ? 1 : v + 1);
+                }
+            }
+        } catch (Throwable ignore) { }
+        List<String> ks = new ArrayList<String>(c.keySet());
+        java.util.Collections.sort(ks, new java.util.Comparator<String>() {
+            @Override public int compare(String a, String b) {
+                int x = c.get(a), y = c.get(b);
+                return x != y ? y - x : a.compareTo(b);
+            }
+        });
+        if (ks.size() > 8) return new ArrayList<String>(ks.subList(0, 8));
+        return ks;
     }
 
     /** 今日名单：{总数, 本板块只数} */
@@ -224,6 +257,34 @@ public class BlockActivity extends Activity {
         title.setEllipsize(android.text.TextUtils.TruncateAt.END);
         title.setLayoutParams(new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1));
         h.addView(title);
+        // 11.7.1：相邻板块——名单压在几个板块时，直接跳，不用退回首页再点
+        final List<String> sib = siblingBlocks(bk);
+        if (sib.size() > 0) {
+            TextView jmp = new TextView(this);
+            jmp.setText("同名单板块 ›");
+            jmp.setTextSize(11);
+            jmp.setTextColor(Palette.ACCENT);
+            jmp.setPadding(dp(6), dp(4), dp(6), dp(4));
+            jmp.setOnClickListener(new View.OnClickListener() {
+                @Override public void onClick(View v) {
+                    final String[] items = new String[sib.size()];
+                    for (int i = 0; i < sib.size(); i++) items[i] = sib.get(i);
+                    new android.app.AlertDialog.Builder(BlockActivity.this)
+                            .setTitle("今日名单的板块")
+                            .setItems(items, new android.content.DialogInterface.OnClickListener() {
+                                @Override public void onClick(android.content.DialogInterface d, int w) {
+                                    android.content.Intent it = new android.content.Intent(BlockActivity.this, BlockActivity.class);
+                                    it.putExtra("bk", items[w]);
+                                    it.putExtra("nm", items[w]);
+                                    startActivity(it);
+                                }
+                            })
+                            .setNegativeButton("取消", null)
+                            .show();
+                }
+            });
+            h.addView(jmp);
+        }
         TextView cnt = new TextView(this);
         cnt.setText(ready ? ("全市场 " + total + " 只") : "板块表未载入");
         cnt.setTextSize(11);
@@ -318,53 +379,42 @@ public class BlockActivity extends Activity {
             return;
         }
 
-        // ── 四段：名单 / 池 / 缓存 / 全市场其余。顺序即优先级 ──
-        String[] TAGN = {"名单", "池", "缓存", "全市场"};
-        String[] TAGD = {"今日名单里同板块", "自选池里同板块", "扫过但没进池/名单", "全市场其余（本机无行情）"};
-        int[] TAGX = {nList, nPool, nCache, nAll};
-        // 11.5.15：第四段（全市场其余）默认只铺前 ALL_CAP 只，其余折起来。
-        // 汽车零部件这类 120 只的板块，前两段往往只有个位数，剩下 110 多行细行要一路滑到底，
-        // 而这一段的票本机连行情都没有——滑完也判断不了什么，折叠不影响任何结论。
-        final int ALL_CAP = 20;
-        final List<JSONObject> restAll = new ArrayList<JSONObject>();
-        for (int t = 0; t < TAGN.length; t++) {
-            if (TAGX[t] == 0) continue;
-            TextView sec = new TextView(this);
-            // 11.6.8：段标题带段内中位数，一眼看出这一段整体强弱，不用逐个读
-            String md = secMedian(ps, TAGN[t]);
-            sec.setText(TAGD[t] + " · " + TAGX[t] + " 只" + (md.isEmpty() ? "" : " ｜ 中位 " + md));
-            sec.setTextSize(11);
-            sec.setTextColor(Palette.TXT4);
-            sec.setPadding(0, dp(t == 0 ? 2 : 12), 0, dp(5));
-            root.addView(sec);
-            int shown = 0;
-            for (int i = 0; i < ps.size(); i++) {
-                JSONObject o = ps.get(i);
-                if (!TAGN[t].equals(o.optString("tag", ""))) continue;
-                if (t == 3) {
-                    if (shown >= ALL_CAP) { restAll.add(o); continue; }
-                    shown++;
-                }
-                root.addView(t == 3 ? rowThin(o) : row(o));
+        // ── 11.7.1：筛选行 + 本地搜索。板块 120 只时不再只能一路滑 ──
+        _ps = ps;
+        LinearLayout bar = new LinearLayout(this);
+        bar.setOrientation(LinearLayout.HORIZONTAL);
+        bar.setGravity(Gravity.CENTER_VERTICAL);
+        bar.setPadding(0, 0, 0, dp(6));
+        final TextView f1 = pill("只看有行情", 0);
+        final TextView f2 = pill("只看名单+池", 1);
+        bar.addView(f1);
+        bar.addView(f2);
+        final android.widget.EditText et = new android.widget.EditText(this);
+        et.setHint("搜名称/代码");
+        et.setHintTextColor(Palette.TXT5);
+        et.setTextSize(10.5f);
+        et.setTextColor(Palette.TXT1);
+        et.setSingleLine(true);
+        et.setBackground(Ui.bg(Palette.CARD, Palette.LINE, Ui.R_BTN, this));
+        et.setPadding(dp(8), dp(2), dp(8), dp(2));
+        LinearLayout.LayoutParams elp = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
+        elp.leftMargin = dp(6);
+        et.setLayoutParams(elp);
+        et.addTextChangedListener(new android.text.TextWatcher() {
+            @Override public void beforeTextChanged(CharSequence c, int a, int b, int d) { }
+            @Override public void onTextChanged(CharSequence c, int a, int b, int d) { }
+            @Override public void afterTextChanged(android.text.Editable e) {
+                _q = e == null ? "" : e.toString().trim();
+                renderBody();
             }
-            if (t == 3 && !restAll.isEmpty()) {
-                final TextView more = new TextView(this);
-                more.setText("展开其余 " + restAll.size() + " 只（本机无行情，只能看名字）");
-                more.setTextSize(11.5f);
-                more.setTextColor(Palette.ACCENT);
-                more.setPadding(dp(11), dp(9), dp(11), dp(9));
-                more.setOnClickListener(new View.OnClickListener() {
-                    @Override public void onClick(View v) {
-                        // 展开后插在按钮原位，按钮自己退场——顺序与折叠前完全一致
-                        int at = root.indexOfChild(more);
-                        if (at < 0) return;
-                        for (int k = 0; k < restAll.size(); k++) root.addView(rowThin(restAll.get(k)), at + k);
-                        root.removeView(more);
-                    }
-                });
-                root.addView(more);
-            }
-        }
+        });
+        bar.addView(et);
+        root.addView(bar);
+
+        _body = new LinearLayout(this);
+        _body.setOrientation(LinearLayout.VERTICAL);
+        root.addView(_body);
+        renderBody();
 
         TextView foot = new TextView(this);
         foot.setText("分类来源：产线 board.json（东财细分行业，397 个；5194 只，零空值）。"
@@ -377,6 +427,115 @@ public class BlockActivity extends Activity {
         ScrollView sc = new ScrollView(this);
         sc.addView(root);
         setContentView(sc);
+    }
+
+    /** 11.7.1：筛选胶囊。选中才加描边，未选中只有底——与既有按钮规范一致 */
+    TextView pill(String txt, final int kind) {
+        TextView t = new TextView(this);
+        t.setText(txt);
+        t.setTextSize(10.5f);
+        t.setTextColor(_filter == kind ? Palette.ACCENT : Palette.TXT4);
+        t.setPadding(dp(9), dp(4), dp(9), dp(4));
+        t.setBackground(Ui.bg(Palette.CARD, _filter == kind ? Palette.ACCENT_40 : Palette.LINE, Ui.R_BTN, this));
+        t.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                _filter = (_filter == kind) ? 0 : kind;      // 再点一次取消
+                syncPills();
+                renderBody();
+            }
+        });
+        _pills[kind] = t;
+        return t;
+    }
+
+    /** 11.7.1：只改胶囊选中态，不重开页面（重开会闪一下，且白读一次缓存） */
+    void syncPills() {
+        for (int i = 0; i < 2; i++) {
+            TextView t = _pills[i];
+            if (t == null) continue;
+            boolean on = _filter == i;
+            t.setTextColor(on ? Palette.ACCENT : Palette.TXT4);
+            t.setBackground(Ui.bg(Palette.CARD, on ? Palette.ACCENT_40 : Palette.LINE, Ui.R_BTN, this));
+        }
+    }
+
+    /** 11.7.1：列表主体。筛选与搜索都只改这一块的输入，不改统计口径 */
+    void renderBody() {
+        _body.removeAllViews();
+        List<JSONObject> view = new ArrayList<JSONObject>();
+        String q = _q == null ? "" : _q.toLowerCase();
+        for (int i = 0; i < _ps.size(); i++) {
+            JSONObject o = _ps.get(i);
+            String tg = o.optString("tag", "");
+            if (_filter == 1 && "全市场".equals(tg)) continue;
+            if (_filter == 2 && !("名单".equals(tg) || "池".equals(tg))) continue;
+            if (!q.isEmpty()) {
+                String hit = o.optString("name", "") + " " + o.optString("code", "");
+                if (!hit.toLowerCase().contains(q)) continue;
+            }
+            view.add(o);
+        }
+        if (view.isEmpty()) {
+            TextView none = new TextView(this);
+            none.setText(_filter != 0 || !q.isEmpty() ? "当前条件下没有票——不是板块空，是筛选/搜索把它们滤掉了"
+                    : "这个板块本机没有可显示的票");
+            none.setTextSize(11.5f);
+            none.setTextColor(Palette.TXT4);
+            none.setPadding(0, dp(10), 0, dp(10));
+            _body.addView(none);
+            return;
+        }
+
+        String[] TAGN = {"名单", "池", "缓存", "全市场"};
+        String[] TAGD = {"今日名单里同板块", "自选池里同板块", "扫过但没进池/名单", "全市场其余（本机无行情）"};
+        int[] TAGX = new int[4];
+        for (int i = 0; i < view.size(); i++) {
+            String tg = view.get(i).optString("tag", "");
+            if ("名单".equals(tg)) TAGX[0]++;
+            else if ("池".equals(tg)) TAGX[1]++;
+            else if ("缓存".equals(tg)) TAGX[2]++;
+            else TAGX[3]++;
+        }
+        // 11.5.15：第四段默认只铺前 ALL_CAP 只，其余折起来——那一段本机无行情，滑完也判断不了什么
+        final int ALL_CAP = 20;
+        final List<JSONObject> restAll = new ArrayList<JSONObject>();
+        for (int t = 0; t < TAGN.length; t++) {
+            if (TAGX[t] == 0) continue;
+            TextView sec = new TextView(this);
+            // 11.6.8：段标题带段内中位数，一眼看出这一段整体强弱
+            String md = secMedian(view, TAGN[t]);
+            sec.setText(TAGD[t] + " · " + TAGX[t] + " 只" + (md.isEmpty() ? "" : " ｜ 中位 " + md));
+            sec.setTextSize(11);
+            sec.setTextColor(Palette.TXT4);
+            sec.setPadding(0, dp(t == 0 ? 2 : 12), 0, dp(5));
+            _body.addView(sec);
+            int shown = 0;
+            for (int i = 0; i < view.size(); i++) {
+                JSONObject o = view.get(i);
+                if (!TAGN[t].equals(o.optString("tag", ""))) continue;
+                if (t == 3) {
+                    if (shown >= ALL_CAP) { restAll.add(o); continue; }
+                    shown++;
+                }
+                _body.addView(t == 3 ? rowThin(o) : row(o));
+            }
+            if (t == 3 && !restAll.isEmpty()) {
+                final TextView more = new TextView(this);
+                more.setText("展开其余 " + restAll.size() + " 只（本机无行情，只能看名字）");
+                more.setTextSize(11.5f);
+                more.setTextColor(Palette.ACCENT);
+                more.setPadding(dp(11), dp(9), dp(11), dp(9));
+                more.setOnClickListener(new View.OnClickListener() {
+                    @Override public void onClick(View v) {
+                        int at = _body.indexOfChild(more);
+                        if (at < 0) return;
+                        for (int k = 0; k < restAll.size(); k++) _body.addView(rowThin(restAll.get(k)), at + k);
+                        _body.removeView(more);
+                    }
+                });
+                _body.addView(more);
+            }
+        }
     }
 
     /**

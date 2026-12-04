@@ -476,7 +476,9 @@ def main():
     # 11.5.15：板块页「全市场其余」默认折叠，别让 120 只细行把页面撑成一条长滑道
     blk = rd("BlockActivity.java")
     ok("W14-1 全市场段有折叠上限", "ALL_CAP = 20" in blk and "shown >= ALL_CAP" in blk)
-    ok("W14-2 展开插回原位", "root.indexOfChild(more)" in blk and "root.removeView(more)" in blk)
+    # 11.7.1：列表搬进 _body 容器后，「插回原位」的锚点跟着换，语义不变
+    ok("W14-2 展开插回原位", ("_body.indexOfChild(more)" in blk and "_body.removeView(more)" in blk)
+       or ("root.indexOfChild(more)" in blk and "root.removeView(more)" in blk))
 
     # 11.5.16：战法页反过来标「这只票已在今日名单」，与扫描页的「战法·族」角标成对
     ok("W15-1 战法卡标出名单归属", "Data.pickOf(_nmCode)" in tac and "名单 " in tac)
@@ -542,6 +544,11 @@ def main():
     ok("W19-4 板块页量格复用同口径出口", "Diagnose.volPair(" in bk_ and "Diagnose.mulTxt(" in bk_
        and "Diagnose.of(rj)" in bk_)
     ok("W19-5 从池行进来的票可定位", "_rankK" in bk_ and "本板块第" in bk_)
+
+    # 11.7.1：板块页第二批——筛选用重绘不重开、搜索纯本地、相邻板块可跳
+    ok("W19-6 筛选只重绘入口层不重开页面", "syncPills();" in bk_ and "void recreateView()" not in bk_)
+    ok("W19-7 搜索是本地过滤（不发网络）", "afterTextChanged" in bk_ and ".toLowerCase().contains(q)" in bk_)
+    ok("W19-8 相邻板块只给名单覆盖到的", "siblingBlocks(" in bk_ and "同名单板块" in bk_)
 
     # ---------------- 附加发现（不判失败） ----------------
     zz = sum(len(re.findall(r"0xFF[0-9A-Fa-f]{6}", rd(f))) for f in files if f.startswith(("Zz", "St")))
