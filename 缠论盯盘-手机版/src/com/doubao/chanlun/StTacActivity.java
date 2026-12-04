@@ -877,7 +877,26 @@ public class StTacActivity extends Activity {
                 lf.setOrientation(LinearLayout.VERTICAL);
                 lf.setLayoutParams(new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1));
                 TextView nm = new TextView(this);
-                nm.setText(o.optString("name") + " " + o.optString("code"));
+                // 11.5.16：反过来标一次。扫描页早有「战法·族」角标（这只票也是龙头族候选），
+                // 但战法页看不到「这只票已经在今日名单里」——同一只票两条来路，得来回翻两个页面才对得上。
+                // 只做标注，不参与判定：名单分档仍以服务端 pick.json 为唯一权威。
+                String _nmCode = o.optString("code", "");
+                String _nmBase = o.optString("name") + " " + _nmCode;
+                JSONObject _pk = Data.pickOf(_nmCode);
+                String _pkTag = _pk == null ? "" : Data.plainTag(_pk.optString("act"), _pk.optString("sell"));
+                if (_pkTag.isEmpty()) {
+                    nm.setText(_nmBase);
+                } else {
+                    android.text.SpannableStringBuilder _nb = new android.text.SpannableStringBuilder(
+                            _nmBase + "  ·  名单 " + _pkTag);
+                    int _st = _nmBase.length();
+                    _nb.setSpan(new android.text.style.ForegroundColorSpan(
+                                    "可做".equals(_pkTag) ? Palette.KEY : Palette.TXT3),
+                            _st, _nb.length(), android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+                    _nb.setSpan(new android.text.style.RelativeSizeSpan(0.78f),
+                            _st, _nb.length(), android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+                    nm.setText(_nb);
+                }
                 nm.setTextSize(14);
                 nm.setTextColor(TX);
                 lf.addView(nm);

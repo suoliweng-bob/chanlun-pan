@@ -1035,7 +1035,7 @@
    },
    "risk": "",
    "related": [],
-   "last_ver": "11.5.15"
+   "last_ver": "11.5.16"
   },
   {
    "id": "F-053",
@@ -1885,7 +1885,7 @@
     "date": "2026-12-04",
     "result": "manual"
    },
-   "last_ver": "11.2.0"
+   "last_ver": "11.5.16"
   },
   {
    "id": "F-097",
@@ -4510,7 +4510,7 @@
    "code": "DragonTac.rankBroken/TOP_ON / DragonLocal.pump0/capRank/txt/famToday / StTacActivity.dragonPaper / StTacTrackActivity",
    "spec": "11.0.0：断板族加第三键 top（昨日连板高度==昨日全市场最高连板），但只在 h≥4 时当首键（4 板空间板 +1.97 压过 4/5 板跟随 +0.79；3 板空间板无独立样本，不提权）。pool0 算 maxH，topOk=昨日池≥15只且快照≥800只，写 top/mh/tok 三个字段；tok=0 时整批 top=0 且页面明说「识别未启用」，不静默。首阴族方向相反（非最高且≥4板 +2.19 vs 最高 +1.31），只标 top 不改排序。三处标记：战法候选行「· 空间板(n板)」、选票卡角标「战法·断板·空间板N板」、逐笔页断板族拆「空间板/非空间板」两行（n<3 不给笔均）。名额 CAP={1,2,0}、TOTAL_CAP=3、COST=0.15 一行未动；TOP_ON=false 即回退 10.7.41 行为。",
    "since": "11.0.0",
-   "last_ver": "11.5.14",
+   "last_ver": "11.5.16",
    "status": "on",
    "checks": [
     "空间板：算 maxH 且 top 受池完整性闸门约束",
@@ -4536,7 +4536,7 @@
    "code": "DragonTac.COST_REAL/COST_GAP/retReal / DragonLocal.txt / StTacActivity.dragonPaper / StTacTrackActivity",
    "spec": "11.0.1：0.15% 双边成本是回测理想值，未含冲击成本、滑点与买不到的那一分钱。新增 COST_REAL=0.40（+0.25pp 保守附加），真实口径不落第二份数据，由已存 ret（已扣 0.15）减 COST_GAP 换算。三处并排展示：战法页纸面汇总、逐笔页汇总、txt 结算行；并给一句「仍为正 / 已转负」。0.15 口径保留，仅为与回测基线对照。",
    "since": "11.0.1",
-   "last_ver": "11.5.14",
+   "last_ver": "11.5.16",
    "status": "on",
    "checks": [
     "成本双档：0.15 与 0.40 并排，真实口径由 ret 换算"
@@ -4661,7 +4661,7 @@
    "code": "DragonTac.baseExp / StTacTrackActivity / StTacActivity.dragonPaper",
    "spec": "11.1.1：三处「数据已落盘但页面没显示」。①逐笔行族标签补后缀：断板 top=1 显示「·空间板N板」、首阴 top=1 显示「·最高板」、tok≠1 显示「·未启用」，不新增控件，否则分段统计无法人工复现。②汇总行补四组分母「待结算 a · 没成交 b（c%）· 缺价 d」，占比分母用全部记录而非已结算（用已结算当分母会虚高），11.0.2 的可成交性比例一眼可见。③回测基线对照：新增纯函数 DragonTac.baseExp(fam,top,tok) 按实际笔数加权算基线（不用 CAP 名额权重——名额是限制不是分布），显示「回测基线 +x.xx%，差 ±x.xxpp」，样本不足 10 笔只写「样本不足」不给数；战法页纸面块与逐笔页共用同一函数，两页不会各算一套。④近 20 笔滚动笔均与胜率，判断近期漂移最直接的一行。⑤「没成交」组标「开盘即涨停 x / 其它 y」。",
    "since": "11.2.0",
-   "last_ver": "11.5.14",
+   "last_ver": "11.5.16",
    "status": "on",
    "checks": [
     "纸面账目：逐笔分档后缀与四组分母",

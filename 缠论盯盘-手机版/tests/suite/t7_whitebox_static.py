@@ -478,6 +478,11 @@ def main():
     ok("W14-1 全市场段有折叠上限", "ALL_CAP = 20" in blk and "shown >= ALL_CAP" in blk)
     ok("W14-2 展开插回原位", "root.indexOfChild(more)" in blk and "root.removeView(more)" in blk)
 
+    # 11.5.16：战法页反过来标「这只票已在今日名单」，与扫描页的「战法·族」角标成对
+    ok("W15-1 战法卡标出名单归属", "Data.pickOf(_nmCode)" in tac and "名单 " in tac)
+    ok("W15-2 分档文案复用 plainTag", "Data.plainTag(" in tac)
+    ok("W15-3 只标注不改判定（不含名额/降级写入）", "PKP.add(" not in tac and "grade =" not in tac)
+
     # ---------------- 附加发现（不判失败） ----------------
     zz = sum(len(re.findall(r"0xFF[0-9A-Fa-f]{6}", rd(f))) for f in files if f.startswith(("Zz", "St")))
     if zz > 100:
