@@ -255,8 +255,6 @@ public class BlockActivity extends Activity {
                     + above20 + "/" + maN,
                     pm >= 0.7 ? Palette.TXT3 : Palette.TXT3);
         }
-        addRankLines(rm);
-        addAnnCard(ps);
     }
 
     /**
@@ -605,6 +603,15 @@ public class BlockActivity extends Activity {
         note.setLineSpacing(dp(2), 1f);
         note.setPadding(0, dp(3), 0, dp(7));
         root.addView(note);
+        if (ready && local == 0) {
+            TextView why = new TextView(this);
+            why.setText("本机对这 " + total + " 只都没有日线缓存——不是没消息，是没在盯；消息面下面照常查。");
+            why.setTextSize(10.5f);
+            why.setTextColor(Palette.TXT4);
+            why.setLineSpacing(dp(2), 1f);
+            why.setPadding(0, 0, 0, dp(6));
+            root.addView(why);
+        }
 
         // ── 11.6.8：本板块强度（本机样本口径） ──
         if (st.n >= 5) {
@@ -640,6 +647,10 @@ public class BlockActivity extends Activity {
         _head.setPadding(0, dp(1), 0, dp(4));
         root.addView(_head);
         addProLines(ps, rm);
+        // 11.7.6：这两个不依赖样本数——公告与横向排队在小板块同样成立。
+        // 原先挂在 addProLines 末尾，被「样本 <5 只早退」挡住，本机 0 只行情的板块完全看不到。
+        addRankLines(rm);
+        addAnnCard(ps);
 
         // ── 11.6.8：名单在本板块的集中度（押注单一 = 风险信息，不是推荐） ──
         if (pkx[0] >= 2 && pkx[1] > 0) {
@@ -657,7 +668,7 @@ public class BlockActivity extends Activity {
         }
 
         // ── 今日名单分布（F）：这一张名单压在几个板块上 ──
-        String dist = distLine(bk, self);
+        String dist = distLine(bk);
         if (!dist.isEmpty()) {
             TextView dv = new TextView(this);
             dv.setText(dist);
@@ -810,6 +821,19 @@ public class BlockActivity extends Activity {
         // 11.5.15：第四段默认只铺前 ALL_CAP 只，其余折起来——那一段本机无行情，滑完也判断不了什么
         final int ALL_CAP = 20;
         final List<JSONObject> restAll = new ArrayList<JSONObject>();
+        // 11.7.6：无行情段先排「查得到名字」的，连名字都没有的（只在板块表里出现代码）沉到最后
+        final List<JSONObject> coldOrder = new ArrayList<JSONObject>();
+        for (int i = 0; i < view.size(); i++) {
+            JSONObject o = view.get(i);
+            if ("全市场".equals(o.optString("tag", ""))) coldOrder.add(o);
+        }
+        java.util.Collections.sort(coldOrder, new java.util.Comparator<JSONObject>() {
+            @Override public int compare(JSONObject a, JSONObject b) {
+                boolean ea = a.optString("name", "").isEmpty(), eb = b.optString("name", "").isEmpty();
+                if (ea != eb) return ea ? 1 : -1;
+                return a.optString("code", "").compareTo(b.optString("code", ""));
+            }
+        });
         for (int t = 0; t < TAGN.length; t++) {
             if (TAGX[t] == 0) continue;
             TextView sec = new TextView(this);
@@ -821,8 +845,9 @@ public class BlockActivity extends Activity {
             sec.setPadding(0, dp(t == 0 ? 2 : 12), 0, dp(5));
             _body.addView(sec);
             int shown = 0;
-            for (int i = 0; i < view.size(); i++) {
-                JSONObject o = view.get(i);
+            List<JSONObject> src = t == 3 ? coldOrder : view;
+            for (int i = 0; i < src.size(); i++) {
+                JSONObject o = src.get(i);
                 if (!TAGN[t].equals(o.optString("tag", ""))) continue;
                 if (t == 3) {
                     if (shown >= ALL_CAP) { restAll.add(o); continue; }
@@ -853,7 +878,7 @@ public class BlockActivity extends Activity {
      * F：今日名单的板块分布。8 只分在 5 个板块 → 实际只有 5 个独立赌注。
      * 只统计名单（PKP），不动池子——池子是自选，不是今天押的注。
      */
-    String distLine(String bk, String self) {
+    String distLine(String bk) {
         final HashMap<String, Integer> c = new HashMap<String, Integer>();
         int n = 0;
         try {
@@ -881,10 +906,14 @@ public class BlockActivity extends Activity {
             }
         });
         StringBuilder sb = new StringBuilder();
-        sb.append("今日名单 ").append(n).append(" 只，压在 ").append(c.size()).append(" 个板块上");
         int here = c.containsKey(bk) ? c.get(bk) : 0;
-        if (here > 0) sb.append("（本板块 ").append(here).append(" 只）");
-        sb.append("：");
+        // 11.7.6：本板块 0 只时必须先说清「不在这里」，否则读者会把整张名单的分布当成这个板块的
+        if (here > 0) {
+            sb.append("今日名单 ").append(n).append(" 只，压在 ").append(c.size()).append(" 个板块上（本板块 ")
+                    .append(here).append(" 只）：");
+        } else {
+            sb.append("本板块 0 只 ｜ 今日名单 ").append(n).append(" 只压在别的 ").append(c.size()).append(" 个板块上：");
+        }
         int lim = Math.min(6, ks.size());
         for (int i = 0; i < lim; i++) {
             if (i > 0) sb.append("、");
@@ -1002,9 +1031,10 @@ public class BlockActivity extends Activity {
     View rowThin(final JSONObject o) {
         final String code = o.optString("code", "");
         String name = o.optString("name", "");
-        if (name.isEmpty()) name = code;
+        if (name.isEmpty() || name.equals(code)) name = "";
         TextView t = new TextView(this);
-        t.setText(name + "  " + code);
+        // 11.7.6：名称查不到时只写代码，不写成「300205  300205」
+        t.setText(name.isEmpty() ? code + "  · 仅代码" : name + "  " + code);
         t.setTextSize(11.5f);
         t.setTextColor(Palette.TXT2);
         t.setSingleLine(true);

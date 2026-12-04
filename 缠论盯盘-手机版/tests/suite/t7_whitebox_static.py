@@ -578,6 +578,14 @@ def main():
        and "http(" not in bk_.split("void addRankLines")[1].split("static String sgn")[0])
     ok("W23-3 本板块不在前 5 也补一行", "if (mine >= show)" in bk_)
 
+    # ---------------- 11.7.6 小板块退化页修复 ----------------
+    seg_pro = bk_.split("void addProLines")[1].split("void addAnnCard")[0]
+    ok("W24-1 公告与榜单不被样本早退挡住", "addAnnCard(" not in seg_pro and "addRankLines(" not in seg_pro
+       and "addProLines(ps, rm);" in bk_ and bk_.count("addAnnCard(ps)") >= 1)
+    ok("W24-2 本板块 0 只名单分布要明说", "本板块 0 只 ｜ 今日名单" in bk_)
+    ok("W24-3 无名称只写一次代码", '"  · 仅代码"' in bk_ and "name + \"  \" + code" in bk_)
+    ok("W24-4 无行情段空名称沉底", "coldOrder" in bk_ and "ea ? 1 : -1" in bk_)
+
     # ---------------- 附加发现（不判失败） ----------------
     zz = sum(len(re.findall(r"0xFF[0-9A-Fa-f]{6}", rd(f))) for f in files if f.startswith(("Zz", "St")))
     if zz > 100:
