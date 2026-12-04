@@ -1,0 +1,5 @@
+{"MktEnv.java":"mktEnvGate 涨市白名单回滚为 {1,2}；注释改为记录 8.42.1 回滚原因（b4 死在 mapTac，且 T+1 证据不足）；mktGateWhy 文案改回「只做 1~2 分」",
+ "PickLocal.java":"总闸注释同步回滚说明，判定逻辑未改",
+ "GapLocal.java":"新增 cNoPx 计数（无价/停牌原来静默 continue），rej 增 nopx 字段；注释明确首因口径",
+ "StTacActivity.java":"renderProc 的剔除明细改首因漏斗：标题给通过/淘汰数，九类按数量降序并给占比，新增无价/停牌一行",
+ "build.sh":"版本号 338 / 8.42.2"}

@@ -1,0 +1,16 @@
+{
+ "build.sh": "版本号 8.40.9 / 326（配色归一的收尾版）",
+ "src/com/doubao/chanlun/IndexActivity.java": "页面里残留的规范色字面量统一改成 Palette.X 常量（顶部注脚 TXT5、说明 TXT4、加载中 TXT5、未选 chip TXT5 已在 8.40.8 定档）",
+ "src/com/doubao/chanlun/KChart.java": "蜡烛涨色/MA60/刻度字面量改 Palette.UP / Palette.TARGET / Palette.TXT5",
+ "src/com/doubao/chanlun/KChartView.java": "同上（指数页那份）",
+ "src/com/doubao/chanlun/StDetailActivity.java": "标题、现价、昨收注脚的字面量改常量",
+ "src/com/doubao/chanlun/StListActivity.java": "列表页字面量改常量",
+ "src/com/doubao/chanlun/StMainActivity.java": "首页横排/温度/徽标字面量改常量",
+ "src/com/doubao/chanlun/StScanActivity.java": "扫描页描边字面量改常量",
+ "src/com/doubao/chanlun/StScanPoolActivity.java": "股票池页字面量改常量",
+ "src/com/doubao/chanlun/StTacActivity.java": "战法页选中色字面量改常量",
+ "src/com/doubao/chanlun/ModelPick.java": "弹窗列字色字面量改常量",
+ "src/com/doubao/chanlun/Tint.java": "文字着色器的颜色字面量改常量",
+ "tests/verify_tbl.py": "F-162 断言同步：MA60 色号改为 Palette.TARGET（原来写死 0xFFB08BFF）",
+ "tests/suite/t8_detail_values.py": "I22 断言同步：描边由 0x9A6A28 改 0x66FFC24B（原值 alpha=00 是全透明）"
+}

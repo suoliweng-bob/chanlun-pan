@@ -1,0 +1,36 @@
+{
+ "schema": 1,
+ "comment": "严格笔口径参数档。8.33.0 起参数按数据分位数重定，见 参数重定对照表_8.33.md；以后要单独调名额/门槛，只改这份。",
+ "top": 8,
+ "act_on": 0.3,
+ "max_ch": 5.5,
+ "min_amt": 0.5,
+ "max_amt": 25.0,
+ "min_atr": 3.0,
+ "max_line": 2,
+ "min_amp": 0.0,
+ "pct": 0.06,
+ "caliber": "strict",
+ "st_fail": 3.0,
+ "p_f5": [
+  0,
+  1
+ ],
+ "p_nasp": 1.0,
+ "p_vr": 1.6,
+ "p_ch": [
+  0,
+  3.7
+ ],
+ "vp_ch1": 11.0,
+ "vp_ch2": 5.5,
+ "vp_vr": 3.0,
+ "st_b_fail": 10,
+ "need": 4,
+ "zs_span": 4,
+ "cost": 0.15,
+ "hold_default": 4,
+ "gate_mode": "absolute",
+ "gate_pct": 80,
+ "_note_todo": "need/zs_span/cost/hold_default/gate_mode/gate_pct 为 8.18.0 留位项，算法尚未接档，改了不生效，见 profile/schema.json 的 impl 标记"
+}

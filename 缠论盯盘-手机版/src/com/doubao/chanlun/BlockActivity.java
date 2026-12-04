@@ -1,0 +1,323 @@
+package com.doubao.chanlun;
+
+import android.app.Activity;
+import android.graphics.Typeface;
+import android.os.Bundle;
+import android.view.Gravity;
+import android.view.View;
+import android.widget.LinearLayout;
+import android.widget.ScrollView;
+import android.widget.TextView;
+
+import org.json.JSONObject;
+
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+
+/**
+ * 11.4.0：板块页（全市场口径）。
+ *
+ * 从池行 / 全池诊断卡 / 详情页顶部的板块标签点进来，回答两件事：
+ *   ① 这个板块里全市场有哪些票（board.json 5194 只，手机只读文件、不联网）
+ *   ② 今日名单在这个板块押了几只、整张名单压在几个板块上（集中度）
+ *
+ * 11.3.x 的口径是「本机三处并集」，覆盖只有我盯的那几十只；11.4.0 换成产线每天刷新的
+ * code→板块表，覆盖面直接到 5194 只。仍然不给板块当日涨幅——细分行业涨幅本地没有数据源，
+ * 拿东财一级的涨幅贴上去就是错信息，宁可空着。
+ *
+ * 只陈列不推荐：同板块扎堆是集中度风险信息，页面里不出现金色（金＝动手），不给排序建议。
+ */
+public class BlockActivity extends Activity {
+
+    int dp(int v) { return (int) (v * getResources().getDisplayMetrics().density); }
+
+    @Override protected void onCreate(Bundle b) {
+        Crash.note("板块");
+        super.onCreate(b);
+
+        // 11.4.0：新版只认 "bk"（board.json 的细分行业名）；旧字段留着兜底，避免老入口崩
+        String bk = getIntent().getStringExtra("bk");
+        if (bk == null || bk.trim().isEmpty()) {
+            String ind = getIntent().getStringExtra("ind");
+            String bn = getIntent().getStringExtra("bname");
+            bk = (ind != null && !ind.trim().isEmpty()) ? ind.trim() : (bn == null ? "" : bn.trim());
+        }
+        bk = bk == null ? "" : bk.trim();
+        final String self = getIntent().getStringExtra("code") == null ? "" : getIntent().getStringExtra("code");
+        String nm = getIntent().getStringExtra("nm");
+        if (nm == null || nm.trim().isEmpty()) nm = bk;
+
+        Data.ensureBk(this);
+        final boolean ready = Data.bkReady();
+        final int total = Data.bkCount(this, bk);
+        List<JSONObject> ps = ready ? Data.peers(this, bk, self) : new ArrayList<JSONObject>();
+
+        int nList = 0, nPool = 0, nCache = 0, nAll = 0;
+        for (int i = 0; i < ps.size(); i++) {
+            String tg = ps.get(i).optString("tag", "");
+            if ("名单".equals(tg)) nList++;
+            else if ("池".equals(tg)) nPool++;
+            else if ("缓存".equals(tg)) nCache++;
+            else nAll++;
+        }
+        final int local = nList + nPool + nCache;
+
+        LinearLayout root = new LinearLayout(this);
+        root.setOrientation(LinearLayout.VERTICAL);
+        root.setBackgroundColor(Palette.BG);
+        root.setPadding(dp(14), dp(10), dp(14), dp(20));
+
+        // ── 标题行 ──
+        LinearLayout h = new LinearLayout(this);
+        h.setOrientation(LinearLayout.HORIZONTAL);
+        h.setGravity(Gravity.CENTER_VERTICAL);
+        TextView back = new TextView(this);
+        back.setText("‹ 返回");
+        back.setTextSize(13);
+        back.setTextColor(Palette.ACCENT);
+        back.setPadding(0, dp(4), dp(10), dp(4));
+        back.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { finish(); }
+        });
+        h.addView(back);
+        TextView title = new TextView(this);
+        title.setText(nm.isEmpty() ? "板块" : nm);
+        title.setTextSize(16);
+        title.setTextColor(Palette.TXT0);
+        title.setTypeface(null, Typeface.BOLD);
+        title.setMaxLines(1);
+        title.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        title.setLayoutParams(new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1));
+        h.addView(title);
+        TextView cnt = new TextView(this);
+        cnt.setText(ready ? ("全市场 " + total + " 只") : "板块表未载入");
+        cnt.setTextSize(11);
+        cnt.setTextColor(Palette.TXT4);
+        h.addView(cnt);
+        root.addView(h);
+
+        // ── 口径：一句话说清覆盖面和"不显示板块涨幅"的原因 ──
+        TextView note = new TextView(this);
+        note.setText("全市场口径：" + (ready ? ("产线板块表 " + Data.bkTotal() + " 只，本板块 " + total + " 只")
+                : "板块表（board.json）没读到，页面为空") +
+                "；本机有行情的 " + local + " 只，其余只列名称。点一行看详情。");
+        note.setTextSize(10.3f);
+        note.setTextColor(Palette.TXT4);
+        note.setLineSpacing(dp(2), 1f);
+        note.setPadding(0, dp(3), 0, dp(7));
+        root.addView(note);
+
+        // ── 今日名单分布（F）：这一张名单压在几个板块上 ──
+        String dist = distLine(bk, self);
+        if (!dist.isEmpty()) {
+            TextView dv = new TextView(this);
+            dv.setText(dist);
+            dv.setTextSize(10.6f);
+            dv.setTextColor(Palette.TXT3);
+            dv.setLineSpacing(dp(2), 1f);
+            dv.setBackground(Ui.bg(Palette.CARD, Palette.LINE, Ui.R_CARD, this));
+            dv.setPadding(dp(10), dp(8), dp(10), dp(8));
+            root.addView(dv);
+            TextView gap = new TextView(this);
+            gap.setText("");
+            gap.setHeight(dp(7));
+            root.addView(gap);
+        }
+
+        if (!ready || ps.isEmpty()) {
+            TextView empty = new TextView(this);
+            empty.setText(ready
+                    ? ("板块表里没有「" + bk + "」的成分。\n产线表按东财细分行业分 397 个板块，"
+                       + "如果这个名字是从旧缓存里带过来的，两边分类对不上就会出现空页。")
+                    : "板块表（assets/board.json）读不到，页面看不了。\n重装当前版本、或在设置里拉一次表后再进来。");
+            empty.setTextSize(12);
+            empty.setTextColor(Palette.TXT2);
+            empty.setLineSpacing(dp(3), 1f);
+            empty.setPadding(0, dp(16), 0, 0);
+            root.addView(empty);
+            ScrollView sc0 = new ScrollView(this);
+            sc0.addView(root);
+            setContentView(sc0);
+            return;
+        }
+
+        // ── 四段：名单 / 池 / 缓存 / 全市场其余。顺序即优先级 ──
+        String[] TAGN = {"名单", "池", "缓存", "全市场"};
+        String[] TAGD = {"今日名单里同板块", "自选池里同板块", "扫过但没进池/名单", "全市场其余（本机无行情）"};
+        int[] TAGX = {nList, nPool, nCache, nAll};
+        for (int t = 0; t < TAGN.length; t++) {
+            if (TAGX[t] == 0) continue;
+            TextView sec = new TextView(this);
+            sec.setText(TAGD[t] + " · " + TAGX[t] + " 只");
+            sec.setTextSize(11);
+            sec.setTextColor(Palette.TXT4);
+            sec.setPadding(0, dp(t == 0 ? 2 : 12), 0, dp(5));
+            root.addView(sec);
+            for (int i = 0; i < ps.size(); i++) {
+                JSONObject o = ps.get(i);
+                if (!TAGN[t].equals(o.optString("tag", ""))) continue;
+                root.addView("全市场".equals(TAGN[t]) ? rowThin(o) : row(o));
+            }
+        }
+
+        TextView foot = new TextView(this);
+        foot.setText("分类来源：产线 board.json（东财细分行业，397 个；5194 只，零空值）。"
+                + "细分行业当日涨幅本地没有数据源，页面上不显示；一级板块涨幅见详情页「环境」卡。");
+        foot.setTextSize(9.5f);
+        foot.setTextColor(Palette.CODE);
+        foot.setPadding(0, dp(12), 0, 0);
+        root.addView(foot);
+
+        ScrollView sc = new ScrollView(this);
+        sc.addView(root);
+        setContentView(sc);
+    }
+
+    /**
+     * F：今日名单的板块分布。8 只分在 5 个板块 → 实际只有 5 个独立赌注。
+     * 只统计名单（PKP），不动池子——池子是自选，不是今天押的注。
+     */
+    String distLine(String bk, String self) {
+        final HashMap<String, Integer> c = new HashMap<String, Integer>();
+        int n = 0;
+        try {
+            synchronized (Data.PKP) {
+                for (int i = 0; i < Data.PKP.size(); i++) {
+                    JSONObject p = Data.PKP.get(i);
+                    String code = p.optString("code", "");
+                    if (code.isEmpty()) continue;
+                    String k = p.optString("bname", "");
+                    if (k.isEmpty()) k = Data.bkName(this, code);
+                    if (k.isEmpty()) continue;
+                    Integer v = c.get(k);
+                    c.put(k, v == null ? 1 : v + 1);
+                    n++;
+                }
+            }
+        } catch (Throwable ignore) { }
+        if (n <= 0) return "";
+        List<String> ks = new ArrayList<String>(c.keySet());
+        java.util.Collections.sort(ks, new java.util.Comparator<String>() {
+            @Override public int compare(String a, String b) {
+                int x = c.get(a), y = c.get(b);
+                if (x != y) return y - x;
+                return a.compareTo(b);
+            }
+        });
+        StringBuilder sb = new StringBuilder();
+        sb.append("今日名单 ").append(n).append(" 只，压在 ").append(c.size()).append(" 个板块上");
+        int here = c.containsKey(bk) ? c.get(bk) : 0;
+        if (here > 0) sb.append("（本板块 ").append(here).append(" 只）");
+        sb.append("：");
+        int lim = Math.min(6, ks.size());
+        for (int i = 0; i < lim; i++) {
+            if (i > 0) sb.append("、");
+            sb.append(ks.get(i)).append("×").append(c.get(ks.get(i)));
+        }
+        if (ks.size() > lim) sb.append(" 等 ").append(ks.size()).append(" 个");
+        return sb.toString();
+    }
+
+    /** 有本地行情的票：两行（名称+代码 / 标签），右侧价格与涨跌。点击进详情（按当前口径） */
+    View row(final JSONObject o) {
+        final String code = o.optString("code", "");
+        String name = o.optString("name", "");
+        if (name.isEmpty()) name = code;
+
+        LinearLayout c = new LinearLayout(this);
+        c.setOrientation(LinearLayout.HORIZONTAL);
+        c.setGravity(Gravity.CENTER_VERTICAL);
+        c.setPadding(dp(11), dp(9), dp(11), dp(9));
+        c.setBackground(Ui.bg(Palette.CARD, Palette.LINE, Ui.R_CARD, this));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        lp.bottomMargin = dp(6);
+        c.setLayoutParams(lp);
+
+        LinearLayout left = new LinearLayout(this);
+        left.setOrientation(LinearLayout.VERTICAL);
+        left.setLayoutParams(new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+        TextView nmv = new TextView(this);
+        nmv.setText(name + "  " + code);
+        nmv.setTextSize(13);
+        nmv.setTextColor(Palette.TXT0);
+        nmv.setTypeface(null, Typeface.BOLD);
+        nmv.setSingleLine(true);
+        nmv.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        left.addView(nmv);
+
+        TextView sub = new TextView(this);
+        String hs = Store.holdSince(this, code);
+        StringBuilder sb = new StringBuilder();
+        String tg = o.optString("tag", "");
+        sb.append("名单".equals(tg) ? "今日名单" : "池".equals(tg) ? "自选池" : "扫描缓存");
+        if (!hs.isEmpty()) sb.append(" · T+").append(Math.max(0, Store.daysSince(this, hs)));
+        double net = o.optDouble("net", Double.NaN);
+        if (!Double.isNaN(net) && !Double.isInfinite(net)) {
+            sb.append(" · 名单净期望 ").append(net >= 0 ? "+" : "").append(Fmt.fmt(net, 2)).append("%");
+        }
+        sub.setText(sb.toString());
+        sub.setTextSize(10f);
+        sub.setTextColor(Palette.TXT4);
+        sub.setPadding(0, dp(2), 0, 0);
+        left.addView(sub);
+        c.addView(left);
+
+        double px = o.optDouble("price", Double.NaN);
+        double chg = o.optDouble("chg", Double.NaN);
+        LinearLayout right = new LinearLayout(this);
+        right.setOrientation(LinearLayout.VERTICAL);
+        right.setGravity(Gravity.RIGHT);
+        TextView pv = new TextView(this);
+        pv.setText(Double.isNaN(px) || Double.isInfinite(px) ? "—" : Fmt.fmt(px, 2));
+        pv.setTextSize(13);
+        pv.setTextColor(Palette.TXT1);
+        pv.setGravity(Gravity.RIGHT);
+        right.addView(pv);
+        TextView cv = new TextView(this);
+        if (Double.isNaN(chg) || Double.isInfinite(chg)) {
+            cv.setText("—");
+            cv.setTextColor(Palette.TXT4);
+        } else {
+            cv.setText((chg > 0 ? "+" : "") + Fmt.fmt(chg, 2) + "%");
+            cv.setTextColor(chg > 0 ? Palette.UP : chg < 0 ? Palette.DOWN : Palette.TXT3);
+        }
+        cv.setTextSize(11);
+        cv.setGravity(Gravity.RIGHT);
+        cv.setPadding(0, dp(2), 0, 0);
+        right.addView(cv);
+        c.addView(right);
+
+        c.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                try {
+                    startActivity(Router.detail(BlockActivity.this, Data.BID, code));
+                } catch (Throwable ignore) { }
+            }
+        });
+        return c;
+    }
+
+    /** 全市场其余：只有名称与代码的细行。120 只的板块也不会把页面撑得看不完 */
+    View rowThin(final JSONObject o) {
+        final String code = o.optString("code", "");
+        String name = o.optString("name", "");
+        if (name.isEmpty()) name = code;
+        TextView t = new TextView(this);
+        t.setText(name + "  " + code);
+        t.setTextSize(11.5f);
+        t.setTextColor(Palette.TXT2);
+        t.setSingleLine(true);
+        t.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        t.setPadding(dp(11), dp(7), dp(11), dp(7));
+        t.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                try {
+                    startActivity(Router.detail(BlockActivity.this, Data.BID, code));
+                } catch (Throwable ignore) { }
+            }
+        });
+        return t;
+    }
+}

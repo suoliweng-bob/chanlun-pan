@@ -1,0 +1,685 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""更新编排：把「采数据」和「算结果」拆开，按依赖分层，只重算过期的那几层。
+
+为什么要有这一层：
+  以前每天收盘后是一条长命令链，中间任何一步失败，下游照样拿着半截数据出表，
+  手机上看到的就是「数值是对的、口径是旧的」这种最难查的错。
+  这里改成：每层声明自己依赖什么（数据版本 / 参数指纹），跑之前先比对，
+  对不上才重算，重算失败就整层回滚，绝不把半成品发出去。
+
+两层版本分开记，这是设计重点（8.33.0 定）：
+  数据版本 data_ver = 最新交易日 + 原始 K 线目录指纹。行情每天变，事实类产物跟着变，正常。
+  参数版本 params_fp = profile/zigzag.json、strict.json 的指纹。阈值/成本/act_on 这类决策参数
+  不随每日任务偷偷变，只在月度重估或用户确认后改；改了必须显式 --accept-params 才允许重算，
+  否则整个 L3/L4 直接跳过并报「参数已变，待人工确认」。
+
+用法：
+  python3 pipeline.py status                 # 每层新鲜/过期 + 原因（不跑任何东西）
+  python3 pipeline.py run                    # 只跑过期层（含 heavy 层会先提示）
+  python3 pipeline.py run --dry              # 只打印将要执行的命令
+  python3 pipeline.py run --only L3,L4       # 只跑指定层（依赖仍会先校验）
+  python3 pipeline.py run --force            # 忽略版本，全部重算
+  python3 pipeline.py run --heavy            # 允许跑 L0 采集（联网取 K 线，慢）
+  python3 pipeline.py run --accept-params    # 参数变更已确认，允许按新参数重算
+  python3 pipeline.py boot                   # 首次建状态（把当前产物记为已是最新）
+  python3 pipeline.py log -n 20              # 最近的编排记录
+
+产物：
+  .pipeline_state.json   每层上次成功时的 data_ver / params_fp / 时间
+  pipeline_log.jsonl     追加式流水（谁跑过、跑了多久、校验结果）
+"""
+import argparse
+import glob
+import hashlib
+import io
+import json
+import os
+import shutil
+import subprocess
+import sys
+import time
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+PROJ = os.path.dirname(HERE)
+STATE = os.path.join(HERE, ".pipeline_state.json")
+LOG = os.path.join(HERE, "pipeline_log.jsonl")
+BARS = os.path.join(HERE, "cache", "bars_nfq")
+ASSETS = os.path.join(PROJ, "assets")
+
+sys.path.insert(0, HERE)
+
+# ---------------------------------------------------------------- 版本
+
+def _md5_file(p):
+    h = hashlib.md5()
+    with open(p, "rb") as fp:
+        for b in iter(lambda: fp.read(1 << 20), b""):
+            h.update(b)
+    return h.hexdigest()
+
+
+def bars_fingerprint():
+    """原始 K 线目录指纹：逐文件 md5，但按 (size, mtime) 做缓存，没动过的文件不重读。
+
+    只靠 mtime 不行——拷一个文件、还原一次备份，mtime 就变了，整条链会被误判为
+    「今天数据又更新了」而全量重算一遍（L2 要两分半）。只靠 size 也不行——同样的
+    字节数换个价格就漏了。所以按内容算，但把结果按 stat 缓存起来：
+    日常只 stat 5223 个文件，几乎不花时间；真变了才重算那一个文件的 md5。
+    """
+    cache_p = os.path.join(HERE, ".bars_hash.json")
+    cache = {}
+    if os.path.exists(cache_p):
+        try:
+            cache = json.load(io.open(cache_p, encoding="utf-8"))
+        except Exception:
+            cache = {}
+    fs = sorted(glob.glob(os.path.join(BARS, "*.json")))
+    h = hashlib.md5()
+    h.update(str(len(fs)).encode())
+    new = {}
+    dirty = False
+    for p in fs:
+        name = os.path.basename(p)
+        try:
+            st = os.stat(p)
+        except OSError:
+            continue
+        key = "%d|%d" % (st.st_size, st.st_mtime_ns)
+        old = cache.get(name)
+        if old and old[0] == key:
+            digest = old[1]
+        else:
+            digest = _md5_file(p)
+            dirty = True
+        new[name] = [key, digest]
+        h.update(("%s|%s;" % (name, digest)).encode())
+    if dirty or len(new) != len(cache):
+        tmp = cache_p + ".tmp"
+        with io.open(tmp, "w", encoding="utf-8") as fp:
+            fp.write(json.dumps(new, ensure_ascii=False))
+        os.replace(tmp, cache_p)
+    return h.hexdigest()[:12]
+
+
+def latest_date():
+    """最新交易日：优先 data_manifest.json 的 sample_end，退回 bars 目录里最晚的 K 线日期。"""
+    mf = os.path.join(HERE, "data_manifest.json")
+    if os.path.exists(mf):
+        try:
+            d = json.load(io.open(mf, encoding="utf-8"))
+            if d.get("sample_end"):
+                return str(d["sample_end"])
+        except Exception:
+            pass
+    best = ""
+    for p in glob.glob(os.path.join(BARS, "*.json")):
+        try:
+            j = json.load(io.open(p, encoding="utf-8"))
+        except Exception:
+            continue
+        # bars_nfq 是 [[date,O,H,L,C,V], ...] 的数组
+        if isinstance(j, list) and j:
+            best = max(best, str(j[-1][0]))
+    return best or "unknown"
+
+
+def data_ver():
+    return "%s-%s" % (latest_date(), bars_fingerprint())
+
+
+def params_fp():
+    try:
+        import params
+        return {"zigzag": params.fingerprint("zigzag"), "strict": params.fingerprint("strict")}
+    except Exception as e:
+        return {"error": str(e)}
+
+
+# ---------------------------------------------------------------- 层定义
+# kind: fact=跟数据版本走（每天重算）；param=跟参数走（只在确认后重算）；meta=发布件
+# heavy: 联网/长跑，run 默认不跑，要 --heavy
+
+def L(lid, name, deps, kind, cmds, outs, heavy=False, note=""):
+    return {"id": lid, "name": name, "deps": deps, "kind": kind,
+            "cmds": cmds, "outs": outs, "heavy": heavy, "note": note}
+
+
+LAYERS = [
+    L("L0", "采集：按 data_sources 声明自动更新全部数据源", [], "fact",
+      [["update_all.py"], ["mkbars.py"]],
+      [], heavy=True,
+      note="统一入口。交易日历独立双源（同花顺+新浪）自证，不读任何业务缓存；"
+           "逐股源按末根比对增量拉取，快照源按 TTL 跳过；退出码 0 达标 / 2 低于声明下限 / 3 声明有问题。"
+           "采集后 mkbars 重建 memmap，供 pick/track 免解析直读，避免 memmap 落后于 K 线"),
+
+    L("L1", "数据审计（缺口/截断/幸存者）", ["L0"], "fact",
+      [["data_audit.py"]],
+      ["data_manifest.json"],
+      note="输出每只票的最后交易日、长期停牌缺口、survivorship 标记"),
+
+    L("L2", "样本库（事件表 + 加分档重打标）", ["L1"], "param",
+      [["mkt_nfq.py", "--fromd", "20240805", "--dump", "nfq_samples.npz"],
+       ["_samples_strict.py", "--dump", "nfq_samples_strict.npz"],
+       ["retag_params.py", "--npz", "--apply"]],
+      ["nfq_samples.npz", "nfq_samples_strict.npz"],
+      heavy=True,
+      note="mkt_nfq 约 150~160s；b 轴必须重打标成参数档口径，否则查表与现算不同源"),
+
+    L("L3", "事实表（分桶/池胜率/闸门/个股画像）", ["L2"], "fact",
+      [["gen_bucket_alpha.py", "zigzag"],
+       ["gen_bucket_alpha.py", "strict"],
+       ["gen_regime.py"],
+       ["gen_stock_profile.py", "--batch", "zigzag"],
+       ["gen_stock_profile.py", "--batch", "strict"],
+       ["gen_profile_app.py"]],
+      ["bucket_alpha.json", "bucket_alpha_strict.json", "regime.json",
+       "stock_profiles.json", "stock_profiles_strict.json",
+       "profiles_zigzag.json", "profiles_strict.json"],
+      note="这些只描述历史分布，不含决策阈值，可以每天自动重算"),
+
+    L("L4", "名单与格子表（回放→重打标→判定表）", ["L3"], "param",
+      [["pick.py", "--bi", "zigzag", "--out", "pick.json", "--dump-cand"],
+       ["pick.py", "--bi", "strict", "--out", "pick_strict.json", "--dump-cand"],
+       ["retag_params.py", "--cand", "--apply"],
+       ["gen_winrate_bi.py", "zigzag"],
+       ["gen_winrate_bi.py", "strict"],
+       # 2026-12-02：战法库与名单重挂必须跟着本条链走。此前 gen_tac_bi / relink_tactics
+       # 不在任何一层里，tactics*.json 成了没人重算的孤儿产物：数据滚一版，判定表换了样本，
+       # 战法表还停在上一次手工跑的时刻，t8 的「战法样本≠格表样本」当场红（8.46.17 打包前即此）。
+       ["gen_tac_bi.py", "zigzag"],
+       ["gen_tac_bi.py", "strict"],
+       ["gen_wr_bi.py", "zigzag"],
+       ["gen_wr_bi.py", "strict"],
+       # 9.1.0：按票六档净期望（首页/详情主行显示各自的值，不再同格共用一个数）
+       ["gen_stock_net.py", "zigzag"],
+       ["gen_stock_net.py", "strict"],
+       # 2026-12-04：本条链原来只在开头跑一次 pick，而判定表（winrate2_*）要到后面才重算，
+       # 等于「名单读昨晚的表、格子表读今晚的表」——t8 的 B1/C2 当场红
+       # （300804/603682 cell_exp、recent_exp、战法样本 496509 vs 498548）。
+       # 开头那次 pick 只为产出 _cand2_*.jsonl 给 retag_params 重打标，是输入不是成品；
+       # 判定表算完之后必须再跑一次 pick（同样 --dump-cand，保持 cand 与成品同源），
+       # 才是「名单与格子表同源」。代价约 +2 分钟。
+       ["pick.py", "--bi", "zigzag", "--out", "pick.json", "--dump-cand"],
+       ["pick.py", "--bi", "strict", "--out", "pick_strict.json", "--dump-cand"],
+       ["relink_tactics.py", "zigzag"],
+       ["relink_tactics.py", "strict"],
+       ["sample.py", "zigzag"],
+       ["sample.py", "strict"],
+       ["track.py", "--bi", "zigzag"],
+       ["track.py", "--bi", "strict"]],
+      ["pick.json", "pick_strict.json",
+       "winrate2_zigzag.json", "winrate2_strict.json",
+       "winrate_zigzag_pool.json", "winrate_strict.json",
+       "stock_net_zigzag.json", "stock_net_strict.json",
+       "tactics.json", "tactics_strict.json",
+       "sample_check_zigzag.json", "sample_check_strict.json",
+       "track.json", "track_strict.json"],
+      note="名单与格子表必须同源：回放的 braw 重打标之后才能算 winrate2。"
+           "track 在 pick 落 hist 之后回放，产出 track.json/track_strict.json 并纳入本层校验"),
+
+    L("L5", "发布（清单 + APK 内置兜底表）", ["L4"], "meta",
+      [["__publish__"]],
+      ["manifest.json"],
+      note="manifest 校验 md5 后才回填；内置表整体替换，不做部分写入"),
+]
+
+MANIFEST_FILES = ["pick.json", "pick_strict.json", "track.json", "track_strict.json",
+                  "tactics.json", "tactics_strict.json", "model_pick.json",
+                  "winrate_zigzag_pool.json", "winrate_strict.json",
+                  "winrate2_zigzag.json", "winrate2_strict.json",
+                  "bucket_alpha.json", "bucket_alpha_strict.json", "regime.json",
+                  "profile/zigzag.json", "profile/strict.json", "profile/schema.json",
+                  "sample_check_zigzag.json", "sample_check_strict.json",
+                  "profiles_zigzag.json", "profiles_strict.json",
+                  "stock_net_zigzag.json", "stock_net_strict.json"]
+
+# 8.46.2：内置兜底表从 5 份扩到 11 份 —— 手机端「服务器一份、包里一份」，断网/首装/清缓存
+# 时名单、判定表、模型线都不再是空的。
+# 不含的两类：track 两份（15.9MB，台账，拉不到只影响追踪页）；tactics 两份（已由
+# TacTable/TacTableSt 编译期常量内置并带版本比较，放 assets 会变成第三个来源）。
+# 8.46.18：两份画像合计占包体 1.88MB（deflate 后，全包 79%），实测 varint/base64 再编码只能
+# 省 10%——数据本身熵高，压不动。定案：内置只留默认口径 profiles_zigzag.json，严格口径那份
+# 走公网（WrSync 同步会两份都拉并写本机缓存，cdn_map 仍保留其地址）；首装未联网时详情页给一句
+# 说明，不静默缺卡。ASSET_FILES 因此 12 → 11 份。
+ASSET_FILES = ["pick.json", "pick_strict.json",
+              "wr_zigzag.json", "wr_strict.json",
+              "bucket_alpha.json", "bucket_alpha_strict.json", "regime.json",
+              "profiles_zigzag.json",
+              "model_pick.json", "prof.txt",
+              "maxexp.json",
+              # 9.1.0：按票六档净期望，首装/断网时也能显示本股数（两份各约 0.54MB）
+              "stock_net_zigzag.json", "stock_net_strict.json"]
+
+
+# ---------------------------------------------------------------- 状态
+
+def load_state():
+    if os.path.exists(STATE):
+        try:
+            return json.load(io.open(STATE, encoding="utf-8"))
+        except Exception:
+            pass
+    return {"layers": {}}
+
+
+def save_state(st):
+    tmp = STATE + ".tmp"
+    with io.open(tmp, "w", encoding="utf-8") as fp:
+        fp.write(json.dumps(st, ensure_ascii=False, indent=1, sort_keys=True))
+    os.replace(tmp, STATE)
+
+
+def log_line(rec):
+    with io.open(LOG, "a", encoding="utf-8") as fp:
+        fp.write(json.dumps(rec, ensure_ascii=False) + "\n")
+
+
+# ---------------------------------------------------------------- 新鲜度
+
+def _cal_latest():
+    """交易日历的最新交易日（yyyymmdd 字符串）；拿不到返回 ""，由调用方回落。
+
+    只做一件事：给 L0 一个「外部时钟」。行情日历由 ths+sina 双源给，带本地缓存
+    （盘中 TTL 60s，其余 6h），所以不会每次都联网；两个源都失败就返回空。
+    """
+    try:
+        import trade_calendar
+        c = trade_calendar.latest_trade_day(probe=False)
+        v = str((c or {}).get("latest") or "")
+    except Exception:
+        return ""
+    if not v or not v.isdigit():
+        return ""
+    # 当天还没收盘（日历已把今天算成交易日）就别拿它触发采集，
+    # 否则会把盘中半日 K 线写进日线缓存，下游跟着算出半日口径的表。
+    if v == time.strftime("%Y%m%d") and time.strftime("%H%M") < "1505":
+        return ""
+    return v
+
+
+def layer_ver(layer, dv, pf):
+    """这一层「应该」基于的版本：事实层看数据，参数层看数据+参数，meta 看两者。
+
+    L0 例外（2026-12-02 修）：L0 的判据不能用 data_ver 的日期。
+    data_ver 的日期来自 data_manifest.json 的 sample_end，而 sample_end 是
+    L1(data_audit) 写的——等于拿「上一次流水线的产出」判断「最上游还要不要采」，
+    一旦某天没被外力推一把就自锁：
+        数据不进 → sample_end 不变 → data_ver 不变 → L0 判新鲜 → 永不采集。
+    12-02 凌晨就是这样：日历已到 20261201，全市场 5223 只票末根还停在 20261130，
+    而六层全 OK。所以 L0 的日期改用交易日历：日历一推进、本地还没这根 K 线，
+    L0 立刻过期，由它把整条链推起来；日历取不到时回落到 data_ver，不会卡死。
+    """
+    k = layer["kind"]
+    if layer["id"] == "L0":
+        cal = _cal_latest()
+        if cal:
+            dv = "%s-%s" % (cal, dv.split("-", 1)[1] if "-" in dv else dv)
+    if k == "fact":
+        return {"data": dv}
+    if k == "param":
+        return {"data": dv, "params": pf}
+    return {"data": dv, "params": pf}
+
+
+def why_stale(layer, st, dv, pf):
+    rec = st["layers"].get(layer["id"])
+    if not rec:
+        return "从未在本流水线下跑过"
+    want = layer_ver(layer, dv, pf)
+    got = rec.get("ver") or {}
+    if got.get("data") != want["data"]:
+        return "数据版本变化 %s → %s" % (got.get("data"), want["data"])
+    if "params" in want:
+        if got.get("params") != want["params"]:
+            return "参数指纹变化 %s → %s" % (got.get("params"), want["params"])
+    miss = [o for o in layer["outs"] if not os.path.exists(os.path.join(HERE, o))]
+    if miss:
+        return "产物缺失：%s" % ",".join(miss)
+    return ""
+
+
+def status_rows(dv, pf):
+    st = load_state()
+    rows = []
+    for l in LAYERS:
+        rows.append((l, why_stale(l, st, dv, pf)))
+    return rows
+
+
+# ---------------------------------------------------------------- 执行
+
+def run_cmd(cmd, timeout=None):
+    exe = cmd[0]
+    if not exe.endswith(".py"):
+        exe = exe + ".py"
+    full = [sys.executable, os.path.join(HERE, exe)] + cmd[1:]
+    t0 = time.time()
+    p = subprocess.run(full, cwd=HERE, capture_output=True, text=True, timeout=timeout)
+    return p, time.time() - t0
+
+
+def publish():
+    """L5：先校验再替换。清单 md5 全对才回填，内置表三份整体换。"""
+    msgs = []
+    # 1) 分发清单：只列契约内的 18 项，url 沿用 url_map.json
+    p, _ = run_cmd(["manifest.py", "--urls", os.path.join(HERE, "url_map.json")] + MANIFEST_FILES)
+    if p.returncode != 0:
+        return False, "manifest 生成失败：%s" % (p.stderr or p.stdout)[-300:]
+    mf = json.load(io.open(os.path.join(HERE, "manifest.json"), encoding="utf-8"))
+    bad = [f["name"] for f in mf["files"] if _md5_file(os.path.join(HERE, f["name"])) != f["md5"]]
+    if bad:
+        return False, "清单 md5 对不上：%s" % ",".join(bad)
+    msgs.append("清单 %d 项 md5 全对" % len(mf["files"]))
+    # 2) APK 内置兜底表：整份替换，避免半截 JSON 进包
+    for name in ASSET_FILES:
+        src = os.path.join(HERE, name)
+        dst = os.path.join(ASSETS, name)
+        if not os.path.exists(src):
+            return False, "内置表源缺失：%s" % name
+        tmp = dst + ".tmp"
+        shutil.copyfile(src, tmp)
+        if name.endswith(".json"):
+            # 文本类表（prof.txt）不是 JSON，只校验非空
+            try:
+                json.load(io.open(tmp, encoding="utf-8"))
+            except Exception as e:
+                os.remove(tmp)
+                return False, "内置表 %s 解析失败：%s" % (name, e)
+        elif os.path.getsize(tmp) < 16:
+            os.remove(tmp)
+            return False, "内置表 %s 内容为空" % name
+        os.replace(tmp, dst)
+    msgs.append("内置表 %d 份已替换" % len(ASSET_FILES))
+    # 3) 8.46.2：快照日期写进包里，界面据此显示「快照/实时」，用户能看出手机跑的是哪一天的表
+    try:
+        pj = json.load(io.open(os.path.join(HERE, "pick.json"), encoding="utf-8"))
+        snap = str(pj.get("day") or (pj.get("ver") or "").replace("PICK-", "") or "")
+    except Exception:
+        snap = ""
+    if snap:
+        tmp = os.path.join(ASSETS, "snapshot_date.txt") + ".tmp"
+        with io.open(tmp, "w", encoding="utf-8") as fp:
+            fp.write(snap + "\n")
+        os.replace(tmp, os.path.join(ASSETS, "snapshot_date.txt"))
+        msgs.append("快照日期 %s" % snap)
+    return True, "；".join(msgs)
+
+
+def snapshot_outs(layer):
+    """跑之前把产物备份一份，失败就还原——发布出去的东西不能是半新的。"""
+    keep = {}
+    for o in layer["outs"]:
+        p = os.path.join(HERE, o)
+        if os.path.exists(p):
+            b = p + ".pl-save"
+            shutil.copyfile(p, b)
+            keep[o] = b
+    return keep
+
+
+def restore(keep):
+    for o, b in keep.items():
+        if os.path.exists(b):
+            os.replace(b, os.path.join(HERE, o))
+
+
+def check_outs(layer):
+    bad = []
+    for o in layer["outs"]:
+        p = os.path.join(HERE, o)
+        if not os.path.exists(p) or os.path.getsize(p) == 0:
+            bad.append(o + "（缺失/空）")
+            continue
+        if o.endswith(".json"):
+            try:
+                json.load(io.open(p, encoding="utf-8"))
+            except Exception as e:
+                bad.append("%s（JSON 坏了：%s）" % (o, e))
+    return bad
+
+
+def cmd_status(a):
+    dv, pf = data_ver(), params_fp()
+    print("数据版本 data_ver = %s" % dv)
+    print("参数指纹 params  = zigzag %s / strict %s" % (pf.get("zigzag"), pf.get("strict")))
+    print("")
+    rows = status_rows(dv, pf)
+    n_stale = 0
+    for l, why in rows:
+        tag = "OK   " if not why else "STALE"
+        if why:
+            n_stale += 1
+        print("%s %-3s %-34s %s" % (tag, l["id"], l["name"], why or ""))
+    print("")
+    print("共 %d 层，过期 %d 层" % (len(rows), n_stale))
+    if n_stale:
+        print("跑：python3 pipeline.py run（heavy 层需加 --heavy）")
+    return 0
+
+
+def cmd_run(a):
+    dv, pf = data_ver(), params_fp()
+    st = load_state()
+    only = set(x.strip().upper() for x in (a.only or "").split(",") if x.strip())
+    todo = []
+    fresh = set()
+    blocked = {}
+    for l, why in status_rows(dv, pf):
+        # 依赖没跑成，下游一律不跑：宁可这轮不出表，也不拿旧上游出新下游
+        miss = [d for d in l["deps"] if d not in fresh]
+        if miss:
+            blocked[l["id"]] = "上游未就绪：%s" % ",".join(miss)
+            continue
+        selected = (not only) or (l["id"] in only)
+        if a.force and selected:
+            why = why or "强制重算"
+        if not why:
+            fresh.add(l["id"])          # 新鲜的层直接算「已就绪」，给下游用
+            continue
+        if not selected:
+            blocked[l["id"]] = "已过期但本轮未选中"
+            continue
+        if l["heavy"] and not (a.heavy or a.force_heavy):
+            blocked[l["id"]] = "重层未授权（%s）；要跑加 --heavy" % l["note"]
+            continue
+        todo.append((l, why))
+
+    if not todo:
+        if blocked:
+            print("本轮无可执行层（上游未就绪或重层未授权）：")
+            for k, v in blocked.items():
+                print("  %s %s" % (k, v))
+            return 1
+        print("全部新鲜，无需重算（data_ver=%s）" % dv)
+        return 0
+
+    # 参数变更闸门：参数层要人工确认才动
+    pl = [l for l, _ in todo if l["kind"] == "param"]
+    pl_old = None
+    for l in pl:
+        rec = st["layers"].get(l["id"])
+        if rec and (rec.get("ver") or {}).get("params") != pf:
+            pl_old = (rec.get("ver") or {}).get("params")
+            break
+    if pl and pl_old and not a.accept_params:
+        print("参数指纹已变：%s → %s" % (pl_old, pf))
+        print("  涉及：%s" % ",".join(l["id"] for l in pl))
+        print("  决策参数不随每日任务自动改。确认这次变更已评估过，加 --accept-params 再跑。")
+        return 2
+
+    if blocked:
+        print("本轮不跑：")
+        for k, v in blocked.items():
+            print("  %s %s" % (k, v))
+    print("将按序执行 %d 层：%s" % (len(todo), " → ".join(l["id"] for l, _ in todo)))
+    for l, why in todo:
+        print("  %s %s（%s）" % (l["id"], l["name"], why))
+    if a.dry:
+        for l, _ in todo:
+            for c in l["cmds"]:
+                if c[0] == "__publish__":
+                    print("    [builtin] publish: manifest + %d 张内置表" % len(ASSET_FILES))
+                else:
+                    print("    " + " ".join(c))
+        return 0
+
+    for l, why in todo:
+        t0 = time.time()
+        keep = snapshot_outs(l)
+        print("\n[%s] %s" % (l["id"], l["name"]))
+        okall = True
+        for c in l["cmds"]:
+            if c[0] == "__publish__":
+                ok, msg = publish()
+                print("    publish: %s" % msg)
+                if not ok:
+                    okall = False
+                    break
+                continue
+            print("    $ %s" % " ".join(c))
+            try:
+                p, sec = run_cmd(c, timeout=7200)
+            except subprocess.TimeoutExpired:
+                okall = False
+                print("    超时")
+                break
+            tail = (p.stdout or "").strip().splitlines()[-2:]
+            for t in tail:
+                print("      " + t)
+            if p.returncode != 0:
+                okall = False
+                print("    失败 rc=%d：%s" % (p.returncode, (p.stderr or "").strip()[-400:]))
+                break
+        bad = check_outs(l) if okall else []
+        if okall and bad:
+            okall = False
+            print("    产物校验不过：%s" % "；".join(bad))
+        if not okall:
+            restore(keep)
+            print("    已回滚本层产物，下游不动")
+            log_line({"ts": time.strftime("%Y-%m-%d %H:%M:%S"), "layer": l["id"],
+                      "ok": False, "why": why, "sec": round(time.time() - t0, 1)})
+            return 1
+        for b in list(keep.values()):
+            if os.path.exists(b):
+                os.remove(b)
+        st = load_state()
+        st["layers"][l["id"]] = {"ver": layer_ver(l, dv, pf),
+                                 "ts": time.strftime("%Y-%m-%d %H:%M:%S"),
+                                 "sec": round(time.time() - t0, 1)}
+        save_state(st)
+        print("    OK %.1fs" % (time.time() - t0))
+        log_line({"ts": time.strftime("%Y-%m-%d %H:%M:%S"), "layer": l["id"],
+                  "ok": True, "why": why, "sec": round(time.time() - t0, 1),
+                  "ver": layer_ver(l, dv, pf)})
+    print("\n完成。data_ver=%s，参数 %s" % (dv, pf))
+    return 0
+
+
+def cmd_boot(a):
+    """把当前磁盘上的产物当作「已是最新」，只为让 status 从今天开始有意义。"""
+    dv, pf = data_ver(), params_fp()
+    st = load_state()
+    for l in LAYERS:
+        st["layers"][l["id"]] = {"ver": layer_ver(l, dv, pf),
+                                 "ts": time.strftime("%Y-%m-%d %H:%M:%S"),
+                                 "sec": 0, "boot": True}
+    save_state(st)
+    print("已建基线：data_ver=%s，参数 zigzag %s / strict %s" % (dv, pf.get("zigzag"), pf.get("strict")))
+    print("注意：这是把现状记为最新，不是校验过；首次真跑请用 run --force")
+    return 0
+
+
+def cmd_adopt(a):
+    """收录现状：上游已由别的链路跑完（比如 23:30 那条老任务），把它产出的这批结果
+    记成当前版本，免得 pipeline 第二天又全量重算一遍。
+
+    不接受「什么都信」：每层产物必须存在、能解析、且比最新一根 K 线新，
+    任何一条不满足就拒绝收录，并说明是哪层——宁可重算，不要假装干净。
+    """
+    dv, pf = data_ver(), params_fp()
+    newest = 0.0
+    for p in glob.glob(os.path.join(BARS, "*.json")):
+        try:
+            newest = max(newest, os.path.getmtime(p))
+        except OSError:
+            pass
+    st = load_state()
+    bad = []
+    for l in LAYERS:
+        if not l["outs"]:
+            st["layers"][l["id"]] = {"ver": layer_ver(l, dv, pf),
+                                     "ts": time.strftime("%Y-%m-%d %H:%M:%S"),
+                                     "sec": 0, "adopt": True}
+            continue
+        problems = check_outs(l)
+        if not problems:
+            stale = []
+            for o in l["outs"]:
+                p = os.path.join(HERE, o)
+                if os.path.getmtime(p) + 1 < newest:
+                    stale.append(o)
+            if stale:
+                # 只提示不拒绝：老任务也会写这些产物，mtime 先后不足以定罪；
+                # 口径一致性靠 L1 审计与 L3/L4 重算保证，这里只负责记账
+                print("  提示 %s 产物早于最新 K 线：%s" % (l["id"], ",".join(stale)))
+        if problems:
+            bad.append("%s %s" % (l["id"], "；".join(problems)))
+            continue
+        st["layers"][l["id"]] = {"ver": layer_ver(l, dv, pf),
+                                 "ts": time.strftime("%Y-%m-%d %H:%M:%S"),
+                                 "sec": 0, "adopt": True}
+    if bad:
+        print("拒绝收录，以下层不像刚跑过：")
+        for b in bad:
+            print("  " + b)
+        print("这些层仍算过期，请用 run（必要时 --heavy）真跑一遍。")
+        return 1
+    save_state(st)
+    print("已收录现状：data_ver=%s，参数 zigzag %s / strict %s" % (dv, pf.get("zigzag"), pf.get("strict")))
+    return 0
+
+
+def cmd_log(a):
+    if not os.path.exists(LOG):
+        print("还没有编排记录")
+        return 0
+    rows = [json.loads(x) for x in io.open(LOG, encoding="utf-8") if x.strip()]
+    for r in rows[-a.n:]:
+        print("%s  %-3s %s  %5.1fs  %s" % (r["ts"], r["layer"], "OK " if r["ok"] else "FAIL", r.get("sec", 0), r.get("why", "")))
+    return 0
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    sub = ap.add_subparsers(dest="cmd")
+    sub.add_parser("status")
+    r = sub.add_parser("run")
+    r.add_argument("--only", default="")
+    r.add_argument("--dry", action="store_true")
+    r.add_argument("--force", action="store_true")
+    r.add_argument("--heavy", dest="heavy", action="store_true", help="允许跑 L0 采集与 L2 样本重建")
+    r.add_argument("--force-heavy", dest="force_heavy", action="store_true")
+    r.add_argument("--accept-params", dest="accept_params", action="store_true")
+    sub.add_parser("boot")
+    sub.add_parser("adopt")
+    g = sub.add_parser("log")
+    g.add_argument("-n", type=int, default=10)
+    a = ap.parse_args()
+    if a.cmd == "status":
+        return cmd_status(a)
+    if a.cmd == "run":
+        return cmd_run(a)
+    if a.cmd == "boot":
+        return cmd_boot(a)
+    if a.cmd == "adopt":
+        return cmd_adopt(a)
+    if a.cmd == "log":
+        return cmd_log(a)
+    ap.print_help()
+    return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main())

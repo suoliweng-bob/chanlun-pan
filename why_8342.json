@@ -1,0 +1,6 @@
+{
+ "DetailActivity.java": "画像卡三态：池外票留一行原因",
+ "Prof.java": "新增 poolSize（池内票数，动态）",
+ "Data.java": "新增 profPool 入口",
+ "build.sh": "版本号 286 / 8.34.2"
+}

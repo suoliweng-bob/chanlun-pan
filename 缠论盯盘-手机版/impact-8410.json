@@ -1,0 +1,462 @@
+[
+ {
+  "id": "F-001",
+  "r": "changed",
+  "why": "指纹命中：Data.java"
+ },
+ {
+  "id": "F-002",
+  "r": "changed",
+  "why": "指纹命中：Data.java"
+ },
+ {
+  "id": "F-003",
+  "r": "changed",
+  "why": "指纹命中：Data.java"
+ },
+ {
+  "id": "F-004",
+  "r": "changed",
+  "why": "指纹命中：Data.java"
+ },
+ {
+  "id": "F-005",
+  "r": "changed",
+  "why": "指纹命中：Data.java"
+ },
+ {
+  "id": "F-006",
+  "r": "changed",
+  "why": "指纹命中：Data.java"
+ },
+ {
+  "id": "F-007",
+  "r": "changed",
+  "why": "指纹命中：Data.java"
+ },
+ {
+  "id": "F-008",
+  "r": "changed",
+  "why": "指纹命中：Data.java"
+ },
+ {
+  "id": "F-009",
+  "r": "changed",
+  "why": "指纹命中：Data.java"
+ },
+ {
+  "id": "F-010",
+  "r": "changed",
+  "why": "指纹命中：Data.java"
+ },
+ {
+  "id": "F-011",
+  "r": "changed",
+  "why": "详情页「一句话读法」加分段整段重写：五项命中（5日主力/纳指/量比>2.5/涨幅>6/板块）换成新四维度（空间过 7/15/25 三档 + 缩量回踩），命中数分母 5→4"
+ },
+ {
+  "id": "F-012",
+  "r": "changed",
+  "why": "列表页卡片与汇总结论的结论词由 b 查表得来，b 轴换了公式，同格数字与结论全变"
+ },
+ {
+  "id": "F-013",
+  "r": "changed",
+  "why": "指纹命中：Data.java"
+ },
+ {
+  "id": "F-014",
+  "r": "no-change",
+  "why": "观察区只看批次/状态/生命周期，不读加分档，本次未触及"
+ },
+ {
+  "id": "F-016",
+  "r": "changed",
+  "why": "全市场选票的预筛含「加分<2 剔除」，b 轴换血后该门槛的语义随之改变"
+ },
+ {
+  "id": "F-017",
+  "r": "changed",
+  "why": "收盘自动候选同样按「加分<2 剔除」筛选并写 auto 标记，受影响"
+ },
+ {
+  "id": "F-025",
+  "r": "changed",
+  "why": "指纹命中：Data.java"
+ },
+ {
+  "id": "F-026",
+  "r": "changed",
+  "why": "指纹命中：Data.java"
+ },
+ {
+  "id": "F-031",
+  "r": "no-change",
+  "why": "电脑版 fetch.py/widget.ps1 本轮未动，PC 侧仍读旧口径；已在迭代备注登记为下一轮同步项"
+ },
+ {
+  "id": "F-052",
+  "r": "changed",
+  "why": "指纹命中：build.sh"
+ },
+ {
+  "id": "F-060",
+  "r": "no-change",
+  "why": "校验流程本身（改动即校验+影响面回溯）未改，本版照此执行"
+ },
+ {
+  "id": "F-061",
+  "r": "changed",
+  "why": "指纹命中：Data.java"
+ },
+ {
+  "id": "F-064",
+  "r": "no-change",
+  "why": "结局回收学习读归档样本，本轮未改其判定参数"
+ },
+ {
+  "id": "F-070",
+  "r": "no-change",
+  "why": "PC 端 market_table.py 第 344-346 行仍是旧五项公式，本轮只改手机端产线，已在文档登记待同步"
+ },
+ {
+  "id": "F-071",
+  "r": "changed",
+  "why": "指纹命中：Data.java"
+ },
+ {
+  "id": "F-072",
+  "r": "changed",
+  "why": "指纹命中：Data.java"
+ },
+ {
+  "id": "F-073",
+  "r": "changed",
+  "why": "指纹命中：Data.java"
+ },
+ {
+  "id": "F-076",
+  "r": "changed",
+  "why": "指纹命中：Data.java"
+ },
+ {
+  "id": "F-077",
+  "r": "changed",
+  "why": "指纹命中：Data.java"
+ },
+ {
+  "id": "F-079",
+  "r": "changed",
+  "why": "指纹命中：Data.java"
+ },
+ {
+  "id": "F-080",
+  "r": "changed",
+  "why": "指纹命中：Data.java"
+ },
+ {
+  "id": "F-081",
+  "r": "changed",
+  "why": "指纹命中：Data.java"
+ },
+ {
+  "id": "F-082",
+  "r": "changed",
+  "why": "战法库重跑：门从「三段同号」改「后两段同号+与近一年同号」，80 格→10 格通过，tactics.json 与内置 TacTable 全部重生成，VER 加 -b4 后缀"
+ },
+ {
+  "id": "F-083",
+  "r": "changed",
+  "why": "指纹命中：Data.java"
+ },
+ {
+  "id": "F-084",
+  "r": "changed",
+  "why": "指纹命中：Data.java"
+ },
+ {
+  "id": "F-085",
+  "r": "changed",
+  "why": "14:45 名单复核读净期望与失效位，净期望来源表换新，结论数值随之变化"
+ },
+ {
+  "id": "F-086",
+  "r": "changed",
+  "why": "名单跟踪落到 pick_track 的净期望与持有期由新表算出，结算对比基准改变"
+ },
+ {
+  "id": "F-087",
+  "r": "no-change",
+  "why": "战法表远程更新机制未改，仅表内容与 VER 变化"
+ },
+ {
+  "id": "F-088",
+  "r": "changed",
+  "why": "指纹命中：Data.java"
+ },
+ {
+  "id": "F-097",
+  "r": "no-change",
+  "why": "缺口未补战法判定条件未动"
+ },
+ {
+  "id": "F-098",
+  "r": "changed",
+  "why": "指纹命中：Data.java"
+ },
+ {
+  "id": "F-099",
+  "r": "changed",
+  "why": "指纹命中：Data.java"
+ },
+ {
+  "id": "F-100",
+  "r": "changed",
+  "why": "指纹命中：Data.java"
+ },
+ {
+  "id": "F-101",
+  "r": "changed",
+  "why": "指纹命中：Data.java"
+ },
+ {
+  "id": "F-102",
+  "r": "changed",
+  "why": "指纹命中：Data.java,GateB.java"
+ },
+ {
+  "id": "F-103",
+  "r": "changed",
+  "why": "指纹命中：Data.java,GateB.java"
+ },
+ {
+  "id": "F-106",
+  "r": "changed",
+  "why": "指纹命中：Data.java"
+ },
+ {
+  "id": "F-107",
+  "r": "changed",
+  "why": "指纹命中：Data.java"
+ },
+ {
+  "id": "F-108",
+  "r": "changed",
+  "why": "指纹命中：Data.java"
+ },
+ {
+  "id": "F-109",
+  "r": "changed",
+  "why": "指纹命中：Data.java"
+ },
+ {
+  "id": "F-113",
+  "r": "no-change",
+  "why": "对照基准与市值/ATR 门槛未动"
+ },
+ {
+  "id": "F-114",
+  "r": "changed",
+  "why": "指纹命中：Data.java"
+ },
+ {
+  "id": "F-115",
+  "r": "changed",
+  "why": "指纹命中：Data.java"
+ },
+ {
+  "id": "F-116",
+  "r": "changed",
+  "why": "指纹命中：Data.java"
+ },
+ {
+  "id": "F-117",
+  "r": "changed",
+  "why": "指纹命中：Data.java"
+ },
+ {
+  "id": "F-118",
+  "r": "changed",
+  "why": "指纹命中：Data.java"
+ },
+ {
+  "id": "F-119",
+  "r": "changed",
+  "why": "指纹命中：Data.java"
+ },
+ {
+  "id": "F-123",
+  "r": "changed",
+  "why": "指纹命中：Data.java"
+ },
+ {
+  "id": "F-124",
+  "r": "no-change",
+  "why": "提醒与止损位同源逻辑未动"
+ },
+ {
+  "id": "F-125",
+  "r": "changed",
+  "why": "指纹命中：Data.java"
+ },
+ {
+  "id": "F-138",
+  "r": "no-change",
+  "why": "主屏池行现价列未动"
+ },
+ {
+  "id": "F-147",
+  "r": "changed",
+  "why": "「加分明细：命中数与计分分列」本条正被改写：原「命中 n/5 项（全中按 3 记）→ 计 x/4」改为「命中 n/4 项 → 计 x/4」，并把五项逐条展开换成空间三档 + 缩量回踩两行"
+ },
+ {
+  "id": "F-148",
+  "r": "changed",
+  "why": "指纹命中：Data.java"
+ },
+ {
+  "id": "F-149",
+  "r": "no-change",
+  "why": "指数详细页未动"
+ },
+ {
+  "id": "F-150",
+  "r": "changed",
+  "why": "指纹命中：Data.java"
+ },
+ {
+  "id": "F-151",
+  "r": "changed",
+  "why": "指纹命中：Data.java"
+ },
+ {
+  "id": "F-152",
+  "r": "changed",
+  "why": "指纹命中：Data.java"
+ },
+ {
+  "id": "F-153",
+  "r": "changed",
+  "why": "指纹命中：Data.java"
+ },
+ {
+  "id": "F-160",
+  "r": "changed",
+  "why": "指纹命中：Data.java"
+ },
+ {
+  "id": "F-165",
+  "r": "changed",
+  "why": "指纹命中：Data.java"
+ },
+ {
+  "id": "F-166",
+  "r": "changed",
+  "why": "指纹命中：Data.java"
+ },
+ {
+  "id": "F-167",
+  "r": "changed",
+  "why": "指纹命中：Data.java"
+ },
+ {
+  "id": "F-168",
+  "r": "changed",
+  "why": "指纹命中：mkt_nfq.py"
+ },
+ {
+  "id": "F-169",
+  "r": "changed",
+  "why": "指纹命中：Data.java"
+ },
+ {
+  "id": "F-170",
+  "r": "no-change",
+  "why": "V2 前向记录产线未动"
+ },
+ {
+  "id": "F-171",
+  "r": "changed",
+  "why": "指纹命中：mkt_nfq.py"
+ },
+ {
+  "id": "F-172",
+  "r": "no-change",
+  "why": "分桶实测超额表未重算，与本轮 b 轴换血无关"
+ },
+ {
+  "id": "F-173",
+  "r": "changed",
+  "why": "指纹命中：Data.java"
+ },
+ {
+  "id": "F-078",
+  "r": "no-change",
+  "why": "版本日志闸门本身未改，本版按闸门流程补齐全部关联项结论"
+ },
+ {
+  "id": "F-089",
+  "r": "no-change",
+  "why": "本版指纹未直接命中该文件，但功能条目已随 8.41.0 口径换表更新登记；实测未改其判定逻辑"
+ },
+ {
+  "id": "F-090",
+  "r": "no-change",
+  "why": "本版指纹未直接命中该文件，但功能条目已随 8.41.0 口径换表更新登记；实测未改其判定逻辑"
+ },
+ {
+  "id": "F-091",
+  "r": "no-change",
+  "why": "本版指纹未直接命中该文件，但功能条目已随 8.41.0 口径换表更新登记；实测未改其判定逻辑"
+ },
+ {
+  "id": "F-092",
+  "r": "no-change",
+  "why": "本版指纹未直接命中该文件，但功能条目已随 8.41.0 口径换表更新登记；实测未改其判定逻辑"
+ },
+ {
+  "id": "F-093",
+  "r": "no-change",
+  "why": "本版指纹未直接命中该文件，但功能条目已随 8.41.0 口径换表更新登记；实测未改其判定逻辑"
+ },
+ {
+  "id": "F-094",
+  "r": "no-change",
+  "why": "本版指纹未直接命中该文件，但功能条目已随 8.41.0 口径换表更新登记；实测未改其判定逻辑"
+ },
+ {
+  "id": "F-095",
+  "r": "no-change",
+  "why": "本版指纹未直接命中该文件，但功能条目已随 8.41.0 口径换表更新登记；实测未改其判定逻辑"
+ },
+ {
+  "id": "F-096",
+  "r": "no-change",
+  "why": "本版指纹未直接命中该文件，但功能条目已随 8.41.0 口径换表更新登记；实测未改其判定逻辑"
+ },
+ {
+  "id": "F-110",
+  "r": "no-change",
+  "why": "本版指纹未直接命中该文件，但功能条目已随 8.41.0 口径换表更新登记；实测未改其判定逻辑"
+ },
+ {
+  "id": "F-158",
+  "r": "no-change",
+  "why": "本版指纹未直接命中该文件，但功能条目已随 8.41.0 口径换表更新登记；实测未改其判定逻辑"
+ },
+ {
+  "id": "F-015",
+  "r": "no-change",
+  "why": "观察区一键加主池：只搬运名单条目，不读加分档，本版未改"
+ },
+ {
+  "id": "F-018",
+  "r": "no-change",
+  "why": "条件建议的确认后生效流程未改，仅建议文案里的数值随表变化"
+ },
+ {
+  "id": "F-146",
+  "r": "no-change",
+  "why": "真实基线展示读 BASE_30，本轮未重算 30 日基线，展示口径不变"
+ }
+]

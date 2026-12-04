@@ -1,0 +1,87 @@
+[
+ {
+  "id": "F-012",
+  "r": "no-change",
+  "why": "本版只动 DetailActivity 展示与 PickLocal 复核口径，该功能代码未改，行为不变"
+ },
+ {
+  "id": "F-014",
+  "r": "no-change",
+  "why": "本版只动 DetailActivity 展示与 PickLocal 复核口径，该功能代码未改，行为不变"
+ },
+ {
+  "id": "F-015",
+  "r": "no-change",
+  "why": "本版只动 DetailActivity 展示与 PickLocal 复核口径，该功能代码未改，行为不变"
+ },
+ {
+  "id": "F-016",
+  "r": "no-change",
+  "why": "本版只动 DetailActivity 展示与 PickLocal 复核口径，该功能代码未改，行为不变"
+ },
+ {
+  "id": "F-017",
+  "r": "no-change",
+  "why": "本版只动 DetailActivity 展示与 PickLocal 复核口径，该功能代码未改，行为不变"
+ },
+ {
+  "id": "F-060",
+  "r": "changed",
+  "why": "本版改动的直接对象：判决/卖出/买点/收益数口径重写，或版本闸门基线更新"
+ },
+ {
+  "id": "F-070",
+  "r": "no-change",
+  "why": "本版只动 DetailActivity 展示与 PickLocal 复核口径，该功能代码未改，行为不变"
+ },
+ {
+  "id": "F-071",
+  "r": "no-change",
+  "why": "本版只动 DetailActivity 展示与 PickLocal 复核口径，该功能代码未改，行为不变"
+ },
+ {
+  "id": "F-072",
+  "r": "no-change",
+  "why": "本版只动 DetailActivity 展示与 PickLocal 复核口径，该功能代码未改，行为不变"
+ },
+ {
+  "id": "F-078",
+  "r": "changed",
+  "why": "本版改动的直接对象：判决/卖出/买点/收益数口径重写，或版本闸门基线更新"
+ },
+ {
+  "id": "F-082",
+  "r": "no-change",
+  "why": "本版只动 DetailActivity 展示与 PickLocal 复核口径，该功能代码未改，行为不变"
+ },
+ {
+  "id": "F-083",
+  "r": "no-change",
+  "why": "本版只动 DetailActivity 展示与 PickLocal 复核口径，该功能代码未改，行为不变"
+ },
+ {
+  "id": "F-086",
+  "r": "no-change",
+  "why": "本版只动 DetailActivity 展示与 PickLocal 复核口径，该功能代码未改，行为不变"
+ },
+ {
+  "id": "F-100",
+  "r": "no-change",
+  "why": "本版只动 DetailActivity 展示与 PickLocal 复核口径，该功能代码未改，行为不变"
+ },
+ {
+  "id": "F-123",
+  "r": "no-change",
+  "why": "本版只动 DetailActivity 展示与 PickLocal 复核口径，该功能代码未改，行为不变"
+ },
+ {
+  "id": "F-124",
+  "r": "no-change",
+  "why": "本版只动 DetailActivity 展示与 PickLocal 复核口径，该功能代码未改，行为不变"
+ },
+ {
+  "id": "F-125",
+  "r": "no-change",
+  "why": "本版只动 DetailActivity 展示与 PickLocal 复核口径，该功能代码未改，行为不变"
+ }
+]

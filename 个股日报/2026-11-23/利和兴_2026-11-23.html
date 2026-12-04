@@ -1,0 +1,78 @@
+<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>利和兴 301013 · 2026-11-23 收盘技术解构</title><style>*{margin:0;padding:0;box-sizing:border-box}
+body{background:#f5f6f8;color:#1c2026;font:14px/1.62 -apple-system,"PingFang SC","Microsoft YaHei",sans-serif;padding:14px 12px 34px}
+.wrap{max-width:520px;margin:0 auto}
+.card{background:#fff;border-radius:10px;padding:14px 15px;margin-bottom:10px;box-shadow:0 1px 2px rgba(0,0,0,.05)}
+h1{font-size:19px;font-weight:700}
+.sub{font-size:12px;color:#8a9099;margin-top:4px}
+.px{display:flex;align-items:baseline;gap:10px;margin-top:10px;flex-wrap:wrap}
+.big{font-size:30px;font-weight:700;font-variant-numeric:tabular-nums}
+.chg{font-size:14px;font-weight:600}
+.tag{font-size:11px;padding:2px 7px;border-radius:4px;background:#eef1f4;color:#5b626c}
+.kv{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:11px;font-size:12px;color:#5b626c}
+.kv b{color:#1c2026;font-weight:600;font-variant-numeric:tabular-nums}
+h2{font-size:13px;font-weight:700;margin-bottom:9px;display:flex;align-items:center;gap:6px}
+h2 i{width:3px;height:13px;background:#2f6df6;border-radius:2px;display:inline-block}
+.row{display:flex;justify-content:space-between;gap:10px;font-size:12.5px;padding:4px 0;border-bottom:1px dashed #eceef1}
+.row:last-child{border-bottom:0}
+.row span:first-child{color:#7a818b}
+.row span:last-child{font-variant-numeric:tabular-nums;color:#1c2026;text-align:right}
+p.t{font-size:13px;line-height:1.72;color:#33383f}
+p.t+p.t{margin-top:7px}
+.bar{height:6px;background:#eceef1;border-radius:3px;margin-top:8px;overflow:hidden}
+.bar i{display:block;height:100%;background:#2f6df6;border-radius:3px}
+.qt{font-size:12px;color:#8a9099;margin-top:5px}
+.lv{display:grid;grid-template-columns:1fr 1fr;gap:7px}
+.lv div{background:#f7f8fa;border-radius:7px;padding:8px 9px;font-size:12px}
+.lv em{display:block;font-size:10.5px;color:#8a9099;font-style:normal;margin-bottom:2px}
+.lv b{font-size:14px;font-variant-numeric:tabular-nums}
+.sc{margin-top:9px;font-size:12.5px;line-height:1.7}
+.sc p{padding:5px 0;border-top:1px dashed #eceef1}
+.sc p:first-child{border-top:0}
+.sc em{font-style:normal;font-weight:700;margin-right:6px}
+.foot{font-size:11px;line-height:1.72;color:#8a9099;padding:0 3px}
+.sec{background:#f7efdf;border-radius:6px;padding:6px 9px;font-size:11.5px;color:#7a5a14;margin-top:8px}</style></head><body><div class="wrap">
+<div class="card"><h1>利和兴 301013 · 收盘技术解构</h1>
+<div class="sub">2026-11-23（一）收盘 · 数据源：腾讯行情 + 同花顺日线/分时</div>
+<div class="px"><span class="big" style="color:#c8372d">22.60</span><span class="chg" style="color:#c8372d">+0.69　+3.15%</span>
+<span class="tag">振幅 9.5%</span><span class="tag">换手 16.0%</span></div>
+<div class="kv"><span>开 <b>21.42</b></span><span>高 <b>22.84</b></span><span>低 <b>20.76</b></span>
+<span>成交额 <b>6.64 亿</b></span><span>额比 <b>0.92</b></span><span>VWAP <b>21.92</b></span></div></div>
+
+<div class="card"><h2><i></i>结论（三层）</h2>
+<p class="t">低开 21.42，10:53 探 20.76（−5.2%），午后逐级上行，14:10 冲 22.84，收 22.60，振幅 9.5%。成交 6.64 亿（上周五 7.24 亿的 0.92 倍，缩量）、换手 16.0%，VWAP 21.92、收盘高出 3.1%。创业板指 +3.08%，它 +3.15%，基本同步。</p>
+<p class="t">结构上是“跌破上周五低点 21.88 后全部收复”的长下影阳线，重新站回 22.49（11-16 低点，上周五失守的那道线），但 MA5 23.21 仍在头上 2.6%，20 日区间位 27%、60 日区间位仅 9%，趋势层没有修复。</p>
+<p class="t">盘面性质：缩量反抽。抛压确实在衰减，但也没有新增买盘，只证明“暂时跌不动”，不证明“要涨”。四段成交额 26.9% / 30.6% / 31.2% / 10.2% 分布均匀，不是某一笔拉起来的。</p></div>
+
+<div class="card"><h2><i></i>① 日线量价（12 日）</h2><div class="row"><span>11-05</span><span>25.38　换手 9.5%　4.53 亿</span></div><div class="row"><span>11-06</span><span>24.38　换手 6.9%　3.20 亿</span></div><div class="row"><span>11-09</span><span>24.80　换手 5.2%　2.44 亿</span></div><div class="row"><span>11-10</span><span>25.66　换手 5.1%　2.46 亿</span></div><div class="row"><span>11-11</span><span>26.73　换手 7.0%　3.48 亿</span></div><div class="row"><span>11-12</span><span>25.92　换手 7.4%　3.75 亿</span></div><div class="row"><span>11-13</span><span>24.69　换手 6.6%　3.21 亿</span></div><div class="row"><span>11-16</span><span>22.69　换手 6.4%　2.84 亿</span></div><div class="row"><span>11-17</span><span>23.42　换手 10.4%　4.61 亿</span></div><div class="row"><span>11-18</span><span>24.14　换手 14.1%　6.49 亿</span></div><div class="row"><span>11-19</span><span>23.97　换手 21.1%　9.74 亿</span></div><div class="row"><span>11-20</span><span>21.91　换手 16.4%　7.24 亿</span></div><div class="row"><span>11-23</span><span>22.60　换手 16.0%　6.64 亿</span></div>
+<p class="t" style="margin-top:9px">11-18、11-19 两天在 23.9–24.1 换手 15.6 亿，今天用 6.6 亿把这堆筹码往下打出空间，成交额 9.74 → 7.24 → 6.64 亿三连降，是“量能先衰竭”的形态。</p></div>
+
+<div class="card"><h2><i></i>② 分时四段</h2><div class="row"><span>09:30–10:00</span><span>1.78 亿　26.9%　高 22.50 / 低 21.13</span></div><div class="row"><span>10:00–11:30</span><span>2.03 亿　30.6%　高 22.34 / 低 20.76</span></div><div class="row"><span>13:00–14:30</span><span>2.07 亿　31.2%　高 22.84 / 低 21.64</span></div><div class="row"><span>14:30–15:00</span><span>0.68 亿　10.2%　高 22.65 / 低 22.40</span></div>
+<p class="t" style="margin-top:9px">分钟采样最高 22.84（14:10）、最低 20.76（10:53）；与逐笔高低一致。</p></div>
+
+<div class="card"><h2><i></i>③ VWAP 偏离</h2>
+<div class="row"><span>今日 VWAP</span><span>21.92　收盘 +3.10%</span></div>
+<div class="row"><span>运行区间</span><span>开 21.42 → 收 22.60，日内成本持续抬升</span></div>
+<p class="t" style="margin-top:9px">收盘高于当日均价 3.1%，全天大部分时间在均价上方，午后量价配合良好；这是上周五“收盘低于均价 6%”之后的一次修复。</p>
+<div class="bar"><i style="width:69%"></i></div><div class="qt">偏离强度刻度（50% 为贴近均价）：69% 分位</div></div>
+
+<div class="card"><h2><i></i>④ 均线位置与区间位</h2><div class="row"><span>MA5 / MA10</span><span>23.21 / 24.17　收盘低于 MA5 2.6%</span></div><div class="row"><span>MA20 / MA60</span><span>24.49 / 31.60　−7.7% / −28.5%</span></div><div class="row"><span>MA120</span><span>42.26　价格仅为年线 53.5%</span></div><div class="row"><span>20 日区间位</span><span>20.76–27.68　现处 27%</span></div><div class="row"><span>60 日区间位</span><span>20.76–41.73　现处 9%</span></div></div>
+
+<div class="card"><h2><i></i>⑤ 简化缠论</h2>
+<p class="t">11-12 顶 27.49 起的下跌笔延伸到今天 20.76，笔仍未完成。背驰：价格从 21.93 → 21.88 → 20.76 连创新低，DIF 从 −2.04 走到 −1.94（略抬），但 MACD 红柱从 0.17 缩到 0.14，<b>只有柱缩、没有 DIF 抬高</b>，属最弱一级弱背驰，撑“反抽”不撑“一买成立”。中枢 20.76–22.84 是今日新生成区间，现价贴在上沿，属“中枢内偏上”。与今日分时一致：早盘破位成向下笔、午后拉升成向上笔，两笔都在中枢内。</p></div>
+
+<div class="card"><h2><i></i>⑥ 相对强度</h2>
+<div class="row"><span>今日</span><span>+3.15%　创业板指 +3.08%　跑赢 0.07pct</span></div>
+<div class="row"><span>近 5 日</span><span>−0.4%（本票）　−6.0%（指数）　跑赢 5.6pct</span></div>
+<div class="row"><span>近 10 日</span><span>−7.6%（本票）　−7.5%（指数）　持平</span></div></div>
+
+<div class="card"><h2><i></i>⑦ 关键位</h2><div class="lv"><div><em>压力 1</em><b>22.84</b>　今日最高</div><div><em>压力 2</em><b>23.21</b>　MA5，反抽必过</div><div><em>压力 3</em><b>23.60</b>　上周五低点，已失守转压力</div><div><em>支撑 1</em><b>21.92</b>　今日 VWAP</div><div><em>支撑 2</em><b>21.42</b>　今日开盘价</div><div><em>失效位</em><b>20.76</b>　今日低点，120 日新低</div></div><div class="sc"><p><em>偏强</em>明日站上 22.84 且量能回到 7 亿以上，看 23.21–23.31（MA5 与上周五 VWAP 重合区）。</p><p><em>基准</em>21.42–22.84 之间缩量震荡 2–3 天，把上周五 7.24 亿的筹码换手掉，箱体成形。</p><p><em>偏弱</em>跌破 21.92（VWAP）后失守 21.42，今天这根长下影就是诱多，重回 20.76 测试。</p></div></div>
+
+<div class="card"><h2><i></i>方法与数据缺口</h2>
+<p class="t">· 主力资金净额、龙虎榜、板块资金流向：数据源今日不可用，标暂无，不做推测。</p>
+<p class="t">· 缠论为简化实现（合并 K 线、至少 4 根成笔、三段重叠取中枢），背驰用 MACD 柱体收缩作判据，非严格递归。</p>
+<p class="t">· 今日振幅 9.5%、换手 16%，属高波动品种，ATR5 未单独计算，标暂无。</p></div>
+
+<div class="foot">本页为公开行情数据的结构化整理，<b>不构成投资建议，不指导实盘买卖</b>。短线波动剧烈，请自行承担决策风险。</div>
+</div></body></html>

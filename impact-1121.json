@@ -1,0 +1,52 @@
+[
+ {
+  "id": "F-097",
+  "r": "no-change",
+  "why": "GapTac/GapLocal 一行未改；本轮只在 IndexActivity 里把阈值取值从下标改成按 code 查"
+ },
+ {
+  "id": "F-098",
+  "r": "no-change",
+  "why": "StateTac 四态判定的阈值与状态迁移未动，Data 侧也未改"
+ },
+ {
+  "id": "F-100",
+  "r": "no-change",
+  "why": "按日聚合、日级 t、Wilson 下界的算法与脚本未动"
+ },
+ {
+  "id": "F-101",
+  "r": "no-change",
+  "why": "今日执行结论的日级门槛未动；本轮不涉及 PickLocal 判定"
+ },
+ {
+  "id": "F-102",
+  "r": "no-change",
+  "why": "GateB 的 24 格门槛未动；指数页改的只是画图与中枢用的笔阈值"
+ },
+ {
+  "id": "F-148",
+  "r": "no-change",
+  "why": "Data.actOf 未改"
+ },
+ {
+  "id": "F-151",
+  "r": "no-change",
+  "why": "qzigzag 与严格笔两套口径未动；IndexActivity 的 thD(sym) 只影响指数页自身画图，与个股切笔口径无关"
+ },
+ {
+  "id": "F-011",
+  "r": "no-change",
+  "why": "DetailActivity 的读数与四行胜率未改；崩溃发生在指数页，不在详情页"
+ },
+ {
+  "id": "F-013",
+  "r": "changed",
+  "why": "主页指数横排按 Data.IDX.length 遍历（现 8 格），点第 i 格把 idx=i 传进指数页；指数页阈值却按下标取 5 元素数组，点第 6 格起必崩。本轮修的是取值方式（按 code 查 + 兜底），横排本身不改"
+ },
+ {
+  "id": "F-083",
+  "r": "no-change",
+  "why": "pick.py / pick.json 与 11:40 名单流程未动"
+ }
+]

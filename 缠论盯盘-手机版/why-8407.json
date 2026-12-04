@@ -1,0 +1,8 @@
+{
+ "Data.java": "UA 补全（Chrome 121 完整串）；EM_KHOST 域名轮询加 sticky + 两轮重试（350ms 退避）；新增 kcacheFile/kcachePut/kcacheGet（files/kline 目录，JSON 存 OHLC + 落盘时间）",
+ "IndexActivity.java": "日线取数失败读缓存并置 cacheTag，成功的写缓存；paint 里图下注明「缓存 · 时间 ｜ 接口没取到，先用上次成功的 K」",
+ "StDetailActivity.java": "个股日线同样兜底：失败读缓存、成功写缓存，图例注明缓存时间",
+ "KChart.java": "新增 rightLabels：右侧标签按 y 排序 + 11dp 顺移 + 贴底反向；收盘价移到右侧栏；dashed 只画线不写字",
+ "KChartView.java": "同上（指数页那份，收盘价保留今日合成 K 的半透明处理）",
+ "build.sh": "版本号 8.40.7 / 324"
+}

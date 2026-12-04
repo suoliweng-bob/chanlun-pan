@@ -1,0 +1,16 @@
+{
+ "States.java": "新增：空/加载/出错三态统一组件（blank/loading/fail），列表页、追踪页、详情页改用",
+ "Ui.java": "新增间距/圆角/字号 token（SP1-4、R_CHIP/BTN/CARD、TS_TITLE/BODY/NOTE/TINY）",
+ "StDetailActivity.java": "详情页分节折叠（foldTail）+ 空态/数据缺失改统一组件 + token 化",
+ "StListActivity.java": "空态改统一组件 + token 化",
+ "StTrackActivity.java": "空态改统一组件 + token 化",
+ "StMainActivity.java": "圆角/字号 token 化",
+ "IndexActivity.java": "圆角/字号 token 化",
+ "HelpActivity.java": "字号 token 化",
+ "HistoryActivity.java": "字号 token 化",
+ "StScanActivity.java": "圆角/字号 token 化",
+ "StScanPoolActivity.java": "圆角/字号 token 化",
+ "StTacActivity.java": "圆角/字号 token 化",
+ "t8_detail_values.py": "I22 断言随圆角 token 化同步",
+ "build.sh": "版本 318 / 8.40.1"
+}

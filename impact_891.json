@@ -1,0 +1,77 @@
+[
+ {
+  "id": "F-011",
+  "r": "no-change",
+  "why": "本版仅把 ATR 倍数由字面量提为常量 ATR_STOP_MUL=1.0 并锁定，数值与行为完全不变"
+ },
+ {
+  "id": "F-012",
+  "r": "no-change",
+  "why": "本版仅把 ATR 倍数由字面量提为常量 ATR_STOP_MUL=1.0 并锁定，数值与行为完全不变"
+ },
+ {
+  "id": "F-014",
+  "r": "no-change",
+  "why": "本版仅把 ATR 倍数由字面量提为常量 ATR_STOP_MUL=1.0 并锁定，数值与行为完全不变"
+ },
+ {
+  "id": "F-016",
+  "r": "no-change",
+  "why": "本版仅把 ATR 倍数由字面量提为常量 ATR_STOP_MUL=1.0 并锁定，数值与行为完全不变"
+ },
+ {
+  "id": "F-017",
+  "r": "no-change",
+  "why": "本版仅把 ATR 倍数由字面量提为常量 ATR_STOP_MUL=1.0 并锁定，数值与行为完全不变"
+ },
+ {
+  "id": "F-031",
+  "r": "no-change",
+  "why": "本版仅把 ATR 倍数由字面量提为常量 ATR_STOP_MUL=1.0 并锁定，数值与行为完全不变"
+ },
+ {
+  "id": "F-060",
+  "r": "changed",
+  "why": "版本闸门基线随本版更新"
+ },
+ {
+  "id": "F-064",
+  "r": "no-change",
+  "why": "本版仅把 ATR 倍数由字面量提为常量 ATR_STOP_MUL=1.0 并锁定，数值与行为完全不变"
+ },
+ {
+  "id": "F-070",
+  "r": "no-change",
+  "why": "本版仅把 ATR 倍数由字面量提为常量 ATR_STOP_MUL=1.0 并锁定，数值与行为完全不变"
+ },
+ {
+  "id": "F-082",
+  "r": "no-change",
+  "why": "本版仅把 ATR 倍数由字面量提为常量 ATR_STOP_MUL=1.0 并锁定，数值与行为完全不变"
+ },
+ {
+  "id": "F-085",
+  "r": "no-change",
+  "why": "本版仅把 ATR 倍数由字面量提为常量 ATR_STOP_MUL=1.0 并锁定，数值与行为完全不变"
+ },
+ {
+  "id": "F-086",
+  "r": "no-change",
+  "why": "本版仅把 ATR 倍数由字面量提为常量 ATR_STOP_MUL=1.0 并锁定，数值与行为完全不变"
+ },
+ {
+  "id": "F-097",
+  "r": "no-change",
+  "why": "本版仅把 ATR 倍数由字面量提为常量 ATR_STOP_MUL=1.0 并锁定，数值与行为完全不变"
+ },
+ {
+  "id": "F-113",
+  "r": "no-change",
+  "why": "本版仅把 ATR 倍数由字面量提为常量 ATR_STOP_MUL=1.0 并锁定，数值与行为完全不变"
+ },
+ {
+  "id": "F-124",
+  "r": "no-change",
+  "why": "本版仅把 ATR 倍数由字面量提为常量 ATR_STOP_MUL=1.0 并锁定，数值与行为完全不变"
+ }
+]

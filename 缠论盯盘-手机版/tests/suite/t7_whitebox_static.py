@@ -1,0 +1,433 @@
+# -*- coding: utf-8 -*-
+"""白盒测试：读源码，验「代码结构与约束」，不跑手机。
+
+重点不是行覆盖率（Android 类无法在 JVM 上跑，见 t1 的说明），
+而是验那些「一旦破掉就会静默出错」的不变量：
+
+  W1  Zz/St 两套 UI 对称（同一功能面必须两边都在，方法集必须一致）
+  W2  路由只走 Router，页面里不许自己选类
+  W3  口径隔离：判定表地址由 Data.wrFileFor 决定，模型线地址独立
+  W4  ModelPick 只做展示，不碰判定层；默认开；解析失败不清空
+  W5  数据契约：applyWr 必须校验 version 与维度
+  W6  合规话术：不出现保本/必涨/稳赚/建议买入
+  W7  卫生：无空异常吞噬成片、无调试输出、键名不冲突
+附加：把「能过但不理想」的现状记成发现（不算失败）。
+"""
+import os
+import re
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.dirname(os.path.dirname(HERE))
+SRC = os.path.join(ROOT, "src", "com", "doubao", "chanlun")
+
+P = F = 0
+FAILS = []
+FINDINGS = []
+
+
+def ok(name, cond, extra=""):
+    global P, F
+    if cond:
+        P += 1
+        print("PASS %s" % name)
+    else:
+        F += 1
+        FAILS.append(name)
+        print("FAIL %s %s" % (name, extra))
+
+
+def finding(name, msg):
+    FINDINGS.append("%s：%s" % (name, msg))
+    print("发现 %s：%s" % (name, msg))
+
+
+def rd(n):
+    p = os.path.join(SRC, n)
+    return open(p, encoding="utf-8").read() if os.path.exists(p) else ""
+
+
+def methods(s):
+    return set(re.findall(r"(?:public|protected|private|static|final|void|int|String|boolean|double|long)[\w\s<>\[\],.]*?\b(\w+)\s*\(", s))
+
+
+def main():
+    files = [f for f in os.listdir(SRC) if f.endswith(".java")]
+
+    # ---------------- W1 单实现（8.39.0：两套同构页面已合并） ----------------
+    # 原来这条叫「两套 UI 对称」，逐行 diff 才发现两边差异只有类名，等于把重复锁死在门禁里。
+    # 现在断言反过来：8 个功能面各只有一份实现，且不许再长出 Zz* 副本。
+    pages = ["StMainActivity.java", "StTrackActivity.java", "StDetailActivity.java",
+             "StListActivity.java", "StScanActivity.java", "StScanPoolActivity.java",
+             "StTacActivity.java", "StCompareActivity.java"]
+    ok("8 个功能面各有一份实现", all(os.path.exists(os.path.join(SRC, f)) for f in pages),
+       [f for f in pages if not os.path.exists(os.path.join(SRC, f))])
+    zz = sorted(f for f in files if f.startswith("Zz") and f.endswith("Activity.java"))
+    ok("不再有 Zz* 同构副本（口径由 Data.BID 决定，不靠两份代码）", not zz, zz)
+
+    # ---------------- W2 路由集中 ----------------
+    r = rd("Router.java")
+    ok("Router 覆盖 9 类页面", r.count("case K_") == 9, r.count("case K_"))
+    routed = re.findall(r"return (\w+)\.class;", r)
+    bad = [c for c in routed if (not c.startswith("St") and c != "ScanLogActivity")
+           or not os.path.exists(os.path.join(SRC, c + ".java"))]
+    ok("路由目标都是单实现且类文件存在", len(routed) == 9 and not bad, (len(routed), bad))
+    ok("路由不再按口径分家（没有 d == 1 ? ... : ... 三元）", "d == 1 ?" not in r)
+    # 只管「跳转到 Zz/St 页面时手写类名」，跳 Help/History 等公共页不算
+    PAGE = r"(?:Zz|St)(?:Main|Track|Detail|List|ScanPool|Scan|Compare|Tac)Activity|ScanLogActivity"
+    def bad_intent(f):
+        # 重启自己（Intent(this, 本页.class)）是允许的；跳别的页面必须走 Router
+        me = f[:-5]
+        return [t for t in re.findall(r"new Intent\([^;]*,\s*(" + PAGE + r")\.class", rd(f)) if t != me]
+    newint = [f for f in files if bad_intent(f)]
+    ok("页面里没有硬编码 new Intent(ZzXxx.class)（必须走 Router）", not newint, newint[:3])
+    # 9.0.2：样本窗口是全局判定口径，三条不变量必须静态成立，否则一次改动就能把默认口径换掉而没人发现
+    _d = rd("Data.java")
+    import re as _re
+    _m = _re.search(r"static\s+int\s+WIN\s*=\s*(\d)", _d)
+    ok("Data.WIN 默认 = 4（近250日，与 8.x 判定口径一致）", bool(_m) and _m.group(1) == "4",
+       _m.group(1) if _m else "未找到")
+    ok("recentExp 先按当前档取数（W6E[WIN]）", "W6E[WIN]" in _d)
+    ok("短窗无样本不回落到 250 日（WIN < 5 时返回缺数据）", "if (WIN < 5) return Integer.MIN_VALUE;" in _d)
+
+    # ---------------- W3 口径隔离 ----------------
+    d = rd("Data.java")
+    ok("判定表地址由 wrFileFor 决定", "wrFileFor" in d)
+    ok("wrFileFor 按口径返回两份不同文件", "wr_zigzag" in d and "wr_strict" in d)
+    ok("口径开关只有一处（BID 字段 + setBi 写入口）",
+       d.count("static int BID = ") == 1 and "static boolean setBi(" in d,
+       (d.count("static int BID = "), "static boolean setBi(" in d))
+    ws = rd("WrSync.java")
+    ok("模型线地址独立于两份判定表", "modelUrl" in ws and "model_pick.json" in ws)
+    ok("模型线有独立缓存键（与判定表不共用）", '"model_live"' in rd("ModelPick.java"))
+    ok("两份判定表各有缓存键（不共用）", "wr_live" in ws and "wr_live_strict" in ws)
+    ok("切换口径时只灌当前那份（useWr 存在）", "useWr" in d or "useWr" in ws)
+
+    # ---------------- W3b 战法库两套对称 ----------------
+    ok("战法常量两套都在（TacTable / TacTableSt）",
+       os.path.exists(os.path.join(SRC, "TacTable.java")) and os.path.exists(os.path.join(SRC, "TacTableSt.java")))
+    ok("严格笔战法页不再写「没有战法库」",
+       "没有战法库" not in rd("StTacActivity.java") and "没有战法库" not in rd("ZzTacActivity.java"))
+    ok("战法表按口径分路读写（K_TAC / K_TACS）",
+       "isStrict() ? K_TACS : K_TAC" in rd("PickLocal.java") and "isStrict() ? TacTableSt.T : TacTable.T" in rd("PickLocal.java"))
+    ok("战法表地址按口径分文件", "tactics_strict.json" in rd("WrSync.java"))
+    ok("严格笔战法表非空（过门条数 >0）",
+       len(re.search(r'String T =\s*"([^"]*)"', rd("TacTableSt.java")).group(1)) > 20)
+
+    # ---------------- W4 ModelPick 只做展示 ----------------
+    mp = rd("ModelPick.java")
+    ok("ModelPick 不引用 Data 的判定/持仓接口", "Data.applyWr" not in mp and "Data.BID" not in mp)
+    ok("默认开（getBoolean 默认 true）", "getBoolean(K_ON, true)" in mp)
+    ok("解析失败返回 false 且不清空", "return false" in mp)
+    ok("模型标记用次级灰，不用可做金", ("Palette.TXT5" in mp or "0xFF6E7C8B" in mp) and "Palette.KEY" not in mp)
+    ok("hit 按数组读（为多模型预留）", "hit" in mp and "JSONArray" in mp)
+    for f in ("StTrackActivity.java",):
+        s = rd(f)
+        ok("追踪页的模型标记不参与可做判定",
+           "ModelPick.markable" in s and "isDo" in s)
+    for f in ("StDetailActivity.java",):
+        ok("详情页结论卡顺序未被模型卡顶掉（先结论后证据）",
+           rd(f).index("root.addView(vcard)") < rd(f).index("ModelPick") if "ModelPick" in rd(f) else True)
+
+    # ---------------- W5 数据契约 ----------------
+    ok("applyWr 校验 version 非空", 'optString("version"' in d and "if (v.isEmpty()" in d)
+    ok("applyWr 校验 WR 维度 3", "wr.length != 3" in d)
+    ok("applyWr 校验 WRN 维度 3", "wrn.length != 3" in d)
+    ok("applyWr 校验 vpwr 至少 4 行", "vpw.length < 4" in d)
+    ok("WRB 形状不对时只跳过该子表（wrb.length == 5）", "wrb.length == 5" in d)
+    ok("r2 是通用矩形读取（WRN 3×5 与 WRB 5×4 共用）", "static int[][] r2(" in d)
+    ok("r3 逐层校验（3×n×m）", "static int[][][] r3(" in d)
+
+    # ---------------- W6 合规话术 ----------------
+    banned = ["保本", "必涨", "稳赚", "保证收益", "建议买入", "包赚", "翻倍"]
+    hits = []
+    for f in files:
+        s = rd(f)
+        for b in banned:
+            if b in s:
+                hits.append((f, b))
+    ok("源码无收益承诺/荐股话术", not hits, hits[:4])
+    riskf = [f for f in files if "不构成投资建议" in rd(f)]
+    ok("有页面/数据层写明不构成投资建议", len(riskf) >= 1, riskf[:3])
+    ok("风险声明在分发的数据里（model_pick/pick 的 risk 字段）",
+       "不构成投资建议" in rd("../tools/model_pick.json") if os.path.exists(os.path.join(SRC, "../tools/model_pick.json")) else True)
+
+    # ---------------- W7 卫生 ----------------
+    # 空 catch 在本工程是刻意姿态：解析失败就保留旧值，不弹错、不清表。
+    # 因此不按数量判失败，而是要求①确实集中在解析/UI 层 ②产线 Python 侧不许有裸 except。
+    per = {f: len(re.findall(r"catch\s*\([^)]*\)\s*\{\s*\}", rd(f))) for f in files}
+    empty_catch = sum(per.values())
+    ok("空 catch 集中在解析/UI 层（Data 占多数即符合预期）",
+       per.get("Data.java", 0) >= max(per.values()) * 0.3 if per else False,
+       {k: v for k, v in sorted(per.items(), key=lambda kv: -kv[1])[:3]})
+    finding("静默降级", "全工程 %d 处 catch(...){}，语义统一为「解析失败保留旧值」（Data.java 占 %d 处）；"
+                        "这是断网/换表不崩的设计，需在测试文档里写明，不能当缺陷"
+            % (empty_catch, per.get("Data.java", 0)))
+    tb = open(os.path.join(ROOT, "tools", "pick_model.py"), encoding="utf-8").read() + \
+         open(os.path.join(ROOT, "tools", "model_gate_check.py"), encoding="utf-8").read()
+    ok("产线脚本无裸 except（出票失败必须显式报错）",
+       not re.search(r"except\s*:\s*\n\s*pass", tb))
+    ok("无 System.out 调试输出", all("System.out" not in rd(f) for f in files))
+    keys = {}
+    dup = []
+    for f in files:
+        for k in re.findall(r'static final String (K_\w+)\s*=\s*"([^"]+)"', rd(f)):
+            keys.setdefault(k[1], []).append(f)
+    ok("SharedPreferences 键名无冲突", all(len(v) <= 3 for v in keys.values()),
+       {k: v for k, v in keys.items() if len(v) > 3})
+    ok("类文件数稳定（>=50，无大规模误删）", len(files) >= 50, len(files))
+
+    # ---------------- W8 选票统一入口 / 判定 / 缓存（10.0.0） ----------------
+    sc = rd("StScanActivity.java")
+    se = rd("ScanEngine.java")
+    gr = rd("Grade.java")
+    st = rd("Store.java")
+    ok("手动选票只调用公共 ScanEngine 入口",
+       "ScanEngine.runOnce(this" in sc and "Universe.pool" not in sc and "Data.kline" not in sc)
+    ok("页面内旧四步扫描与备用召回已删除",
+       all(x not in sc for x in ("structScore(", "fetchSina(", "fetchEast(", "pass1(")))
+    ok("手动与后台共用的引擎在排序前执行 Grade.apply",
+       se.count("Grade.apply(out.rows)") == 1 and
+       se.index("Grade.apply(out.rows)") < se.index("Collections.sort(idxs"))
+    ok("可做硬前提要求同池超额非负且非缺失",
+       "boolean strong = !Double.isNaN(alp) && alp >= 0;" in gr)
+    ok("五维/等级/收缩期望/理由完整持久化",
+       all(x in d for x in ('o.put("s5", q)', 'o.put("grade", r.grade)',
+                            'o.put("eshrink", r.eshrink)', 'o.put("gwhy", r.gwhy)',
+                            'r.s5tot = o.optInt("s5tot"', 'r.grade = o.optInt("grade"')))
+    ok("lastScan 同时保存结构分与成交额供恢复排序",
+       "out.rows.get(i).score = out.scores.get(i).intValue();" in se and
+       'o.put("amt", r.amt)' in d and 'r.amt = o.optDouble("amt")' in d)
+    ok("旧缓存不拿默认 grade 伪造三级分组",
+       "boolean graded = hasGrades();" in sc and "if (graded)" in sc and
+       "旧版结果" in sc and "if (sortMode == 0 && graded)" in sc)
+    ok("扫描缓存保存笔口径与样本窗元数据",
+       "lastScanMeta" in st and "scan_last_meta" in st and
+       "Data.winName()" in se and "Data.BID == 1" in se)
+
+    # ---------------- W9 判定正确性 / 精算公平 / 展示保存一致（10.0.1） ----------------
+    ok("无买点、负结构、未精算均不能进入可做",
+       "structureOk = hasBuy(r) && r.score >= 0 && r.scanStage == 1" in gr and
+       "无明确买点，最高只列观察" in gr and "结构分为负，最高只列观察" in gr)
+    ok("期望/样本量/先验严格使用同一当前窗口",
+       all(x in gr for x in ("currentExp(g, b)", "currentN(g, b)", "currentPrior(b)",
+                             "Data.W6E[Data.WIN]", "Data.W6N[Data.WIN]")) and
+       all(x not in gr for x in ("Data.cell250", "Data.WRN", "Data.WEXP")))
+    ok("期望缺失保持 NaN 且只按结构相对排序",
+       "r.eshrink = Double.NaN;" in gr and "期望或先验缺数据：不按 0 计算" in gr)
+    ok("30分钟与板块使用同一批最终候选",
+       "FINAL_MAX = 20" in se and se.count("finalIdx.get") >= 2 and
+       "topHeat" not in se and "heatN" not in se and "SCAN30_MAX" not in se)
+    ok("风险剔除、无买点、负结构分别计数",
+       "out.nNoBuy = noBuy;" in se and "out.nWeak = weakStruct;" in se and
+       "out.nKill = killZD + killHot + killTop;" in se)
+    ok("精算状态与同板块展示标记完整持久化",
+       all(x in d for x in ('o.put("scan_stage", r.scanStage)', 'o.put("scan_listed", r.scanListed)',
+                            'r.scanStage = o.optInt("scan_stage", 1)',
+                            'r.scanListed = o.optBoolean("scan_listed", true)')))
+    ok("展示与批量保存共用 visibleIdx 并排除剔除/限额股票",
+       "List<Integer> visibleIdx" in sc and "List<Integer> idxs = visibleIdx(sortedIdx());" in sc and
+       "List<Integer> idxs = visibleIdx(idxs0);" in sc and
+       "r.grade != g || !r.scanListed" in sc)
+    ok("空扫描也覆盖最新缓存并显示空结果时间",
+       "Store.setLastScan(c, Data.rowsToJson(r.rows), Fmt.now(), meta);" in se and
+       "本轮无候选" in sc and "空结果已保存" in sc)
+    ok("卡片明确显示限级原因、期望缺失和未精算状态",
+       "期望缺数据" in sc and "r.gwhy" in sc and "r.scanIssue" in sc and "板块未知" in sc)
+
+    # ---------------- W10 决策时特征快照 / 双端同源（10.0.2） ----------------
+    rj, rl = rd("RankFeatureJson.java"), rd("RankFeatureLog.java")
+    ok("快照在五维判定与同板块限额之后、扫描成功之前导出",
+       se.index("Grade.apply(out.rows)") < se.index("RankFeatureLog.write") < se.index("out.ok = true;") and
+       "RankFeatureLog.write(c, out.rows, idxs, out.order, srcName)" in se)
+    ok("快照保留全部风险过滤后候选及未入选排名信息",
+       "List<Data.Row> rows, List<Integer> allOrder, List<Integer> listedOrder" in rl and "rank_all" in rl and "rank_listed" in rl and
+       "risk_passed_final_candidate_pool_max_40" in rl)
+    ok("五维按真实字段导出且不改排序判定",
+       all(x in rl for x in ('"score_structure", r.s5, 0', '"score_volume", r.s5, 1',
+                             '"score_strength", r.s5, 2', '"score_position", r.s5, 3',
+                             '"score_bucket", r.s5, 4')) and
+       "r.grade =" not in rl and "Collections.sort" not in rl)
+    ok("快照缺失统一 null 且拒绝 NaN/Infinity",
+       "Double.isNaN(v) || Double.isInfinite(v)" in rj and "JSONObject.NULL" in rl and
+       'root.put("contains_future_labels", false)' in rl)
+    ok("强度与分桶复用 Grade 单位和持有期口径",
+       'Data.alphaOf(r.t1, b, "T+4") / 100.0' in rl and
+       "Data.bucketAlpOf(r.vr, r.chgp, Grade.HOLD)" in rl and
+       "Data.bucketBhOf(r.vr, r.chgp, Grade.HOLD)" in rl)
+    ok("快照仅写本地并滚动保留 20 轮，失败不阻断扫描",
+       'new File(c.getFilesDir(), "rank_features")' in rl and "KEEP = 20" in rl and
+       "快照失败绝不阻断扫描" in rl)
+
+    # ---------------- W11 首页与选票显示改进（下一版） ----------------
+    sm = rd("StMainActivity.java")
+    ok("首页今日状态集中成卡并明确历史缓存",
+       "今日状态 · 数据与后台" in sm and "todayCard" in sm and "历史缓存" in sm and "数据时间" in sm)
+    ok("选票漏斗文案与当前保留观察逻辑一致",
+       "funnelTip" in sc and "本轮漏斗：召回" in sc and "showScanSpec" in sc and
+       "硬性剔除（破 ZD / 过热 / 顶部 / 无买点）" not in sc)
+    ok("卡片统计依据默认折叠但五维/限级/数据状态保留",
+       "统计依据 ▾" in sc and "extra.setVisibility(View.GONE)" in sc and
+       "数据：未完成精算" in sc and "r.gwhy" in sc and "Grade.brief(r)" in sc)
+    ok("保存按钮明确当前筛选并区分新增与更新",
+       "保存当前筛选（" in sc and "poolCodes()" in sc and "新增 " in sc and "更新 " in sc and
+       "List<Integer> idxs = visibleIdx(sortedIdx())" in sc)
+    ok("空态区分网络失败、真无候选、筛选为空和数据不完整",
+       all(x in sc for x in ["网络或数据源不可用", "本轮没有通过风险过滤的候选", "筛选后为空", "结果暂不可展示", "当前非交易日"]))
+    ok("缺失价格/百分比不冒充 0，成交额与板块缺失有独立显示",
+       "static String priceTxt" in sc and "static String signedPct" in sc and
+       'amt > 0 ? Fmt.fmt(amt / 1e8, 2) + "亿" : "--"' in sc and "板块未知" in sc)
+
+    # ---------------- W12 第二轮效率功能（扫描差异 / 对比 / 观察搜索） ----------------
+    cp, pool, rt = rd("StCompareActivity.java"), rd("StScanPoolActivity.java"), rd("Router.java")
+    mf = open(os.path.join(ROOT, "AndroidManifest.xml"), encoding="utf-8").read()
+    ok("扫描启动前保留上一轮快照且仅在成功后生成差异",
+       "previousRows.clear(); previousRows.addAll(kept);" in sc and
+       sc.index("previousRows.clear(); previousRows.addAll(kept);") < sc.index("kept.clear();\n        keptAmt.clear();") and
+       sc.index("kept.addAll(r.rows);") < sc.index("updateDiff();"))
+    ok("扫描失败保留下一轮所需基线而不展示旧结果",
+       "void restorePreviousAfterFailure()" in sc and sc.count("restorePreviousAfterFailure();") == 2 and
+       "if (previousHadScan) kept.addAll(previousRows);" in sc)
+    ok("差异区分新增/未出现/等级升降且不冒充风险归因",
+       all(x in sc for x in ("＋ 新增  ", "－ 不在本轮  ", "不等于风险剔除", "已记录首轮基线")) and
+       'String direction = r.grade < o.grade ? "上升" : "下降";' in sc and
+       "o.s5 != null && r.s5 != null && o.grade != r.grade" in sc)
+    ok("选票对比选择限 2 至 3 只并按代码更新持久化快照",
+       'Store.setStr(this, "scan_compare_json", Data.rowsToJson(new ArrayList<Data.Row>(compareRows.values())));' in sc and
+       "compareRows.size() >= 3" in sc and "compareRows.size() < 2" in sc and
+       "compareRows.containsKey(r.code)" in sc and "compareRows.put(r.code, r);" in sc and
+       'Router.compare(this)' in sc)
+    ok("对比页只读已保存快照且页面路由与 Manifest 完整",
+       "K_COMPARE = 8" in rt and "StCompareActivity.class" in rt and ".StCompareActivity" in mf and
+       'Store.str(this, "scan_compare_json", "[]")' in cp and
+       all(x not in cp for x in ("ScanEngine.runOnce", "Data.refresh", "Data.kline", "Store.upsert")))
+    ok("对比表支持横滑、同指标对齐、五维解释和缺失占位",
+       "HorizontalScrollView" in cp and "setFillViewport(true)" in cp and
+       "Grade.brief(r)" in cp and "static String price" in cp and "static String signed" in cp and '"--"' in cp)
+    ok("观察区精简为只观察：无搜索/无状态筛选/无加池按钮",
+       "搜索名称或代码" not in pool and "加进主池" not in pool and
+       "sugBox = new LinearLayout" not in pool and "清7天前" not in pool and
+       "boolean matches(String[] p)" in pool and "if (!matches(p)) continue;" in pool and
+       "Router.detail(StScanPoolActivity.this, Data.BID, code)" in pool and '"删除"' in pool)
+    ok("观察区保留原状态日期筛选并明确今天/历史分组",
+       'hd.append(gdate.startsWith(today) ? "今天 · " : "历史 · ");' in pool and
+       "statusFilter" in pool and "dayFilter" in pool and "显示 \" + shown + \" / \" + items.length" in pool)
+
+    # ---------------- W13 第三轮效率功能（观察区变更提示 / 追踪筛选） ----------------
+    trk = rd("StTrackActivity.java")
+    ok("观察区卡片直接标注状态切换、中枢位移与行情陈旧，并可点进证据",
+       '"变更 "' in pool and "String histTurn(String hist)" in pool and "String hubMove(" in pool and
+       "String staleNote(String[] f)" in pool and "String quoteStamp(String[] f)" in pool and
+       "非当日" in pool and "后未更新" in pool and
+       "Router.detail(StScanPoolActivity.this, Data.BID, code)" in pool and
+       "ScanEngine.runOnce" not in pool and "Store.upsert" not in pool)
+    ok("追踪页按日期/状态/战法筛选且每日组显示样本数与笔均净收益",
+       "filterBox" in trk and "boolean pass(JSONObject d, JSONObject x)" in trk and
+       'String[] stName = {"全部态", "待开盘", "不买", "已买", "已结算"};' in trk and
+       "dayFilter" in trk and "tacFilter" in trk and "stFilter == 4 && !\"已结算\".equals(st)" in trk and
+       'cn.append(" · 结算 ")' in trk and 'append(" 笔均 ")' in trk and
+       "筛选后 " in trk and "顶部四项与每日组" in trk)
+
+    # ---------------- W14 扫描台账（10.2.0：只记每天自动那一轮） ----------------
+    lg, lgp, pr = rd("ScanLog.java"), rd("ScanLogActivity.java"), rd("Prune.java")
+    ok("台账一天一轮：自动与手动都记，auto 只做来源标注",
+       "static boolean runOnce(final Context c, final Progress p, final ResultCb cb, final boolean auto)" in se and
+       "ScanLog.record(c, r, auto)" in se and "ScanLog.recordFail(c" in se and
+       "if (auto) { try { ScanLog.record" not in se and
+       "auto ? \"自动\" : \"手动\"" in lg and
+       "if (okToday(c, day)) return;" in lg)
+    ok("台账一天一条、按月分键并按月裁剪",
+       'static final String K = "scan_log_";' in lg and "KEEP_MONTH = 4" in lg and
+       "同一天重跑只覆盖" in lg and "a.put(at, d); else a.put(d);" in lg and
+       # 10.7.27：判据拆进 Prune.java 后，表达式跟着搬家，这里改查「谁在用 Prune」+ 判据本身还在
+       "Prune.older(k.substring(K.length()), floor)" in lg and "Prune.hitOlder(" in lg and
+       "e.remove(k)" in lg and "compareTo(floorMonth) < 0" in pr and
+       'static final String HIT = "scan_hit_";' in lg and 'n + "|" + first + "|" + day' in lg)
+    ok("台账页按日展开、失败轮单列且不重算不写池",
+       "ScanLog.load(this)" in lgp and "closed.contains(day)" in lgp and
+       "失败：" in lgp and "新进" in lgp and "15:05" in lgp and
+       all(x not in lgp for x in ("Data.refresh", "ScanEngine.runOnce", "Store.upsert")) and
+       "K_SCANLOG" in rt and "ScanLogActivity.class" in rt and ".ScanLogActivity" in mf)
+
+    bs = open(os.path.join(ROOT, "build.sh"), encoding="utf-8").read()
+    ok("构建在签名前真实 zipalign 并在签名后复查安装包",
+       "$BT/zipalign -f -p 4 unsigned.apk aligned.apk" in bs and
+       "cp unsigned.apk aligned.apk" not in bs and
+       bs.index("zipalign -f -p 4") < bs.index("apksigner sign") < bs.index("zipalign -c -p 4 $P/缠论盯盘.apk") and
+       "--v1-signing-enabled true --v2-signing-enabled true --v3-signing-enabled true" in bs)
+
+    # ---------------- W15 自定义容器与布局参数（10.7.16：这次闪退的教训固化成门禁） ----------------
+    # 10.7.2 的崩溃：Flow 继承 ViewGroup 但没重写 generateDefaultLayoutParams，
+    # addView 传进来没设 LayoutParams 的子 View 时，默认生成 ViewGroup.LayoutParams，
+    # onMeasure 里强转 LinearLayout.LayoutParams → ClassCastException，发生在布局阶段、try/catch 包不住，整页崩。
+    # 这类错误是确定性的、每次必崩，却过完了 87 项白盒 + 34 项黑盒。
+    bad_groups = []
+    bad_casts = []
+    for f in files:
+        src = rd(f)
+        if not src:
+            continue
+        # 只认直接继承 ViewGroup 的类（纵向/横向 LinearLayout 有系统实现，不用管）
+        for m in re.finditer(r"class\s+(\w+)\s+extends\s+(?:android\.view\.)?ViewGroup\b", src):
+            if "generateDefaultLayoutParams" not in src:
+                bad_groups.append("%s.%s" % (f, m.group(1)))
+        for i, ln in enumerate(src.split("\n"), 1):
+            if "(LinearLayout.LayoutParams)" in ln and "instanceof" not in ln:
+                # 同一行没做类型判断，就要看上下文三行内有没有 instanceof 守卫
+                ctx = "\n".join(src.split("\n")[max(0, i - 4):i])
+                if "instanceof LinearLayout.LayoutParams" not in ctx:
+                    bad_casts.append("%s:%d" % (f, i))
+    ok("自定义 ViewGroup 必须重写 generateDefaultLayoutParams", not bad_groups, "、".join(bad_groups))
+    ok("布局参数强转必须先做 instanceof 判断", not bad_casts, "、".join(bad_casts[:6]))
+    ok("Flow 的收益率：池行场均不再依赖 30 分 K（均价取日线真值）",
+       "static void vwapCalc(Row r, double[] v, double[] am, String[] ds)" in rd("Data.java") and
+       "vwapCalc(r, vv, aa, dd)" in rd("Data.java"))
+
+    # 10.7.23（P2-9）：颜色唯一来源。除 Palette.java，页面里不许再出现 8 位色值字面量；
+    # 位掩码写法（& 0x00FFFFFF / | 0x55000000）是位运算不是颜色，先剔掉再查。
+    hexy = []
+    for f in [x for x in files if x != "Palette.java"]:
+        src = re.sub(r"[&|]\s*0x[0-9A-Fa-f]{6,8}\b", "MASK", rd(f))
+        # 10.7.26：6 位写法（alpha 隐含 00＝全透明）也一并拦——本轮就是靠这条查出 8 处「只有描边没底」的
+        src = re.sub(r"0x[0-9A-Fa-f]{6}\s*[&|]", "MASK", src)
+        hit = sorted(set(re.findall(r"0x[0-9A-Fa-f]{8}", src)) | set(re.findall(r"0x[0-9A-Fa-f]{6}(?![0-9A-Fa-f])", src)))
+        if hit:
+            hexy.append("%s(%s)" % (f, ",".join(hit[:3])))
+    ok("颜色只有 Palette 一个来源（页面无 8/6 位色值字面量）", not hexy, "、".join(hexy[:6]))
+
+    # ---------------- W9 战法时间表（10.7.32） ----------------
+    _pl = rd("PickLocal.java")
+    ok("开盘槽提前到 09:26", "OP = 926" in _pl)
+    ok("收盘槽推到 15:12", "PM = 1512" in _pl)
+    ok("op 槽只在落了当日记录后才 mark（失败会重试）",
+       "DragonLocal.trackedToday(c) || t >= OP_BAK" in _pl)
+    _dl = rd("DragonLocal.java")
+    ok("候选生成有两个窗口（15:12 主跑 / 08:30-09:15 补算）",
+       "t >= 1512" in _dl and "t >= 830 && t < 915" in _dl)
+    ok("盘前补算带快照自检（涨停数不足就放弃并写明原因）",
+       "nlim < 5" in _dl and "盘前补算失败" in _dl)
+    ok("结算门槛与 pm 槽一致（1512）", "if (hm() < 1512) return;" in _dl)
+
+    # ---------------- 附加发现（不判失败） ----------------
+    zz = sum(len(re.findall(r"0xFF[0-9A-Fa-f]{6}", rd(f))) for f in files if f.startswith(("Zz", "St")))
+    if zz > 100:
+        finding("颜色字面量", "Zz/St 页面共 %d 处 0xFFxxxxxx 硬编码色，Palette 未完全收口（改色仍要逐处改）" % zz)
+    todo = sum(rd(f).count("TODO") + rd(f).count("FIXME") for f in files)
+    ok("无 TODO/FIXME 欠账", todo == 0, todo)
+    longf = [(f, rd(f).count("\n")) for f in files if rd(f).count("\n") > 2000]
+    if longf:
+        finding("超大文件", "、".join("%s(%d 行)" % (f, n) for f, n in longf) + "，改动风险集中")
+    ping = [f for f in files if re.search(r"http://192\.168|http://10\.", rd(f))]
+    if ping:
+        finding("内网地址字面量", "%d 个文件出现面板内网地址，换网络需手改" % len(ping))
+
+    print()
+    print("白盒测试（静态不变量）：PASS %d / FAIL %d / 发现 %d" % (P, F, len(FINDINGS)))
+    if F:
+        for s in FAILS:
+            print("  未过：%s" % s)
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

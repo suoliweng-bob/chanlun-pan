@@ -1,0 +1,8 @@
+{"MktEnv.java":"mktEnvGate 涨市白名单由 bi∈{1,2} 改为 bi∈{1,2,4}，b3 继续拦；注释补 T+1 实测与回测依据；mktGateWhy 涨市文案改「只做 1/2/4 分」，b3 与 b0 分别给理由",
+ "PickLocal.java":"总闸注释同步（8.42.1 涨市口径），判定逻辑未改",
+ "build.sh":"版本号 337 / 8.42.1",
+ "tools/bt_portfolio.py":"组合层回测脚本初版（按日复利，已被 v4 取代，留档）",
+ "tools/bt_portfolio_v2.py":"组合层回测脚本：批次法 + 两套期望来源（线上表 / walk-forward）",
+ "tools/bt_portfolio_v3.py":"组合层回测脚本：日频决策 + 4 槽轮动",
+ "tools/bt_portfolio_v4.py":"组合层回测脚本：按 Data.bestHold 复刻持有期（T+1 为主、b4 固定隔夜），P2 验证用它",
+ "tools/hs300_long.json":"沪深300 日线 1500 根（2020-09-21 起），供回测复刻 20 日动量市场档"}

@@ -1,0 +1,4 @@
+{"TacLib.java":"新增：战法库对象化（Row/keyOf/on/setOn/list/countOn/anyOn），启停存 prefs，默认全开",
+ "PickLocal.java":"mapTac 增 ctx 参数并跳过停用战法；build 开头全停兜底，直接给 failDay 原因",
+ "StTacActivity.java":"三段 tab；新增 renderLib/renderProc/footVer/fmtN；删除 mockBar 调用与版本横幅；三格去掉缺口均值；台账移入记录页；规则与口径合并折叠",
+ "build.sh":"版本号 336 / 8.42.0"}

@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- v7.54.0 统一界面主题：深底、浅字、金色强调；所有弹窗/按钮/文字沿用同一套 -->
+    <style name="AppTheme" parent="@android:style/Theme.Material.NoActionBar">
+        <item name="android:windowBackground">#0F141B</item>
+        <item name="android:colorBackground">#0F141B</item>
+        <item name="android:colorPrimary">#4EA6FF</item>
+        <item name="android:colorAccent">#FFC24B</item>
+        <item name="android:textColorPrimary">#F2F6FA</item>
+        <item name="android:textColorSecondary">#9AA9B8</item>
+        <item name="android:alertDialogTheme">@style/AppDialog</item>
+    </style>
+
+    <style name="AppDialog" parent="@android:style/Theme.Material.Dialog.Alert">
+        <item name="android:windowBackground">#151A21</item>
+        <item name="android:colorAccent">#FFC24B</item>
+        <item name="android:textColorPrimary">#F2F6FA</item>
+        <item name="android:textColorSecondary">#9AA9B8</item>
+    </style>
+</resources>

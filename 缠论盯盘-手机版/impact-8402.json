@@ -1,0 +1,387 @@
+[
+ {
+  "id": "F-001",
+  "r": "no-change",
+  "why": "指纹命中仅因 Data.java 新增 idxObj/idxSnap 与指数快照字段、或页面新增折叠容器；该功能自身的取数、判定口径与显示逻辑逐行未改"
+ },
+ {
+  "id": "F-002",
+  "r": "no-change",
+  "why": "指纹命中仅因 Data.java 新增 idxObj/idxSnap 与指数快照字段、或页面新增折叠容器；该功能自身的取数、判定口径与显示逻辑逐行未改"
+ },
+ {
+  "id": "F-003",
+  "r": "no-change",
+  "why": "指纹命中仅因 Data.java 新增 idxObj/idxSnap 与指数快照字段、或页面新增折叠容器；该功能自身的取数、判定口径与显示逻辑逐行未改"
+ },
+ {
+  "id": "F-004",
+  "r": "no-change",
+  "why": "指纹命中仅因 Data.java 新增 idxObj/idxSnap 与指数快照字段、或页面新增折叠容器；该功能自身的取数、判定口径与显示逻辑逐行未改"
+ },
+ {
+  "id": "F-005",
+  "r": "no-change",
+  "why": "指纹命中仅因 Data.java 新增 idxObj/idxSnap 与指数快照字段、或页面新增折叠容器；该功能自身的取数、判定口径与显示逻辑逐行未改"
+ },
+ {
+  "id": "F-006",
+  "r": "no-change",
+  "why": "指纹命中仅因 Data.java 新增 idxObj/idxSnap 与指数快照字段、或页面新增折叠容器；该功能自身的取数、判定口径与显示逻辑逐行未改"
+ },
+ {
+  "id": "F-007",
+  "r": "no-change",
+  "why": "指纹命中仅因 Data.java 新增 idxObj/idxSnap 与指数快照字段、或页面新增折叠容器；该功能自身的取数、判定口径与显示逻辑逐行未改"
+ },
+ {
+  "id": "F-008",
+  "r": "no-change",
+  "why": "指纹命中仅因 Data.java 新增 idxObj/idxSnap 与指数快照字段、或页面新增折叠容器；该功能自身的取数、判定口径与显示逻辑逐行未改"
+ },
+ {
+  "id": "F-009",
+  "r": "no-change",
+  "why": "指纹命中仅因 Data.java 新增 idxObj/idxSnap 与指数快照字段、或页面新增折叠容器；该功能自身的取数、判定口径与显示逻辑逐行未改"
+ },
+ {
+  "id": "F-010",
+  "r": "no-change",
+  "why": "指纹命中仅因 Data.java 新增 idxObj/idxSnap 与指数快照字段、或页面新增折叠容器；该功能自身的取数、判定口径与显示逻辑逐行未改"
+ },
+ {
+  "id": "F-011",
+  "r": "changed",
+  "why": "个股详情页六块各自包成一张卡（底色 + 左侧色条 + R_CARD 圆角），标题右侧 ▾/▸ 按项单独折叠，默认前两块展开、后四块收起；8.40.1 的「一刀切」展开条移除。各块内部文案、读数与判定未动"
+ },
+ {
+  "id": "F-012",
+  "r": "no-change",
+  "why": "指纹命中仅因 Data.java 新增 idxObj/idxSnap 与指数快照字段、或页面新增折叠容器；该功能自身的取数、判定口径与显示逻辑逐行未改"
+ },
+ {
+  "id": "F-013",
+  "r": "changed",
+  "why": "主页指数横排的缓存格新增 open/high/low/prev/time 五项（腾讯 f5/f33/f34/f4/f30、东财 f46/f44/f45/f60/f86），首页与小组件仍只读 price/chgp，显示与排序不变"
+ },
+ {
+  "id": "F-014",
+  "r": "no-change",
+  "why": "指纹命中仅因 Data.java 新增 idxObj/idxSnap 与指数快照字段、或页面新增折叠容器；该功能自身的取数、判定口径与显示逻辑逐行未改"
+ },
+ {
+  "id": "F-016",
+  "r": "no-change",
+  "why": "指纹命中仅因 Data.java 新增 idxObj/idxSnap 与指数快照字段、或页面新增折叠容器；该功能自身的取数、判定口径与显示逻辑逐行未改"
+ },
+ {
+  "id": "F-017",
+  "r": "no-change",
+  "why": "指纹命中仅因 Data.java 新增 idxObj/idxSnap 与指数快照字段、或页面新增折叠容器；该功能自身的取数、判定口径与显示逻辑逐行未改"
+ },
+ {
+  "id": "F-025",
+  "r": "no-change",
+  "why": "指纹命中仅因 Data.java 新增 idxObj/idxSnap 与指数快照字段、或页面新增折叠容器；该功能自身的取数、判定口径与显示逻辑逐行未改"
+ },
+ {
+  "id": "F-026",
+  "r": "no-change",
+  "why": "指纹命中仅因 Data.java 新增 idxObj/idxSnap 与指数快照字段、或页面新增折叠容器；该功能自身的取数、判定口径与显示逻辑逐行未改"
+ },
+ {
+  "id": "F-031",
+  "r": "no-change",
+  "why": "指纹命中仅因 Data.java 新增 idxObj/idxSnap 与指数快照字段、或页面新增折叠容器；该功能自身的取数、判定口径与显示逻辑逐行未改"
+ },
+ {
+  "id": "F-052",
+  "r": "changed",
+  "why": "版本号推进到 8.40.2 / 319"
+ },
+ {
+  "id": "F-060",
+  "r": "no-change",
+  "why": "指纹命中仅因 Data.java 新增 idxObj/idxSnap 与指数快照字段、或页面新增折叠容器；该功能自身的取数、判定口径与显示逻辑逐行未改"
+ },
+ {
+  "id": "F-061",
+  "r": "no-change",
+  "why": "指纹命中仅因 Data.java 新增 idxObj/idxSnap 与指数快照字段、或页面新增折叠容器；该功能自身的取数、判定口径与显示逻辑逐行未改"
+ },
+ {
+  "id": "F-064",
+  "r": "no-change",
+  "why": "指纹命中仅因 Data.java 新增 idxObj/idxSnap 与指数快照字段、或页面新增折叠容器；该功能自身的取数、判定口径与显示逻辑逐行未改"
+ },
+ {
+  "id": "F-070",
+  "r": "no-change",
+  "why": "指纹命中仅因 Data.java 新增 idxObj/idxSnap 与指数快照字段、或页面新增折叠容器；该功能自身的取数、判定口径与显示逻辑逐行未改"
+ },
+ {
+  "id": "F-071",
+  "r": "no-change",
+  "why": "指纹命中仅因 Data.java 新增 idxObj/idxSnap 与指数快照字段、或页面新增折叠容器；该功能自身的取数、判定口径与显示逻辑逐行未改"
+ },
+ {
+  "id": "F-072",
+  "r": "no-change",
+  "why": "指纹命中仅因 Data.java 新增 idxObj/idxSnap 与指数快照字段、或页面新增折叠容器；该功能自身的取数、判定口径与显示逻辑逐行未改"
+ },
+ {
+  "id": "F-073",
+  "r": "no-change",
+  "why": "指纹命中仅因 Data.java 新增 idxObj/idxSnap 与指数快照字段、或页面新增折叠容器；该功能自身的取数、判定口径与显示逻辑逐行未改"
+ },
+ {
+  "id": "F-076",
+  "r": "no-change",
+  "why": "指纹命中仅因 Data.java 新增 idxObj/idxSnap 与指数快照字段、或页面新增折叠容器；该功能自身的取数、判定口径与显示逻辑逐行未改"
+ },
+ {
+  "id": "F-077",
+  "r": "no-change",
+  "why": "指纹命中仅因 Data.java 新增 idxObj/idxSnap 与指数快照字段、或页面新增折叠容器；该功能自身的取数、判定口径与显示逻辑逐行未改"
+ },
+ {
+  "id": "F-079",
+  "r": "no-change",
+  "why": "指纹命中仅因 Data.java 新增 idxObj/idxSnap 与指数快照字段、或页面新增折叠容器；该功能自身的取数、判定口径与显示逻辑逐行未改"
+ },
+ {
+  "id": "F-080",
+  "r": "no-change",
+  "why": "指纹命中仅因 Data.java 新增 idxObj/idxSnap 与指数快照字段、或页面新增折叠容器；该功能自身的取数、判定口径与显示逻辑逐行未改"
+ },
+ {
+  "id": "F-081",
+  "r": "no-change",
+  "why": "指纹命中仅因 Data.java 新增 idxObj/idxSnap 与指数快照字段、或页面新增折叠容器；该功能自身的取数、判定口径与显示逻辑逐行未改"
+ },
+ {
+  "id": "F-082",
+  "r": "no-change",
+  "why": "指纹命中仅因 Data.java 新增 idxObj/idxSnap 与指数快照字段、或页面新增折叠容器；该功能自身的取数、判定口径与显示逻辑逐行未改"
+ },
+ {
+  "id": "F-083",
+  "r": "no-change",
+  "why": "指纹命中仅因 Data.java 新增 idxObj/idxSnap 与指数快照字段、或页面新增折叠容器；该功能自身的取数、判定口径与显示逻辑逐行未改"
+ },
+ {
+  "id": "F-084",
+  "r": "no-change",
+  "why": "指纹命中仅因 Data.java 新增 idxObj/idxSnap 与指数快照字段、或页面新增折叠容器；该功能自身的取数、判定口径与显示逻辑逐行未改"
+ },
+ {
+  "id": "F-085",
+  "r": "no-change",
+  "why": "指纹命中仅因 Data.java 新增 idxObj/idxSnap 与指数快照字段、或页面新增折叠容器；该功能自身的取数、判定口径与显示逻辑逐行未改"
+ },
+ {
+  "id": "F-086",
+  "r": "no-change",
+  "why": "指纹命中仅因 Data.java 新增 idxObj/idxSnap 与指数快照字段、或页面新增折叠容器；该功能自身的取数、判定口径与显示逻辑逐行未改"
+ },
+ {
+  "id": "F-087",
+  "r": "no-change",
+  "why": "指纹命中仅因 Data.java 新增 idxObj/idxSnap 与指数快照字段、或页面新增折叠容器；该功能自身的取数、判定口径与显示逻辑逐行未改"
+ },
+ {
+  "id": "F-088",
+  "r": "no-change",
+  "why": "指纹命中仅因 Data.java 新增 idxObj/idxSnap 与指数快照字段、或页面新增折叠容器；该功能自身的取数、判定口径与显示逻辑逐行未改"
+ },
+ {
+  "id": "F-097",
+  "r": "no-change",
+  "why": "指纹命中仅因 Data.java 新增 idxObj/idxSnap 与指数快照字段、或页面新增折叠容器；该功能自身的取数、判定口径与显示逻辑逐行未改"
+ },
+ {
+  "id": "F-098",
+  "r": "no-change",
+  "why": "指纹命中仅因 Data.java 新增 idxObj/idxSnap 与指数快照字段、或页面新增折叠容器；该功能自身的取数、判定口径与显示逻辑逐行未改"
+ },
+ {
+  "id": "F-099",
+  "r": "no-change",
+  "why": "指纹命中仅因 Data.java 新增 idxObj/idxSnap 与指数快照字段、或页面新增折叠容器；该功能自身的取数、判定口径与显示逻辑逐行未改"
+ },
+ {
+  "id": "F-100",
+  "r": "no-change",
+  "why": "指纹命中仅因 Data.java 新增 idxObj/idxSnap 与指数快照字段、或页面新增折叠容器；该功能自身的取数、判定口径与显示逻辑逐行未改"
+ },
+ {
+  "id": "F-101",
+  "r": "no-change",
+  "why": "指纹命中仅因 Data.java 新增 idxObj/idxSnap 与指数快照字段、或页面新增折叠容器；该功能自身的取数、判定口径与显示逻辑逐行未改"
+ },
+ {
+  "id": "F-102",
+  "r": "no-change",
+  "why": "指纹命中仅因 Data.java 新增 idxObj/idxSnap 与指数快照字段、或页面新增折叠容器；该功能自身的取数、判定口径与显示逻辑逐行未改"
+ },
+ {
+  "id": "F-103",
+  "r": "no-change",
+  "why": "指纹命中仅因 Data.java 新增 idxObj/idxSnap 与指数快照字段、或页面新增折叠容器；该功能自身的取数、判定口径与显示逻辑逐行未改"
+ },
+ {
+  "id": "F-106",
+  "r": "no-change",
+  "why": "指纹命中仅因 Data.java 新增 idxObj/idxSnap 与指数快照字段、或页面新增折叠容器；该功能自身的取数、判定口径与显示逻辑逐行未改"
+ },
+ {
+  "id": "F-107",
+  "r": "no-change",
+  "why": "指纹命中仅因 Data.java 新增 idxObj/idxSnap 与指数快照字段、或页面新增折叠容器；该功能自身的取数、判定口径与显示逻辑逐行未改"
+ },
+ {
+  "id": "F-108",
+  "r": "no-change",
+  "why": "指纹命中仅因 Data.java 新增 idxObj/idxSnap 与指数快照字段、或页面新增折叠容器；该功能自身的取数、判定口径与显示逻辑逐行未改"
+ },
+ {
+  "id": "F-109",
+  "r": "no-change",
+  "why": "指纹命中仅因 Data.java 新增 idxObj/idxSnap 与指数快照字段、或页面新增折叠容器；该功能自身的取数、判定口径与显示逻辑逐行未改"
+ },
+ {
+  "id": "F-113",
+  "r": "no-change",
+  "why": "指纹命中仅因 Data.java 新增 idxObj/idxSnap 与指数快照字段、或页面新增折叠容器；该功能自身的取数、判定口径与显示逻辑逐行未改"
+ },
+ {
+  "id": "F-114",
+  "r": "no-change",
+  "why": "指纹命中仅因 Data.java 新增 idxObj/idxSnap 与指数快照字段、或页面新增折叠容器；该功能自身的取数、判定口径与显示逻辑逐行未改"
+ },
+ {
+  "id": "F-115",
+  "r": "no-change",
+  "why": "指纹命中仅因 Data.java 新增 idxObj/idxSnap 与指数快照字段、或页面新增折叠容器；该功能自身的取数、判定口径与显示逻辑逐行未改"
+ },
+ {
+  "id": "F-116",
+  "r": "no-change",
+  "why": "指纹命中仅因 Data.java 新增 idxObj/idxSnap 与指数快照字段、或页面新增折叠容器；该功能自身的取数、判定口径与显示逻辑逐行未改"
+ },
+ {
+  "id": "F-117",
+  "r": "no-change",
+  "why": "指纹命中仅因 Data.java 新增 idxObj/idxSnap 与指数快照字段、或页面新增折叠容器；该功能自身的取数、判定口径与显示逻辑逐行未改"
+ },
+ {
+  "id": "F-118",
+  "r": "no-change",
+  "why": "指纹命中仅因 Data.java 新增 idxObj/idxSnap 与指数快照字段、或页面新增折叠容器；该功能自身的取数、判定口径与显示逻辑逐行未改"
+ },
+ {
+  "id": "F-119",
+  "r": "no-change",
+  "why": "指纹命中仅因 Data.java 新增 idxObj/idxSnap 与指数快照字段、或页面新增折叠容器；该功能自身的取数、判定口径与显示逻辑逐行未改"
+ },
+ {
+  "id": "F-123",
+  "r": "no-change",
+  "why": "指纹命中仅因 Data.java 新增 idxObj/idxSnap 与指数快照字段、或页面新增折叠容器；该功能自身的取数、判定口径与显示逻辑逐行未改"
+ },
+ {
+  "id": "F-124",
+  "r": "no-change",
+  "why": "指纹命中仅因 Data.java 新增 idxObj/idxSnap 与指数快照字段、或页面新增折叠容器；该功能自身的取数、判定口径与显示逻辑逐行未改"
+ },
+ {
+  "id": "F-125",
+  "r": "no-change",
+  "why": "指纹命中仅因 Data.java 新增 idxObj/idxSnap 与指数快照字段、或页面新增折叠容器；该功能自身的取数、判定口径与显示逻辑逐行未改"
+ },
+ {
+  "id": "F-138",
+  "r": "no-change",
+  "why": "指纹命中仅因 Data.java 新增 idxObj/idxSnap 与指数快照字段、或页面新增折叠容器；该功能自身的取数、判定口径与显示逻辑逐行未改"
+ },
+ {
+  "id": "F-147",
+  "r": "no-change",
+  "why": "指纹命中仅因 Data.java 新增 idxObj/idxSnap 与指数快照字段、或页面新增折叠容器；该功能自身的取数、判定口径与显示逻辑逐行未改"
+ },
+ {
+  "id": "F-148",
+  "r": "no-change",
+  "why": "指纹命中仅因 Data.java 新增 idxObj/idxSnap 与指数快照字段、或页面新增折叠容器；该功能自身的取数、判定口径与显示逻辑逐行未改"
+ },
+ {
+  "id": "F-149",
+  "r": "changed",
+  "why": "指数详细页顶部改成 30 秒实时快照三段：现价+涨跌额+涨跌幅 / 今开·高·低·昨收·时点 / 30 秒实时说明。原来大字与「开高低收」全部读日线最后一根，而新浪日线盘中不含当日，等于整天显示昨天收盘。另补一根「今日盘中合成」K 画在日线图尾（半透明、不进均线、不进切笔）；结构结论、阈值分档、三级别口径一行未改"
+ },
+ {
+  "id": "F-150",
+  "r": "no-change",
+  "why": "指纹命中仅因 Data.java 新增 idxObj/idxSnap 与指数快照字段、或页面新增折叠容器；该功能自身的取数、判定口径与显示逻辑逐行未改"
+ },
+ {
+  "id": "F-151",
+  "r": "no-change",
+  "why": "指纹命中仅因 Data.java 新增 idxObj/idxSnap 与指数快照字段、或页面新增折叠容器；该功能自身的取数、判定口径与显示逻辑逐行未改"
+ },
+ {
+  "id": "F-152",
+  "r": "no-change",
+  "why": "指纹命中仅因 Data.java 新增 idxObj/idxSnap 与指数快照字段、或页面新增折叠容器；该功能自身的取数、判定口径与显示逻辑逐行未改"
+ },
+ {
+  "id": "F-153",
+  "r": "no-change",
+  "why": "指纹命中仅因 Data.java 新增 idxObj/idxSnap 与指数快照字段、或页面新增折叠容器；该功能自身的取数、判定口径与显示逻辑逐行未改"
+ },
+ {
+  "id": "F-160",
+  "r": "no-change",
+  "why": "指纹命中仅因 Data.java 新增 idxObj/idxSnap 与指数快照字段、或页面新增折叠容器；该功能自身的取数、判定口径与显示逻辑逐行未改"
+ },
+ {
+  "id": "F-162",
+  "r": "changed",
+  "why": "KChartView 增加 ghostLast 开关：最后一根为盘中合成 K 时半透明绘制、且 MA5/20/60 跳过这一根（避免未收盘价污染均线）；其余绘制逻辑与图例文案未变"
+ },
+ {
+  "id": "F-165",
+  "r": "no-change",
+  "why": "指纹命中仅因 Data.java 新增 idxObj/idxSnap 与指数快照字段、或页面新增折叠容器；该功能自身的取数、判定口径与显示逻辑逐行未改"
+ },
+ {
+  "id": "F-166",
+  "r": "no-change",
+  "why": "指纹命中仅因 Data.java 新增 idxObj/idxSnap 与指数快照字段、或页面新增折叠容器；该功能自身的取数、判定口径与显示逻辑逐行未改"
+ },
+ {
+  "id": "F-167",
+  "r": "no-change",
+  "why": "指纹命中仅因 Data.java 新增 idxObj/idxSnap 与指数快照字段、或页面新增折叠容器；该功能自身的取数、判定口径与显示逻辑逐行未改"
+ },
+ {
+  "id": "F-168",
+  "r": "no-change",
+  "why": "指纹命中仅因 Data.java 新增 idxObj/idxSnap 与指数快照字段、或页面新增折叠容器；该功能自身的取数、判定口径与显示逻辑逐行未改"
+ },
+ {
+  "id": "F-169",
+  "r": "no-change",
+  "why": "指纹命中仅因 Data.java 新增 idxObj/idxSnap 与指数快照字段、或页面新增折叠容器；该功能自身的取数、判定口径与显示逻辑逐行未改"
+ },
+ {
+  "id": "F-172",
+  "r": "no-change",
+  "why": "指纹命中仅因 Data.java 新增 idxObj/idxSnap 与指数快照字段、或页面新增折叠容器；该功能自身的取数、判定口径与显示逻辑逐行未改"
+ },
+ {
+  "id": "F-173",
+  "r": "no-change",
+  "why": "指纹命中仅因 Data.java 新增 idxObj/idxSnap 与指数快照字段、或页面新增折叠容器；该功能自身的取数、判定口径与显示逻辑逐行未改"
+ }
+]

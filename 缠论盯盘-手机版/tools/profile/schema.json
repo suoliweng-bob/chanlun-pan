@@ -1,0 +1,37 @@
+{
+  "schema": 1,
+  "comment": "参数白名单。三层的性质不同，改动的代价完全不同，所以必须分开标。impl=false 表示框架已留位、算法还没接上，写进档里不报错但不生效。",
+  "fields": {
+    "top":       {"layer": "taste", "type": "int",   "min": 1,  "max": 60, "impl": true,  "desc": "入选名额上限"},
+    "act_on":    {"layer": "taste", "type": "float", "min": 0,  "max": 5,  "impl": true,  "desc": "可做线：净期望阈值（%）"},
+    "max_ch":    {"layer": "taste", "type": "float", "min": 0,  "max": 20, "impl": true,  "desc": "当日涨幅上限（%），超过视为追高不选"},
+    "min_amt":   {"layer": "taste", "type": "float", "min": 0,  "max": 50, "impl": true,  "desc": "20日均成交额下限（亿元）"},
+    "max_amt":   {"layer": "taste", "type": "float", "min": 0,  "max": 500,"impl": true,  "desc": "20日均成交额上限（亿元，0=不设）"},
+    "min_atr":   {"layer": "taste", "type": "float", "min": 0,  "max": 15, "impl": true,  "desc": "ATR 占价格百分比下限（%，0=不设）"},
+    "max_line":  {"layer": "taste", "type": "int",   "min": 1,  "max": 10, "impl": true,  "desc": "同一产业线最多几只"},
+    "min_amp":   {"layer": "taste", "type": "float", "min": 0,  "max": 10, "impl": true,  "desc": "振幅下限（%）"},
+
+    "st_fail":   {"layer": "judge", "type": "float", "min": 0,  "max": 15, "impl": true,  "desc": "结构档回撤门槛（%），超过退一档"},
+    "st_b_fail": {"layer": "judge", "type": "float", "min": 0,  "max": 50, "impl": true,  "desc": "B 档单独回撤门槛，0=沿用 st_fail"},
+    "p_f5":      {"layer": "judge", "type": "float2","min": -20,"max": 20, "impl": true,  "desc": "5日主力净额加分区间（亿元）"},
+    "p_nasp":    {"layer": "judge", "type": "float", "min": 0,  "max": 20, "impl": true,  "desc": "主力净占比加分下限（%）"},
+    "p_vr":      {"layer": "judge", "type": "float", "min": 0,  "max": 10, "impl": true,  "desc": "量比加分下限"},
+    "p_ch":      {"layer": "judge", "type": "float2","min": -20,"max": 20, "impl": true,  "desc": "涨幅加分区间（%）"},
+    "vp_ch1":    {"layer": "judge", "type": "float", "min": 0,  "max": 20, "impl": true,  "desc": "量能档分界一：涨幅（%）"},
+    "vp_ch2":    {"layer": "judge", "type": "float", "min": 0,  "max": 20, "impl": true,  "desc": "量能档分界二：涨幅（%）"},
+    "vp_vr":     {"layer": "judge", "type": "float", "min": 0,  "max": 10, "impl": true,  "desc": "量能档分界：量比"},
+
+    "pct":       {"layer": "algo",  "type": "float", "min": 0.01,"max": 0.3,"impl": true, "desc": "6% 阈值口径的切笔幅度"},
+    "need":      {"layer": "algo",  "type": "int",   "min": 2,  "max": 12, "impl": false, "desc": "严格笔口径的最小间隔根数（现由 StBiEngine 常量 NEED 控制，尚未接档）"},
+    "zs_span":   {"layer": "algo",  "type": "int",   "min": 3,  "max": 9,  "impl": false, "desc": "中枢取最后 N 个端点，现固定 4 端点 3 段，尚未接档"},
+    "cost":      {"layer": "algo",  "type": "float", "min": 0,  "max": 2,  "impl": false, "desc": "单边成本合计（%），现硬编码 0.15，尚未接档"},
+
+    "hold_default": {"layer": "judge", "type": "int",  "min": 1, "max": 4,  "impl": false, "desc": "无显著窗口时的默认持有天数，现固定 T+4"},
+    "gate_mode":    {"layer": "judge", "type": "str",  "enum": ["absolute", "percentile"], "impl": false, "desc": "可做线取法：绝对阈值 / 当日候选分位"},
+    "gate_pct":     {"layer": "judge", "type": "float","min": 50, "max": 100,"impl": false, "desc": "分位门槛百分位（gate_mode=percentile 时生效）"},
+
+    "caliber":   {"layer": "meta",  "type": "str",   "impl": true, "desc": "口径标识，必须与文件名一致"},
+    "schema":    {"layer": "meta",  "type": "int",   "impl": true, "desc": "参数档版本号"},
+    "comment":   {"layer": "meta",  "type": "str",   "impl": true, "desc": "说明文字"}
+  }
+}

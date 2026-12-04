@@ -1,0 +1,17 @@
+[
+ {
+  "id": "F-082",
+  "r": "no-change",
+  "why": "本轮新增的 tools/hot_scan.py 是离线研究脚本（读 nfq_samples.npz 分档算龙头族笔均），不进产线、不改 tactic.py 的生成口径与 tactics.json，战法库内容一字未动"
+ },
+ {
+  "id": "F-083",
+  "r": "no-change",
+  "why": "tools/ab_scan.py 同样是离线研究脚本（A/B 时点对比），不产出 pick.json、不改 pick.py 的筛选与避雷，11:40 名单口径未动"
+ },
+ {
+  "id": "F-086",
+  "r": "no-change",
+  "why": "PickTrack 的记开盘与 T+N 结算逻辑未动；本轮只在龙头族自己的纸面跑（DragonLocal）里改了连板高度取数与 HOT 阈值，不涉及名单跟踪闭环"
+ }
+]

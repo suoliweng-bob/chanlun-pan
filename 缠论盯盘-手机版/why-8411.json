@@ -1,0 +1,3 @@
+{"PickLocal.java":"tacBody 增 staleTac 版本闸，缓存旧表作废；tacVer 同步回退内置版本",
+ "StTacActivity.java":"caps 后加 whyNone 主因一行；0 候选时剔除明细默认展开，点击基准改 open0",
+ "build.sh":"版本号 335 / 8.41.1"}

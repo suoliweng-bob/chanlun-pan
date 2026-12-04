@@ -1,0 +1,69 @@
+package com.doubao.chanlun;
+
+import android.app.Activity;
+import android.content.Intent;
+
+/**
+ * 页面路由：口径 → 页面类。
+ *
+ * 8.39.0 起口径不再对应两套页面代码：原先 Zz*（6% 阈值）与 St*（严格笔）是同一份逻辑的两个副本，
+ * 逐行 diff 后差异只有类名（详情页 2,189 行差 60 行，全是 Xxx.this），而两边运行时都读 Data.BID。
+ * 合并成一套后，本类七个功能面恒定返回同一个类，口径完全由 Data.BID 决定；
+ * 这样改一处即两口径同步，也才对得上「代码一份 / 数据两份 / 开关一处」的既有约定。
+ *
+ * 约定不变：页面里不许写 if (BID == 1) 自己挑类，也不许硬编码 new Intent(..., Xxx.class)，一律走这里。
+ */
+class Router {
+    static final int K_TRACK = 1, K_SCAN = 2, K_SCANPOOL = 3, K_LIST = 4,
+            K_TAC = 5, K_DETAIL = 6, K_MAIN = 7, K_COMPARE = 8, K_SCANLOG = 9;
+
+    /** d 保留在签名里是为了不改调用点；页面已合并成一套，口径只由 Data.BID 决定 */
+    static Class<?> of(int kind, int d) {
+        switch (kind) {
+            case K_TRACK:    return StTrackActivity.class;
+            case K_SCAN:     return StScanActivity.class;
+            case K_SCANPOOL: return StScanPoolActivity.class;
+            case K_LIST:     return StListActivity.class;
+            case K_TAC:      return StTacActivity.class;
+            case K_DETAIL:   return StDetailActivity.class;
+            case K_MAIN:     return StMainActivity.class;
+            case K_COMPARE:  return StCompareActivity.class;
+            case K_SCANLOG:  return ScanLogActivity.class;
+            default:         return null;
+        }
+    }
+
+    /** 跳到同一功能面的另一套（口径由 d 指定） */
+    static Intent same(Activity a, int d, int kind) {
+        Class<?> c = of(kind, d);
+        return c == null ? null : new Intent(a, c);
+    }
+
+    /** 带股票代码的跳转（详情页用） */
+    static Intent detail(Activity a, int d, String code) {
+        Intent i = new Intent(a, of(K_DETAIL, d));
+        i.putExtra("code", code);
+        return i;
+    }
+
+
+    /** 通知、桌面小件这类没有 Activity 的地方用：按当前口径拼 Intent（可能要 NEW_TASK） */
+    static Intent detailFor(android.content.Context c, String code) {
+        Intent i = new Intent(c, of(K_DETAIL, Data.BID));
+        i.putExtra("code", code);
+        return i;
+    }
+
+
+    static Intent listFor(android.content.Context c) { return new Intent(c, of(K_LIST, Data.BID)); }
+
+    // ---- 便捷入口：一律按当前口径 ----
+    static Intent track(Activity a) { return same(a, Data.BID, K_TRACK); }
+    static Intent scan(Activity a) { return same(a, Data.BID, K_SCAN); }
+    static Intent scanPool(Activity a) { return same(a, Data.BID, K_SCANPOOL); }
+    static Intent list(Activity a) { return same(a, Data.BID, K_LIST); }
+    static Intent tac(Activity a) { return same(a, Data.BID, K_TAC); }
+    static Intent compare(Activity a) { return same(a, Data.BID, K_COMPARE); }
+    static Intent scanLog(Activity a) { return same(a, Data.BID, K_SCANLOG); }
+    static Intent detail(Activity a, String code) { return detail(a, Data.BID, code); }
+}

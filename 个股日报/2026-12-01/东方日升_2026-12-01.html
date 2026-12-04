@@ -1,0 +1,133 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>东方日升 300118 收盘技术解构 2026-12-01</title><style>
+*{box-sizing:border-box}
+body{margin:0 auto;padding:10px 10px 26px;max-width:560px;background:#f5f6f8;color:#1a1a1a;
+font:14px/1.62 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif}
+h1{font-size:19px;margin:6px 0 4px;line-height:1.3}
+h2{font-size:15.5px;margin:16px 0 6px;padding:7px 9px;background:#fff;border-left:4px solid #b03a2e;border-radius:0 6px 6px 0}
+h3{font-size:13.5px;margin:10px 0 4px;color:#333}
+.sub{color:#6b7280;font-size:11.5px;line-height:1.5}
+.box{background:#fff;border-radius:8px;padding:9px 10px;margin:7px 0;box-shadow:0 1px 2px rgba(0,0,0,.05)}
+.box p{margin:4px 0}
+.hero{background:linear-gradient(180deg,#fff,#fbf7f5);border:1px solid #f0ded4}
+.hero .big{font-size:33px;font-weight:800;letter-spacing:-1px;line-height:1.1}
+.hero .big span{font-size:14px;font-weight:600;color:#6b7280;margin-left:4px}
+.kpi{display:flex;gap:6px;margin-top:6px;flex-wrap:wrap}
+.kpi div{flex:1 1 30%;background:#fff;border:1px solid #eceff3;border-radius:6px;padding:6px 7px;font-size:11.5px;color:#555}
+.kpi b{display:block;font-size:16px;color:#111;font-variant-numeric:tabular-nums}
+.red{color:#b03a2e;font-weight:700}.grn{color:#1e8449;font-weight:700}.org{color:#c26a00;font-weight:700}.blu{color:#1f5fa8;font-weight:700}
+.tw{overflow-x:auto;-webkit-overflow-scrolling:touch}
+table{width:100%;border-collapse:collapse;table-layout:fixed;font-size:12.2px;background:#fff}
+th{background:#eef1f5;color:#374151;font-weight:600;font-size:11.5px;padding:5px 3px;border-bottom:1px solid #dfe3e8;text-align:left}
+td{padding:5px 3px;border-bottom:1px solid #eceef1;vertical-align:top;word-break:normal;overflow-wrap:anywhere}
+.num{text-align:right;font-variant-numeric:tabular-nums;font-family:ui-monospace,SFMono-Regular,Menlo,monospace}
+tr.sum td{background:#fafbfc;font-weight:600}
+.s-h{color:#a8321f;font-weight:700;font-size:15px}
+.s-c{color:#1f6b4a;font-size:13px;font-weight:600;border-bottom:1px dotted #1f6b4a}
+.s-w{color:#1b4f8a;font-size:14px;font-weight:600}
+.s-r{color:#a8801c;font-size:13px;font-weight:700}
+.s-s{background:#efe3d2;color:#6b4a2a;font-size:11px;font-weight:600;padding:0 4px;border-radius:3px}
+.s-i{color:#1c1a17;font-weight:700}
+.tag{display:inline-block;font-size:10.5px;padding:0 4px;border-radius:3px;background:#eef2f7;color:#445;margin-right:3px}
+.ok{background:#e7f5ec;color:#1e8449}.bad{background:#fdecea;color:#b03a2e}.wait{background:#fff4e0;color:#a06400}
+.li{padding:4px 0;border-bottom:1px dashed #eceff3}
+.li:last-child{border:0}
+.mini{font-size:11.5px;color:#6b7280}
+.hl{background:#fff8e1;padding:0 2px}
+@media(max-width:430px){
+.card-table thead{display:none}
+.card-table tr{display:block;border:1px solid #e3e6ea;border-radius:7px;margin:7px 0;padding:6px 7px;background:#fff}
+.card-table td{display:flex;justify-content:space-between;gap:8px;border:0;padding:2px 0;font-size:12.3px}
+.card-table td:before{content:attr(data-l);color:#8a8f98;font-size:11px;flex:0 0 66px}
+.card-table td.num{text-align:right}
+.card-table tr.sum{background:#fafbfc}
+}
+
+/* === 表格完整显示修正 v3 ===
+   问题：th,td 用 nowrap+overflow:hidden+ellipsis，窄列直接把数值截成“…”；
+   修正：文字允许换行完整显示，宽表给最小宽度并允许横向滚动。 */
+.tw{overflow-x:auto;-webkit-overflow-scrolling:touch}
+th,td{white-space:normal !important;overflow:visible !important;text-overflow:clip !important;
+      word-break:break-word;overflow-wrap:anywhere}
+td.nb,th.nb,td.n,th.n,td.num,td.nw{white-space:nowrap !important}
+table[data-wide]{margin-left:0}
+@media(max-width:640px){
+  table[data-wide]{min-width:0 !important}
+}
+/* 桌面端加宽：宽表不再被 520px 容器挤成换行/滚动 */
+@media(min-width:760px){
+  body{max-width:940px}
+  table[data-wide]{min-width:0 !important}
+  th,td{padding:5px 7px}
+}
+</style></head><body>
+<h1 class="s-h">东方日升 <span class="mini">300118</span> · 2026-12-01</h1>
+<p class="sub">任务池｜截至 2026-12-01 收盘｜公开行情数据整理，不构成投资建议</p>
+<div class="box hero"><div class="big">7.51<span>-5.77%</span></div><div class="kpi"><div>开<b>7.86</b></div><div>高<b>7.89</b></div><div>低<b>7.51</b></div><div>昨收<b>7.97</b></div><div>额<b>4.89 亿</b></div><div>额比<b>70%</b></div><div>换手<b>6.87%</b></div><div>VWAP<b>7.68</b></div></div></div>
+<div class="box"><p><span class="tag">客观事实</span>收 7.51（-5.77%），振幅 4.77%（7.51→7.89），成交 4.89 亿＝前日 70%，换手 6.87%。</p>
+<p><span class="tag guess">结构结论</span>位于 20 日区间低位区（区间位 14.7），MA20 8.50（现价在其下方 11.66%）、MA60 8.67（在其下方 13.36%）；缠论在中枢内，距上下沿 0%。</p>
+<p><span class="tag mood">盘面性质</span>全天在均价下方运行（收 7.51、VWAP 7.68、偏离 -2.21%），抛压主导；较昨日 VWAP 的偏离由 +1.82% 变为 -2.21%（承接转弱）。</p></div>
+<h2>一、日线量价（最近 12 日）</h2>
+<div class="tw"><table><colgroup><col style="width:24%"><col style="width:16%"><col style="width:16%"><col style="width:24%"><col style="width:20%"></colgroup>
+<thead><tr><th>日期</th><th>收盘</th><th>涨跌</th><th>成交额(亿)</th><th>换手</th></tr></thead><tbody>
+<tr><td class="mini">11-16 ◀放量</td><td class="num">8.30</td><td class="num red">-8.79%</td><td class="num">8.04</td><td class="num">10.15%</td></tr>
+<tr><td class="mini">11-17</td><td class="num">7.97</td><td class="num red">-3.98%</td><td class="num">6.30</td><td class="num">8.29%</td></tr>
+<tr><td class="mini">11-18</td><td class="num">7.58</td><td class="num red">-4.89%</td><td class="num">5.38</td><td class="num">7.53%</td></tr>
+<tr><td class="mini">11-19</td><td class="num">7.20</td><td class="num red">-5.01%</td><td class="num">3.94</td><td class="num">5.80%</td></tr>
+<tr><td class="mini">11-20</td><td class="num">6.97</td><td class="num red">-3.19%</td><td class="num">4.14</td><td class="num">6.28%</td></tr>
+<tr><td class="mini">11-23</td><td class="num">7.36</td><td class="num grn">+5.60%</td><td class="num">4.92</td><td class="num">7.49%</td></tr>
+<tr><td class="mini">11-24</td><td class="num">7.67</td><td class="num grn">+4.21%</td><td class="num">7.38</td><td class="num">10.40%</td></tr>
+<tr><td class="mini">11-25</td><td class="num">6.99</td><td class="num red">-8.87%</td><td class="num">4.47</td><td class="num">6.60%</td></tr>
+<tr><td class="mini">11-26</td><td class="num">7.11</td><td class="num grn">+1.72%</td><td class="num">4.25</td><td class="num">6.33%</td></tr>
+<tr><td class="mini">11-27</td><td class="num">7.63</td><td class="num grn">+7.31%</td><td class="num">6.38</td><td class="num">9.44%</td></tr>
+<tr><td class="mini">11-30</td><td class="num">7.97</td><td class="num grn">+4.46%</td><td class="num">6.96</td><td class="num">9.60%</td></tr>
+<tr><td class="mini">12-01 ◀今日</td><td class="num">7.51</td><td class="num red">-5.77%</td><td class="num">4.89</td><td class="num">6.87%</td></tr>
+</tbody></table></div>
+<h2>二、分时四段（占比 / 段内高低）</h2>
+<div class="tw"><table><colgroup><col style="width:30%"><col style="width:22%"><col style="width:26%"><col style="width:22%"></colgroup>
+<thead><tr><th>时段</th><th>成交额(亿)</th><th>占全天</th><th>vs 平均</th></tr></thead><tbody>
+<tr class="sum"><td class="mini">09:30-10:00</td><td class="num">1.91</td><td class="num">39.1%</td><td class="num">313%</td></tr>
+<tr><td class="mini">10:00-11:30</td><td class="num">1.19</td><td class="num">24.5%</td><td class="num">65%</td></tr>
+<tr><td class="mini">13:00-14:30</td><td class="num">1.14</td><td class="num">23.4%</td><td class="num">62%</td></tr>
+<tr><td class="mini">14:30-15:00</td><td class="num">0.64</td><td class="num">13.1%</td><td class="num">104%</td></tr>
+</tbody></table></div>
+<p class="mini"><b>决定性时段＝开盘段</b>（1.91 亿，占 39.1%）。午后/上午＝95.7%，尾盘 30 分钟占 13.1%，尾盘价格 7.51→7.51。</p>
+<h2>三、VWAP 偏离</h2><div class="box"><p class="mini">当日 VWAP <b>7.68</b>，收盘偏离 <b>-2.21%</b>；昨日 VWAP 7.83、昨日收盘偏离 +1.82%；全天低于均价。均价即当日多空成本线，收盘在均价下方＝当日买入者整体浮亏。</p></div>
+<h2>四、均线与区间位</h2>
+<div class="tw"><table><colgroup><col style="width:26%"><col style="width:20%"><col style="width:28%"><col style="width:26%"></colgroup>
+<thead><tr><th>均线</th><th>数值</th><th>现价距离</th><th>方向</th></tr></thead><tbody>
+<tr><td class="mini">MA5</td><td class="num">7.44</td><td class="num">+0.91%</td><td class="mini">上方</td></tr>
+<tr><td class="mini">MA10</td><td class="num">7.40</td><td class="num">+1.50%</td><td class="mini">上方</td></tr>
+<tr><td class="mini">MA20</td><td class="num">8.50</td><td class="num">-11.66%</td><td class="mini">下方</td></tr>
+<tr><td class="mini">MA60</td><td class="num">8.67</td><td class="num">-13.36%</td><td class="mini">下方</td></tr>
+<tr><td class="mini">MA120</td><td class="num">9.74</td><td class="num">-22.93%</td><td class="mini">下方</td></tr>
+<tr class="sum"><td class="mini">20 日区间位</td><td class="num">14.7</td><td class="mini">6.75 ~ 11.92</td><td class="mini">低位区</td></tr>
+<tr><td class="mini">60 日区间位</td><td class="num">14.7</td><td class="mini">6.75 ~ 11.92</td><td class="mini">低位区</td></tr>
+</tbody></table></div>
+<p class="mini">ATR5 ≈ 0.64（8.57% 现价），据此得止损带宽 5.14%（取 max(0.6×ATR5, 1.5%)）。</p>
+<h2>五、简化缠论</h2><div class="box"><p class="mini"><b>笔</b>：第 61 笔向下笔，起点 7.97、笔端 7.51，收在笔内，低点 7.51。<b>中枢</b>：ZD 7.51 / ZG 8.05，中轴 7.78（11 中枢）。<b>位置</b>：中枢内。<b>走势</b>：下降。<b>背驰</b>：无（比例 0.03）。<b>买卖点候选</b>：二买。</p><p class="mini">与今日分时结构是否一致：一致（结构方向与当日价格路径同向）</p></div>
+<h2>六、相对强度（vs 创业板指）</h2>
+<div class="tw"><table><colgroup><col style="width:24%"><col style="width:26%"><col style="width:26%"><col style="width:24%"></colgroup>
+<thead><tr><th>周期</th><th>本股</th><th>创业板指</th><th>超额</th></tr></thead><tbody>
+<tr><td class="mini">当日</td><td class="num">-5.77%</td><td class="num">-2.88%</td><td class="num red">-2.89 pct</td></tr>
+<tr><td class="mini">5 日</td><td class="num">-2.09%</td><td class="num">+8.34%</td><td class="num red">-10.43 pct</td></tr>
+<tr><td class="mini">10 日</td><td class="num">-5.77%</td><td class="num">+7.72%</td><td class="num red">-13.49 pct</td></tr>
+</tbody></table></div>
+<h2>七、关键位（3 压力 / 2 支撑 / 1 失效位）</h2>
+<div class="tw"><table><colgroup><col style="width:30%"><col style="width:20%"><col style="width:50%"></colgroup>
+<thead><tr><th>档位</th><th>价位</th><th>含义</th></tr></thead><tbody>
+<tr><td class="mini">压力 1</td><td class="num">7.89</td><td class="mini">当日高点｜距现价 +5.06%</td></tr>
+<tr><td class="mini">压力 2</td><td class="num">8.05</td><td class="mini">中枢 ZG｜距现价 +7.19%</td></tr>
+<tr><td class="mini">压力 3</td><td class="num">8.50</td><td class="mini">MA20｜距现价 +13.20%</td></tr>
+<tr><td class="mini">支撑 1</td><td class="num">7.44</td><td class="mini">MA5｜距现价 -0.91%</td></tr>
+<tr><td class="mini">支撑 2</td><td class="num">7.40</td><td class="mini">MA10｜距现价 -1.48%</td></tr>
+<tr class="sum"><td class="mini"><b>失效位</b></td><td class="num"><b>8.27</b></td><td class="mini">现价已在失效位下方 9.19%，结构已失效</td></tr>
+<tr><td class="mini">第一减仓位</td><td class="num">8.53</td><td class="mini">来自 11-30 22:00 定稿，非本页新算</td></tr>
+</tbody></table></div>
+<h2>八、明日三情景（条件＋目标，不给概率）</h2><div class="box">
+<p class="mini"><b>偏强</b>：站上 7.89（当日高点）且首 30 分钟额 ≥ 1.53 亿（今日首 30 分钟 1.91 亿 ×0.8）→ 目标 8.05，再看 8.50。</p>
+<p class="mini"><b>基准</b>：在 7.44 ~ 7.89 之间震荡且额在 3.42~6.35 亿 → 以 区间中位 7.67 为中枢反复。</p>
+<p class="mini"><b>偏弱</b>：跌破 7.40（MA10）且额放大至 5.86 亿以上 → 目标 7.25；结构已失效（失效位 8.27 在现价上方），只作记录。</p>
+</div>
+<h2>九、方法与数据缺口</h2><div class="box"><p class="mini">VWAP＝累计额÷累计量（交易所口径）；均线用含今日收盘序列；区间位＝(现价−区间低)/(区间高−区间低)；ATR5＝最近 5 日真实波幅均值；缠论为简化实现（笔/中枢/MACD 背驰近似），非严格递归线段划分。</p><p class="mini"><b>缺口</b>：① 主力资金/大单净额分部数据 暂无（本档无分单源）；② 龙虎榜与席位 待 16:10 档；③ 历史换手为按当日流通股反推、存在股本变动误差；④ 分时四段为逐分钟累计额差分，跨分钟存在四舍五入误差。涨停/跌停价、封单量 暂无。</p></div>
+<p class="mini">本页为公开行情数据整理，不构成投资建议，不指导实盘买卖。</p></body></html>

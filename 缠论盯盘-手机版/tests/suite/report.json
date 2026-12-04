@@ -1,0 +1,173 @@
+{
+ "generated_at": "2026-12-03 12:20:21",
+ "version": "8.19.1",
+ "layers": [
+  {
+   "level": "L0",
+   "name": "回归自测（数据管线）",
+   "cases": 18,
+   "fail": 0,
+   "warn": 0,
+   "sec": 5.4,
+   "rc": 0,
+   "cmd": "/opt/python3.12/bin/python3 tests/test_all.py"
+  },
+  {
+   "level": "L0",
+   "name": "功能表断言（全量功能）",
+   "cases": 623,
+   "fail": 0,
+   "warn": 0,
+   "sec": 12.1,
+   "rc": 0,
+   "cmd": "/opt/python3.12/bin/python3 tests/verify_tbl.py"
+  },
+  {
+   "level": "L1",
+   "name": "单元测试 JVM（纯逻辑类）",
+   "cases": 97,
+   "fail": 0,
+   "warn": 0,
+   "sec": 0.9,
+   "rc": 0,
+   "cmd": "bash tests/suite/run_java_unit.sh"
+  },
+  {
+   "level": "L2",
+   "name": "单元测试 Python（产线口径）",
+   "cases": 29,
+   "fail": 0,
+   "warn": 0,
+   "sec": 0.2,
+   "rc": 0,
+   "cmd": "/opt/python3.12/bin/python3 tests/suite/t2_unit_py.py"
+  },
+  {
+   "level": "L3",
+   "name": "契约测试（分发文件）",
+   "cases": 103,
+   "fail": 0,
+   "warn": 0,
+   "sec": 0.3,
+   "rc": 0,
+   "cmd": "/opt/python3.12/bin/python3 tests/suite/t3_contract.py"
+  },
+  {
+   "level": "L4",
+   "name": "集成测试（解析器×真产物）",
+   "cases": 39,
+   "fail": 2,
+   "warn": 0,
+   "sec": 0.4,
+   "rc": 1,
+   "cmd": "/opt/python3.12/bin/python3 tests/suite/t4_integration.py"
+  },
+  {
+   "level": "L5",
+   "name": "系统测试（真跑产线）",
+   "cases": 32,
+   "fail": 1,
+   "warn": 0,
+   "sec": 8.3,
+   "rc": 1,
+   "cmd": "/opt/python3.12/bin/python3 tests/suite/t5_system.py"
+  },
+  {
+   "level": "L6",
+   "name": "黑盒测试（APK）",
+   "cases": 28,
+   "fail": 0,
+   "warn": 0,
+   "sec": 0.3,
+   "rc": 0,
+   "cmd": "/opt/python3.12/bin/python3 tests/suite/t6_blackbox_apk.py"
+  },
+  {
+   "level": "L7",
+   "name": "白盒测试（源码不变量）",
+   "cases": 81,
+   "fail": 0,
+   "warn": 2,
+   "sec": 0.8,
+   "rc": 0,
+   "cmd": "/opt/python3.12/bin/python3 tests/suite/t7_whitebox_static.py"
+  },
+  {
+   "level": "L7",
+   "name": "配色规范（色值全在 Palette 白名单内）",
+   "cases": 0,
+   "fail": 1,
+   "warn": 0,
+   "sec": 0.1,
+   "rc": 1,
+   "cmd": "/opt/python3.12/bin/python3 tests/verify_palette.py"
+  },
+  {
+   "level": "L8",
+   "name": "数值复刻（详情页逐项对账）",
+   "cases": 142,
+   "fail": 0,
+   "warn": 0,
+   "sec": 1.0,
+   "rc": 0,
+   "cmd": "/opt/python3.12/bin/python3 tests/suite/t8_detail_values.py"
+  },
+  {
+   "level": "L9",
+   "name": "数值复刻（个股画像逐项对账）",
+   "cases": 293,
+   "fail": 0,
+   "warn": 0,
+   "sec": 3.3,
+   "rc": 0,
+   "cmd": "/opt/python3.12/bin/python3 tests/suite/t8_prof.py"
+  },
+  {
+   "level": "L10",
+   "name": "质量门与 b 轴一致性",
+   "cases": 43,
+   "fail": 0,
+   "warn": 0,
+   "sec": 1.0,
+   "rc": 0,
+   "cmd": "/opt/python3.12/bin/python3 tests/suite/t9_gates.py"
+  },
+  {
+   "level": "L11",
+   "name": "定时任务快照（11 条在册、时间未变）",
+   "cases": 26,
+   "fail": 0,
+   "warn": 0,
+   "sec": 0.1,
+   "rc": 0,
+   "cmd": "/opt/python3.12/bin/python3 tests/suite/t11_cron.py"
+  },
+  {
+   "level": "L12",
+   "name": "数据源声明（登记即纳入、无责任真空）",
+   "cases": 37,
+   "fail": 0,
+   "warn": 0,
+   "sec": 0.6,
+   "rc": 0,
+   "cmd": "/opt/python3.12/bin/python3 tests/suite/t12_datasource.py"
+  }
+ ],
+ "total_pass": 1591,
+ "total_fail": 4,
+ "total_warn": 2,
+ "total_sec": 34.8,
+ "defects": [
+  {
+   "id": "D-01",
+   "level": "L5",
+   "title": "CDN 不支持 HEAD 请求",
+   "detail": "对 https://aka.doubaocdn.com/s/... 发 HEAD 返回 404，GET 返回 200。原 S4 用例用 HEAD 判可达，产生假失败；已改为 GET 只读前 200 字节。结论：环境事实，非产物缺陷，已写入已知限制。"
+  }
+ ],
+ "limits": [
+  "Android 组件（Activity/Service/SharedPreferences）无法在 JVM 上运行，没有做真机 UI 自动化；这部分由 L1 的纯逻辑单测、L4 的解析器复刻、L6 的 APK 黑盒、L7 的静态不变量共同覆盖，UI 交互仍依赖人工点检（功能表 manual 项 380 个断言为人工确认项）。",
+  "CDN 只验证了前 3 个文件的 GET 可达，未做全量下载比对；md5/大小比对在本地清单层完成。",
+  "真机通知、息屏刷新、厂商后台限制未覆盖（需实机长跑观察）。"
+ ]
+}

@@ -1,0 +1,4826 @@
+{
+ "meta": {
+  "table": "功能清单",
+  "version": "1.0",
+  "updated": "2026-12-04",
+  "policy": "只停用不删行；合并条目留 off 行并写 merged_to；变更写 功能变更记录.jsonl；校验结果回写 last_check；改动后必须跑校验、related 一并回归，FAIL 不升版本；每版必须写《版本日志.jsonl》（verlog.py end），pending 或未登记改动 → 校验 FAIL",
+  "n_features": 180
+ },
+ "features": [
+  {
+   "id": "F-001",
+   "name": "行情刷新（手动 + 定时）",
+   "side": "mobile",
+   "cat": "data",
+   "code": "Data.refresh / RefreshService / RefreshJob",
+   "spec": "15 只池子批量取腾讯行情，写入 cache；深刷清 KCACHE 重取日线/30分/分时",
+   "deps": "腾讯 qt.gtimg.cn",
+   "status": "active",
+   "since": "v1.0",
+   "checks": [
+    "主页 onResume 触发 rebuildPool / 指数重渲染",
+    "收盘后补一次定稿刷新（非交易时段不再直接返回）",
+    "缓存跨日给提示（拿昨天的结构要说清）",
+    "日线K落盘并在冷启动预热"
+   ],
+   "last_check": {
+    "date": "2026-12-04",
+    "result": "pass"
+   },
+   "risk": "",
+   "related": [],
+   "last_ver": "11.5.6"
+  },
+  {
+   "id": "F-002",
+   "name": "日线中枢（6% zigzag）",
+   "side": "mobile",
+   "cat": "algo",
+   "code": "Data.calcKline / zigzag / 中枢取最后4端点3段重叠",
+   "spec": "ZD=各段低点最高，ZG=各段高点最低；ZG≤ZD 记笔延伸；补当日实时K线",
+   "deps": "同花顺 d.10jqka 日线",
+   "status": "active",
+   "since": "v1.0",
+   "checks": [
+    "日线中枢：最后4端点3段重叠"
+   ],
+   "last_check": {
+    "date": "2026-12-04",
+    "result": "pass"
+   },
+   "risk": "",
+   "related": [
+    "F-003",
+    "F-004",
+    "F-005",
+    "F-006",
+    "F-007",
+    "F-008",
+    "F-009",
+    "F-010",
+    "F-011",
+    "F-012"
+   ],
+   "last_ver": "11.5.6"
+  },
+  {
+   "id": "F-003",
+   "name": "买卖点判定",
+   "side": "mobile",
+   "cat": "algo",
+   "code": "Data.calcKline（buy/sell 字段）",
+   "spec": "一买/二买/三买、三卖、顶背驰；卖点优先于买点展示；9.5.0 起加线段层（只展示，不参与判定）",
+   "deps": "日线+30分",
+   "status": "active",
+   "since": "v1.0",
+   "checks": [
+    "Data.selfWin 存在（个股自身胜率）",
+    "Tech.seg 线段实现存在（笔→段）",
+    "Data 段字段持久化（segn/segd/seg0）",
+    "详情页展示日线段",
+    "Tech.segZS 段中枢（三段重叠）",
+    "Data 段中枢持久化（szg/szd）",
+    "详情页展示段中枢",
+    "可做线 6% 口径为 0.66（表内值与到期收益对齐）"
+   ],
+   "last_check": {
+    "date": "2026-12-04",
+    "result": "pass"
+   },
+   "risk": "",
+   "related": [
+    "F-004",
+    "F-011",
+    "F-012"
+   ],
+   "last_ver": "11.5.6"
+  },
+  {
+   "id": "F-004",
+   "name": "目标位与短线失效",
+   "side": "mobile",
+   "cat": "algo",
+   "code": "Data.target",
+   "spec": "目标=ZG之上最近压力，无则 ZG+(ZG-ZD)；短线失效=30分ZD，未成型兜底 support[0]",
+   "deps": "日线+30分",
+   "status": "active",
+   "since": "v1.0",
+   "checks": [
+    "目标位计算存在（压力/兜底）"
+   ],
+   "last_check": {
+    "date": "2026-12-04",
+    "result": "pass"
+   },
+   "risk": "",
+   "related": [
+    "F-011",
+    "F-012"
+   ],
+   "last_ver": "11.5.6"
+  },
+  {
+   "id": "F-005",
+   "name": "支撑压力两档三档",
+   "side": "mobile",
+   "cat": "algo",
+   "code": "Data.calcKline（support/resist）",
+   "spec": "支撑=下方底点降序2档，压力=上方顶点升序3档",
+   "deps": "日线",
+   "status": "active",
+   "since": "v1.0",
+   "checks": [
+    "支撑压力计算存在"
+   ],
+   "last_check": {
+    "date": "2026-12-04",
+    "result": "pass"
+   },
+   "risk": "",
+   "related": [
+    "F-011",
+    "F-012"
+   ],
+   "last_ver": "11.5.6"
+  },
+  {
+   "id": "F-006",
+   "name": "结构档 t1（A/B/C）",
+   "side": "mobile",
+   "cat": "algo",
+   "code": "Data.t1grade",
+   "spec": "A=向上笔且价>MA5且 faildist≥3；C=非向上未站MA5 或 faildist<3；其余 B",
+   "deps": "日线",
+   "status": "active",
+   "since": "v6.0",
+   "checks": [
+    "Detail 显示个股自身（同结构档）"
+   ],
+   "last_check": {
+    "date": "2026-12-04",
+    "result": "manual"
+   },
+   "risk": "",
+   "related": [
+    "F-007",
+    "F-008",
+    "F-009",
+    "F-010",
+    "F-011",
+    "F-012"
+   ],
+   "last_ver": "11.5.6"
+  },
+  {
+   "id": "F-007",
+   "name": "加分五项 + 可做度",
+   "side": "mobile",
+   "cat": "algo",
+   "code": "Data.grade",
+   "spec": "①5日主力净额0~1亿 ②纳指>1% ③量比>2.5 ④当日涨幅>6% ⑤板块翻红；≥3→A/T+3，2→B/T+2，1→C/T+1，0→C/不做",
+   "deps": "新浪资金流/腾讯纳指/东财板块",
+   "status": "active",
+   "since": "v6.0",
+   "checks": [
+    "AutoCand 取资金与板块后再算加分"
+   ],
+   "last_check": {
+    "date": "2026-12-04",
+    "result": "pass"
+   },
+   "risk": "",
+   "related": [
+    "F-008",
+    "F-010",
+    "F-016",
+    "F-017",
+    "F-064"
+   ],
+   "last_ver": "11.5.6"
+  },
+  {
+   "id": "F-008",
+   "name": "四档胜率（查表）",
+   "side": "mobile",
+   "cat": "algo",
+   "code": "Data.winRate / winrate.json",
+   "spec": "结构档×加分×窗口四档；样本<200 回退只按加分",
+   "deps": "winrate.json",
+   "status": "active",
+   "since": "v6.9",
+   "checks": [
+    "列表有综合胜率独立行"
+   ],
+   "last_check": {
+    "date": "2026-12-04",
+    "result": "pass"
+   },
+   "risk": "",
+   "related": [
+    "F-010",
+    "F-011",
+    "F-012"
+   ],
+   "last_ver": "11.5.6"
+  },
+  {
+   "id": "F-009",
+   "name": "个股胜率（历史回溯 + 本地台账）",
+   "side": "mobile",
+   "cat": "algo",
+   "code": "Data.selfWin + Samples",
+   "spec": "两套口径同处一行：①历史回溯＝该票同结构档逐日回溯 T+1~T+4（步长2，≥20 次才显示）；②本地台账＝每日记结构档/加分/收盘并回填 T+1~T+4（同结构同加分 ≥10 条显示）",
+   "deps": "同花顺日线 / Store.samples",
+   "status": "active",
+   "since": "v7.1",
+   "checks": [
+    "Data.selfWin 存在（个股自身胜率）",
+    "个股胜率两套口径同处一行",
+    "Samples 台账键存在"
+   ],
+   "last_check": {
+    "date": "2026-12-04",
+    "result": "manual"
+   },
+   "risk": "两套口径不同（向前记 vs 向后看），同一行里标清来源与样本数",
+   "related": [
+    "F-011"
+   ],
+   "last_ver": "11.5.6"
+  },
+  {
+   "id": "F-010",
+   "name": "综合胜率五项修正 + ★分级",
+   "side": "mobile",
+   "cat": "algo",
+   "code": "Data.adjWin",
+   "spec": "基线+位置(贴ZD+3/破ZD-8/贴ZG-4)+换手+量比+主力+板块，按窗口衰减；≥42★高胜，<35偏低",
+   "deps": "行内字段",
+   "status": "active",
+   "since": "v7.1",
+   "checks": [
+    "Data.adjWin 存在（五项修正）",
+    "adjWin 五项都在"
+   ],
+   "last_check": {
+    "date": "2026-12-04",
+    "result": "pass"
+   },
+   "risk": "",
+   "related": [
+    "F-011",
+    "F-012",
+    "F-031"
+   ],
+   "last_ver": "11.5.6"
+  },
+  {
+   "id": "F-011",
+   "name": "详情页读数（一句话读法+胜率四行）",
+   "side": "mobile",
+   "cat": "ui",
+   "code": "DetailActivity",
+   "spec": "结构/加分逐项/结论三行；格子-自身-综合三层胜率；修正明细",
+   "deps": "",
+   "status": "active",
+   "since": "v6.4",
+   "checks": [
+    "详情页有综合胜率行",
+    "详情页有 ★高胜 分级",
+    "详情页有个股自身行",
+    "结构档文案按成因分支",
+    "结构行标出日线笔向",
+    "判决只用动作色（可做金/观察橙/不做灰）",
+    "买卖点胶囊不占涨跌色",
+    "结构位进场金 / 离场琥珀红",
+    "详情页无写死色值",
+    "详情页动作顺序（买→卖→止损→空间）",
+    "结构位分进场/离场两段",
+    "为什么默认收起",
+    "卡标题按语义分色（五张卡两两不同）",
+    "三层画像卡保持深一档底",
+    "详情页字号收敛六档",
+    "状态偏好顺风金/逆风刹车 不占涨跌色",
+    "T+1 与跳空敞口提示（止损价不是成交价）",
+    "环境取数带 ut（东财行业/地域/概念）",
+    "轻量刷新补环境空值（防空值固化）",
+    "环境全空给出缺失提示（带原因）",
+    "环境取数失败原因落盘（不再静默）"
+   ],
+   "last_check": {
+    "date": "2026-12-04",
+    "result": "manual"
+   },
+   "risk": "",
+   "related": [
+    "F-014",
+    "F-015"
+   ],
+   "last_ver": "11.4.0"
+  },
+  {
+   "id": "F-012",
+   "name": "列表页卡片与汇总结论",
+   "side": "mobile",
+   "cat": "ui",
+   "code": "ListActivity.card / summary",
+   "spec": "每卡：价/关键位/买点/综合胜率★/修正明细；顶部汇总\"可做 N · 等回踩 N · 低分 N · 买点 N\"（8.45.1 起 C 档从「不做」改为「低分」，它只是分数最低的一档，照样在名单里参与排序）",
+   "deps": "",
+   "status": "active",
+   "since": "v6.4",
+   "checks": [
+    "列表有综合胜率独立行",
+    "列表有 ★高胜 分级"
+   ],
+   "last_check": {
+    "date": "2026-12-04",
+    "result": "pass"
+   },
+   "risk": "",
+   "related": [
+    "F-014"
+   ],
+   "last_ver": "10.3.0"
+  },
+  {
+   "id": "F-013",
+   "name": "主页指数横排（五支：上证/深成/创业板/沪深300/中证2000）",
+   "side": "mobile",
+   "cat": "ui",
+   "code": "MainActivity.renderMarket",
+   "spec": "上证/深成/创业板/沪深300/中证2000 点位+带符号涨跌幅，涨红跌绿，刷新跟随。8.39.9：清单唯一出处 Data.IDX，首页每行 3 格、最多两行；指数走 30 秒轻量档同步刷新（Data.tickIdx），不再等全量刷新；中证2000 腾讯/新浪都没有，走东财 secid=2.932000。市场「温度」均值仍只取前三大指数，新加两支只做展示，不改既有判定口径。",
+   "deps": "腾讯指数 + 东财（中证2000）",
+   "status": "active",
+   "since": "v6.8",
+   "checks": [
+    "主页指数卡渲染函数存在",
+    "指数清单单一出处（首页与指数页同源）",
+    "指数五支齐全（沪深300 + 中证2000）",
+    "指数跟随刷新（30 秒轻量档也刷指数）",
+    "指数清单可配置（改 idx.json 即加指数）"
+   ],
+   "last_check": {
+    "date": "2026-12-04",
+    "result": "pass"
+   },
+   "risk": "",
+   "related": [],
+   "last_ver": "11.5.6"
+  },
+  {
+   "id": "F-014",
+   "name": "观察区（按日期存档/只观察）",
+   "side": "mobile",
+   "cat": "ui",
+   "code": "ScanPoolActivity + Store.scanHygiene",
+   "spec": "按扫出时间分批；状态：已破ZD/站上ZG/等信号/旧信号；超 7 自然日自动归档、总量上限 30 条、归档写 scan_arch 留结局原料；进页面自动清理一次；支持名称/代码搜索、今天/历史分组，保留原状态和日期筛选",
+   "deps": "",
+   "status": "active",
+   "since": "v4.0",
+   "checks": [
+    "观察区识别自动行并标注",
+    "观察区超期归档（>120 自然日）",
+    "观察区总量上限 600 条",
+    "观察区 onResume 自动清理",
+    "归档留结局原料 scan_arch",
+    "自动候选写完也清一次",
+    "观察区按日期分组且只留详情与删除"
+   ],
+   "last_check": {
+    "date": "2026-12-04",
+    "result": "pass"
+   },
+   "risk": "",
+   "related": [
+    "F-061"
+   ],
+   "last_ver": "11.4.0"
+  },
+  {
+   "id": "F-015",
+   "name": "观察区一键加主池",
+   "side": "mobile",
+   "cat": "ui",
+   "code": "ScanPoolActivity（TextView 按钮 + Toast）",
+   "spec": "修复自绘按钮强转 Button 导致的闪退；加入后主页立即可见",
+   "deps": "",
+   "status": "active",
+   "since": "v6.6",
+   "checks": [
+    "观察区加主池不崩"
+   ],
+   "last_check": {
+    "date": "2026-12-04",
+    "result": "pass"
+   },
+   "risk": "",
+   "related": [],
+   "last_ver": "8.40.13"
+  },
+  {
+   "id": "F-016",
+   "name": "全市场选票（统一引擎）",
+   "side": "mobile",
+   "cat": "auto",
+   "code": "StScanActivity+ScanEngine+StCompareActivity",
+   "spec": "手动与后台共用 ScanEngine：Universe 召回→风险过滤→日线初排→前20只统一30分+板块精算→五维/同窗口期望→排序；无买点/负结构/未精算最高观察；同板块≤3，展示与保存一致并记录空结果；10.0.2 导出决策特征快照；10.0.3 首页状态卡、动态漏斗、卡片统计折叠、保存当前筛选、五类空态与缺失显示；新增两轮扫描差异和2～3只同快照横向对比，不改判定排序",
+   "deps": "内置π候选+腾讯行情+东财板块",
+   "status": "active",
+   "since": "v4.0",
+   "checks": [
+    "手动与后台共用动态阈值和判定引擎",
+    "决策快照包含全部风险过滤后候选、五维原值与排名",
+    "缺失写 null，不含未来标签，导出失败不影响扫描",
+    "Java 字段与离线 feature_schema_v1 一致",
+    "首页状态卡明确数据时间与历史缓存",
+    "选票漏斗、空态和保存范围与当前逻辑一致",
+    "卡片统计默认折叠，五维/限级/精算状态保留",
+    "缺失价格与百分比不冒充0",
+    "两轮差异保留失败前基线且未出现不等同风险剔除",
+    "选票支持2至3只同快照横向对比且不触发重算"
+   ],
+   "last_check": {
+    "date": "2026-12-04",
+    "result": "manual"
+   },
+   "risk": "",
+   "related": [
+    "F-017",
+    "F-018"
+   ],
+   "last_ver": "10.1.0"
+  },
+  {
+   "id": "F-017",
+   "name": "收盘后自动候选",
+   "side": "mobile",
+   "cat": "auto",
+   "code": "AutoCand",
+   "spec": "15:05 后每日一次；全市场快照取样；破ZD/过热/顶背驰 硬过滤；加分档不再当剔除条件，转成排序权重（8.43.1）；前20名补算30分共振；同板块≤2、上限10；写观察区带|auto",
+   "deps": "新浪涨幅榜+同花顺+新浪资金+东财板块",
+   "status": "active",
+   "since": "v7.3",
+   "checks": [
+    "AutoCand 有当日去重日期键",
+    "AutoCand 收盘后 15:05 才跑",
+    "AutoCand 硬剔已破 ZD",
+    "AutoCand 加分门槛走参数",
+    "AutoCand 同板块 ≤2",
+    "AutoCand 上限 10",
+    "AutoCand 写入观察区带 |auto 标记",
+    "AutoCand 取资金与板块后再算加分",
+    "主页 onResume 触发自动候选",
+    "观察区识别自动行并标注"
+   ],
+   "last_check": {
+    "date": "2026-12-04",
+    "result": "pass"
+   },
+   "risk": "",
+   "related": [
+    "F-014"
+   ],
+   "last_ver": "9.4.3"
+  },
+  {
+   "id": "F-018",
+   "name": "条件建议（确认后生效）",
+   "side": "mobile",
+   "cat": "param",
+   "code": "Opt（pending/accept/ignore/快照）",
+   "spec": "按当日温度+近10日快照给偏强/中性/偏弱三档阈值；只提示，采用才写生效键；忽略当天不再提示",
+   "deps": "市场快照缓存",
+   "status": "active",
+   "since": "v7.3",
+   "checks": [
+    "Opt 有 pending（待确认）",
+    "Opt accept 才写生效键",
+    "Opt ignore 只记流水不生效",
+    "Opt 温度三档",
+    "Opt 保留近 10 日快照",
+    "观察区有建议条与两个按钮",
+    "自动候选也走动态阈值",
+    "采用后回报新阈值",
+    "观察区不再显示条件建议条",
+    "扫描页开扫前报当前条件"
+   ],
+   "last_check": {
+    "date": "2026-12-04",
+    "result": "pass"
+   },
+   "risk": "",
+   "related": [
+    "F-014"
+   ],
+   "last_ver": "10.3.0"
+  },
+  {
+   "id": "F-019",
+   "name": "自选池增删",
+   "side": "mobile",
+   "cat": "ui",
+   "code": "MainActivity + Store.setPool",
+   "spec": "搜索加/删；顺序即展示顺序；上限提示",
+   "deps": "",
+   "status": "active",
+   "since": "v1.0",
+   "checks": [
+    "自选池写入不丢"
+   ],
+   "last_check": {
+    "date": "2026-12-04",
+    "result": "pass"
+   },
+   "risk": "",
+   "related": [],
+   "last_ver": "11.4.0"
+  },
+  {
+   "id": "F-020",
+   "name": "价格提醒",
+   "side": "mobile",
+   "cat": "auto",
+   "code": "（8.39.0 下线推送、8.39.1 摘除页面与读写；源码归档 _归档/8.39.0-价格提醒/Alert.java）",
+   "spec": "原为按 ZD/ZG 到价推送通知；与详情页「失效位/加仓位」展示重复，且无配置入口，8.39.0 起下线。8.39.1：8.39.0 只删了 Alert 类，详情页的「到价提醒」设置块、触发历史、扫描页批量设提醒、WidgetProvider 的 ▲到价 标记与 pa_*/ph_* 读写全部还在，形成「界面承诺、无人执行」的死 UI——本版彻底摘除，并把源码里残留的 priceAlert/alertHist 写成门禁反向断言 9.10.10：本条只禁「价格」提醒；DiagAlert 是诊断结构变化提醒，不碰价格与买卖，明确豁免。",
+   "deps": "",
+   "status": "off",
+   "since": "v5.0",
+   "checks": [
+    "价格提醒已彻底摘除（禁 Alert 类与裸调用；DiagAlert 诊断提醒豁免）"
+   ],
+   "last_check": {
+    "date": "2026-12-04",
+    "result": "pass"
+   },
+   "risk": "",
+   "related": [],
+   "last_ver": "9.10.12"
+  },
+  {
+   "id": "F-021",
+   "name": "后台自动刷新间隔",
+   "side": "mobile",
+   "cat": "auto",
+   "code": "RefreshService / WorkManager",
+   "spec": "设定间隔（默认 60s）后台取数刷新卡片与小部件",
+   "deps": "",
+   "status": "active",
+   "since": "v1.0",
+   "checks": [
+    "自动间隔设置可读写"
+   ],
+   "last_check": {
+    "date": "2026-12-04",
+    "result": "pass"
+   },
+   "risk": "",
+   "related": [],
+   "last_ver": "9.10.12"
+  },
+  {
+   "id": "F-022",
+   "name": "桌面小部件",
+   "side": "mobile",
+   "cat": "ui",
+   "code": "WidgetProvider",
+   "spec": "桌面 2×2 卡片显示池内关键价与胜率",
+   "deps": "",
+   "status": "active",
+   "since": "v1.0",
+   "checks": [
+    "小部件 Provider 已注册",
+    "小部件在刷新后真的被更新（renderWidget 调用点）"
+   ],
+   "last_check": {
+    "date": "2026-12-04",
+    "result": "pass"
+   },
+   "risk": "",
+   "related": [],
+   "last_ver": "8.39.9"
+  },
+  {
+   "id": "F-023",
+   "name": "开机自启",
+   "side": "mobile",
+   "cat": "auto",
+   "code": "BootReceiver / AlarmReceiver",
+   "spec": "开机恢复定时刷新与提醒",
+   "deps": "",
+   "status": "active",
+   "since": "v1.0",
+   "checks": [
+    "BootReceiver 已注册",
+    "开机自启恢复自动刷新与定时器"
+   ],
+   "last_check": {
+    "date": "2026-12-04",
+    "result": "pass"
+   },
+   "risk": "",
+   "related": [],
+   "last_ver": "8.39.0"
+  },
+  {
+   "id": "F-024",
+   "name": "本地样本台账与自学习",
+   "side": "mobile",
+   "cat": "algo",
+   "code": "Samples",
+   "spec": "每日记 {结构档,加分,窗口,涨跌}，回填 T+1~T+4，格子≥10 条显示本地实测胜率；已并入 F-009",
+   "deps": "Store.hist",
+   "status": "merged",
+   "since": "v7.0",
+   "checks": [],
+   "last_check": {
+    "date": "2026-12-04",
+    "result": "none"
+   },
+   "risk": "",
+   "related": [],
+   "merged_to": "F-009",
+   "last_ver": "10.7.27"
+  },
+  {
+   "id": "F-025",
+   "name": "搜索（代码/名称）",
+   "side": "mobile",
+   "cat": "ui",
+   "code": "Data.search + MainActivity 搜索框",
+   "spec": "输代码或名称模糊匹配，命中后直接进详情；无网时退化为池内匹配",
+   "deps": "",
+   "status": "active",
+   "since": "v1.0",
+   "checks": [
+    "搜索取数存在"
+   ],
+   "last_check": {
+    "date": "2026-12-04",
+    "result": "pass"
+   },
+   "risk": "",
+   "related": [],
+   "last_ver": "11.5.6"
+  },
+  {
+   "id": "F-026",
+   "name": "板块归属与板块涨幅",
+   "side": "mobile",
+   "cat": "data",
+   "code": "Data.boardOf + Store.boards",
+   "spec": "东财 slist 取所属板块与板块涨跌幅，缓存 30 分钟",
+   "deps": "东财 push2",
+   "status": "active",
+   "since": "v6.7",
+   "checks": [
+    "观察区显示板块行"
+   ],
+   "last_check": {
+    "date": "2026-12-04",
+    "result": "pass"
+   },
+   "risk": "",
+   "related": [],
+   "last_ver": "11.5.6"
+  },
+  {
+   "id": "F-027",
+   "name": "内置帮助页",
+   "side": "mobile",
+   "cat": "ui",
+   "code": "HelpActivity + res/raw/help.txt",
+   "spec": "字段释义、读法、纪律、口径说明；随版本更新帮助文本",
+   "deps": "",
+   "status": "active",
+   "since": "v1.0",
+   "checks": [
+    "帮助文本已内置"
+   ],
+   "last_check": {
+    "date": "2026-12-04",
+    "result": "pass"
+   },
+   "risk": "",
+   "related": [],
+   "last_ver": "9.7.8"
+  },
+  {
+   "id": "F-028",
+   "name": "设置页（参数与开关）",
+   "side": "mobile",
+   "cat": "ui",
+   "code": "MainActivity 设置区 + Store.setDbl",
+   "spec": "刷新间隔、提醒开关；改动即写 Store 键（当前筛选条件在观察区/扫描页常显，见 F-018）",
+   "deps": "",
+   "status": "active",
+   "since": "v1.0",
+   "checks": [
+    "自动间隔设置可读写",
+    "设置页分节（刷新/推送/数据源/清单/开关与工具）"
+   ],
+   "last_check": {
+    "date": "2026-12-04",
+    "result": "pass"
+   },
+   "risk": "",
+   "related": [],
+   "last_ver": "11.4.0"
+  },
+  {
+   "id": "F-030",
+   "name": "面板卡片渲染",
+   "side": "pc",
+   "cat": "ui",
+   "code": "widget.ps1",
+   "spec": "600×972 浮层，卡片：名称/价/涨幅/结构档/买点/关键位/目标/综合胜率/修正明细",
+   "deps": "panel_data.json",
+   "status": "active",
+   "since": "v1.0",
+   "checks": [
+    "电脑端功能人工核对"
+   ],
+   "last_check": {
+    "date": "2026-12-04",
+    "result": "manual"
+   },
+   "risk": "改文案用 here-string，避免引号闭合报错",
+   "related": [
+    "F-031",
+    "F-053",
+    "F-054"
+   ],
+   "last_ver": "8.26.1"
+  },
+  {
+   "id": "F-031",
+   "name": "电脑版综合胜率 + ★",
+   "side": "pc",
+   "cat": "algo/ui",
+   "code": "fetch.py + widget.ps1",
+   "spec": "五项修正与手机同口径；≥42 名称前★、行字亮金放大；<35 偏低灰",
+   "deps": "",
+   "status": "active",
+   "since": "v7.2",
+   "checks": [
+    "电脑端功能人工核对"
+   ],
+   "last_check": {
+    "date": "2026-12-04",
+    "result": "manual"
+   },
+   "risk": "",
+   "related": [
+    "F-010"
+   ],
+   "last_ver": "8.40.15"
+  },
+  {
+   "id": "F-032",
+   "name": "浮层一句话读法",
+   "side": "pc",
+   "cat": "ui",
+   "code": "widget.ps1（hover 三行）",
+   "spec": "结构/加分/结论三行 + 四档胜率原文",
+   "deps": "",
+   "status": "active",
+   "since": "v6.x",
+   "checks": [
+    "电脑端功能人工核对"
+   ],
+   "last_check": {
+    "date": "2026-12-04",
+    "result": "manual"
+   },
+   "risk": "",
+   "related": [],
+   "last_ver": "8.26.1"
+  },
+  {
+   "id": "F-033",
+   "name": "说明窗口",
+   "side": "pc",
+   "cat": "ui",
+   "code": "help.ps1/.vbs, 说明.txt",
+   "spec": "面板内可打开的使用说明与字段释义",
+   "deps": "",
+   "status": "active",
+   "since": "v1.0",
+   "checks": [
+    "电脑端功能人工核对"
+   ],
+   "last_check": {
+    "date": "2026-12-04",
+    "result": "manual"
+   },
+   "risk": "",
+   "related": [],
+   "last_ver": "10.7.27"
+  },
+  {
+   "id": "F-034",
+   "name": "桌面图标与启停",
+   "side": "pc",
+   "cat": "auto",
+   "code": "打开面板.vbs, 缠论盯盘.lnk",
+   "spec": "桌面双击启动，不随开机自启；关闭走面板按钮/结束进程",
+   "deps": "",
+   "status": "active",
+   "since": "v1.0",
+   "checks": [
+    "电脑端功能人工核对"
+   ],
+   "last_check": {
+    "date": "2026-12-04",
+    "result": "manual"
+   },
+   "risk": "",
+   "related": [],
+   "last_ver": "10.7.27"
+  },
+  {
+   "id": "F-035",
+   "name": "电脑端取数",
+   "side": "pc",
+   "cat": "data",
+   "code": "fetch.py",
+   "spec": "自选池 10 只：腾讯行情+同花顺日线+新浪资金+东财板块，输出 panel_data.json",
+   "deps": "同上",
+   "status": "active",
+   "since": "v1.0",
+   "checks": [
+    "电脑端功能人工核对"
+   ],
+   "last_check": {
+    "date": "2026-12-04",
+    "result": "manual"
+   },
+   "risk": "",
+   "related": [],
+   "last_ver": "8.26.1"
+  },
+  {
+   "id": "F-036",
+   "name": "电脑端股票池增删",
+   "side": "pc",
+   "cat": "ui",
+   "code": "widget.ps1 Show-Settings + watchlist.json",
+   "spec": "面板右键进设置：填 6 位代码，名称留空自动查（腾讯 qt.gtimg.cn，查不到红字拦下）；重复代码提示已在池；选中行可删除/切换状态（持仓→减仓→观察→已清，中文显示）/上移下移；任何改动立即写盘（无 BOM UTF-8）+ 立即重取 + 立即重绘，删掉的行当轮就从面板消失；新加但还没取到数的票在面板顶部显示「⏳ 取数中 名称 代码」；渲染按 watchlist 过滤 panel_data，两边不会不一致",
+   "deps": "Read-Cfg / Write-Cfg / Write-TextNoBom / Lookup-Stock / Render 过滤",
+   "status": "active",
+   "since": "v1.0",
+   "checks": [
+    "电脑端功能人工核对",
+    "电脑端股票池增删逻辑已落地"
+   ],
+   "last_check": {
+    "date": "2026-12-04",
+    "result": "manual"
+   },
+   "risk": "名称查询依赖腾讯接口，断网时只能手填名称（代码仍会校验格式）；改配置前建议留 watchlist.json 备份",
+   "related": [
+    "F-035",
+    "F-055"
+   ],
+   "last_ver": "8.26.1"
+  },
+  {
+   "id": "F-037",
+   "name": "电脑端自检脚本",
+   "side": "pc",
+   "cat": "tool",
+   "code": "check_syntax.ps1, _shot_win.ps1",
+   "spec": "改完语法校验 + 重启 + 截图留证",
+   "deps": "",
+   "status": "active",
+   "since": "v1.0",
+   "checks": [
+    "电脑端功能人工核对"
+   ],
+   "last_check": {
+    "date": "2026-12-04",
+    "result": "manual"
+   },
+   "risk": "",
+   "related": [],
+   "last_ver": "10.7.27"
+  },
+  {
+   "id": "F-040",
+   "name": "每日胜率表重算（含三道质量门）",
+   "side": "server",
+   "cat": "auto",
+   "code": "tools/market_table.py + 定时任务 23:30",
+   "spec": "全市场回溯生成样本→聚合 cells/byb/byg→winrate.json；1.9万样本约100秒；出表前过三道质量门：总样本下限、单格样本下限、与上一版偏差上限，任一不过则不出表",
+   "deps": "新浪/同花顺/东财/腾讯",
+   "status": "active",
+   "since": "v7.0",
+   "checks": [
+    "重算脚本存在且可运行",
+    "质量门条件已写入任务",
+    "质量门真值表与 b 轴一致（t9_gates 全绿）"
+   ],
+   "last_check": {
+    "date": "2026-12-04",
+    "result": "manual"
+   },
+   "risk": "",
+   "related": [
+    "F-042"
+   ],
+   "last_ver": "9.10.27"
+  },
+  {
+   "id": "F-041",
+   "name": "重算三道质量门",
+   "side": "server",
+   "cat": "param",
+   "code": "定时任务 query 内约束",
+   "spec": "①加分0→3胜率严格递增 ②总样本≥15000且股票≥500 ③4分档≥300；不过门不覆盖线上表；已并入 F-040",
+   "deps": "",
+   "status": "merged",
+   "since": "v7.0",
+   "checks": [],
+   "last_check": {
+    "date": "2026-12-04",
+    "result": "none"
+   },
+   "risk": "",
+   "related": [],
+   "merged_to": "F-040",
+   "last_ver": "10.7.27"
+  },
+  {
+   "id": "F-042",
+   "name": "定时任务集",
+   "side": "server",
+   "cat": "auto",
+   "code": "豆包定时任务",
+   "spec": "盘前预判/开盘段/上午段/午间复盘/午后段/收盘复盘/次日板块推荐/月度归档/早八点外盘",
+   "deps": "",
+   "status": "active",
+   "since": "v1.0",
+   "checks": [
+    "定时任务快照 11 条在册（t11_cron 全绿）"
+   ],
+   "last_check": {
+    "date": "2026-12-04",
+    "result": "pass"
+   },
+   "risk": "",
+   "related": [],
+   "last_ver": "8.34.5"
+  },
+  {
+   "id": "F-050",
+   "name": "算法自测（18 项）",
+   "side": "tool",
+   "cat": "tool",
+   "code": "tests/test_all.py",
+   "spec": "中枢/胜率/评分等回归断言，构建前必跑；已并入 F-051",
+   "deps": "",
+   "status": "merged",
+   "since": "v1.0",
+   "checks": [],
+   "last_check": {
+    "date": "2026-12-04",
+    "result": "none"
+   },
+   "risk": "",
+   "related": [],
+   "merged_to": "F-051",
+   "last_ver": "8.34.5"
+  },
+  {
+   "id": "F-051",
+   "name": "质量校验（算法复刻 + 表驱动断言）",
+   "side": "tool",
+   "cat": "tool",
+   "code": "tests/test_all.py + tests/verify_tbl.py + 功能清单.json",
+   "spec": "①算法复刻：18 项接口连通与算法对照（联网）；②表驱动：读表逐项跑断言、回写\"最近校验\"、生成 Markdown；有 FAIL 则构建失败",
+   "deps": "",
+   "status": "active",
+   "since": "v7.4",
+   "checks": [
+    "自测 18 项全过",
+    "功能表可解析且含全部必填字段",
+    "功能表 ID 唯一"
+   ],
+   "last_check": {
+    "date": "2026-12-04",
+    "result": "pass"
+   },
+   "risk": "",
+   "related": [
+    "F-060"
+   ],
+   "last_ver": "11.4.0"
+  },
+  {
+   "id": "F-052",
+   "name": "构建链与签名",
+   "side": "tool",
+   "cat": "tool",
+   "code": "build.sh + keys/chanlun.jks",
+   "spec": "aapt2→javac→d8→真实zipalign→apksigner；证书 SHA-256 固定，可覆盖安装；签名后复查4字节对齐，v1/v2/v3签名均可验证",
+   "deps": "",
+   "status": "active",
+   "since": "v1.0",
+   "checks": [
+    "版本号与构建脚本一致",
+    "APK真实zipalign且v1/v2/v3签名可验证"
+   ],
+   "last_check": {
+    "date": "2026-12-04",
+    "result": "pass"
+   },
+   "risk": "",
+   "related": [],
+   "last_ver": "11.5.6"
+  },
+  {
+   "id": "F-053",
+   "name": "电脑版收盘后自动候选",
+   "side": "tool",
+   "cat": "auto",
+   "code": "autocand.py + widget.ps1 Ensure-Cand",
+   "spec": "工作日 15:10 后面板开着就自动跑一次：东财全市场快照（成交额 10 页≈1000 只）→ 预筛→前 120 只算日线→六道过滤（破ZD/20日过热/三卖顶背驰/加分<门槛/同板块≤2/上限10）；东财限流自动切新浪成交额榜，量比改日线自算",
+   "deps": "autocand.py / fetch.py（复用 daily·chan·winrate）",
+   "status": "active",
+   "since": "v7.10",
+   "checks": [
+    "电脑端自动候选脚本与面板候选行已落地",
+    "电脑端候选与手机同口径（破ZD/过热/三卖/加分门槛/同板块/上限）"
+   ],
+   "last_check": {
+    "date": "2026-12-04",
+    "result": "manual"
+   },
+   "risk": "东财限流时切新浪，新浪无量比字段，量比用日线自算；候选不构成投资建议",
+   "related": [
+    "F-031",
+    "F-035"
+   ],
+   "last_ver": "8.26.1"
+  },
+  {
+   "id": "F-054",
+   "name": "电脑版条件建议（确认后生效）",
+   "side": "tool",
+   "cat": "param",
+   "code": "opt.json + widget.ps1 条件行",
+   "spec": "按全市场快照温度（上涨占比 45% + 涨停跌停 30% + 平均涨幅 25%）给三档阈值；面板第二行显示当前阈值与建议，点采用才写生效字段，点忽略只记状态；与手机 Opt 同一套三档",
+   "deps": "opt.json / candidates.json",
+   "status": "active",
+   "since": "v7.10",
+   "checks": [
+    "电脑端条件行与采用忽略已落地",
+    "电脑端阈值三档与手机一致"
+   ],
+   "last_check": {
+    "date": "2026-12-04",
+    "result": "manual"
+   },
+   "risk": "建议只提不改；采用后下一次重扫才按新阈值",
+   "related": [
+    "F-040"
+   ],
+   "last_ver": "10.7.29"
+  },
+  {
+   "id": "F-055",
+   "name": "配置编码一致性（无 BOM 写 / 兼容读）",
+   "side": "tool",
+   "cat": "data",
+   "code": "widget.ps1 Write-TextNoBom + fetch.py/autocand.py utf-8-sig",
+   "spec": "PowerShell 5.1 的 Set-Content -Encoding UTF8 会写 BOM，Python 用 utf-8 读会 JSONDecodeError，导致改完股票池后 fetch.py 直接 FAIL、面板卡在旧数据（加了看不见、删了还在）。现在所有 json 写入统一走 Write-TextNoBom（UTF8Encoding($false)），Python 侧所有 json.load(open(...)) 改 utf-8-sig 兼容历史带 BOM 文件",
+   "deps": "widget.ps1 / fetch.py / autocand.py",
+   "status": "active",
+   "since": "v7.11",
+   "checks": [
+    "电脑端配置写入无 BOM",
+    "电脑端取数兼容 BOM",
+    "质量门真值表与 b 轴一致（t9_gates 全绿）"
+   ],
+   "last_check": {
+    "date": "2026-12-04",
+    "result": "manual"
+   },
+   "risk": "若新增写 json 的地方漏用 Write-TextNoBom，问题会复发；跨语言读写 json 必须走这两条约定",
+   "related": [
+    "F-035",
+    "F-036",
+    "F-053"
+   ],
+   "last_ver": "8.26.1"
+  },
+  {
+   "id": "F-060",
+   "name": "改动即校验 + 影响面回溯（硬规则）",
+   "side": "tool",
+   "cat": "rule",
+   "code": "功能清单 + tests/verify_tbl.py",
+   "spec": "任何代码/参数改动后必须跑功能表校验；改动条目 related 所列功能必须一并回归；有一条 FAIL 不得升版本号；改动与结果写进 功能变更记录.jsonl（只追加）；每版跑 tools/verlog.py end 登记（文件 sha1 指纹 → 功能反查 → 关联项闭包），闸门不过不许交付",
+   "deps": "build.sh 闸门",
+   "status": "active",
+   "since": "v7.4",
+   "checks": [
+    "规则条目：改动即校验 已登记",
+    "每条功能都登记了影响面",
+    "影响面引用不悬空",
+    "版本日志闸门：无未登记改动且无 pending 关联项",
+    "版本日志与功能清单双向一致（last_ver）"
+   ],
+   "last_check": {
+    "date": "2026-12-04",
+    "result": "pass"
+   },
+   "risk": "",
+   "related": [],
+   "last_ver": "11.4.0"
+  },
+  {
+   "id": "F-061",
+   "name": "观察区单票轻量取数",
+   "side": "mobile",
+   "cat": "perf",
+   "code": "Data.quickOne + DetailActivity.autoCompute",
+   "spec": "观察区/搜索里不在主池的票点「详细」当场取行情+日线结构，1~2 秒；失败再退回全量深算",
+   "deps": "Data.quickOne / Store.setCache / DetailActivity.autoCompute",
+   "status": "active",
+   "since": "v7.6",
+   "checks": [
+    "单票轻量取数 quickOne 存在",
+    "详情页先走轻量取数再退回全量"
+   ],
+   "last_check": {
+    "date": "2026-12-04",
+    "result": "pass"
+   },
+   "risk": "轻量口径不含30/60分与资金，与全量详情可能略有差异",
+   "related": [],
+   "last_ver": "11.5.6"
+  },
+  {
+   "id": "F-062",
+   "name": "条件建议可感知反馈",
+   "side": "mobile",
+   "cat": "param",
+   "code": "Opt.curLine + ScanPoolActivity/ScanActivity 文案",
+   "spec": "采用后 toast 直报新阈值；观察区与扫描页常显「当前筛选条件」，避免点了不知道改了什么；已并入 F-018",
+   "deps": "Opt.curLine / ScanPoolActivity / ScanActivity",
+   "status": "merged",
+   "since": "v7.6",
+   "checks": [],
+   "last_check": {
+    "date": "2026-12-04",
+    "result": "none"
+   },
+   "risk": "",
+   "related": [],
+   "merged_to": "F-018",
+   "last_ver": "8.39.0"
+  },
+  {
+   "id": "F-063",
+   "name": "观察区自治（超期归档 + 上限 30）",
+   "side": "mobile",
+   "cat": "param",
+   "code": "Store.scanHygiene",
+   "spec": "扫出超 7 自然日（≈T+4 窗口）自动归档；总量上限 30 条，超出移最旧；归档写 scan_arch 留结局原料；已并入 F-014",
+   "deps": "Store.scanHygiene / ScanPoolActivity.onResume / AutoCand",
+   "status": "merged",
+   "since": "v7.7",
+   "checks": [],
+   "last_check": {
+    "date": "2026-12-04",
+    "result": "none"
+   },
+   "risk": "自然日近似交易日，节假日会略早归档；上限 30 为拍定值，可调",
+   "related": [],
+   "merged_to": "F-014",
+   "last_ver": "11.4.0"
+  },
+  {
+   "id": "F-064",
+   "name": "结局回收学习（第 3 层）",
+   "side": "mobile",
+   "cat": "param",
+   "code": "ScanLearn.java + Opt opt_bonus_min",
+   "spec": "归档样本用日线回算 T+1 与 4 日最高，满 15 条统计命中率，反推加分门槛收紧或放宽，出建议后必须点「采用」才改参数",
+   "deps": "ScanLearn.run / Opt.K_BONUS / AutoCand 加分门槛",
+   "status": "active",
+   "since": "v7.8",
+   "checks": [
+    "回收学习：T+1 回算存在",
+    "回收学习：样本满 15 条才建议",
+    "回收学习：建议人工确认才生效",
+    "回收学习：观察区后台触发",
+    "加分门槛默认 2 可改",
+    "AutoCand 加分门槛走参数"
+   ],
+   "last_check": {
+    "date": "2026-12-04",
+    "result": "pass"
+   },
+   "risk": "命中率阈值 45%/55% 为保守初值；样本 15 条起，节假日样本会滞后",
+   "related": [],
+   "last_ver": "8.40.15"
+  },
+  {
+   "id": "F-070",
+   "name": "胜率表 v2：2 年长历史 + 增量样本库",
+   "side": "tool",
+   "cat": "data",
+   "code": "tools/market_table.py / tools/samples.jsonl",
+   "spec": "日线用同花顺按年文件（前复权，与 App 同源）覆盖 2 年；样本落盘 samples.jsonl 增量追加；--mode auto 周日全量、其余增量；--from-store 只重算统计",
+   "deps": "同花顺按年 line、新浪资金流、东财板块、腾讯纳指",
+   "status": "active",
+   "since": "v7.11",
+   "checks": [
+    "服务端脚本存在质量门脚本化",
+    "样本库与表头样本数一致"
+   ],
+   "last_check": {
+    "date": "2026-12-04",
+    "result": "pass"
+   },
+   "risk": "首次全量约 6 分钟；样本日需 4 根未来 K 线，最新 4 个交易日不进样本",
+   "related": [
+    "F-071",
+    "F-072",
+    "F-074"
+   ],
+   "last_ver": "9.10.27"
+  },
+  {
+   "id": "F-071",
+   "name": "期望收益（胜率×均涨 −(1−胜率)×均跌）",
+   "side": "tool",
+   "cat": "data",
+   "code": "Data.winExp / WEXP；fetch.py winexp；DetailActivity / ListActivity / widget.ps1",
+   "spec": "每格同时给 T+1~T+4 期望，单位 0.01%；详情四档胜率行下方一行、列表金色行尾、面板胜率行尾显示",
+   "deps": "winrate.json ints.WEXP",
+   "status": "active",
+   "since": "v7.11",
+   "checks": [
+    "Data 有 WEXP 期望表",
+    "详情页显示期望",
+    "电脑面板有期望字段",
+    "详情页显示期间最大浮盈",
+    "股性权重按体检归零",
+    "浮盈表已细化到 10 档"
+   ],
+   "last_check": {
+    "date": "2026-12-04",
+    "result": "manual"
+   },
+   "risk": "期望为正不等于单笔不亏，只表示同格子历史均值",
+   "related": [
+    "F-070"
+   ],
+   "last_ver": "11.5.6"
+  },
+  {
+   "id": "F-072",
+   "name": "量价形态档（缩量涨停 / 缩量大涨 / 放量）",
+   "side": "tool",
+   "cat": "data",
+   "code": "Data.vpat / VPWR / VPN / VPEX；fetch.py vpat",
+   "spec": "按当日涨幅与量比划 4 档，用 2 年 84.9 万样本统计绝对胜率与相对同期基线的超额；缩量涨停次日 65%、超额 +18pp；放量 43%、−5.5pp",
+   "deps": "winrate.json vpat",
+   "status": "active",
+   "since": "v7.11",
+   "checks": [
+    "Data 有 vpat 形态档",
+    "列表显示形态档"
+   ],
+   "last_check": {
+    "date": "2026-12-04",
+    "result": "pass"
+   },
+   "risk": "缩量涨停日均约 8 只且一字板买不进，只作次日强度参考",
+   "related": [
+    "F-070"
+   ],
+   "last_ver": "11.5.6"
+  },
+  {
+   "id": "F-073",
+   "name": "量比方向校正（放量为负向）",
+   "side": "tool",
+   "cat": "data",
+   "code": "Data.adjWin / fetch.py 综合胜率修正",
+   "spec": "2 年样本超额胜率：量比<1 +0.7pp、1.5~2.5 −2.4pp、2.5~4 −3.8pp、>4 −7.6pp；综合胜率改为分段 −7~+2",
+   "deps": "无",
+   "status": "active",
+   "since": "v7.11",
+   "checks": [
+    "量比方向已校正（放量为负）"
+   ],
+   "last_check": {
+    "date": "2026-12-04",
+    "result": "pass"
+   },
+   "risk": "与早期 3 个月样本结论相反，属实测纠错",
+   "related": [
+    "F-071"
+   ],
+   "last_ver": "11.5.6"
+  },
+  {
+   "id": "F-074",
+   "name": "质量门 v2（5 条，不过门不覆盖线上表）",
+   "side": "server",
+   "cat": "ops",
+   "code": "tools/market_table.py gate",
+   "spec": "①加分档 T+1 期望单调 ②样本≥10 万且股票≥1500 ③4 分档≥300 ④缩量涨停超额≥5pp 且样本≥1000 ⑤样本外超额偏差<5pp；任一条 FAIL 只写 .candidate.json",
+   "deps": "samples.jsonl",
+   "status": "active",
+   "since": "v7.11",
+   "checks": [
+    "服务端脚本存在质量门脚本化"
+   ],
+   "last_check": {
+    "date": "2026-12-04",
+    "result": "pass"
+   },
+   "risk": "胜率不再作单调门——2 年样本证明胜率不单调，改用期望与超额",
+   "related": [
+    "F-070"
+   ],
+   "last_ver": "8.40.13"
+  },
+  {
+   "id": "F-075",
+   "name": "星级跟当日基准比（不再写死 58/44，两端一致）",
+   "side": "tool",
+   "cat": "ui",
+   "code": "DetailActivity / ListActivity / widget.ps1",
+   "spec": "基准是每天漂的（47.7→45.6）：综合胜率 ≥ 基准+6pp 标 ★高胜、≤ 基准−4pp 标偏低、其余中性，并在行内显示当日基准；两端同一规则",
+   "deps": "F-071",
+   "status": "active",
+   "since": "v7.11",
+   "checks": [
+    "★阈值跟基准比（不再写死58/44）"
+   ],
+   "last_check": {
+    "date": "2026-12-04",
+    "result": "pass"
+   },
+   "risk": "新阈值下 ★高胜 只在缩量涨停等少数形态出现",
+   "related": [
+    "F-071"
+   ],
+   "last_ver": "8.36.2"
+  },
+  {
+   "id": "F-076",
+   "name": "胜率表热更新 + 次日开盘买入（可执行）口径",
+   "side": "mobile",
+   "cat": "选股/胜率",
+   "code": "WrSync.java; Data.java(OWR/OEXP/applyWr/expOf/recRank); ListActivity; DetailActivity; tools/sync_wr.py --emit; tools/analyze_open.py",
+   "spec": "APK 内置表只是兜底：启动时拉 http://<电脑>:8899/wr.json（版本不同才替换，失败沿用旧表）。表新增 OWR/OEXP（次日开盘买入口径），排序与期望一律用该口径；缩量涨停只算\"当日尾盘成立\"，次日追高标注负期望。",
+   "status": "active",
+   "since": "2026-11-27",
+   "checks": [
+    "Data 有次日开盘买入口径表",
+    "两端可运行时热更新胜率表",
+    "列表排序用可执行期望",
+    "列表显示超额（近30日基线）",
+    "缩量涨停已标注次日买入为负期望",
+    "表里带近30日基线",
+    "线上表文件（手机拉取用）存在且版本一致"
+   ],
+   "last_check": {
+    "date": "2026-12-04",
+    "result": "pass"
+   },
+   "related": [
+    "F-070",
+    "F-071",
+    "F-072"
+   ],
+   "last_ver": "11.5.6"
+  },
+  {
+   "id": "F-077",
+   "name": "观察区点「详细」不再自动加入股票池（改为显式＋自选）",
+   "side": "mobile",
+   "cat": "交互/池管理",
+   "code": "Data.refresh(only 临时纳入) / DetailActivity(去掉 upsert，加＋自选)",
+   "spec": "详情页、观察区、扫描页三处点「详细」都只算结构不写池（Data.refresh 对池外票临时纳入内存、不落库）；只有详情页「＋自选」和「加进主池」按钮会真加",
+   "status": "active",
+   "since": "2026-11-27",
+   "checks": [
+    "点详细不会自动入池",
+    "单票计算不再依赖池成员",
+    "详情页有显式加自选入口",
+    "观察区点详情不写池",
+    "扫描页点详情不写池"
+   ],
+   "last_check": {
+    "date": "2026-12-04",
+    "result": "pass"
+   },
+   "related": [
+    "F-076"
+   ],
+   "last_ver": "11.5.6"
+  },
+  {
+   "id": "F-078",
+   "name": "版本日志与可追溯（指纹→功能反查→关联闭包）",
+   "side": "tool",
+   "cat": "rule",
+   "code": "tools/verlog.py + 版本日志.jsonl + 版本日志.md + verlog.json + snapshot.json + pc_snapshot.json",
+   "spec": "每版开始比对文件 sha1 指纹，自动反查触及功能，related 闭包必须给 changed/no-change/pending 结论；pending 或未登记改动 → 校验 FAIL。版本日志记「改了什么、影响谁」，迭代日志记「为什么改」",
+   "deps": "python3；电脑端 verlog_pc.ps1 供指纹",
+   "status": "active",
+   "since": "v7.13.1",
+   "checks": [
+    "版本日志工具存在且含五个子命令",
+    "版本日志闸门：无未登记改动且无 pending 关联项",
+    "版本日志与功能清单双向一致（last_ver）"
+   ],
+   "last_check": {
+    "date": "2026-12-04",
+    "result": "pass"
+   },
+   "risk": "首次纳入时电脑端 15 个脚本记为首个基线",
+   "related": [
+    "F-060",
+    "F-051"
+   ],
+   "last_ver": "10.7.32"
+  },
+  {
+   "id": "F-079",
+   "name": "涨跌幅位置（冲高回吐 / 超跌反弹，只做两端）",
+   "side": "mobile",
+   "cat": "选股/幅度",
+   "code": "Data.java(ampPos/AMP_UP/AMP_DN); DetailActivity(位置行 + 净期望修正)",
+   "spec": "用信号日单日涨幅 a 与近 5 日累计涨幅 m5 判定位置：a>7% 或 m5>10% → 冲高回吐（到期历史 −0.55pp，前后半段 −0.66/−0.47 同号）；a<−7% 或 m5<−10% → 超跌反弹（+0.49pp，前后 +0.46/+0.52 同号）；中间段无判别力不修正。修正封顶 ±0.6pp，只做小幅调整，不参与排序。",
+   "status": "active",
+   "since": "2026-11-27",
+   "checks": [
+    "涨跌幅位置只做两端修正"
+   ],
+   "last_check": {
+    "date": "2026-12-04",
+    "result": "pass"
+   },
+   "related": [
+    "F-071",
+    "F-060"
+   ],
+   "last_ver": "11.5.6"
+  },
+  {
+   "id": "F-080",
+   "name": "股性因子权重归零（体检结论）",
+   "side": "mobile",
+   "cat": "选股/胜率",
+   "code": "Data.java(CHAR_CAP=0.0); DetailActivity(拆解行注明); fetch.py(stock_char)",
+   "spec": "Fama-MacBeth + 滚动样本外检验：过去 250 日个股胜率对未来胜率相关 −0.02（320 票 −0.021 / 事件池 11.98 万对 −0.018），最优收缩为 0。故权重归零，「本票近 250 日胜率」仍展示、不进算式。若日后有新口径验证出信号再恢复。",
+   "status": "active",
+   "since": "2026-11-27",
+   "checks": [
+    "股性权重按体检归零"
+   ],
+   "related": [
+    "F-071"
+   ],
+   "last_ver": "11.5.6",
+   "last_check": {
+    "date": "2026-12-04",
+    "result": "pass"
+   }
+  },
+  {
+   "id": "F-081",
+   "name": "状态化选股偏好（顺逆风）",
+   "side": "mobile",
+   "cat": "选股/胜率",
+   "code": "Data.java(regimeState/regimeFit/stockM20/REGIME_TXT); DetailActivity(状态偏好行)",
+   "spec": "HMM 3 状态 × 6 套规则交叉回测（320 票 700 天，T+1 开盘买 T+4 收盘卖扣 0.15%），只收前后半段同号的结论：高波市偏好高波动 +0.59pp（前+0.43/后+0.74）、避开放量 −0.31pp（−0.31/−0.31）；中波上行市避动量 −1.06pp（−0.84/−1.27）、避放量 −0.40pp（−0.45/−0.35）、偏好缩量 +0.14pp；低波市全池 −0.15%、六套规则全负→提示空仓。用 18 格波动/动量档近似状态，只出提示不进净期望，避免突破修正项 ±0.30 封顶。",
+   "status": "active",
+   "since": "2026-11-27",
+   "checks": [
+    "状态偏好行按当前状态出顺逆风",
+    "状态偏好只收前后同号结论",
+    "状态偏好不进净期望"
+   ],
+   "related": [
+    "F-014"
+   ],
+   "last_check": {
+    "date": "2026-12-04",
+    "result": "pass"
+   },
+   "last_ver": "11.5.6"
+  },
+  {
+   "id": "F-082",
+   "name": "战法库自动生成（市场档×加分×跳空×持有期）",
+   "side": "mobile",
+   "cat": "选股/胜率",
+   "code": "tools/tactic.py; tools/tactics.json",
+   "spec": "从全样本 nfq_samples.npz + 沪深300 20日算 3市场档 × 8加分组合 × 3跳空档(无/≤0/≤1) × 4持有期，每格输出 n/笔均净/胜率/赔率/日均净溢价/前后半段同号/分年收益。质量门：n≥1200 + 前后半段同号 + 3年中≥2年同号 + 笔均净>0；只收过门战法，输出 tactics.json(ver TAC-日期)。当前 107 条过门，头部为 跌<-2%｜加分4｜次日低开≤0%｜持T+1 日均+0.958%。",
+   "status": "active",
+   "since": "2026-11-28",
+   "checks": [
+    "每条过门战法满足 n>=1200/前后同号/3年≥2同号/笔均净>0",
+    "持有期只在T+1..T+4",
+    "跳空维度只有无/≤0/≤1"
+   ],
+   "related": [
+    "F-014"
+   ],
+   "last_check": {
+    "date": "2026-12-04",
+    "result": "manual"
+   },
+   "last_ver": "8.43.1"
+  },
+  {
+   "id": "F-083",
+   "name": "每日 11:40 战法名单（T+N 高溢价 + 避雷）",
+   "side": "mobile",
+   "cat": "选股/胜率",
+   "code": "tools/pick.py; tools/pick.json; Data.java(applyPick/pickTxt); WrSync.java(pickUrl); MainActivity(战法弹窗)",
+   "spec": "每天 11:40 用实时快照算结构档 + 五项加分，映射到 tactics.json 中当前市场档过门的战法，按『战法笔均净 + 涨跌幅位置修正(±0.30)』排序出 N≤4 名单；避雷：涨停/接近涨停、ST/退、20日均额<0.5亿 一律不入首选；每个人的怎么做文案由该票字段拼出。净期望 < +0.30 标『未达线』，全部未达线时结论为只观察不下手。热更新走 wr.json 同目录的 pick.json。",
+   "status": "active",
+   "since": "2026-11-28",
+   "checks": [
+    "净期望 = 战法笔均净 + 位置修正(±0.30)",
+    "名单不含ST/退",
+    "名单不含涨停/接近涨停",
+    "名单20日均额>=0.5亿",
+    "每票怎么做由字段拼出",
+    "ok标记与可做线一致",
+    "applyPick不触碰胜率常量"
+   ],
+   "related": [
+    "F-076",
+    "F-082"
+   ],
+   "last_check": {
+    "date": "2026-12-04",
+    "result": "manual"
+   },
+   "last_ver": "11.5.6"
+  },
+  {
+   "id": "F-084",
+   "name": "本机战法选股（11:32 午间预览 + 15:05 收盘定稿）",
+   "side": "mobile",
+   "cat": "选股/胜率",
+   "code": "src/com/doubao/chanlun/PickLocal.java; src/com/doubao/chanlun/TacTable.java; tools/_gen_tactable.py",
+   "spec": "不依赖电脑端：全市场快照(东财 clist) → 复用既有 6% zigzag 结构档/五项加分 → 映射内置战法表(市场档×加分档，TacTable 107 条) → 净期望=战法日均净溢价+位置修正(冲高-0.30/超跌+0.20) → 排序出道，≥0.30% 标达线。避雷：涨停/ST/低价/成交额过小不入首选。输出与 pick.json 同构，直接走 Data.applyPick 渲染，手机上优先于服务器旧表。触发：RefreshService/RefreshJob 每 tick 检查，交易日 11:32 起跑一次、15:05 起跑一次，当天每槽位只跑一次；长按「战法」或弹窗「本机重算」可强制重跑。",
+   "status": "active",
+   "since": "2026-11-28",
+   "checks": [
+    "战法表来自 TacTable（107 条），不联网也能算",
+    "净期望 = perday + 位置修正；≥0.30 记达线",
+    "涨停(ch≥9.5)/ST/停牌 不入首选",
+    "输出可被 Data.applyPick 解析（同 pick.json 结构）",
+    "当天本机结果优先于服务器 pick.json"
+   ],
+   "related": [
+    "F-014",
+    "F-082",
+    "F-083"
+   ],
+   "last_check": {
+    "date": "2026-12-04",
+    "result": "manual"
+   },
+   "last_ver": "11.5.6"
+  },
+  {
+   "id": "F-085",
+   "name": "14:45 名单复核（变更对比 + 跌破失效位移出）",
+   "side": "mobile",
+   "cat": "选股/胜率",
+   "code": "src/com/doubao/chanlun/PickLocal.java",
+   "spec": "交易日 14:45 起自动跑：①对当日名单逐只取现价，算相对名单价的日内涨跌；②全市场重算一次，与上午名单比对出新进/退出；③现价跌破失效位（日线中枢下沿，来自 t1grade 的 failPx）的票移出名单，另列「今日剔除」并写原因。复核后名单替换原名单，剔除清单留在 pick 里可回看。每个时点当天只跑一次。",
+   "status": "active",
+   "since": "2026-11-28",
+   "checks": [
+    "复核后名单不含跌破失效位的票",
+    "剔除清单含失效位价格与现价",
+    "新进/退出由两次名单的 code 集合差算出",
+    "复核段文本每行由字段拼出"
+   ],
+   "related": [
+    "F-084"
+   ],
+   "last_check": {
+    "date": "2026-12-04",
+    "result": "manual"
+   },
+   "last_ver": "10.7.32"
+  },
+  {
+   "id": "F-086",
+   "name": "名单跟踪闭环（9:31 记开盘 + T+N 自动结算）",
+   "side": "mobile",
+   "cat": "选股/胜率",
+   "code": "src/com/doubao/chanlun/PickTrack.java",
+   "spec": "15:05 定稿把达线票写进 pick_track_json（记定稿收盘价、低开上限 oo、持有期、净期望）；次日 9:31 取今开，判「低开≤oo%」是否成立，不成立记 okopen=0 不计入结算；T+N 收盘按日线第 hold 根收盘价结算，净溢价=卖出/开盘-1-0.15%，逐日累计平均净与胜率。只追加不删除，最多留 240 个名单日。",
+   "status": "active",
+   "since": "2026-11-28",
+   "checks": [
+    "只有 ok=1 的达线票进跟踪",
+    "不满足低开条件的记为不买、不计结算",
+    "结算扣 0.15% 双边成本",
+    "统计的平均净/胜率由记录字段算出"
+   ],
+   "related": [
+    "F-084",
+    "F-085"
+   ],
+   "last_check": {
+    "date": "2026-12-04",
+    "result": "manual"
+   },
+   "last_ver": "11.4.1"
+  },
+  {
+   "id": "F-087",
+   "name": "战法表远程更新（不用重装 APK）",
+   "side": "mobile",
+   "cat": "选股/胜率",
+   "code": "src/com/doubao/chanlun/PickLocal.java; src/com/doubao/chanlun/WrSync.java",
+   "spec": "pick 逻辑改用「生效表」：prefs 里更新下来的 tactics.json 优先，否则 APK 内置 TacTable。战法表更新按钮拉 wr.json 同目录 tactics.json，比对 ver 字符串，只有服务器版本更新才覆盖并提示「旧→新（n 条过门）」，同版或更旧一律不动；拉不到/格式不对保留现有表。原「重新拉表」（拉 wr.json+pick.json 覆盖名单）已下线——名单只认本机算的口径。",
+   "status": "active",
+   "since": "2026-11-28",
+   "checks": [
+    "同版或更旧不覆盖",
+    "格式不对不动现有表",
+    "生效表版本显示在页面状态行"
+   ],
+   "related": [
+    "F-082",
+    "F-084",
+    "F-095"
+   ],
+   "last_check": {
+    "date": "2026-12-04",
+    "result": "manual"
+   },
+   "last_ver": "10.7.41"
+  },
+  {
+   "id": "F-088",
+   "name": "两档重算（快速 12 只 / 标准全市场）",
+   "side": "mobile",
+   "cat": "选股/胜率",
+   "code": "src/com/doubao/chanlun/PickLocal.java; src/com/doubao/chanlun/MainActivity.java; src/com/doubao/chanlun/Data.java",
+   "spec": "弹窗「重算」先选档：快速只对当前名单逐只取快照价，算相对名单价涨跌与是否跌破失效位，写 now/chg2/broken，约 5 秒，不换名单；标准沿用全市场重选，约 1~2 分钟。名单行在有快速结果时追加「现价 x +y% 破位」由字段拼出。",
+   "status": "active",
+   "since": "2026-11-28",
+   "checks": [
+    "快速重算不改名单成分",
+    "快速结果只写 now/chg2/broken 三个字段",
+    "标准重算仍走 120 只候选全市场"
+   ],
+   "related": [
+    "F-084",
+    "F-085"
+   ],
+   "last_check": {
+    "date": "2026-12-04",
+    "result": "manual"
+   },
+   "last_ver": "11.5.6"
+  },
+  {
+   "id": "F-089",
+   "name": "漏档补跑（标「补算」）",
+   "side": "mobile",
+   "cat": "选股/胜率",
+   "code": "src/com/doubao/chanlun/PickLocal.java",
+   "spec": "maybeRun 按 op→am→rv→pm 顺序检查，缺哪档先补哪档（一次只跑一档，下一个 tick 继续），补出来的结果在槽位标签后标「（补算 HH:mm）」，不冒充按时点算的那一版；补跑用当时的数据，不重放历史快照。",
+   "status": "active",
+   "since": "2026-11-28",
+   "checks": [
+    "补跑顺序固定 op→am→rv→pm",
+    "补算结果带时间标记",
+    "一次 tick 只跑一档，不并发"
+   ],
+   "related": [
+    "F-084",
+    "F-086"
+   ],
+   "last_check": {
+    "date": "2026-12-04",
+    "result": "manual"
+   },
+   "last_ver": "10.7.32"
+  },
+  {
+   "id": "F-090",
+   "name": "页面状态行（哪一档/几点算的/表版本）",
+   "side": "mobile",
+   "cat": "选股/胜率",
+   "code": "src/com/doubao/chanlun/PickLocal.java; src/com/doubao/chanlun/MainActivity.java",
+   "spec": "战法页顶部一行：名单日期+时分、槽位标签（午间预览/收盘前复核/收盘定稿/手动重算，补算另标）、n 只/几达线、快速重算时间、战法表版本；不是今天的名单红字提示「不是今天的」。",
+   "status": "active",
+   "since": "2026-11-28",
+   "checks": [
+    "状态行字段全部来自 pick 与 prefs",
+    "非当天名单有显式提示"
+   ],
+   "related": [
+    "F-088",
+    "F-089"
+   ],
+   "last_check": {
+    "date": "2026-12-04",
+    "result": "manual"
+   },
+   "last_ver": "10.7.39"
+  },
+  {
+   "id": "F-091",
+   "name": "名单同行业最多 2 只",
+   "side": "mobile",
+   "cat": "选股/胜率",
+   "code": "src/com/doubao/chanlun/PickLocal.java",
+   "spec": "选票时按细分行业计数，同一行业满 2 只后后续的票直接跳过（n_skip 里计数）。目的：避免 12 只全是同一个板块，实盘一损俱损。行业来自 boardOf。",
+   "status": "active",
+   "since": "2026-11-28",
+   "checks": [
+    "同行业第 3 只起不再入名单",
+    "行业为空的不受限"
+   ],
+   "related": [
+    "F-084"
+   ],
+   "last_check": {
+    "date": "2026-12-04",
+    "result": "manual"
+   },
+   "last_ver": "10.7.32"
+  },
+  {
+   "id": "F-092",
+   "name": "9:31 执行卡（开盘上限价 + 买不买）",
+   "side": "mobile",
+   "cat": "选股/胜率",
+   "code": "src/com/doubao/chanlun/PickLocal.java",
+   "spec": "recordOpen 记 open/okopen 时同时记 od=当日；页面上生成【9:31 执行卡】：每只给「上限 x.xx（今开 y.yy）→ 可买/不买（高开超过上限），T+N 收盘卖」，上限价 = 定稿收盘 × (1+oo%)。把次日开盘要不要下手变成一眼能读的一行。",
+   "status": "active",
+   "since": "2026-11-28",
+   "checks": [
+    "上限价由 base 与 oo 算出",
+    "不买的原因写明高开超过上限"
+   ],
+   "related": [
+    "F-086"
+   ],
+   "last_check": {
+    "date": "2026-12-04",
+    "result": "manual"
+   },
+   "last_ver": "10.7.32"
+  },
+  {
+   "id": "F-093",
+   "name": "档位体检 + 自动降级（只降不升、样本≥30）",
+   "side": "mobile",
+   "cat": "选股/胜率",
+   "code": "src/com/doubao/chanlun/PickLocal.java",
+   "spec": "从 pick_track_json 的已结算记录按「市场档+加分档」聚合笔数与平均净；样本≥30 笔且平均净<0 时，该档当轮名单直接标 ok=0 并写明原因（降为观察，不进首选）；不足 30 笔只展示不下结论。页面上每档给一句体检结论。降级只看实盘结算，不改战法表阈值、不改 ACT_ON。",
+   "status": "active",
+   "since": "2026-11-28",
+   "checks": [
+    "样本<30 笔不降级",
+    "降级后该票 ok=0 且带原因",
+    "不改 ACT_ON 与战法表"
+   ],
+   "related": [
+    "F-014",
+    "F-086",
+    "F-084"
+   ],
+   "last_check": {
+    "date": "2026-12-04",
+    "result": "manual"
+   },
+   "last_ver": "10.7.32"
+  },
+  {
+   "id": "F-094",
+   "name": "战法表回滚到内置",
+   "side": "mobile",
+   "cat": "选股/胜率",
+   "code": "src/com/doubao/chanlun/PickLocal.java",
+   "spec": "hasUpdate 判当前是否在用更新表；rollback 清掉 prefs 里的 tactics_json/ver 回到 APK 内置。「战法表更新」检查结果为已是最新且正在用更新表时，弹确认框可一键回滚。",
+   "status": "active",
+   "since": "2026-11-28",
+   "checks": [
+    "回滚后 tacVer 等于内置版本",
+    "回滚不删跟踪记录"
+   ],
+   "related": [
+    "F-087"
+   ],
+   "last_check": {
+    "date": "2026-12-04",
+    "result": "manual"
+   },
+   "last_ver": "10.7.32"
+  },
+  {
+   "id": "F-095",
+   "name": "同一 WiFi 自动找电脑面板（不手抄 IP）",
+   "side": "mobile",
+   "cat": "选股/胜率",
+   "code": "src/com/doubao/chanlun/LanFind.java; src/com/doubao/chanlun/MainActivity.java; src/com/doubao/chanlun/PickLocal.java",
+   "spec": "设置页「自动找」按钮：取手机 WiFi 地址与网关推出所在 /24 网段，48 线程并发探 8899 的 /ver（连接超时 260ms、总预算 9s），命中后用 /wr.json 是否含 \"ver\" 或 /tactics.json 是否含 \"passed\" 复核，避免同端口别的程序误判；找到即写入表地址并立即拉表，找不到按「服务没起 / 不同 WiFi / 防火墙 / AP 隔离」四条提示，且不动现有地址与表。地址为空时点「战法表更新」也会先自动找一次，找到就顺手拉表。扫描只在用户动作时触发，不在后台静默扫网段。",
+   "deps": "wr_server.ps1 的 /ver、/wr.json、/tactics.json 路由",
+   "status": "active",
+   "since": "2026-11-28",
+   "checks": [
+    "找到后写入地址并立即拉表",
+    "找不到不动现有地址与表",
+    "地址为空时战法表更新自动触发一次扫描",
+    "不在后台静默扫网段"
+   ],
+   "related": [
+    "F-087",
+    "F-076"
+   ],
+   "last_check": {
+    "date": "2026-12-04",
+    "result": "manual"
+   },
+   "last_ver": "10.7.32"
+  },
+  {
+   "id": "F-096",
+   "name": "龙头族三族纸面跑（首阴/断板/二板深低开）",
+   "side": "mobile",
+   "cat": "选股/胜率",
+   "code": "src/com/doubao/chanlun/DragonTac.java; src/com/doubao/chanlun/DragonLocal.java; src/com/doubao/chanlun/PickLocal.java; src/com/doubao/chanlun/MainActivity.java",
+   "spec": "只在收盘后用东财全市场快照（20 页、按成交额降序）自算涨停与连板高度（主板 9.5%、创业/科创 19.5%、北交所 29.5%、ST 4.5%），池子留 6 个交易日，据此生成次日候选：龙头首阴（昨连板≥2、今未涨停、今跌≤−4%，上限 2）、断板次日（昨涨停、今未封、今 −2%~+6%，上限 3）、二板+深低开（今连板≥2，次日开盘≤昨收−3% 才成立，只取低开最深 1 只）；三族合计≤4 只。次日 9:31 取开盘价落地并记纸面单，当日 15:05 按收盘价结算并扣 0.15%（三族都只做 T+1：开盘买、当日收盘卖）。沪深300 20 日 >+3% 的强涨档整族关闭，只记录不出票。纸面跑阶段仅显示在战法页独立段、不并入今日名单、不写自选；页面对账目标 30 个交易日或 60 笔、符号一致率≥70%、笔均落在回测 ±0.40pp 内才放开。",
+   "deps": "东财 push2 clist 全市场快照；腾讯实时报价（PickTrack.quote）",
+   "status": "active",
+   "since": "2026-11-28",
+   "checks": [
+    "15:05 判涨停并生成次日候选，池子只留 6 日",
+    "9:31 按开盘价落地，族三低开不到 −3% 不做",
+    "15:05 按收盘价结算并扣 0.15%",
+    "强涨档整族关闭只记录",
+    "纸面跑不并入今日名单、不写自选"
+   ],
+   "related": [
+    "F-082",
+    "F-083",
+    "F-086"
+   ],
+   "last_check": {
+    "date": "2026-12-04",
+    "result": "manual"
+   },
+   "last_ver": "11.2.0"
+  },
+  {
+   "id": "F-097",
+   "name": "缺口未补战法（双通道：双创盘后定价 / 主板盘中）",
+   "side": "mobile",
+   "cat": "选股/胜率",
+   "code": "src/com/doubao/chanlun/GapTac.java; src/com/doubao/chanlun/GapLocal.java; src/com/doubao/chanlun/PickLocal.java; src/com/doubao/chanlun/MainActivity.java",
+   "spec": "尾盘买入口径（当日收盘价买入、次日卖出、扣 0.15%）下，15 类战法里唯一双板块三年全正且尾盘真买得到的一条。判定：今日最低价高于昨收（向上跳空未回补）、今日收红、涨幅 1%~9%、尾盘未封板、剔除 ST 与退市。按通道分流：300/301 走「双创·盘后定价」（688/689 自 7.38.0 起默认不参与，开关 ALLOW_STAR=false，以后需要再打开），15:05 出终选、15:05-15:30 由用户在券商按收盘价挂盘后固定价格交易；其余走「主板·盘中」，14:45 出名单、14:50 前后买入。7.37.0 起档位改为四态（见 F-098）：按「板块×四态」格子的净期望开仓——双创开主升(+2.12%)与震高(+0.31%)，主板只开主升(+1.36%)；主跌、震荡·低波一律不出票并写明原因。每条通道最多 3 只、合计 ≤4 只，按缺口幅度排序。次日 15:05 结算，回写分通道笔均与胜率；连续 20 笔滚动为负自动停用。",
+   "deps": "东财 push2 clist 快照（f2/f3/f15/f16/f17/f18）；腾讯实时报价（PickTrack.quote）",
+   "status": "active",
+   "since": "2026-11-28",
+   "checks": [
+    "缺口与涨幅条件按冻结阈值筛，封板票剔除",
+    "五档开关按 GapTac.OPEN 生效，不开要写明原因",
+    "双创走盘后、主板走盘中，两条通道各自限 3 只",
+    "次日 15:05 结算并扣 0.15%",
+    "连续 20 笔为负自动停用"
+   ],
+   "related": [
+    "F-082",
+    "F-083",
+    "F-086",
+    "F-096"
+   ],
+   "last_check": {
+    "date": "2026-12-04",
+    "result": "manual"
+   },
+   "last_ver": "11.5.4"
+  },
+  {
+   "id": "F-098",
+   "name": "四态市场状态机（主升/主跌/震荡·低波/震荡·高波）",
+   "side": "mobile",
+   "cat": "选股/胜率",
+   "code": "src/com/doubao/chanlun/StateTac.java; src/com/doubao/chanlun/Data.java; src/com/doubao/chanlun/PickLocal.java; src/com/doubao/chanlun/GapTac.java",
+   "spec": "用沪深300 日线一次判出四种状态：20 日涨幅 >+3% 且 60 日 >+5% 为主升；20 日 <-3% 且 60 日 <-5% 为主跌；其余为震荡，再按 20 日已实现波动在近 250 个交易日中的分位切低波(≤50)/高波(>50)。Data.mktWarm 在原有 m20/波动分位/量能分位之外补算 60 日动量并写入 MKTC[6]，StateTac.state 只读 MKTC、不碰网络。分档实测（1430 交易日、尾盘买 T+1 收盘卖、扣 0.15%）：主升占 16.4%、主跌 10.4%、震低 38.7%、震高 34.5%；缺口未补双创四态依次 +2.12/+0.33/-0.01/+0.31%，主板 +1.36/+0.28/+0.05/+0.16%；趋势类（平台突破、MA5 金叉、20 日新高）只在主升为正，反转类（超跌反弹、长下影）只在震高为正，两条腿方向相反。状态同时决定 gap 战法开关与名单是否可执行，页面顶部横幅写当前状态与该态该做什么、不做什么。",
+   "deps": "新浪 sh000300 日线 600 根（Data.mktWarm）；tools/tail_multi.py 四态分组重跑",
+   "status": "active",
+   "since": "2026-11-28",
+   "checks": [
+    "四态只用 20 日/60 日动量与波动分位判定，不看未来数据",
+    "MKTC 第 7 位存 60 日动量，缺失时按震荡·低波（最保守）处理",
+    "主升/主跌/震低/震高四种显示名与横幅文案由 StateTac 统一给出",
+    "缺口战法开关与名单可执行性都由状态决定，不另设一套判断",
+    "分档数字改动必须重跑 tail_multi.py 并登记版本日志"
+   ],
+   "related": [
+    "F-082",
+    "F-086",
+    "F-097",
+    "F-099"
+   ],
+   "last_check": {
+    "date": "2026-12-04",
+    "result": "manual"
+   },
+   "last_ver": "11.5.6"
+  },
+  {
+   "id": "F-099",
+   "name": "低波震荡期「只看不动」观察视图",
+   "side": "mobile",
+   "cat": "选股/胜率",
+   "code": "src/com/doubao/chanlun/StateTac.java; src/com/doubao/chanlun/PickLocal.java; src/com/doubao/chanlun/Data.java",
+   "spec": "状态为震荡·低波时（历史占 38.7%、全池 T+1 净期望为负），名单不再给可执行买点：所有票 ok 强制为 0、打 unc=1 标记，why 里只写客观位置（失效位是多少、现价在其上方几个点，或已跌破）加一句「本状态历史净期望为负，买点不成立，不确定」，不出现几点买、买多少、持几天这类执行指令；结论行改写为「只列观察 N 只，给位置不给买卖指令，不进台账」；当日 15:05 不调用 PickTrack.addDay，观察票不参与结算、不计入胜率。状态回到主升或震高后自动恢复可执行名单，无需人工开闸。",
+   "deps": "StateTac.obs / StateTac.obsNote；PickTrack.addDay",
+   "status": "active",
+   "since": "2026-11-28",
+   "checks": [
+    "震低时所有票 ok=0 且带 unc=1",
+    "why 只含位置与「不确定」，不含买卖指令",
+    "震低不写台账、不结算、不计胜率",
+    "回到主升或震高自动恢复可执行"
+   ],
+   "related": [
+    "F-082",
+    "F-098"
+   ],
+   "last_check": {
+    "date": "2026-12-04",
+    "result": "manual"
+   },
+   "last_ver": "11.5.6"
+  },
+  {
+   "id": "F-100",
+   "name": "统计口径修正：按日聚合 + 日级 t 检验 + Wilson 下界",
+   "side": "mobile",
+   "cat": "选股/胜率",
+   "code": "tools/tail_multi.py; src/com/doubao/chanlun/GapTac.java; src/com/doubao/chanlun/Data.java",
+   "spec": "原统计把同一天几百只票当独立样本，笔级 t 值被放大数百倍。改为：格内样本先按交易日聚合成等权组合日收益（一天一个观测），再算日均净溢价、日级 t 值、按日胜率与 Wilson 95% 下界（小样本不虚高）、近 250 个交易日滚动均值，并计算各年收益贡献占比，任一年 ≥70% 标「单年主导」。重跑结论：笔级看着强的格子几乎全部塌掉——缺口未补双创四态日级 +0.10/-0.08/-0.19/-0.23（t 0.3/-0.2/-1.4/-1.4），主板 -0.16/-0.07/-0.27/-0.18（t -0.7/-0.2/-2.9/-1.8）；超跌反弹主板震高笔级 +1.51、胜 75%，日级 -1.62（t -5.6）方向相反；趋势类主升日级也仅 +0.04~+0.11。全表唯一显著为正的是首板封死族（t 6.3~12.1，日胜率 65%~81%），但收盘封板买不到。据此把缺口战法开关收紧到只留双创主升（日级为正但不显著，小仓验证），其余全关，页面同时显示日级与笔级两个数并标注显著性与样本天数。",
+   "deps": "tools/nfq_samples.npz；tools/hs300 日线（四态判定）",
+   "status": "active",
+   "since": "2026-11-28",
+   "checks": [
+    "同日多票聚合为一个观测，不再按笔做显著性",
+    "每格给日级 t 值，|t|<2 一律标「不显著」",
+    "胜率给 Wilson 95% 下界，不用点估计",
+    "给近 250 个交易日滚动均值，说明当下是否还有效",
+    "单一年份贡献 ≥70% 标「单年主导，待验证」",
+    "页面同时显示日级与笔级，禁止只展示好看的笔级数"
+   ],
+   "related": [
+    "F-014",
+    "F-070",
+    "F-083",
+    "F-097",
+    "F-098"
+   ],
+   "last_check": {
+    "date": "2026-12-04",
+    "result": "manual"
+   },
+   "last_ver": "11.5.6"
+  },
+  {
+   "id": "F-101",
+   "name": "今日执行结论（按日级门槛一句话给做/不做）",
+   "side": "mobile",
+   "cat": "选股/胜率",
+   "code": "src/com/doubao/chanlun/StateTac.java; src/com/doubao/chanlun/PickLocal.java; src/com/doubao/chanlun/Data.java; src/com/doubao/chanlun/GapLocal.java",
+   "spec": "把「该状态到底做不做」收敛成一句由状态与日级数字拼出的话，直接显示在名单页与缺口页：主升→只做双创缺口小仓验证（日级 +0.10%/日、t 0.3 不显著；主板已关 -0.16）；主跌→今日空仓（各格全负）；震高→缺口关闭（双创 -0.23、主板 -0.18），只观察；震低→只观察，买点不成立。另起一句写全表唯一显著为正的是首板封死族（+3.58 t6.3 / +1.68 t7.2，日胜率 65%~81%），但收盘封板买不到，只做记录。口径由 tools/s4_gate.json 逐格核过：满足「日均>0 且 t≥1 且 近250日>0 且 非单年主导 且 日数≥60」的格子只有首板封死 6 格，全部买不到，所以可买入口径下默认空仓是数据结论而非漏跑。",
+   "deps": "tools/tail_scan.json 的 s4 体检结果；tools/s4_gate.json",
+   "status": "active",
+   "since": "2026-11-28",
+   "checks": [
+    "四态各给一句话结论，含日级数字与 t 值",
+    "空仓写「今日空仓」，不留空白",
+    "唯一显著族单独说明并点明买不到",
+    "结论由状态与数字拼出，不用通用话术"
+   ],
+   "related": [
+    "F-097",
+    "F-098",
+    "F-100"
+   ],
+   "last_check": {
+    "date": "2026-12-04",
+    "result": "manual"
+   },
+   "last_ver": "11.5.6"
+  },
+  {
+   "id": "F-102",
+   "name": "主名单独过日级门槛（四态×加分档 24 格）",
+   "side": "mobile",
+   "cat": "选股/胜率",
+   "code": "tools/s4_b.py; src/com/doubao/chanlun/GateB.java; src/com/doubao/chanlun/PickLocal.java; src/com/doubao/chanlun/Data.java",
+   "spec": "主名单原按战法表的笔级净期望排序，不看该组合按日聚合是否成立。新增四态×加分档 24 格的日级体检（tools/s4_b.py → tools/s4_b.json）：每格给日级均值、t 值、日级观测天数、日胜率、Wilson 下界、近 250 日与单年主导标记，写进 GateB 常量表。票必须同时满足「该格日均>0 且 t≥1.0」才保留可执行标记，否则 ok=0 并在 why 写明「日级 x%/日、t y（n 日，单年主导），不显著，降为观察」；每票还带一行短标签「日级 +0.28%/日 t 1.0 90日」。实测 24 格无一 t≥2：最好的是主跌×加分4（+0.64 t1.7，但 54 日且单年主导）、主升×加分3（+0.28 t1.0，90 日单年主导），其余多为负，因此主名单已基本全为观察，与「今日空仓」结论一致。",
+   "deps": "tools/nfq_samples.npz；tools/cache/hs300.json（四态）",
+   "status": "active",
+   "since": "2026-11-28",
+   "checks": [
+    "24 格全部落盘可复核",
+    "t<1.0 一律不给可执行标记并写明原因",
+    "单年主导必须出现在话术里",
+    "每票显示所属格子的日级短标签",
+    "门槛只降不升，不得放宽以凑出名单"
+   ],
+   "related": [
+    "F-083",
+    "F-100",
+    "F-101"
+   ],
+   "last_check": {
+    "date": "2026-12-04",
+    "result": "manual"
+   },
+   "last_ver": "11.5.6"
+  },
+  {
+   "id": "F-103",
+   "name": "观察行压成四项（位置/结构档/日级 t 与日均）",
+   "side": "mobile",
+   "cat": "选股/胜率",
+   "code": "src/com/doubao/chanlun/GateB.java; src/com/doubao/chanlun/PickLocal.java; src/com/doubao/chanlun/Data.java",
+   "spec": "上一版观察行把「净期望 + 日级标签 + why 长句」三串拼在一行，一屏放不下 3 只。改为单独拼装四项：代码名称、价格涨幅、结构档+加分（如 A3）、该格日级 t 与日均（如 t1.0 +0.28%），行尾统一标「？」表示不确定；不写净期望、不写买法、不写 why 长句（原因看该票详情）。GateB 新增 briefS() 输出最紧凑写法，PickLocal 每票多写一个 dts 字段，Data 观察段头说明「标？为不确定」，超过 12 只写「另有 N 只，见详情页」。可执行段仍用原来的全量写法，不受影响。",
+   "deps": "src/com/doubao/chanlun/GateB.java 的 R 表（四态×加分档 24 格日级体检）",
+   "status": "active",
+   "since": "2026-11-28",
+   "checks": [
+    "观察行只含四项，不含净期望与 why 长句",
+    "行尾标？并在段头解释为不确定",
+    "观察行最多 12 条，超出写明另有几只",
+    "可执行段写法不变",
+    "briefS 输出长度 <=18 字符"
+   ],
+   "related": [
+    "F-083",
+    "F-099",
+    "F-102"
+   ],
+   "last_check": {
+    "date": "2026-12-04",
+    "result": "manual"
+   },
+   "last_ver": "11.5.6"
+  },
+  {
+   "id": "F-104",
+   "name": "缺口未补 20 笔停用线（声明变代码）",
+   "side": "mobile",
+   "cat": "选股/胜率",
+   "code": "src/com/doubao/chanlun/GapLocal.java",
+   "spec": "页面早就写着「连续 20 笔滚动为负就自动停」，但代码里没有。现在落地：roll20() 从台账末尾往前取最近 20 笔已结算（有 ret）的记录，算累计收益与赢笔数；stopped() 在满 20 笔且累计为负时返回真，scan() 开头直接拦停并把原因写进 stage（当天不出票），页面停用线一行改为实时显示「最近 N 笔累计 x%，赢 w 笔 → 已停用/未触发」，不满 20 笔写明「满 20 笔才判（已结算 N 笔），暂不触发」。恢复条件：滚动累计转正，或状态切换后重新扫描自然恢复，无需手动开闸。",
+   "deps": "gap_track 台账（含 ret 结算字段）",
+   "status": "active",
+   "since": "2026-11-28",
+   "checks": [
+    "只统计已结算笔（有 ret）",
+    "不满 20 笔不触发",
+    "满 20 笔且累计<0 才停",
+    "停用当天不出票并写明原因",
+    "页面显示实时滚动结果"
+   ],
+   "related": [
+    "F-097",
+    "F-101",
+    "F-100"
+   ],
+   "last_check": {
+    "date": "2026-12-04",
+    "result": "manual"
+   },
+   "last_ver": "8.43.1"
+  },
+  {
+   "id": "F-105",
+   "name": "日级体检唯一实现（s4lib，禁止各处再写一份）",
+   "side": "mobile",
+   "cat": "选股/胜率",
+   "code": "tools/s4lib.py; tools/chan_buy.py; tools/stab_1buy.py; tools/tail_multi.py; tools/s4_b.py",
+   "spec": "按日聚合的日级体检此前在两处各写一份（chan_buy.py 的 s4() 与 stab_1buy.py 的 daily_series()/tt()），口径靠人工对齐，一旦某处改了扣费、窗口或去极值就会悄悄算出不同的数。现收敛为 tools/s4lib.py 唯一实现，对外三个函数：wilson()（胜率 Wilson 95% 下界）、panel()（股票×日矩阵压成每日等权组合收益）、s4()（日数/日均/t/日胜率/Wilson/近 250 日/单年主导），另有 mean_t() 供滚动窗口复用。chan_buy.py 与 stab_1buy.py 改为 import 调用，调用点与返回字段保持不变；合并后重跑两份产物与合并前逐字段比对，0 处差异（9 类买点 × 4 态 × 7 字段 + 全部笔级均值）。verify_7440 内含 s4lib 桩数据手算校验（等权聚合、t 值公式、单日样本返回 None、Wilson 边界）。（7.45.0 续）：review 时又查出第 3、4 份实现——tail_multi.py 的 _daily/_s4 与 s4_b.py 的 s4 各自 np.unique/np.bincount 一遍。s4lib 补 panel_flat()（扁平日索引+收益数组）与 stats()（由日序列算 nd/dmean/t/dwr/wl/r250），两处改为转发。重跑产物零漂移：s4_b.json 完全一致、tail_scan.json 完全一致、chan_buy.json 9 类买点日级字段零漂移、stab_1buy.json 完全一致。全工程现只有 s4lib 一处按日聚合。",
+   "deps": "numpy",
+   "status": "active",
+   "since": "2026-11-28",
+   "checks": [
+    "s4/panel/wilson/mean_t 只在 s4lib 定义",
+    "chan_buy 与 stab_1buy 都 import 公共库",
+    "合并前后产物逐字段零差异",
+    "桩数据手算与库输出一致",
+    "只有一天样本时不做日级检验",
+    "tail_multi/s4_b 也改用公共库",
+    "全工程仅 s4lib 一处 np.bincount 聚合",
+    "两份新产物与合并前完全一致"
+   ],
+   "related": [
+    "F-100",
+    "F-102",
+    "F-060"
+   ],
+   "last_check": {
+    "date": "2026-12-04",
+    "result": "manual"
+   },
+   "last_ver": "7.45.0"
+  },
+  {
+   "id": "F-106",
+   "name": "全表过门 4 条（笔级→日级→能不能做）写进战法页",
+   "side": "mobile",
+   "cat": "选股/胜率",
+   "code": "src/com/doubao/chanlun/TableTop.java; src/com/doubao/chanlun/Data.java; tools/口径说明.md",
+   "spec": "tail_scan.json 全表 15 族×四态里，笔级净>0 且过样本门槛的只有 4 条，但页面只说「唯一显著的是首板封死」，其余 3 条用户看不到。新增 TableTop 常量表（TS-20261128），把 4 条逐条写成「族·板块 笔级净/胜率 → 日级均值%/日 t（日数）｜结论」，接入战法页【今日战法】之后、【今日可执行】之前。结论列直接点明：首板封死双创/主板两条买不到（收盘封板）、缺口未补双创不显著只能小仓验证、缺口未补主板日级 −0.16（t−0.7）已关。另落一份 tools/口径说明.md，把每个离线产物的字段逐个标成笔级/日级，并写明「日级只在 s4lib 实现」。",
+   "deps": "tools/tail_scan.json 的 pass 4 条与各自 s4 字段",
+   "status": "active",
+   "since": "2026-11-28",
+   "checks": [
+    "恰好 4 条且数字与 tail_scan.json 一致",
+    "每条同时给笔级与日级两个数",
+    "买不到的两条必须写买不到",
+    "缺口主板必须写日级为负已关",
+    "插入位置在今日战法之后、可执行之前",
+    "口径说明覆盖全部离线产物"
+   ],
+   "related": [
+    "F-082",
+    "F-100",
+    "F-101"
+   ],
+   "last_check": {
+    "date": "2026-12-04",
+    "result": "manual"
+   },
+   "last_ver": "11.5.6"
+  },
+  {
+   "id": "F-107",
+   "name": "战法表切尾盘买入口径（收盘买）+ 日级体检 + 2026 衰减结论",
+   "side": "mobile",
+   "cat": "选股/胜率",
+   "code": "tools/tactic.py; tools/pick.py; src/com/doubao/chanlun/Data.java; src/com/doubao/chanlun/StateTac.java",
+   "spec": "用户口径是「当天收盘买、T+1~T+4 卖」，但战法表一直是「次日开盘买」（净收益里扣掉隔夜跳空 oo）。本轮把 tactic.py 的净收益改成 f − COST（收盘买，省掉跳空成本），开盘口径保留为 BUY=open 对照；收盘口径下不再筛「次日低开」，格子从 288 降到 96、过门从 107 条降到 36 条；每格补日级体检（s4lib）。pick.py 跟随：how 文案按 buy 字段写成「当日收盘买（尾盘照价），T+N 收盘卖」，并剔除 688/689（与手机端 ALLOW_STAR=false 一致），pick.json 带 buy 字段。手机端 Data 读 buy 并在战法页顶部显示「买入口径 收盘买/开盘买」，StateTac 写明尾盘口径复算结论。关键发现：36 条过门里 9 条日级 t≥2，全部集中在「沪深300 20 日涨>2%（或跌<-2%）× 持 T+3/T+4」，但分年复核（tools/top9_check.json）显示全部是 2024 强、2025 中等、2026 趋零或转负，近 250 日只剩 +0.22~+0.40，故不放开执行、每季复核。",
+   "deps": "tools/nfq_samples.npz；tools/cache/hs300.json；tools/s4lib.py",
+   "status": "active",
+   "since": "2026-11-28",
+   "checks": [
+    "净收益不再扣隔夜跳空",
+    "收盘口径不筛次日低开",
+    "36 条过门全部带日级指标",
+    "9 条 t>=2 且集中在 T+3/T+4",
+    "9 条 2026 全部趋零/转负",
+    "pick.py 剔 688/689",
+    "页面显示买入口径",
+    "结论写明暂不放开执行"
+   ],
+   "related": [
+    "F-082",
+    "F-070",
+    "F-100",
+    "F-101"
+   ],
+   "last_check": {
+    "date": "2026-12-04",
+    "result": "manual"
+   },
+   "last_ver": "11.5.6"
+  },
+  {
+   "id": "F-108",
+   "name": "内嵌表切收盘口径：排序主键换 WEXP｜RG/MKT2/PAYOFF 重算 + 口径注释纠正",
+   "side": "mobile",
+   "cat": "选股/胜率",
+   "code": "src/com/doubao/chanlun/Data.java; tools/gen_close_tables.py",
+   "spec": "7.47 只切了离线战法表，手机端内嵌的胜率/期望表仍是开盘口径，页面会自相矛盾。本轮先用 tools/_caliber_check.py 逐格反推每张表到底是哪个口径：WEXP/WS 命中收盘口径（54/60 格）、OEXP/OWR 命中开盘口径（48/60 格）、MKT2 是 100% 开盘口径（15/15 逐格复现、偏差 0）、PAYOFF 和 RG 实际就是收盘口径（重算完全一致，旧注释「T+1 开盘买」是写错的）。据此：① expOf 主键 oexpM→wexpM（当日收盘买），oexpM 保留作「错过尾盘、次日开盘追」的对照；② RG/RGW/RGN 改用新窗口 20251118 重算值；③ MKT2/MKT2N/MKT2F 换收盘口径全样本值；④ PAYOFF 注释纠正；⑤ 缩量涨停文案改成两口径对照。门槛规则（涨市加分>=3、平市加分<=1 拦）一个字没动 —— 用户明确拒绝自动改门槛。",
+   "deps": "tools/nfq_samples.npz；tools/cache/hs300.json",
+   "status": "active",
+   "since": "2026-11-28",
+   "checks": [
+    "PAYOFF 重算逐格一致（证明旧表本是收盘口径）",
+    "WEXP 命中收盘口径 54/60",
+    "OEXP 命中开盘口径 48/60",
+    "MKT2 旧表 15/15 是开盘口径",
+    "主键改为 wexpM",
+    "oexpM 保留作对照",
+    "MKT2 三行换新值",
+    "门槛规则未改动"
+   ],
+   "related": [
+    "F-070",
+    "F-014",
+    "F-102",
+    "F-107",
+    "F-083"
+   ],
+   "last_check": {
+    "date": "2026-12-04",
+    "result": "manual"
+   },
+   "last_ver": "11.5.6"
+  },
+  {
+   "id": "F-109",
+   "name": "战法弹窗改两段式：顶部一句结论 + 精简正文，长文本收进「统计」二级页",
+   "side": "mobile",
+   "cat": "界面",
+   "code": "src/com/doubao/chanlun/MainActivity.java(showTactics/setTacTxt/showStats/pickRecalc); src/com/doubao/chanlun/Data.java(pickHead/pickBrief/pickDetail/tacShort/PKT)",
+   "spec": "用户反馈战法弹窗「太难看、复杂了」：8 条战法平铺，每条都重复「平-2~+2%｜次日低开≤0%｜n3825」，再堆全表 4 条过门、口径说明、执行回顾、体检、缺口、龙头，一共七八个模块挤在一个 TextView 里。改为两段式：① 顶部独立 TextView（15.5sp 加粗）只写两行——日期·口径·市场档，和「今日 N 只可做 / 今日空仓」；② 正文只留可做名单、战法前 3 条（战法名瘦身成「加分x 持Tx」，市场档与低开条件全局说一次）、其余折叠成「其余 N 条 ≤+x%」、观察最多 8 只；③ 口径、全表过门、执行回顾、体检、缺口、龙头、「战法表更新」全部搬进「统计」二级弹窗。硬约束不变：空仓结论、不构成投资建议、观察区不给指令。",
+   "deps": "无",
+   "status": "active",
+   "since": "2026-11-28",
+   "checks": [
+    "主视图有独立加粗结论行",
+    "主视图不再重复次日低开条件",
+    "主视图不再有表版本行",
+    "主视图不再放赔率与样本数",
+    "其余战法折叠成一句",
+    "观察区最多 8 只",
+    "全表过门移入统计页",
+    "口径说明移入统计页",
+    "执行回顾/体检/缺口/龙头移入统计页",
+    "战法表更新入口保留",
+    "风险提示保留"
+   ],
+   "related": [
+    "F-083",
+    "F-084",
+    "F-085",
+    "F-108"
+   ],
+   "last_check": {
+    "date": "2026-12-04",
+    "result": "manual"
+   },
+   "last_ver": "11.5.6"
+  },
+  {
+   "id": "F-110",
+   "name": "名单避雷：ST/退市、已封涨停（分 20cm/10cm）、名称未知一律不进首选",
+   "side": "mobile",
+   "cat": "风控",
+   "code": "src/com/doubao/chanlun/PickLocal.java; tools/pick.py",
+   "spec": "重跑 pick.json 时发现 12 只「可做」里混着 ST大烨，再查 601026/300557/300937 是「代码当名字」。根因是顺序错了：ST 靠名称判断，而名称补取放在避雷之后（且只补前 5 只），名称没取到的票 nm==code，'ST' 判断永远不成立，整只漏过去。改法：① pick.py 把名称补全提到 bad() 之前并覆盖全名单；② bad() 加「名称未知」兜底，理由写「判断不了是不是 ST/退市，先不入首选」；③ 观察区名称补到 12 只；④ 本机 PickLocal 同步加 ST/退 与名称未知拦截，并把涨停阈值按板块拆开——主板 9.5%、创业板/科创 19.5%（原来一律 9.5%，20cm 票涨 15% 仍会被当成可做）。重跑后 ST 全清、名称无缺失、无已封涨停。",
+   "deps": "tools/pick.py 依赖新浪行情批量接口",
+   "status": "active",
+   "since": "2026-11-28",
+   "checks": [
+    "本机区分 20cm 与 10cm",
+    "本机挡 ST/退市",
+    "本机挡名称未知",
+    "名称补全在 bad() 之前",
+    "名称未知有兜底理由",
+    "观察区名称补到 12 只",
+    "pick.json 无 ST/退市",
+    "pick.json 无代码当名字",
+    "主板无已封涨停",
+    "20cm 板无已封涨停"
+   ],
+   "related": [
+    "F-017",
+    "F-016",
+    "F-012"
+   ],
+   "last_check": {
+    "date": "2026-12-04",
+    "result": "manual"
+   },
+   "last_ver": "10.7.32"
+  },
+  {
+   "id": "F-111",
+   "name": "观察区语义修正：只放「合格但没排进名单」的票，ST/流动性不足进独立 skip 清单",
+   "side": "mobile",
+   "cat": "风控",
+   "code": "tools/pick.py",
+   "spec": "7.50.0 修了 ST 不进首选，但 pick.json 的 watch 字段仍把「被 bad() 剔除的票」当观察票输出 —— 于是主视图观察段里还躺着 ST大烨、ST启设、*ST西旅、ST惠程，后面跟着「？」，等于把垃圾票摆在「可以看看」的位置。改为：PICK 先拆 BAD（ST/涨停/流动性/名称未知）与 GOOD（合格），名单从 GOOD 里按同格子上限 6 只取，WATCH=GOOD 减去 FILL（即合格但被配额挤掉的），BAD 单独输出成 skip（带原因，最多 12 条）并存 n_skip_bad。",
+   "deps": "无",
+   "status": "active",
+   "since": "2026-11-28",
+   "checks": [
+    "BAD/GOOD 拆分",
+    "WATCH 只从 GOOD 取",
+    "产物有 skip 清单",
+    "skip 每条带原因",
+    "观察区无 ST/退市",
+    "观察区净期望全为正",
+    "观察区名称已补全"
+   ],
+   "related": [
+    "F-110",
+    "F-103",
+    "F-012"
+   ],
+   "last_check": {
+    "date": "2026-12-04",
+    "result": "manual"
+   },
+   "last_ver": "9.10.28"
+  },
+  {
+   "id": "F-112",
+   "name": "名单存档与逐只追踪（双口径 T+1~T+4）",
+   "side": "mobile",
+   "cat": "选股/胜率",
+   "code": "tools/pick.py(pick_hist.jsonl); tools/track.py; src/com/doubao/chanlun/TrackActivity.java; WrSync.trackUrl",
+   "spec": "每天 15:05 定稿把上表的可做票 + 观察位写 pick_hist.jsonl（同日同档重跑覆盖、不重复追加）；track.py 用新浪日线（不复权）算每只 T+1..T+4 与至今，0 点两个口径——①入选日收盘照价买 ②次日开盘买，满 4 根标「已过持有期」；手机端「名单追踪」页按天倒序折叠，最新一天默认展开，可做票与观察票分开、观察默认收起，红涨绿跌，带每天可做均值与全期 T+2/至今均值。",
+   "deps": "新浪日线 CN_MarketDataService.getKLineData",
+   "status": "active",
+   "since": "2026-11-28",
+   "checks": [
+    "pick_hist 每天一行",
+    "同日同档重跑覆盖不重复",
+    "行内含 tag=pick/watch 与 ok",
+    "track.json 带 caliber",
+    "两口径 t1..t4 与 t1b..t4b 齐",
+    "满 4 根标已过持有期",
+    "手机页按天折叠、无数据给指引"
+   ],
+   "related": [
+    "F-083",
+    "F-086",
+    "F-107"
+   ],
+   "last_check": {
+    "date": "2026-12-04",
+    "result": "manual"
+   },
+   "last_ver": "10.7.41"
+  },
+  {
+   "id": "F-113",
+   "name": "名单对照基准（全候选 / 合格池）+ 市值波动门槛",
+   "side": "mobile",
+   "cat": "选股/胜率",
+   "code": "tools/pick.py(--max-amt/--min-atr, pool/qual); tools/track.py(group_ret, all); src/com/doubao/chanlun/TrackActivity.java(sum3); PC fetch.py(trk.all); PC widget.ps1(名单战绩对照行)",
+   "spec": "选股加两道可调门槛——20 日均成交额上限（默认 15 亿，剔大盘股要弹性）与 ATR 占价格下限（默认 3.5%，剔死水票）；存档同时写当天全部候选明细（code/amt/atr%/涨幅）与「合格但没排进名单」全量，track.py 以同一 0 点算两组等权基准，手机追踪页与电脑战绩块各加一行「同期对照」：全候选 / 合格池 / 可做，并给出可做相对合格池的高低（排序有没有加分）。",
+   "deps": "本地 cache/bars_nfq 不复权日线",
+   "status": "active",
+   "since": "2026-11-28",
+   "checks": [
+    "max-amt/min-atr 默认生效且 0 可关",
+    "被剔票给出原因（盘子太大/波动太小）",
+    "pool 存明细四字段",
+    "qual 存合格池全量",
+    "track.json 每天有 bench 与 qual",
+    "顶层 all 有 do/bench/qual 的 T+2",
+    "手机 sum3 显示三者与差值",
+    "电脑战绩块显示三者与差值"
+   ],
+   "related": [
+    "F-083",
+    "F-107",
+    "F-112"
+   ],
+   "last_check": {
+    "date": "2026-12-04",
+    "result": "manual"
+   },
+   "last_ver": "9.10.28"
+  },
+  {
+   "id": "F-114",
+   "name": "超跌事件名单（事件型，测试中）",
+   "side": "mobile",
+   "cat": "选股/胜率",
+   "code": "tools/pick.py(--dip-amt/--dip-top, DIP); tools/track.py(dip 组); src Data.java(PKDIP/pickBrief); TrackActivity.java(sum4 + 每日明细)",
+   "spec": "跌≥7% 且收盘未封死跌停 + 前一日涨 0~3%（剔高位崩）+ 5日累计跌>18% + 20日均额≥2亿 + 非ST非次新；每日最多 3 只，无票则空。190 交易日 17678 个事件实测：全样本 +0.19%(胜48.9%)，加三条规则后 305 只 +3.21%(胜58.0%)，次日开盘买 +2.89%。买点次日开盘，卖点 T+2 收盘，最晚 T+3",
+   "deps": "本地日线缓存 tools/cache/bars_nfq",
+   "status": "active",
+   "since": "8.4.0",
+   "checks": [
+    "dip-top 默认 3",
+    "前日 0~3% 剔除高位崩",
+    "5日跌>18%",
+    "剔封死跌停",
+    "Data 解析 dip",
+    "TrackActivity 有 sum4",
+    "track.json 有 dip_t2 与明细"
+   ],
+   "last_check": {
+    "date": "2026-12-04",
+    "result": "manual"
+   },
+   "risk": "月度极不稳定：2026-07 −1.01%（129 只）、2026-10 −1.37%、2026-11 +10.38%；单日最差 −20%，须小仓分散。样本仅 190 天，仍需纸面跟踪验证",
+   "related": [
+    "F-083",
+    "F-107",
+    "F-113"
+   ],
+   "last_ver": "11.5.6"
+  },
+  {
+   "id": "F-115",
+   "name": "追踪页逐笔 T+1~T+4 + 同日大盘参照柱",
+   "side": "mobile",
+   "cat": "选股/胜率",
+   "code": "tools/pick.py(--dip-amt/--dip-top, DIP); tools/track.py(dip 组); src Data.java(PKDIP/pickBrief); TrackActivity.java(sum4 + 每日明细)",
+   "spec": "跌≥7% 且收盘未封死跌停 + 前一日涨 0~3%（剔高位崩）+ 5日累计跌>18% + 20日均额≥2亿 + 非ST非次新；每日最多 3 只，无票则空。190 交易日 17678 个事件实测：全样本 +0.19%(胜48.9%)，加三条规则后 305 只 +3.21%(胜58.0%)，次日开盘买 +2.89%。买点次日开盘，卖点 T+2 收盘，最晚 T+3",
+   "deps": "本地日线缓存 tools/cache/bars_nfq",
+   "status": "active",
+   "since": "8.4.0",
+   "checks": [
+    "dip-top 默认 3",
+    "前日 0~3% 剔除高位崩",
+    "5日跌>18%",
+    "剔封死跌停",
+    "Data 解析 dip",
+    "TrackActivity 有 sum4",
+    "track.json 有 dip_t2 与明细"
+   ],
+   "last_check": {
+    "date": "2026-12-04",
+    "result": "manual"
+   },
+   "risk": "月度极不稳定：2026-07 −1.01%（129 只）、2026-10 −1.37%、2026-11 +10.38%；单日最差 −20%，须小仓分散。样本仅 190 天，仍需纸面跟踪验证",
+   "related": [
+    "F-083",
+    "F-107",
+    "F-113"
+   ],
+   "last_ver": "11.5.6",
+   "desc": "每日块显示同日大盘/可做均值/合格池均值/超额差值（尾盘与开盘双口径）；每只票补 T+1–T+4 逐日涨跌，满 4 天标「已过持有期」，未到显示「—」；主页面今日战法每只票带 4 格持有表现"
+  },
+  {
+   "id": "F-116",
+   "name": "明日开盘（超跌事件）独立第三块 + 盘中预判/收盘定稿",
+   "side": "mobile",
+   "cat": "选股/胜率",
+   "code": "tools/pick.py(--dip-amt/--dip-top, DIP); tools/track.py(dip 组); src Data.java(PKDIP/pickBrief); TrackActivity.java(sum4 + 每日明细)",
+   "spec": "跌≥7% 且收盘未封死跌停 + 前一日涨 0~3%（剔高位崩）+ 5日累计跌>18% + 20日均额≥2亿 + 非ST非次新；每日最多 3 只，无票则空。190 交易日 17678 个事件实测：全样本 +0.19%(胜48.9%)，加三条规则后 305 只 +3.21%(胜58.0%)，次日开盘买 +2.89%。买点次日开盘，卖点 T+2 收盘，最晚 T+3",
+   "deps": "本地日线缓存 tools/cache/bars_nfq",
+   "status": "active",
+   "since": "8.4.0",
+   "checks": [
+    "dip-top 默认 3",
+    "前日 0~3% 剔除高位崩",
+    "5日跌>18%",
+    "剔封死跌停",
+    "Data 解析 dip",
+    "TrackActivity 有 sum4",
+    "track.json 有 dip_t2 与明细"
+   ],
+   "last_check": {
+    "date": "2026-12-04",
+    "result": "manual"
+   },
+   "risk": "月度极不稳定：2026-07 −1.01%（129 只）、2026-10 −1.37%、2026-11 +10.38%；单日最差 −20%，须小仓分散。样本仅 190 天，仍需纸面跟踪验证",
+   "related": [
+    "F-083",
+    "F-107",
+    "F-113"
+   ],
+   "last_ver": "11.5.6",
+   "desc": "主页面在可做票下方、观察区上方单独成块：买点明早开盘、卖点T+2收盘最晚T+3、单只≤5%；pick.py 按快照时间自动判 prov（盘中=1预判/收盘=0定稿），预判只提示不定买点"
+  },
+  {
+   "id": "F-117",
+   "name": "统计依据分两层（今天 / 回顾与体检折叠）",
+   "side": "mobile",
+   "cat": "选股/胜率",
+   "code": "tools/pick.py(--dip-amt/--dip-top, DIP); tools/track.py(dip 组); src Data.java(PKDIP/pickBrief); TrackActivity.java(sum4 + 每日明细)",
+   "spec": "跌≥7% 且收盘未封死跌停 + 前一日涨 0~3%（剔高位崩）+ 5日累计跌>18% + 20日均额≥2亿 + 非ST非次新；每日最多 3 只，无票则空。190 交易日 17678 个事件实测：全样本 +0.19%(胜48.9%)，加三条规则后 305 只 +3.21%(胜58.0%)，次日开盘买 +2.89%。买点次日开盘，卖点 T+2 收盘，最晚 T+3",
+   "deps": "本地日线缓存 tools/cache/bars_nfq",
+   "status": "active",
+   "since": "8.4.0",
+   "checks": [
+    "dip-top 默认 3",
+    "前日 0~3% 剔除高位崩",
+    "5日跌>18%",
+    "剔封死跌停",
+    "Data 解析 dip",
+    "TrackActivity 有 sum4",
+    "track.json 有 dip_t2 与明细"
+   ],
+   "last_check": {
+    "date": "2026-12-04",
+    "result": "manual"
+   },
+   "risk": "月度极不稳定：2026-07 −1.01%（129 只）、2026-10 −1.37%、2026-11 +10.38%；单日最差 −20%，须小仓分散。样本仅 190 天，仍需纸面跟踪验证",
+   "related": [
+    "F-083",
+    "F-107",
+    "F-113"
+   ],
+   "last_ver": "11.5.6",
+   "desc": "点开「统计依据」第一屏只显示今天的状态结论与战法明细；执行统计/复盘/追踪/体检/缺口/龙头收进「回顾与体检」折叠，点开才展开，内容不删"
+  },
+  {
+   "id": "F-118",
+   "name": "配色规范（止损改琥珀红）",
+   "side": "mobile",
+   "cat": "选股/胜率",
+   "code": "tools/pick.py(--dip-amt/--dip-top, DIP); tools/track.py(dip 组); src Data.java(PKDIP/pickBrief); TrackActivity.java(sum4 + 每日明细)",
+   "spec": "跌≥7% 且收盘未封死跌停 + 前一日涨 0~3%（剔高位崩）+ 5日累计跌>18% + 20日均额≥2亿 + 非ST非次新；每日最多 3 只，无票则空。190 交易日 17678 个事件实测：全样本 +0.19%(胜48.9%)，加三条规则后 305 只 +3.21%(胜58.0%)，次日开盘买 +2.89%。买点次日开盘，卖点 T+2 收盘，最晚 T+3",
+   "deps": "本地日线缓存 tools/cache/bars_nfq",
+   "status": "active",
+   "since": "8.4.0",
+   "checks": [
+    "dip-top 默认 3",
+    "前日 0~3% 剔除高位崩",
+    "5日跌>18%",
+    "剔封死跌停",
+    "Data 解析 dip",
+    "TrackActivity 有 sum4",
+    "track.json 有 dip_t2 与明细"
+   ],
+   "last_check": {
+    "date": "2026-12-04",
+    "result": "manual"
+   },
+   "risk": "月度极不稳定：2026-07 −1.01%（129 只）、2026-10 −1.37%、2026-11 +10.38%；单日最差 −20%，须小仓分散。样本仅 190 天，仍需纸面跟踪验证",
+   "related": [
+    "F-083",
+    "F-107",
+    "F-113"
+   ],
+   "last_ver": "11.5.6",
+   "desc": "止损/停手/空仓由黄 #FFD166 改琥珀红 #FF8A65，与「可做金 #FFC24B」「测试中橙 #FFA83C」拉开；三层明度骨架不变：亮=票名价格、中=点位关键词、暗=解释"
+  },
+  {
+   "id": "F-119",
+   "name": "配色收敛与闸门（Palette 唯一来源）",
+   "side": "mobile",
+   "cat": "选股/胜率",
+   "code": "tools/pick.py(--dip-amt/--dip-top, DIP); tools/track.py(dip 组); src Data.java(PKDIP/pickBrief); TrackActivity.java(sum4 + 每日明细)",
+   "spec": "跌≥7% 且收盘未封死跌停 + 前一日涨 0~3%（剔高位崩）+ 5日累计跌>18% + 20日均额≥2亿 + 非ST非次新；每日最多 3 只，无票则空。190 交易日 17678 个事件实测：全样本 +0.19%(胜48.9%)，加三条规则后 305 只 +3.21%(胜58.0%)，次日开盘买 +2.89%。买点次日开盘，卖点 T+2 收盘，最晚 T+3",
+   "deps": "本地日线缓存 tools/cache/bars_nfq",
+   "status": "active",
+   "since": "8.4.0",
+   "checks": [
+    "dip-top 默认 3",
+    "前日 0~3% 剔除高位崩",
+    "5日跌>18%",
+    "剔封死跌停",
+    "Data 解析 dip",
+    "TrackActivity 有 sum4",
+    "track.json 有 dip_t2 与明细",
+    "语义色统一走 Palette（页面无字面色值）"
+   ],
+   "last_check": {
+    "date": "2026-12-04",
+    "result": "manual"
+   },
+   "risk": "月度极不稳定：2026-07 −1.01%（129 只）、2026-10 −1.37%、2026-11 +10.38%；单日最差 −20%，须小仓分散。样本仅 190 天，仍需纸面跟踪验证",
+   "related": [
+    "F-083",
+    "F-107",
+    "F-113"
+   ],
+   "last_ver": "11.5.6",
+   "desc": "新增 Palette.java 定义 18 个语义色；全工程 61 处近似色归并（绿/橙/金/灰各并档）；新增 verify_palette 闸门，规范外彩色值构建即失败"
+  },
+  {
+   "id": "F-120",
+   "name": "电脑端第三块：明日开盘（超跌事件）",
+   "side": "pc",
+   "cat": "选股/胜率",
+   "code": "widget.ps1(今日战法四行结构，$pkj.dip 独立行 + Show-Tactics 第三块 dip 段)",
+   "spec": "电脑端面板独立于「可做」的第三块：可做是今天收盘买，这块是明早开盘买，两块不混一张单。prov=0 收盘定稿给买点（明早开盘照价、T+2 收盘、最晚 T+3、单只≤5%仓）；prov=1 盘中预判只提示不给买点，写明「15:05 重跑定稿后再决定」。dip 为空且 prov=0 时不占版面，prov=1 显示「暂无票」",
+   "deps": "pick.json(prov/provtxt/dip) 由 tools/pick.py 生成；fetch.py 原样透传 pk",
+   "status": "active",
+   "since": "8.7.0",
+   "checks": [
+    "主面板第四行含「明日开盘（超跌事件）」",
+    "dip=0 且 prov=0 不显示",
+    "prov=1 显示盘中预判并禁下单",
+    "详情弹窗顺序 可做→超跌→观察",
+    "买点文案 明早开盘照价"
+   ],
+   "last_check": {
+    "date": "2026-12-04",
+    "result": "manual"
+   },
+   "risk": "超跌事件仍在测试期（190 天 305 只 +3.21%，月度 −1.37%~+10.38% 不稳），不进可做、不给仓位建议；预判版下午可能作废",
+   "related": [
+    "F-114",
+    "F-118"
+   ],
+   "last_ver": "8.26.1",
+   "desc": "widget.ps1 新增主面板第四行与详情弹窗第三块；读 pick.json 的 prov/provtxt/dip；日期取上一交易日由 pick.day 决定，非交易日按前一交易日读"
+  },
+  {
+   "id": "F-121",
+   "name": "电脑端配色对齐手机规范",
+   "side": "pc",
+   "cat": "选股/胜率",
+   "code": "widget.ps1(全部 Brush/Add-Run 色值)",
+   "spec": "电脑端色值收敛到《配色规范.md》同一套语义：止损/空仓/破位 琥珀红 #FF8A65、测试中/超跌 橙 #FFA83C、可做/动手 金 #FFC24B、涨 #FF6B6B、跌 #35D98A、目标/压力与板块消息 紫 #B48CE8、量能入口 蓝 #4EA6FF。灰阶五档统一到 #FFFFFF/#CBD7E2/#BCC9D6/#95A3B1/#7E8B99",
+   "deps": "配色规范.md",
+   "status": "active",
+   "since": "8.7.0",
+   "checks": [
+    "色值种类从 23 降到 17",
+    "无 #FFD166 止损黄",
+    "无 #FFB74D 超跌橙",
+    "紫 #B48CE8 仅用于目标/消息"
+   ],
+   "last_check": {
+    "date": "2026-12-04",
+    "result": "manual"
+   },
+   "risk": "只做静态色值核对与离屏渲染，未在真机逐页确认",
+   "related": [
+    "F-119"
+   ],
+   "last_ver": "8.26.1",
+   "desc": "8 种旧色归并：#FFD166→#FF8A65、#FFB74D→#FFA83C、#F2D24B→#FFC24B、#8FB6C8→#95A3B1、#6E7A88/#5E6B7A/#5C6B7A→#7E8B99、#8FA8C0→#CBD7E2"
+  },
+  {
+   "id": "F-122",
+   "name": "电脑端档位与生成时间、名单口径上屏",
+   "side": "pc",
+   "cat": "选股/胜率",
+   "code": "widget.ps1(今日战法第一行 bWhen / 详情弹窗 h2b 数据行)",
+   "spec": "原来档位（09:31/11:32/14:45/15:05）与生成时间二选一显示，看不出数据多旧；改为「档位 档 · MM-DD HH:MM 生成」同时上屏，详情数据行补「生成 时间 + 口径 收盘定稿/盘中预判（15:05 定稿）」",
+   "deps": "pick.json(batch/ts/prov)",
+   "status": "active",
+   "since": "8.7.0",
+   "checks": [
+    "主面板显示档位+生成时间",
+    "详情数据行显示生成时间",
+    "prov=1 口径标橙"
+   ],
+   "last_check": {
+    "date": "2026-12-04",
+    "result": "manual"
+   },
+   "risk": "无",
+   "related": [
+    "F-120"
+   ],
+   "last_ver": "8.26.1",
+   "desc": "batch 有值时拼「15:05 档 · 11-28 20:57 生成」，无档位时只显示生成时间"
+  },
+  {
+   "id": "F-123",
+   "name": "止损位双轨取近 + ATR 区间校验",
+   "side": "mobile",
+   "cat": "algo",
+   "code": "Data.java(kline 的 ATR20/stop 段)",
+   "spec": "原来 stop = 日线ZD − 0.3×ATR20，对急涨脱离型票折算 2.4 ATR，回测 40 日 18 个买点 0 次触发（等于没设止损）；改为：结构位只有距现价 0.5~1.5 ATR 内才采用，区间外一律回落 1.0 ATR，并输出 atrMul 供上屏与拦截；8.9.0 起倍数锁定为 1.0（常量 Data.ATR_STOP_MUL，379 条/344 可用/299 票复校），改倍数须走人工标注",
+   "deps": "无（复用已有 KCACHE 日线）",
+   "status": "active",
+   "since": "8.8.0",
+   "checks": [
+    "结构位在 0.5~1.5 ATR 内采用结构位",
+    "超出区间回落 1.0 ATR",
+    "atrMul 随 pick 输出",
+    "失效位只给距离不给价"
+   ],
+   "last_check": {
+    "date": "2026-12-04",
+    "result": "manual"
+   },
+   "risk": "ATR 倍数仅单票 18 样本校准，需多票复校后再锁",
+   "related": [
+    "F-124"
+   ],
+   "last_ver": "11.5.6",
+   "desc": "广立微实测：原 56.22（2.36ATR）→ 新 63.33（1.00ATR）"
+  },
+  {
+   "id": "F-124",
+   "name": "提醒与止损位同源 + L1/L2 两级",
+   "side": "mobile",
+   "cat": "rule",
+   "code": "（8.39.0 随 Alert.java 下线；8.39.1 补登记——原 code 仍指向已删除的 Alert.java）",
+   "spec": "原来通知判断看 zd（中枢下沿）、页面显示 stop，两根线等于两套纪律；改为统一 line = stop>0?stop:zd，并分两级：首次触价发 L1「到止损价」，连续第二次仍在下方发 L2「破位确认」。8.39.0 价格提醒整体下线后本条已无实现，8.39.1 状态改 off；其口径结论（止损只认 stop 这一条线）仍保留在详情页展示里",
+   "deps": "store cache rows(stop/atr)",
+   "status": "off",
+   "since": "8.8.0",
+   "checks": [
+    "提醒用 stop 不用 zd",
+    "首次触价发 L1",
+    "连续第二次发 L2 确认",
+    "回到线上方后可重置"
+   ],
+   "last_check": {
+    "date": "2026-12-04",
+    "result": "manual"
+   },
+   "risk": "L2 依赖轮询次数，轮询中断会退化为 L1",
+   "related": [
+    "F-123",
+    "F-125"
+   ],
+   "last_ver": "8.40.15",
+   "desc": "prefs as_<code> 存 P/PX/A/S 组合，边沿触发"
+  },
+  {
+   "id": "F-125",
+   "name": "交易时段 30 秒轻量到价",
+   "side": "mobile",
+   "cat": "perf",
+   "code": "Data.java(tickPrices) + RefreshService.java(loop)",
+   "spec": "原来固定 300 秒全量刷新，盘中止损无意义；改为交易时段固定 30 秒一次：1 个请求取池内现价改写 cache 的 price 再跑 Alert.check；全量重算仍按 Store.interval（每 interval/30 次），非交易时段不轮询",
+   "deps": "qt.gtimg.cn 批量快照",
+   "status": "active",
+   "since": "8.8.0",
+   "checks": [
+    "交易时段轮询 30 秒",
+    "轻量 tick 不重算结构",
+    "全量重算仍按 Store.interval",
+    "非交易时段不轮询"
+   ],
+   "last_check": {
+    "date": "2026-12-04",
+    "result": "manual"
+   },
+   "risk": "免费接口无 SLA，连续失败需退避并显示行情不可用",
+   "related": [
+    "F-124"
+   ],
+   "last_ver": "11.5.6",
+   "desc": "单次 1 请求，10 只实测 0.4s"
+  },
+  {
+   "id": "F-126",
+   "name": "判决唯一出口（verdict）",
+   "side": "mobile",
+   "cat": "rule",
+   "code": "DetailActivity.java(verdict)",
+   "spec": "页头动作词、结论块、一句话读法原来各自判一次，出现「页头写不做、结论写可以做」。8.45.0 抽 verdict(stale,net)→0不做/1观察/2可做，envBad 不再参与判档（只影响环境分与文案），三处只引用结果，禁止第二处独立判档",
+   "deps": "Data.ACT_ON",
+   "status": "active",
+   "since": "8.9.0",
+   "checks": [
+    "结论块引用 verdict",
+    "envBad 时结论块也写不买",
+    "页头动作词与结论块恒一致",
+    "不存在第二处独立 net 判档"
+   ],
+   "last_check": {
+    "date": "2026-12-04",
+    "result": "manual"
+   },
+   "risk": "新增入口若绕过 verdict 会退回旧问题，评审需查全文件",
+   "related": [
+    "F-060",
+    "F-078"
+   ],
+   "last_ver": "8.45.1",
+   "desc": "三处判决收敛成一个函数"
+  },
+  {
+   "id": "F-127",
+   "name": "卖出只保留两条执行线",
+   "side": "mobile",
+   "cat": "rule",
+   "code": "DetailActivity.java(走段)",
+   "spec": "【走】原来并列「破 30 分 ZD 退一半」「破日线 ZD 全清」两个卖点，ZD 55.99 与止损 63.33 差 12 个点，等于把新加的止损原地抵消。改为只保留：止损触价 1 分钟提醒 + T+bi 收盘到期卖；ZD 降为「只标结构走坏，不作卖出线」",
+   "deps": "stop/atrm/zd",
+   "status": "active",
+   "since": "8.9.0",
+   "checks": [
+    "【走】不再出现全清",
+    "止损价与提醒口径同源",
+    "到期卖固定 T+bi",
+    "ZD 仅标注不执行",
+    "止损价只在结构位卡给值",
+    "离场两条线同权（止损与 ZD 谁先到按谁走）"
+   ],
+   "last_check": {
+    "date": "2026-12-04",
+    "result": "manual"
+   },
+   "risk": "结构走坏但不卖，极端单边下跌只能靠止损兜",
+   "related": [
+    "F-124",
+    "F-123"
+   ],
+   "last_ver": "9.5.6",
+   "desc": "卖点从三个收敛到两个，且都带触发方式"
+  },
+  {
+   "id": "F-128",
+   "name": "首笔买点与止损同一坐标系",
+   "side": "mobile",
+   "cat": "rule",
+   "code": "DetailActivity.java(买段)",
+   "spec": "可做档原来给「回踩 ZG 59.55」，而止损按现价算 63.33，照建议买等于进场即触发止损。改为：可做档首笔买点固定为当日尾盘现价（与止损同源），回踩位只作首笔买进后的加仓参考并明确标注",
+   "deps": "zg/stop",
+   "status": "active",
+   "since": "8.9.0",
+   "checks": [
+    "可做档首笔买点=尾盘现价",
+    "不出现低于止损的首笔买点",
+    "回踩位标注为非首笔"
+   ],
+   "last_check": {
+    "date": "2026-12-04",
+    "result": "manual"
+   },
+   "risk": "不等回踩会买在日内高点",
+   "related": [
+    "F-123",
+    "F-126"
+   ],
+   "last_ver": "8.39.2",
+   "desc": "买点与止损必须能对上，否则规则自相矛盾"
+  },
+  {
+   "id": "F-129",
+   "name": "详情页收益数与持有期收敛",
+   "side": "mobile",
+   "cat": "ui",
+   "code": "DetailActivity.java(统计区)",
+   "spec": "持有期原有三套口径（holdv 服务端建议 / 主行 bi / 结论块 bi），收益数有 7 处；「期间最高 均+1.1%」与下方「能摸到多少 +1.1%」是同一组 mf 数据重复显示。改为：持有期统一 bi、删掉重复的期间最高行、顶部价格标注「取上一交易日收盘」、构成行标注「本机日线未取到 / 结构档来自服务端」",
+   "deps": "mf/bi",
+   "status": "active",
+   "since": "8.9.0",
+   "checks": [
+    "持有期只用 bi",
+    "「期间最高」只出现一次",
+    "顶部标注上一交易日口径",
+    "构成行标注两端来源"
+   ],
+   "last_check": {
+    "date": "2026-12-04",
+    "result": "manual"
+   },
+   "risk": "删行后页面上半部信息密度下降，需真机确认不显空",
+   "related": [
+    "F-126"
+   ],
+   "last_ver": "8.40.13",
+   "desc": "同一数据只说一次，同一指标只有一个口径"
+  },
+  {
+   "id": "F-130",
+   "name": "结构三个级别合并为一张表",
+   "side": "mobile",
+   "cat": "ui",
+   "code": "DetailActivity.java(levelRow)",
+   "spec": "原来「中枢」「60分钟」「30分钟」「日线结构+背驰」各开一张卡，字段是同一套按级别复制（zg60/zd60/dir60、zg30/zd30、zg/zd/ma），30分中枢在中枢卡和30分卡里各报一次。改为一张表三行（级别/笔向/中枢ZG-ZD/买卖点），周线、双级别、背驰、均线、MACD 压成两行，30分卡里的 VWAP/分时四段/同期量比移到资金块",
+   "deps": "zg/zd/zg30/zd30/zg60/zd60/dir30/dir60/buy/sell/buy30/buy60",
+   "status": "active",
+   "since": "8.9.2",
+   "checks": [
+    "五个结构卡并为一张表",
+    "三行分别为日线/60分/30分",
+    "周线背驰均线压成两行",
+    "VWAP/分时四段/量比并入资金块",
+    "中枢只报一次"
+   ],
+   "last_check": {
+    "date": "2026-12-04",
+    "result": "manual"
+   },
+   "risk": "表宽四列在窄屏可能截断，需真机确认",
+   "related": [
+    "F-129",
+    "F-126"
+   ],
+   "last_ver": "9.5.8",
+   "desc": "12 张卡 -> 9 张，结构部分从 5 卡变 1 表"
+  },
+  {
+   "id": "F-131",
+   "name": "判决先行 + 环境与评分归一",
+   "side": "mobile",
+   "cat": "ui",
+   "code": "DetailActivity.java(render)",
+   "spec": "1）「结论」卡在页尾，用户要滑到最后才知道怎么做——改为 verdict 一句话提到「这只票怎么做」首行，删掉页尾结论卡；2）板块/资金/避雷三张卡合并为一张「环境」；3）情绪/评分/仓位三张卡合并为「评分/情绪/仓位」；4）删掉卡内与结构表重复的【缠论】段、与表下重复的【背驰】段、与环境卡重复的【今天的盘面】段、与公告卡矛盾的「消息面没接」句；5）观察区轨迹移到页尾；6）结构表取消单行省略",
+   "deps": "verdict()/zg/zd/buy/sell",
+   "status": "active",
+   "since": "8.9.3",
+   "checks": [
+    "结论出现在卡片首行",
+    "页尾无独立结论卡",
+    "环境为一张卡",
+    "评分为一张卡",
+    "无重复的缠论/背驰/盘面段",
+    "结构表不出现省略号"
+   ],
+   "last_check": {
+    "date": "2026-12-04",
+    "result": "manual"
+   },
+   "risk": "删段后卡片内容变短，需真机确认不显空",
+   "related": [
+    "F-130",
+    "F-126"
+   ],
+   "last_ver": "9.0.6",
+   "desc": "卡片 12 -> 7，删掉 4 段重复叙述"
+  },
+  {
+   "id": "F-132",
+   "name": "详情页实时价（30 秒跟随）",
+   "side": "mobile",
+   "cat": "data",
+   "code": "DetailActivity.java(refreshLive)",
+   "spec": "详情页原来显示的是 pick 快照里的上一交易日收盘价，而止损提醒跑的是 30 秒轮询的实时价——用户看到的价和触发提醒的价不是同一个。改为：大字显示实时价（qt.gtimg.cn 单票 30 秒一次），小字给昨收基准与刷新时刻；onResume 启动、onPause 停止；非交易时段不发请求只显示「非交易时段」｜8.39.1：小字原来把快照价直接标成「昨收」，实时涨跌也拿快照当基准，两个数都和行情软件对不上；改为由快照价与当日涨跌幅反推昨收（prevClose），实时涨跌按反推昨收算，涨跌幅缺失时退回「快照」措辞",
+   "deps": "PickTrack.quote / Data.isTradingSession",
+   "status": "active",
+   "since": "8.9.4",
+   "checks": [
+    "大字随实时价变化",
+    "小字显示昨收与刷新时刻",
+    "离开页面停止轮询",
+    "非交易时段不发请求",
+    "缺数据统一显示 --（Nz 出口）"
+   ],
+   "last_check": {
+    "date": "2026-12-04",
+    "result": "manual"
+   },
+   "risk": "免费接口无 SLA，取不到时回落显示快照并标注",
+   "related": [
+    "F-125",
+    "F-124"
+   ],
+   "last_ver": "9.10.28",
+   "desc": "页面价 = 提醒价，避免两套价对不上"
+  },
+  {
+   "id": "F-133",
+   "name": "对比页卡片只留可横向比较的字段",
+   "side": "mobile",
+   "cat": "ui",
+   "code": "ListActivity.java(card)",
+   "spec": "对比页一张卡原有 10 行 35 字段（支撑/压力/目标/30分/背驰/双级别/PE/PB/市值/板块/情绪都在卡上），横向比较时反而不易对齐。改为：删支撑压力行、目标格、30分与背驰与双级别、估值行（PE/PB/市值）、板块与情绪；保留 名称价格涨跌、失效清/加、入池表现、买卖点、综合胜率行、超跌档、评分与量",
+   "deps": "无（纯展示裁剪）",
+   "status": "active",
+   "since": "8.9.5",
+   "checks": [
+    "卡片不再出现支撑压力行",
+    "不再出现 PE/PB/市值",
+    "综合胜率行保留",
+    "买卖点行不再带30分/背驰/双级别"
+   ],
+   "last_check": {
+    "date": "2026-12-04",
+    "result": "manual"
+   },
+   "risk": "想看支撑压力的需点进详情页",
+   "related": [
+    "F-131",
+    "F-130"
+   ],
+   "last_ver": "8.40.15",
+   "desc": "卡片 10 行 -> 7 行，字段 35 -> 20"
+  },
+  {
+   "id": "F-134",
+   "name": "主屏胜率表地址改为底部收起",
+   "side": "mobile",
+   "cat": "ui",
+   "code": "MainActivity.java",
+   "spec": "「胜率表地址」是配置项（输入框+拉表+自动找），原挂在主屏首屏中部，占位且与「今天做哪只」无关。改为移到页面底部工具区，标题行显示当前表状态并可点击展开/收起，输入行默认 GONE",
+   "deps": "无；WrSync 逻辑不变",
+   "status": "active",
+   "since": "8.9.6",
+   "checks": [
+    "首屏不再出现胜率表输入框",
+    "标题行含「点此展开地址设置」",
+    "wrRow 默认 GONE",
+    "点标题可切换显示"
+   ],
+   "last_check": {
+    "date": "2026-12-04",
+    "result": "manual"
+   },
+   "risk": "无（仅搬移与收起，同步能力不变）",
+   "related": [
+    "F-133"
+   ],
+   "last_ver": "10.7.17",
+   "desc": "配置下移 + 默认收起，主屏首屏只留今日战法"
+  },
+  {
+   "id": "F-135",
+   "name": "对比页价格跟随实时（批量取价）",
+   "side": "mobile",
+   "cat": "data",
+   "code": "PickTrack.quoteBatch / ListActivity.refreshLive",
+   "spec": "对比页原显示 pick 快照（上一交易日收盘），与到价提醒（30 秒轮询实时）、详情页实时价三处口径不一致。新增 PickTrack.quoteBatch 一次请求取全池（qt.gtimg.cn 逗号批量，上限 60 只），ListActivity 在 onResume 起始 + 每 30 秒刷新，把现价与涨跌幅写回列表对象后重建；汇总行号数「价 HH:mm 实时」，未取到则显示「价取快照」。非交易时段不请求",
+   "deps": "DetailActivity 实时价（8.9.4）同口径",
+   "status": "active",
+   "since": "8.9.7",
+   "checks": [
+    "quoteBatch 解析 v_ 段并以代码为键",
+    "build() 内用 live 覆盖 price/chgp",
+    "summary 末尾带「价 HH:mm 实时」",
+    "非交易时段直接 return 不请求"
+   ],
+   "last_check": {
+    "date": "2026-12-04",
+    "result": "manual"
+   },
+   "risk": "批量接口失败时回落到快照价，页面会标注「价取快照」",
+   "related": [
+    "F-132",
+    "F-133"
+   ],
+   "last_ver": "11.4.1",
+   "desc": "列表价与提醒价同一口径，10 只一批约 0.4s"
+  },
+  {
+   "id": "F-136",
+   "name": "追踪入口提到主入口行并强调",
+   "side": "mobile",
+   "cat": "ui",
+   "code": "MainActivity.java(rowNav)",
+   "spec": "「名单追踪」原为页面下部小字链接，盘中不显眼。改为进入主入口行（选票/观察区/对比/追踪/战法），并用琥珀字色+暗琥珀描边与其他按钮区分；原主入口的「说明」降为工具行小字链接，避免入口重复",
+   "deps": "无",
+   "status": "active",
+   "since": "8.9.8",
+   "checks": [
+    "主入口行含「追踪」",
+    "追踪按钮为琥珀色 0xFFFFC24B",
+    "工具行不再有「名单追踪」",
+    "工具行含「说明」"
+   ],
+   "last_check": {
+    "date": "2026-12-04",
+    "result": "manual"
+   },
+   "risk": "无",
+   "related": [
+    "F-134"
+   ],
+   "last_ver": "10.7.17",
+   "desc": "高频入口前置，低频「说明」下移"
+  },
+  {
+   "id": "F-137",
+   "name": "主屏设置三行折叠",
+   "side": "mobile",
+   "cat": "ui",
+   "code": "MainActivity.java",
+   "spec": "自动刷新开关、盘前简报开关、刷新间隔 Spinner 三行原横在股票池之前，首屏要多滚一屏才看到池。改为收进折叠框（默认 GONE），只留一行「设置：自动刷新 · 盘前简报 · 刷新间隔 ▸」，点击展开/收起",
+   "deps": "无；三个控件逻辑不变",
+   "status": "active",
+   "since": "8.9.9",
+   "checks": [
+    "setBox 默认 GONE",
+    "三行均在 setBox 内",
+    "标题行可点击切换",
+    "股票池上移约 150dp"
+   ],
+   "last_check": {
+    "date": "2026-12-04",
+    "result": "manual"
+   },
+   "risk": "设置藏起来后需点一次才见",
+   "related": [
+    "F-134",
+    "F-136"
+   ],
+   "last_ver": "10.7.17",
+   "desc": "首屏少三行，股票池首屏可见"
+  },
+  {
+   "id": "F-138",
+   "name": "主屏池行显示现价与涨跌（实时）",
+   "side": "mobile",
+   "cat": "data",
+   "code": "MainActivity.refreshLivePx / rebuildPool",
+   "spec": "主屏股票池每行原本只有名称/代码/分组/状态/★/✕，盯盘看不到价必须点进详情。改为状态按钮左侧新增一列：现价（15sp 加粗，按涨跌着色）+ 涨跌幅（10.5sp）。价格先取 pick 快照，onResume 后批量取实时价覆盖，每 30 秒续跑，onPause 停止；非交易时段不请求",
+   "deps": "PickTrack.quoteBatch（8.9.7 引入）",
+   "status": "active",
+   "since": "8.9.10",
+   "checks": [
+    "池行含现价列",
+    "涨跌为正红负绿",
+    "livePx 覆盖快照",
+    "onPause 移除回调"
+   ],
+   "last_check": {
+    "date": "2026-12-04",
+    "result": "manual"
+   },
+   "risk": "每 30 秒 rebuildPool 可能造成滚动位置轻微跳动",
+   "related": [
+    "F-135",
+    "F-137"
+   ],
+   "last_ver": "11.4.1",
+   "desc": "池内一屏看全：名称 · 代码 · 分组 · 现价 · 涨跌 · 状态"
+  },
+  {
+   "id": "F-139",
+   "name": "追踪页补板块/止损/理由与破止损标记",
+   "side": "mobile",
+   "cat": "ui",
+   "code": "TrackActivity.addRow / tools/track.py",
+   "spec": "追踪页原来每票只有 名称/代码/入池价/T+1~T+4 收益/至今/状态，看不出所属板块、当时止损、入选理由。改为：新增「板块 X · 止损 Y」行；why 非空时显示「理由 …」（最多 3 行）；按 base_close*(1+last/100) 还原当前价，跌破 stop 时在至今后标「已破止损」并转琥珀色。生成端 track.py 的 why 兜底取 pick 记录的 how（结构档/加分/买卖窗口），使新生成的每条都带理由。可做区与折叠观察区共用 addRow，展开后同样显示",
+   "deps": "track.json 需含 bname/stop/why",
+   "status": "active",
+   "since": "8.9.11",
+   "checks": [
+    "行内含板块与止损",
+    "why 非空时显示理由行",
+    "跌破止损有标记",
+    "观察票展开后同样带这些字段"
+   ],
+   "last_check": {
+    "date": "2026-12-04",
+    "result": "manual"
+   },
+   "risk": "历史 379 条中仅 23 条有 why（可用历史 pick 补到 41 条），bname/stop 为 100%",
+   "related": [
+    "F-135",
+    "F-138"
+   ],
+   "last_ver": "9.10.28",
+   "desc": "从只有结果到能看原因：板块·止损·理由·破位"
+  },
+  {
+   "id": "F-140",
+   "name": "追踪页票行可点击进详情 + 行高固定",
+   "side": "mobile",
+   "cat": "ui",
+   "code": "TrackActivity.bindTap / addRow",
+   "spec": "追踪页每一行原本只有文本、无点击事件，点票无任何反应；且紧凑行未设显式 LayoutParams，实测一屏只能显示约 4 只、行间大量空白。改为：新增 bindTap(row,r)，点任意一行进入该票 DetailActivity（传 code，池外票由详情页临时算）；紧凑行固定高度 44dp 并设 MATCH_PARENT×44 的 LayoutParams；完整行显式 WRAP_CONTENT",
+   "deps": "DetailActivity 支持 code 入参",
+   "status": "active",
+   "since": "8.9.12",
+   "checks": [
+    "点紧凑行可进详情",
+    "点完整行可进详情",
+    "紧凑行高固定 44dp",
+    "无 code 时不绑点击"
+   ],
+   "last_check": {
+    "date": "2026-12-04",
+    "result": "manual"
+   },
+   "risk": "行高若仍异常，说明另有撑开源，需继续逐层排查",
+   "related": [
+    "F-139"
+   ],
+   "last_ver": "8.36.2",
+   "desc": "点票进详情；一屏可见只数由 4 只提升"
+  },
+  {
+   "id": "F-141",
+   "name": "追踪页日块「展开›」变为真开关",
+   "side": "mobile",
+   "cat": "ui",
+   "code": "TrackActivity.dayBlock",
+   "spec": "日块标题右侧「可做 0 / 观察 15 展开›」原来只是纯文本、没有绑定点击，点它无反应，且展开后文本仍写「展开」。改为与「再看 N 只观察›」同一开关：两侧都可点击，文本随状态在「展开›」「收起‹」间同步切换",
+   "deps": "无",
+   "status": "active",
+   "since": "8.9.13",
+   "checks": [
+    "点「展开›」可展开观察票",
+    "展开后文本变「收起‹」",
+    "两处开关文本同步",
+    "可做 0 时展开仍有内容"
+   ],
+   "last_check": {
+    "date": "2026-12-04",
+    "result": "manual"
+   },
+   "risk": "无",
+   "related": [
+    "F-140",
+    "F-139"
+   ],
+   "last_ver": "8.36.2",
+   "desc": "点标题右侧也能展开，不再需要找下方小按钮"
+  },
+  {
+   "id": "F-142",
+   "name": "详情页评分卡并入环境卡（7→6 卡）",
+   "side": "mobile",
+   "cat": "ui",
+   "code": "DetailActivity.java",
+   "spec": "详情页「评分 / 情绪 / 仓位（口径，非建议）」原为独立一张卡，与「环境 · 板块 / 资金 / 避雷」同属「这只票的背景」。改为整块移入环境卡末尾（小标题代替卡标题），卡名改为「环境 · 板块 / 资金 / 避雷 / 评分」，详情页卡片数 7→6",
+   "deps": "无",
+   "status": "active",
+   "since": "8.9.14",
+   "checks": [
+    "详情页无独立评分卡",
+    "环境卡内含评分/情绪/仓位小标题",
+    "卡片数 6"
+   ],
+   "last_check": {
+    "date": "2026-12-04",
+    "result": "manual"
+   },
+   "risk": "环境卡变长，需真机确认是否过长",
+   "related": [
+    "F-131"
+   ],
+   "last_ver": "9.3.5",
+   "desc": "7 卡收敛为 6 卡"
+  },
+  {
+   "id": "F-143",
+   "name": "对比页与主屏改增量价格刷新",
+   "side": "mobile",
+   "cat": "interaction",
+   "code": "ListActivity.applyLive / MainActivity.applyLivePx",
+   "spec": "两页原来每 30 秒整块 rebuild，滚动中会跳回顶部。改为登记价格 TextView 引用（cardPx/tablePx/poolPx），刷新时只 setText 改价与涨跌颜色，不再重建视图；对比页汇总行同步刷 summary()",
+   "deps": "F-135 / F-138",
+   "status": "active",
+   "since": "8.9.14",
+   "checks": [
+    "对比页 30 秒刷新不重建",
+    "主屏池 30 秒刷新不重建",
+    "颜色随涨跌更新",
+    "汇总行仍更新"
+   ],
+   "last_check": {
+    "date": "2026-12-04",
+    "result": "manual"
+   },
+   "risk": "增删票后需 rebuild 才有引用，已在 rebuild 时 clear 并重登记",
+   "related": [
+    "F-135",
+    "F-138"
+   ],
+   "last_ver": "11.4.2",
+   "desc": "滚动不再被刷新打断"
+  },
+  {
+   "id": "F-144",
+   "name": "主屏一行判决（取选股端 concl）",
+   "side": "mobile",
+   "cat": "ui",
+   "code": "MainActivity.verdictT / renderMarket",
+   "spec": "主屏原只有温度/指数/运维状态，不直接回答「今天做不做」。改为在市场温度下方显示一行判决，内容取 pick 的 concl（如「今日名单无一达 +0.30% 可做线，只观察、不下手」）；含可做且不含不下手/只观察时用红底、否则琥珀底；无 concl 时整行隐藏，不自己造判断",
+   "deps": "pick.json 顶层 concl 字段",
+   "status": "active",
+   "since": "8.9.15",
+   "checks": [
+    "温度下方出现判决行",
+    "可做时红、观察时琥珀",
+    "concl 为空则隐藏"
+   ],
+   "last_check": {
+    "date": "2026-12-04",
+    "result": "manual"
+   },
+   "risk": "旧数据无 concl 时不显示（安全）",
+   "related": [
+    "F-137"
+   ],
+   "last_ver": "10.7.17",
+   "desc": "首屏直接答今天做不做"
+  },
+  {
+   "id": "F-145",
+   "name": "追踪页执行质量标签",
+   "side": "mobile",
+   "cat": "ui",
+   "code": "TrackActivity.discipline",
+   "spec": "追踪页每票在「板块 · 止损」行末补执行质量：按 t1~t4 最低收盘价与入池时 stop 比较——未跌破=按纪律执行（绿）；跌破且至今仍在 stop 下方=破位未走（琥珀）；跌破但已离场=止损触发（灰）。纯客观判据，不看盈亏方向，不需新数据",
+   "deps": "track.json 的 stop / t1~t4 / last",
+   "status": "active",
+   "since": "8.9.15",
+   "checks": [
+    "未破位显示按纪律执行",
+    "破位未走显示琥珀",
+    "已离场显示止损触发",
+    "无 stop 或不显示"
+   ],
+   "last_check": {
+    "date": "2026-12-04",
+    "result": "manual"
+   },
+   "risk": "t1~t4 缺失时按已走天数判断，可能不显示",
+   "related": [
+    "F-139",
+    "F-140"
+   ],
+   "last_ver": "8.36.2",
+   "desc": "把赚亏变成执行对不对"
+  },
+  {
+   "id": "F-146",
+   "name": "能摸到多少（接真实基线）",
+   "side": "mobile",
+   "cat": "data",
+   "code": "BaseStat.java（tools/base_stat.py 生成） / DetailActivity 【能摸到多少】",
+   "spec": "原来只给「持有期内平均能摸到 +x%」的区间文案。改为在其后追加一行真实样本基线：近 N 日同池样本数、T+2 收益中位、胜率、截止日；数值由 tools/base_stat.py 从 track.json 一次性统计落盘成常量，运行时不计算；n<30 不出数",
+   "deps": "tools/track.json（t2 字段）",
+   "status": "active",
+   "since": "8.9.16",
+   "checks": [
+    "详情页出现【参考】基线行",
+    "中位与胜率与 basestat.json 一致",
+    "n<30 时不显示"
+   ],
+   "last_check": {
+    "date": "2026-12-04",
+    "result": "manual"
+   },
+   "risk": "样本仅 20 个交易日，非一年；更新需重跑 tools/base_stat.py 重新出包",
+   "related": [
+    "F-118"
+   ],
+   "last_ver": "8.40.13",
+   "desc": "让这句话有真实样本支撑"
+  },
+  {
+   "id": "F-147",
+   "name": "加分明细：命中数与计分分列",
+   "side": "mobile",
+   "cat": "ui",
+   "code": "DetailActivity 一句话读法",
+   "spec": "原显示「加分 3/5」，把五项命中数当分母，与计分 0~4 混淆（Data 内规则：五项全中按 3 记，防过热）。改为先算五项命中数显示「命中 n/5 项」，再显示「计 x/4」；n=5 时标注（全中按 3 记）。两个数分开，不再出现 /5 当分母",
+   "deps": "f5 / nas / vr / cg / bcv 五项字段",
+   "status": "active",
+   "since": "8.9.17",
+   "checks": [
+    "显示命中 n/5 项",
+    "显示计 x/4",
+    "五项全中时带全中按3记",
+    "明细中/未中与计数一致"
+   ],
+   "last_check": {
+    "date": "2026-12-04",
+    "result": "manual"
+   },
+   "risk": "PC 端同口径需重启面板后核对",
+   "related": [
+    "F-118",
+    "F-146"
+   ],
+   "last_ver": "8.41.0",
+   "desc": "两个数分开说，别拿/5当分母"
+  },
+  {
+   "id": "F-148",
+   "name": "可做判定本机自推（不依赖act字段）",
+   "side": "mobile",
+   "cat": "data",
+   "code": "Data.actOf",
+   "spec": "PC 的 panel_data.json 不输出 act 字段，两端读不到会各自退成默认值（手机 C、PC 空），出现「一端说可做、一端说不做」。新增 Data.actOf：有 act 用 act；没有则按本机已有判据推——ok=1→A 可做，净期望已达 +0.30% 但门槛未过→B 等回踩，其余→C 不做。详情页/对比页/行解析四处统一调用",
+   "deps": "ok / net 字段 + ACT_ON 阈值",
+   "status": "active",
+   "since": "8.9.18",
+   "checks": [
+    "有 act 时原样使用",
+    "ok=1 显示可做",
+    "net≥0.30 但 ok=0 显示等回踩",
+    "其余显示不做"
+   ],
+   "last_check": {
+    "date": "2026-12-04",
+    "result": "manual"
+   },
+   "risk": "若 PC 后续补 act 且语义不同，act 仍优先，需再核对",
+   "related": [
+    "F-118",
+    "F-147"
+   ],
+   "last_ver": "11.5.6",
+   "desc": "缺字段也不至于两端说反话"
+  },
+  {
+   "id": "F-149",
+   "name": "指数详细页（三级别结构 · 五支指数）",
+   "side": "mobile",
+   "cat": "ui",
+   "code": "IndexActivity + MainActivity.renderMarket",
+   "spec": "点主页指数卡进入，胶囊横切上证/深成/创业板/沪深300/中证2000（8.39.9 起 5 支，标签横向可滚）。大字点位涨跌 + 开高低收 + 70 根日 K（含中枢带）+ 5/20/60 日涨幅。结构卡列日线/60分/30分三行的笔向、中枢 ZG/ZD、现价在中枢的上方/内部/下方。笔阈值按指数分档（200 根日线切 30~40 个转折点）：上证 3%、深成 4%、创业板 6%、沪深300 3%、中证2000 5%（个股统一 6%，上证用 6% 只切出 7 个笔点，中枢永远笔延伸）；中枢最小宽度上证 0.6%、深成 0.8%、创业板 1.2%、沪深300 0.7%、中证2000 0.9%；60 分/30 分沿用个股 3%+间隔 3 根。三级别落在同一中枢时点明是极值重合，不是算错。8.9.50 加指标卡：MACD 柱/DIF/DEA、面积背驰、MA5/10/20/60、周线多空（按 ISO 周聚合）、量能倍数",
+   "deps": "Data.ohlcMin(240/60/30) + Data.zigzag/zigzagG + Data.sym 前缀",
+   "status": "active",
+   "since": "8.9.48",
+   "checks": [
+    "点指数卡能进页面并带对 idx",
+    "三胶囊切换不叠加旧线程结果（c0!=cur 丢弃）",
+    "日线中枢带画在 K 线上且左侧标 ZG/ZD",
+    "上证用 3% 能出中枢（6% 只 7 点）",
+    "中枢太窄时显示「太窄」不画带",
+    "三级别表不重复表头",
+    "指标卡有 MACD 柱/DIF/DEA",
+    "背驰与个股同口径（最近两个有效同向笔段比面积）",
+    "周线按日历周聚合（不能截字符串月份）",
+    "量能=今日量÷前5日均量",
+    "站上中枢但低于 MA60 时提示是反弹不是反转",
+    "点结构表某一行 K 线切到该级别",
+    "切级别不重取数，用已缓存的 60/30 分",
+    "上方点位始终是日线收盘",
+    "指数五支齐全（沪深300 + 中证2000）"
+   ],
+   "last_check": {
+    "date": "2026-12-04",
+    "result": "manual"
+   },
+   "risk": "60 分只覆盖约 2 个月，够不到更早的中枢；指数页不含止损/买卖点，勿与个股口径混用；中证2000 只有东财一家源，东财不可用时该支显示 -- 而不是旧值",
+   "related": [
+    "F-013"
+   ],
+   "last_ver": "11.4.4",
+   "desc": "指数也能看缠论位置，但阈值必须分档"
+  },
+  {
+   "id": "F-150",
+   "name": "周线级别（个股+指数）",
+   "side": "mobile",
+   "cat": "data",
+   "code": "Data.ohlcWeek / Data.weekThr + DetailActivity.applyK + IndexActivity",
+   "spec": "日线 1100 根按 ISO 自然周聚合成周线（约 230 周）。个股详情页 K 线加第 5 个胶囊「周线」（200 根，显示 120 根），指数页结构表加第 4 行「周线」并可点切图。周线中枢自己算：阈值 = 2.2×近 120 周平均振幅、夹在 6%~22%、间隔 3 周——直接套日线 6% 会在同一根 K 上同时记顶和底，232 周能切出 380+ 点。周线图不画止损与失效线",
+   "deps": "Data.sym 市场前缀 / KCACHE 10 分钟缓存",
+   "status": "active",
+   "since": "8.9.52",
+   "checks": [
+    "周线按 ISO 周聚合，不是按字符串截月份",
+    "阈值随个股周振幅浮动，夹在 6%~22%",
+    "周线笔带 3 周最小间隔，不漏双记",
+    "取数失败时回退到日线档不空白",
+    "周线图不画日线止损"
+   ],
+   "last_check": {
+    "date": "2026-12-04",
+    "result": "manual"
+   },
+   "risk": "周线慢，只作大级别背景；T+1~T+4 的买点不能用周线定",
+   "related": [
+    "F-011",
+    "F-149"
+   ],
+   "last_ver": "11.5.6",
+   "desc": "周线不容易被单日资金做出来"
+  },
+  {
+   "id": "F-151",
+   "name": "两套切笔口径的数据层（qzigzag / 严格笔）",
+   "side": "mobile",
+   "cat": "data",
+   "code": "src/com/doubao/chanlun/BiCmpActivity.java; src/com/doubao/chanlun/Data.java(applyPickStrict/biOverlap/SPP); src/com/doubao/chanlun/WrSync.java(strictUrl/K_PICKS); tools/pick.py(--bi)",
+   "spec": "同一批票、两套切笔各自出名单：6% 阈值(zigzag)走 pick.json，线上出票链路一字不改；严格笔(包含合并→分型→交替+间隔4根)走 pick_strict.json，由 pick.py --bi strict 生成。8.11.0 起不再并排对照（8.10.0 的页内双 tab 形态已废），两套改为在全局口径下二选一，交互面见 F-152；本条目只管数据层：两份 json 各自成文、不合并、不投票、不互相修正",
+   "deps": "面板同目录 pick_strict.json（tools/pick.py --bi strict --out pick_strict.json）",
+   "status": "active",
+   "since": "v8.10.0",
+   "checks": [
+    "pick.py 不传 --bi 时输出 bi=zigzag，pick.json 与 8.9.55 一致",
+    "pick.py --bi strict 输出 bi=strict，写独立文件，不覆盖 pick.json",
+    "两次回放可复现（asof 20261127 两次结果一致）",
+    "严格笔名单与阈值名单各自成文，不做合并或加权",
+    "缺 pick_strict.json 时阈值口径照常，不报错"
+   ],
+   "last_check": {
+    "date": "2026-12-04",
+    "result": "manual"
+   },
+   "risk": "严格笔中枢带宽可能窄到 1.4%（招商南油 3.65/3.60），易被误读成箱体很紧；页面必须同时给笔数与带宽",
+   "related": [
+    "F-083",
+    "F-087"
+   ],
+   "last_ver": "11.5.6"
+  },
+  {
+   "id": "F-152",
+   "name": "全局切笔口径（进软件先选一套，整个 App 跟随）",
+   "side": "mobile",
+   "cat": "data",
+   "code": "Data.java(BID/JZ/JS/biPts/setBi/syncBi/parsePick/biTag); MainActivity.java(askBi/applyBi/biSwitchBar); Store.java(setCache 盖口径戳 / cacheBi / cacheStale); WrSync.java(applyCache 先 syncBi); IndexActivity.java(calc/indTxt); DetailActivity.java(口径警示/npts×带宽); ScanActivity/ScanPoolActivity/ListActivity(标题带口径); TacActivity(严格笔无战法库提示); TrackActivity(台账共用说明)",
+   "spec": "整个 App 一次只跑一套切笔：BID=0 用 6% 阈值 zigzag（线上出票口径），BID=1 用标准缠论笔（严格笔）。首次进 App 弹二选一，选完记住；首页顶部常驻口径条可随时改。切换后名单(PKP)、本地日线中枢/买卖点/支撑压力/背离、指数页日线中枢全部按新口径重算，两套永不并排。本地切笔统一收在 Data.biPts()，zigzag 的底标 0、biStrict 的底标 -1 在入口对齐成 0。不跟口径的四处：60/30 分中枢（分钟级无严格笔实现）、周线（本就是严格笔）、12% 中期中枢（背景区间）、股性表与战法库（zigzag 历史样本统计）。",
+   "deps": "面板同目录 pick.json 与 pick_strict.json；本机 SharedPreferences bi_mode",
+   "status": "active",
+   "since": "v8.11.0",
+   "checks": [
+    "首次安装进入先弹口径二选一，不选不能进；选完写 bi_mode，重进不再弹",
+    "首页顶部常驻「口径 · xx」，点它可换另一套，换完整个 App 都变",
+    "切到严格笔后选票页标题显示「选票 · 严格笔」，观察区/对比同步",
+    "切口径后旧结构缓存被识别并重算，不出现两套口径的数同屏",
+    "严格笔模式下「战法」页明确写无战法库，不空白也不给假表",
+    "追踪页只显示当前口径那份台账；拉到另一套的文件时明确提示口径不一致，不硬算",
+    "详情页日线中枢随口径变，并强制显示「N 笔 · 带宽 x%」",
+    "首页口径条同时摆两套当日只数（未拉到显示「未拉」），点一下切另一套",
+    "切到已经算过的那套直接用自己那份缓存，不再每次都等 20~40 秒"
+   ],
+   "last_check": {
+    "date": "2026-12-04",
+    "result": "manual"
+   },
+   "risk": "严格笔候选会明显少于 6% 阈值（全市场可做 12 只且两套零重合）；切口径必须重算 20~40 秒，不重算就是两套数混屏；严格笔不产出战法库",
+   "related": [
+    "F-151",
+    "F-150",
+    "F-149",
+    "F-148",
+    "F-083"
+   ],
+   "last_ver": "11.5.6",
+   "desc": "一次只跑一套，避免两套数同屏互相污染"
+  },
+  {
+   "id": "F-153",
+   "name": "两套口径数据物理隔离（代码一份/数据两份/开关一处）",
+   "side": "mobile",
+   "cat": "data",
+   "code": "Data.java(biFile/pickCountOf); Store.java(cacheKey/hasCache); WrSync.java(trackUrl); TrackActivity.java(K/render); tools/track.py(--bi/_paths); wr_server.ps1(/track_strict.json)",
+   "spec": "6% 阈值与严格笔两套口径的数据全链分家：pick.json/pick_strict.json、pick_hist.jsonl/pick_hist_strict.jsonl、track.json/track_strict.json、App 缓存 cache_zigzag/cache_strict 与 track_json/track_strict_json、面板 /track.json 与 /track_strict.json。track.py 一次只读一本存档、只写一份台账，代码里不存在「同时读两本」的路径；pick.py 的 --hist 默认值按口径自选，漏传也不会互相污染。行情缓存与成本参数不隔离（只读事实，共用才可比）。文件名规则收敛到 Data.biFile() 与 _paths() 两个入口，新增按口径分家的产物只改这两处。约定写在项目根《口径隔离约定.md》",
+   "deps": "Data.BID / Data.biFile；tools/track.py _paths；面板同目录两份 track",
+   "status": "active",
+   "since": "v8.12.0",
+   "checks": [
+    "跑 track.py --bi zigzag 只写 track.json，--bi strict 只写 track_strict.json，两边不出现对方的票",
+    "存档里混进别的口径记录时 track.py 跳过并打印，不静默算进去",
+    "App 台账按口径拉自己那份文件；拉到另一套的文件时明确提示口径不一致",
+    "首页口径条能同时看到两套当日只数",
+    "新增一份按口径分家的文件，只需改 Data.biFile 与 _paths 两处"
+   ],
+   "last_check": {
+    "date": "2026-12-04",
+    "result": "manual"
+   },
+   "risk": "两套各自成文件后，面板目录必须同时存在两份（缺一份 App 只提示缺文件，不退回另一套）；若误把 --hist 指到对方文件，被污染的存档会被跳过而看上去「少了一天」",
+   "related": [
+    "F-152",
+    "F-151",
+    "F-086",
+    "F-016"
+   ],
+   "last_ver": "11.5.6",
+   "desc": "避免一套出错或重算连带另一套，也让加功能不用写两遍"
+  },
+  {
+   "side": "mobile",
+   "cat": "ui",
+   "status": "active",
+   "since": "v8.19.0",
+   "last_ver": "10.7.41",
+   "last_check": {
+    "date": "2026-12-04",
+    "result": "pass"
+   },
+   "id": "F-154",
+   "name": "模型线 J 第二意见（详情页证据卡）",
+   "code": "ModelPick.java(apply/hit/title/detail/statLine); WrSync.java(modelUrl/applyCache/refresh); ZzDetailActivity/StDetailActivity(第二意见卡)",
+   "spec": "把服务端 tools/pick_model.py 每天产出的 model_pick.json 接进 App，做成「第二意见」：详情页结论卡下方多一块，写明该模型对这只票命中与否、差在哪、止损线、以及这条线近一年与分年（2024/2025/2026）的实测净期望。定位是证据，不是产线——不改可做线、不加权、不改排序、不进台账、不进两套判定表。",
+   "deps": "面板 /model.json（tools/pick_model.py）；WrSync 模型线地址与缓存 model_live",
+   "checks": [
+    "模型线只做展示不改判定",
+    "模型线地址与缓存独立"
+   ],
+   "risk": "2026 年该模型涨市净期望为负，卡上必须带「观察」字样；若把它当可做依据会误导",
+   "related": [
+    "F-152",
+    "F-153"
+   ],
+   "desc": "第二意见，不是第三条产线"
+  },
+  {
+   "side": "mobile",
+   "cat": "ui",
+   "status": "active",
+   "since": "v8.19.0",
+   "last_ver": "8.46.5",
+   "last_check": {
+    "date": "2026-12-04",
+    "result": "pass"
+   },
+   "id": "F-155",
+   "name": "名单行模型线标记（◎，不加行不加字）",
+   "code": "ModelPick.java(markable/COL); ZzTrackActivity/StTrackActivity(addRow)",
+   "spec": "追踪页名单行里，命中模型线的票在名称前加一个次级灰的 ◎，不新增行、不增加文字、不改变行距；未命中不画。开关关闭或服务端 gate=false 时整块不画，页面与原来完全一致。",
+   "deps": "ModelPick.markable；model_pick.json 的 rows[].hit",
+   "checks": [
+    "两套 UI 都接了模型证据"
+   ],
+   "risk": "若用橙色系会和「可做」混淆，故用次级灰",
+   "related": [
+    "F-154"
+   ],
+   "desc": "一眼看出哪些票有第二意见"
+  },
+  {
+   "side": "mobile",
+   "cat": "ui",
+   "status": "active",
+   "since": "v8.19.0",
+   "last_ver": "8.46.5",
+   "last_check": {
+    "date": "2026-12-04",
+    "result": "pass"
+   },
+   "id": "F-156",
+   "name": "追踪页顶部模型线状态后缀",
+   "code": "ModelPick.java(topNote); ZzTrackActivity/StTrackActivity(render/sum1)",
+   "spec": "追踪页汇总行末尾追加「 · 模型线开 N 只」或「 · 模型线关」；没拉过数据或用户关闭开关时一个字都不加。平市/跌市服务端不出票，这里必须显示「关」，避免被当成漏票。",
+   "deps": "model_pick.json 的 gate/mkt/rows",
+   "checks": [
+    "两套 UI 都接了模型证据"
+   ],
+   "risk": "文案只做状态提示，不带任何收益承诺",
+   "related": [
+    "F-154"
+   ],
+   "desc": "为什么今天没有模型票，一眼看清"
+  },
+  {
+   "side": "mobile",
+   "cat": "ui",
+   "status": "active",
+   "since": "v8.19.0",
+   "last_ver": "8.46.5",
+   "last_check": {
+    "date": "2026-12-04",
+    "result": "pass"
+   },
+   "id": "F-157",
+   "name": "模型证据显示开关（默认开）",
+   "code": "ModelPick.java(on/setOn/toggleText); ZzMainActivity/StMainActivity(开关行)",
+   "spec": "首页设置区加一行「模型线证据：开/关」，默认开。关掉后详情卡、名单标记、顶部后缀全部不渲染，判定与名单完全不受影响；状态存 SharedPreferences 的 model_show。",
+   "deps": "SharedPreferences model_show",
+   "checks": [
+    "模型证据可一键关闭且默认开"
+   ],
+   "risk": "关掉只是不显示，不会停掉后台拉取（下一版再决定是否联动）",
+   "related": [
+    "F-154",
+    "F-155",
+    "F-156"
+   ],
+   "desc": "给不想看的人一个出口"
+  },
+  {
+   "id": "F-158",
+   "name": "严格笔战法库（本口径样本）",
+   "side": "mobile",
+   "cat": "选股/胜率",
+   "status": "active",
+   "since": "v8.19.2",
+   "last_ver": "10.7.41",
+   "code": "TacTableSt.java(内置表); PickLocal.java(tacBody/tacVer/tacCount/checkUpdate 按 BID 分路, K_TACS/K_TACVS); WrSync.java(tacUrl 分路); ZzTacActivity/StTacActivity(版本行)",
+   "spec": "用严格笔端点重算 495.6 万条票×日样本（_samples_strict.py），按同一套战法门（样本≥2000、前后半段同向、至少两年为正、均值>0）出 tactics_strict.json，过门 6 条全在平市档加分3/4；App 侧两套表各用各的常量与缓存键，严格笔不再显示「没有战法库」。",
+   "deps": "tools/nfq_samples_strict.npz; tools/gen_tac_bi.py; tools/_gen_tactable.py strict",
+   "checks": [
+    "严格笔口径战法页显示版本与过门条数、不再留白",
+    "两套战法表互不覆盖（K_TAC 与 K_TACS 分离）"
+   ],
+   "risk": "涨市/跌市档无过门战法（严格笔加分4在涨市净 -0.62%~-0.71%，反向），页面须显示「本档无过门战法」而不是空白",
+   "related": [
+    "F-078",
+    "F-090",
+    "F-152"
+   ],
+   "last_check": {
+    "date": "2026-12-04",
+    "result": "pass"
+   },
+   "desc": "补上严格笔口径的战法库，结束整页留白"
+  },
+  {
+   "id": "F-159",
+   "name": "严格笔详情页数值对账（页面数字回到数据源）",
+   "side": "mobile",
+   "cat": "测试/质量",
+   "status": "active",
+   "since": "v8.19.3",
+   "last_ver": "10.7.26",
+   "code": "tests/suite/t8_detail_values.py(L8 层); tools/relink_tactics.py; tools/pick.py(TACJ 按口径/s match 带 hold/格表同源); tools/gen_wr_bi.py",
+   "spec": "标准缠论笔详情页上每个数都要能回到数据源：①名单与 App 判定表必须读同一份格表（历史上严格笔名单读 _cand 旧样本、判定表读 _cand2 新样本，B/C 档 331329 行档位不同，同一只票名单 +0.48%、详情页 +0.20%）；②名单战法名必须是本口径过门表里同市场档+同加分档+同窗口的那条，没有就写「格子表」，不许挂 6% 阈值口径的名字；③删除已废弃的 TacActivity（整页「没有战法库」留白的源头）。",
+   "deps": "tools/winrate2_strict.json; tools/winrate_strict.json; tools/tactics_strict.json",
+   "checks": [
+    "严格笔名单与判定表读同一份格表",
+    "严格笔名单战法名与本口径过门表同档同窗口",
+    "详情页数值复刻层（L8）0 失败"
+   ],
+   "risk": "格表换源会改变严格笔 B/C 档的净期望，可能翻转历史观察票的可做判定；A 档不受影响（本次 A|0~A|4 逐格不变）",
+   "related": [
+    "F-078",
+    "F-152",
+    "F-158"
+   ],
+   "last_check": {
+    "date": "2026-12-04",
+    "result": "pass"
+   },
+   "desc": "补「页面显示的数=数据源的数」这一层闸门，并把名单/判定表/战法名三处口径钉在一起"
+  },
+  {
+   "id": "F-160",
+   "name": "主屏池行净期望（本股实测优先，次名单口径）",
+   "side": "mobile",
+   "cat": "data",
+   "code": "Data.netTag / StMainActivity.rebuildPool / ZzMainActivity.rebuildPool",
+   "spec": "主屏股票池每行名称后面看不到这只票值不值得做，必须点进详情才知道净期望。改为名称行右侧加一个胶囊：名单里有这只票就显示 picks 行的 net 与 hold，即详情页判定卡同一个数；名单里没有则用本机结构档×加分档估算，前面加「≈」以示区别；连 t1 都没有就不画。正红负绿，与价格配色一致（8.24.4：名称所在水平行必须 MATCH_PARENT——8.24.1 加 weight 但父容器 WRAP_CONTENT，测量顺序导致名字宽度算成 0，整行只剩代码）（8.24.6：净期望改为名字下方独立一行——与名字同行抢宽度三次都失败：胶囊被裁、名字宽度 0 消失。）（8.24.7：票行只留徽标数字，如「+0.21%」/「≈+0.21%」；「净」与「T+4」移到池标题行说明一次。）（8.24.9：数字挪到代码行、名字行只放名字；估算路径补「位置+市场」修正，与详情页共用 Data.netPick。）（9.1.0：净期望改为本股实测优先——名单 net 是格子值，同格票全一样；现在先读 StockNet 本股值，旗标 2 不带「≈」，不足 30 笔才退回名单/本机估算，详见 F-178。）",
+   "deps": "pick.json（PKP 名单）、WEXP 格档表",
+   "status": "active",
+   "since": "8.24.0",
+   "checks": [
+    "池行名称后含净期望且读名单口径",
+    "池行净期望只在代码行",
+    "净期望首页与详情同口径"
+   ],
+   "last_check": {
+    "date": "2026-12-04",
+    "result": "pass"
+   },
+   "risk": "名单缺失时回退本机估算，会与详情页有差——已用「≈」标识，不做二次校正",
+   "related": [
+    "F-138",
+    "F-115"
+   ],
+   "last_ver": "11.5.6",
+   "desc": "池内直接看到该票净期望与窗口"
+  },
+  {
+   "id": "F-161",
+   "name": "主屏池行置顶（★ 参与排序）",
+   "side": "mobile",
+   "cat": "ui",
+   "code": "Store.setPin / togglePin + StMainActivity.rebuildPool / ZzMainActivity.rebuildPool",
+   "spec": "★ 置顶从 8.9.x 起只改写池子里的 pin 位、把星变实心，从不参与排序，点一下没有任何反馈；桌面卡片 WidgetProvider 反而按 pin 排过。8.24.2 起两套首页 rebuildPool 在渲染前按 pin 做稳定排序：置顶在前，同组内保持原顺序，取消置顶回到原位",
+   "deps": "Data.poolList / Store.setPin",
+   "status": "active",
+   "since": "8.24.2",
+   "checks": [
+    "置顶参与首页排序"
+   ],
+   "last_check": {
+    "date": "2026-12-04",
+    "result": "pass"
+   },
+   "risk": "置顶票会跨分组上浮（不在自己入池日那一组里），这是有意的",
+   "related": [
+    "F-138"
+   ],
+   "last_ver": "11.5.6",
+   "desc": "★ 点了真的排到最上面，不只是图标变色"
+  },
+  {
+   "id": "F-162",
+   "name": "K 线均线图例与实画一致（MA5/20/60）",
+   "side": "mobile",
+   "cat": "ui",
+   "code": "IndexActivity.maLegendTxt / DetailActivity.KChart.drawMA+dashed",
+   "spec": "图例以前把颜色值当文字印出来（显示「MA5 #FFA83C」）；图例列了 MA60 但图上从来没画、MA5 的图例色（0xFFA83C）与实画色（0xFFFFC24B）不一致；周线在详情页有 MA10（季线）而指数页没有。8.24.3 统一：图例改 Spannable 着色文字、只列本级别真正画出的线；日线补画 MA60（结构判定正是用它），删掉只有周线才画、没人看的 MA120；周线指数页补 MA10；虚线标签右侧放不下时改画到外侧内侧，修「失效 3574.27」被屏幕裁成「失效 3574.」（8.24.5：去掉色号后图例只剩名字，补「MA5 3529.43」这种名字+值；详情页日线也画 MA60 了，文字同步给 MA60 值并去掉已不画的 MA120 说明）",
+   "deps": "无",
+   "status": "active",
+   "since": "8.24.3",
+   "checks": [
+    "均线图例上色不印色号",
+    "MA60 真正画在图上",
+    "均线图例每条线带当前值"
+   ],
+   "last_check": {
+    "date": "2026-12-04",
+    "result": "pass"
+   },
+   "risk": "日线多一条 MA60 后图上共 3 条线，K 线密集处会有点挡；MA60 是结构结论的依据，宁可挡",
+   "related": [],
+   "last_ver": "11.2.1",
+   "desc": "图例说的线就是图上的线，颜色对得上，不再印色号"
+  },
+  {
+   "id": "F-163",
+   "name": "首页持仓两态 + 自动 T+n 到期",
+   "side": "mobile",
+   "cat": "ui",
+   "code": "Store.holdSince/setHold/daysSince / StMainActivity.rebuildPool / ZzMainActivity.rebuildPool",
+   "spec": "原来的状态是观察/持仓/减仓/已清四态循环，想切到「持仓」要点 2~3 次，且系统判定完全不读它。改为两态：空仓 / 持仓。点一下记当天为持仓起点（写进池条目状态位 h+yyyymmdd），行上自己显示 T+n/4；到 T+4 变红「到期」；再点一下清仓并提示持有天数。天数与入池 D+n 用同一个 daysSince，口径一致。旧值 hold/reduce 视为持仓、日期用入池日兜底。",
+   "deps": "Store 池条目、交易日序列 tdays",
+   "status": "active",
+   "since": "8.25.0",
+   "checks": [
+    "首页持仓为两态并显示 T+n",
+    "T+4 到期变红",
+    "持仓天数与入池 D+n 同口径"
+   ],
+   "last_check": {
+    "date": "2026-12-04",
+    "result": "pass"
+   },
+   "risk": "老数据 hold/reduce 无真实买入日，用入池日兜底，T+n 可能偏大",
+   "related": [
+    "F-161"
+   ],
+   "last_ver": "11.5.6",
+   "desc": "一次点击记持仓，到期自己提醒"
+  },
+  {
+   "id": "F-164",
+   "name": "分组改为长按设置",
+   "side": "mobile",
+   "cat": "ui",
+   "code": "StMainActivity.rebuildPool / ZzMainActivity.rebuildPool",
+   "spec": "分组（主线/观察/打板/未分组）原来占首页每行一行文字、点一下循环切；它只在列表页筛选和桌面卡片排序里用到，首页常驻显示属于噪音。改为：首页不再显示分组行（票行从 3 行降到 2 行），长按票行弹「设分组」四选一。数据、列表页筛选 chip、桌面「主·/观·/板·」前缀与排序加分全部不动。",
+   "deps": "Store.group/setGroup",
+   "status": "active",
+   "since": "8.25.0",
+   "checks": [
+    "分组改长按弹菜单",
+    "首页不再显示分组行"
+   ],
+   "last_check": {
+    "date": "2026-12-04",
+    "result": "pass"
+   },
+   "risk": "入口藏得深一点，首次使用需要知道「长按」",
+   "related": [
+    "F-161"
+   ],
+   "last_ver": "11.5.6",
+   "desc": "首页省一行，分组入口挪到长按"
+  },
+  {
+   "id": "F-165",
+   "name": "净期望按结构档分档 + 行情/超额拆开",
+   "side": "mobile",
+   "cat": "ui",
+   "code": "Data.expOf / Data.alphaOf / Data.medOf / DetailActivity 判定卡",
+   "spec": "原「第 49 轮 t1 归零」把 A/B/C 三档按样本量合并成一张表，但 C 档占样本 90%、A 档只有 7.3%，合并后 A 档被淹没：实测 A 档加分2 的超额 alpha +0.15%、B 档加分2 只有 +0.00%，两者置信区间不重叠，说明结构档有预测力。改为 expOf 按结构档取格（优先近 250 日 cell250，缺表回退全样本 WEXP）。同时判定卡新增一行，把格均值拆成「行情」与「超额 alpha」：alpha = 格均值 − 该事件当日全样本均值（按天加权），并并列事件级真中位。实测 A2 T+4 的 +0.91% 里有 +0.76% 是当天行情，只剩 +0.15% 是结构档挣的。",
+   "deps": "WEXP/ALPHA/MEDB/R250EXP 三表",
+   "status": "active",
+   "since": "8.26.0",
+   "checks": [
+    "净期望按结构档分档",
+    "超额 alpha 与中位可查",
+    "详情并列行情与超额",
+    "净期望只出现一次（判定卡主行）",
+    "主算式与提示分行（vcalc 拆行）"
+   ],
+   "last_check": {
+    "date": "2026-12-04",
+    "result": "pass"
+   },
+   "risk": "分档后 A 档净期望会明显上移、C 档下移，可做名单会变；市场转弱时 alpha 仍在但绝对收益为负，卡片已给「超额抵不过成本」提示",
+   "related": [
+    "F-160"
+   ],
+   "last_ver": "11.5.6",
+   "desc": "把行情从选股能力里剥出来"
+  },
+  {
+   "id": "F-166",
+   "name": "估计量准确性修订（ATR/量比/波动/收缩/个股胜率）",
+   "side": "mobile",
+   "cat": "algo",
+   "code": "Data 里 ATR、volr、stockVol、expShrunk、selfWin 五处",
+   "spec": "① ATR 由 20 根 TR 算术平均改 Wilder RMA(20)，避免窗口滚动时止损位一次跳 5%；② volr 基准由前 5 日均额改前 20 日中位额，抗一字板/停牌/长假；③ stockVol 收缩用有效独立样本 cnt/band 而非 cnt（band=4 时原 λ 虚高 4 倍），VOL_SHRINK 150→40；④ expShrunk 加权分母同步乘 λ（原分子乘、分母不乘，结果系统性偏低），缺表回退不再返回 0；⑤ selfWin 步长 2→4 消除 75% 窗口重叠、胜率加 Beta 收缩（先验 50%、权重 20 笔），并标注当前不接入展示（200 根 K 线只有约 32 个起点，分档后不足 10 个）。",
+   "deps": "Data.atr / Data.volr / Data.stockVol / Data.expShrunk / Data.selfWin",
+   "status": "active",
+   "since": "8.26.0",
+   "checks": [
+    "ATR 为 Wilder 递推",
+    "量比为 20 日中位额",
+    "波动倍数按有效独立样本收缩",
+    "收缩权重分子分母同步",
+    "个股胜率步长按持有期"
+   ],
+   "last_check": {
+    "date": "2026-12-04",
+    "result": "pass"
+   },
+   "risk": "ATR 与量比口径变化会移动止损位与 ±5 分评分，属会改判定的改动，需观察一周",
+   "related": [
+    "F-160"
+   ],
+   "last_ver": "11.5.6",
+   "desc": "五处统计口径按定义修正"
+  },
+  {
+   "id": "F-167",
+   "name": "按档市况漂移校准净期望",
+   "side": "mobile",
+   "cat": "algo",
+   "code": "Data.driftOf/expRaw/expOf；DetailActivity 净期望与判定；fetch.py drift_adj/cell_net/_exn",
+   "spec": "净期望拆成「原始格均值(expRaw) + 市况漂移(driftOf)」。漂移 = 近20日全样本均值 − 近250日全样本均值（样本按持有期 h 分组，lag=h+1 防前视），写入 winrate.json ints.DRIFT、PC 端写 fetch.py 常量并可被表覆盖。只校准回放验证过的两格：加分3 的 T+4（DRIFT[2]）、加分4 的隔夜 T+1（DRIFT[0]），乘收缩系数 0.5；T+2/T+3 与加分0~2 不校准（λ 扫描显示这几档的高估是结构性的，归零要外推到 λ=1.5~3.5，不成立）。漂移只改展示与判定数值，不改 ACT_ON；选持有期一律走 expRaw，避免漂移把窗口判断带偏。回放（113.2 万笔成熟期）λ=1.0 把偏差从 +0.367pp 压到 +0.157pp，但 IC 从 +0.0147 翻到 −0.0251，所以它只能当水平标尺、不能进排序。",
+   "deps": "Data.expRaw / Data.expOf / Data.driftOf / winrate.json ints.DRIFT / fetch.py drift_adj",
+   "status": "active",
+   "since": "8.27.0",
+   "checks": [
+    "期望区分原始值与漂移值",
+    "漂移只校准 T+4 与隔夜档",
+    "选持有期不看漂移",
+    "详情页标注市况校准幅度"
+   ],
+   "last_check": {
+    "date": "2026-12-04",
+    "result": "pass"
+   },
+   "risk": "漂移每天随近20日行情变，极端行情下（如 h=3 到 −3.13%）会把 T+4 净期望压成大负、面板大面积判不做；DRIFT 不每日重跑会滞后",
+   "related": [
+    "F-165",
+    "F-166"
+   ],
+   "last_ver": "11.5.6",
+   "desc": "让净期望跟着市况走，而不是用五年前的均值报今天的账"
+  },
+  {
+   "id": "F-168",
+   "name": "样本层剔除涨跌停不可成交",
+   "side": "tool",
+   "cat": "algo",
+   "code": "tools/mkt_nfq.py _wide/sealed_up/sealed_down/ok 字段/stats 逐窗口有效权重",
+   "spec": "统计样本与实盘口径对齐：买入侧当日封死涨停（宽板 19.5 / 主板 9.7，sealed 收盘贴板或 one 一字）整条不生成样本；卖出侧对 T+1~T+4 逐窗口判封死跌停，写二维 int8 字段 ok(N,4)，1=可成交。stats 各窗口用 ww×ok 作有效权重、Wilson 分母改用逐窗口有效样本数 n_，收缩基准同步用 n_。实测剔除 38684 笔（1.5%），b3 档 207631→193127（7.0%），各窗口可成交 99.56~99.74%。效果：高加分档虚高被挤出——b4 全样本 T+1 +0.53%→+0.32%、b3 +0.31%→+0.23%，低加分档反而微升（b0 −0.12%→−0.04%），说明被剔掉的「假设买得进的封板票」后续多为下跌。同时把旧门「缩量涨停超额胜率≥5pp」降级为记录项（hard=False，只记录不阻断），因为剔除后该形态只剩 536 笔、超额 −1.71pp，旧假设已被数据证伪，继续当硬门会让产线永远过不去。",
+   "deps": "tools/mkt_nfq.py / nfq_samples2.npz(含 ok) / winrate.json meta.gate",
+   "status": "active",
+   "since": "8.28.0",
+   "checks": [
+    "买入侧封板票不进样本",
+    "卖出侧跌停按窗口标不可成交",
+    "胜率分母用有效样本数",
+    "质量门记录项不阻断出表"
+   ],
+   "last_check": {
+    "date": "2026-12-04",
+    "result": "manual"
+   },
+   "risk": "剔除后 b3 档样本少 7%，近 250 日格子样本相应变薄；缩量涨停形态样本只剩 536 笔，该形态档数字不可再用于判断",
+   "related": [
+    "F-165",
+    "F-167"
+   ],
+   "last_ver": "9.10.27",
+   "desc": "封死涨停买不进、封死跌停卖不出的样本不再计入历史均值"
+  },
+  {
+   "id": "F-169",
+   "name": "60 格多重比较（BH）显著性进界面",
+   "side": "mobile",
+   "cat": "algo",
+   "code": "Data.BHSIG/bhOf；DetailActivity 判定卡显著性行；fetch.py BHSIG/bh_sig/bhtxt",
+   "spec": "净期望是「3 结构档 × 5 加分档 × 4 窗口 = 60 格」里挑出来的，单看一格 +0.63% 会把运气当能力。本轮把多重比较做全：超额 alpha = 本格收益 − 同一交易日、同一窗口的全样本均值（同池同期基准，剥掉当日行情与创业板 beta 差），按日聚合成年内 250 个日值后做日级 t 检验，再用 Benjamini-Hochberg 对 56 个有效格做 FDR 校正。结论：FDR 5% 下 16 格显著、**全部为负**（C|3 四窗口 −0.32~−0.55、A|3 四窗口 −0.32~−0.77、C|4 四窗口 −0.34~−0.56、A|0 的 T+4 −0.47、A|1 的 T+4 −0.25、A|4 的 T+3 −0.62），**没有一格显著为正**。也就是说 32 个正净期望的格子靠的是行情，加分加得越多反而越跑输同池平均。界面把这条结论摆在数字旁边：详情页判定卡新增一行「多重比较（60 格 BH）：本格超额显著更差/更强/不显著」。",
+   "deps": "Data.BHSIG / Data.bhOf / DetailActivity / fetch.py BHSIG / bh_8290.py",
+   "status": "active",
+   "since": "8.29.0",
+   "checks": [
+    "详情页显示多重比较结论",
+    "BH 表与统计脚本一致",
+    "两端 BH 表同源"
+   ],
+   "last_check": {
+    "date": "2026-12-04",
+    "result": "manual"
+   },
+   "risk": "BH 只校正 60 格这一层，不含「格内选股」与「换样本期」的重复试验；同池同期基准含大量 C 档，A/B 档相对它天然偏高，负 alpha 有一部分是基准构成造成的，方向可信、幅度不可当绝对值",
+   "related": [
+    "F-165",
+    "F-167",
+    "F-168"
+   ],
+   "last_ver": "11.5.6",
+   "desc": "把「60 格里挑出来的最好一格」按多重比较校正后再看，结果显示没有一格靠选股赚钱"
+  },
+  {
+   "id": "F-170",
+   "name": "V2 前向记录（每日判断留档 + 真实收益回填）",
+   "side": "tool",
+   "cat": "algo",
+   "code": "tools/v2_forward.py（snap/fill/eval/status/backfill）；pick.py 末尾调用",
+   "spec": "8.25~8.29 的所有结论都出自同一批 20240805~20261127 样本，样本内找「剔除某类票」总能找到好结果。V2 把验证搬到未来：每天收盘后把当日全部候选（结构档 t1、压缩加分 b、未压缩 braw、涨幅 ch、量比 vr、买入价 px）连同名单判定（ok/cell/hold/net/rk/vp）一起落到 tools/v2_fwd/<日期>.json；之后每次运行用同一份未复权日线回填 T+1~T+4 收益（相对入选日收盘）、买入可成交（当日涨停封死买不进）、卖出可成交（跌停封死卖不出）。eval 按规则切分，以「当日全部候选等权」为同池基准做按日配对比较给 t 值。口径与产线锁定用法一致：尾盘照价买、T+k 收盘卖、不扣成本（两边同扣，差值不变）。",
+   "deps": "track.bars（_bars_mm memmap）/ _cand_live.jsonl / pick_hist.jsonl / pick.json / v2_fwd/*.json",
+   "status": "active",
+   "since": "8.30.0",
+   "checks": [
+    "snap 幂等（同日重跑覆盖不重复）",
+    "fill 只补缺失且不覆盖已落价",
+    "eval 同池配对按日聚合",
+    "status 报天数与到期数"
+   ],
+   "last_check": {
+    "date": "2026-12-04",
+    "result": "manual"
+   },
+   "risk": "回灌的 40 个交易日（20260928~20261127）是历史补录，只能用来跑通链路、不能当结论；真正的前向样本从 20261127 起算，20~40 个交易日后才有判读价值。样本期内若改过选股参数，前后段不可直接混合统计。",
+   "related": [
+    "F-165",
+    "F-166",
+    "F-167",
+    "F-169"
+   ],
+   "last_ver": "8.40.13",
+   "desc": "把每天的判断原样存下来，用之后的真实行情验规则，终结「样本内怎么调都好看」"
+  },
+  {
+   "id": "F-171",
+   "name": "P0 口径修正（超额随表刷新·排序换超额·加分类修正去重·区间按日聚类）",
+   "side": "tool",
+   "cat": "algo",
+   "code": "tools/mkt_nfq.py（alp/alpse/med/cv10/pc/lo/hi + BH）／tools/gen_wr_bi.py／tools/gen_winrate_bi.py／tools/pick.py（score=alp）／Data.java（ALPHA/ALPHA_SE/MED/CV10/PCOST/WRLO/WRHI/BHSIG）／DetailActivity.java／fetch.py",
+   "spec": "审计 251 万样本查到的四个准确性问题：①超额 alpha 与 BH 在两端都是硬编码、从不随表刷新（60 格里 11 格符号反了，平均偏差 15bp＝一个双边成本）；②排序键 score=_net 等价于按加分排序，而加分截面 IC=−0.010（t=−2.65），样本内 Top12 相对同池 −0.262%/笔；③adjWin 里的量比/主力/板块三项与加分项重复计权；④Wilson 区间把同日事件当独立样本，宽度比按日聚类窄 3~6 倍。修正：alpha 改用「同池同日基线、日间与日内都等权」的净超额，SE 按日聚类，60 格做 BH；排序键换成超额（r250 优先，样本<300 退全样本）；adjWin 停用三项重复修正（量比改由放量档一票否决）；详情页与 PC 面板加「同池超额 / 胜率 95% 区间 / 中位 / 尾 10%」。8.46.0：排序键由「同池超额 alp」再换为「净期望/ATR% + 各项扣分」，两端统一；alp 退成展示字段（bt_key.py 四组对比：net/ATR 从不垫底，alp 在 strict/A 垫底差 0.65pp）",
+   "deps": "winrate.json（cells.*.alp/alpse/med/cv10/pc/lo/hi，ints.ALPHA/ALPHA_SE/MED/PCOST/WRLO/WRHI/BHSIG）／winrate2_zigzag.json／wr_zigzag.json",
+   "status": "active",
+   "since": "8.31.0",
+   "checks": [
+    "详情页显示同池超额与按日区间",
+    "超额表随每日表刷新",
+    "名单排序键用同池超额",
+    "格子表 alpha/区间字段齐全"
+   ],
+   "last_check": {
+    "date": "2026-12-04",
+    "result": "manual"
+   },
+   "risk": "alpha 口径从「事件加权」改为「日等权」，与旧版页面数字不能直接比；braw 表（App）与 nfq 表（PC）本就是两套池子，同一格号两端口径不同源，属既定设计，不要横向对比。",
+   "related": [
+    "F-165",
+    "F-170"
+   ],
+   "last_ver": "9.10.28",
+   "desc": "让页面上的「超额」跟着表走，别让它变成一个永不更新的装饰数字"
+  },
+  {
+   "id": "F-172",
+   "name": "P1 分桶实测超额表（存档）+ 弱市降权",
+   "side": "tool",
+   "cat": "algo",
+   "code": "tools/gen_bucket_alpha.py（bucket_alpha.json / bucket_alpha_strict.json）／tools/gen_regime.py（regime.json）／tools/pick.py（balp 次级排序·REGIME_WEAK 强制 ok=0）／Data.java（BUCKET_*·applyRegime）／WrSync.java（双拉分桶+闸门）／DetailActivity.java（分桶超额行·闸门提示）／fetch.py",
+   "spec": "P1 分桶实测超额表（废弃改为历史存档，8.31 起排序键换同池超额 alpha）。弱市处理 8.44.0 起从「把全部候选 ok 降为 0」改为「扣 2 分 + 收缩当日配额到 3~4 只」：宽度<40% 只说明承接资金少，名单照出、整体后退，不再一刀清零。验证数据：弱市日 T+1~T+4 净均值 −0.02/−0.12/−0.23/−0.33 全负，强市 +0.15/+0.34/+0.53/+0.75，diff-t −1.10/−2.13/−2.92/−3.59",
+   "deps": "bucket_alpha.json（ALP/SE/MED/BH/VR_EDGES/CH_EDGES）／bucket_alpha_strict.json／regime.json（weak/breadth/threshold/date）／nfq_samples*.npz（vr/ch）",
+   "status": "active",
+   "since": "8.32.0",
+   "checks": [
+    "分桶表 5×5×4 窗口字段齐全",
+    "分桶表固定阈值（不随样本漂移）",
+    "分桶次级排序键已接入",
+    "Data 有分桶容器与查表",
+    "详情页显示分桶超额",
+    "弱市闸门表字段齐全",
+    "弱市闸门阈值锁定 40%",
+    "名单弱市强制空仓",
+    "Data 有闸门容器",
+    "闸门表缺失默认放行"
+   ],
+   "last_check": {
+    "date": "2026-12-04",
+    "result": "manual"
+   },
+   "risk": "分桶超额是窄区间内的次级排序参考，不是独立可做信号，不能盖过格 alpha 与 act_on 门；弱市闸门用全市场宽度，与只做创业板的池子不同源，但作为系统性风险开关两侧共用一份；当前宽度 18.8% 已触发，名单全部为观察。",
+   "related": [
+    "F-171",
+    "F-170"
+   ],
+   "last_ver": "9.10.28",
+   "desc": "把「缩量大涨才值钱、放量追高亏钱」做成透明查表，再用市场宽度承认弱市、空仓等待"
+  },
+  {
+   "id": "F-173",
+   "name": "详情页个股画像（自身/窗口/同格三层，并行展示）",
+   "side": "mobile",
+   "cat": "ui",
+   "code": "Prof.java(apply/of/card/posText); Data.java(applyProf/profOk/profVer/profCard/profFileFor); DetailActivity(pcard)",
+   "spec": "判定卡一个字不改，卡下另起一张：①这只票自己全样本 T+1~T+4 的中位/均值/胜率/四分位/尾部/净中位/成本/n；②近250、近60 两个窗口对照；③同格 peer 中位/净/胜率/n 与本格自有样本量+置信；另给『今日净期望落在该股历史哪一段』。全部整数解析、后台线程填充，表未载入整卡隐藏",
+   "deps": "profiles_zigzag.json / profiles_strict.json（内置 assets + 线上缓存）",
+   "checks": [
+    "详情页判定卡数值与 8.33.0 逐字一致（并行不是替换）",
+    "画像卡 n/中位/净中位与 tools 侧生成器自检口径一致",
+    "断电无表时卡片不占位不报错",
+    "画像数值逐项对账（t8_prof 全绿）"
+   ],
+   "last_check": {
+    "date": "2026-12-04",
+    "result": "manual"
+   },
+   "risk": "画像只描述历史分布，不含买卖结论",
+   "related": [
+    "F-011",
+    "F-165",
+    "F-172"
+   ],
+   "last_ver": "11.5.6",
+   "since": "8.34.0",
+   "status": "active"
+  },
+  {
+   "id": "F-174",
+   "name": "画像表 app 产物与分发（20 项清单）",
+   "side": "tool",
+   "cat": "data",
+   "code": "tools/gen_profile_app.py; tools/pipeline.py(L3); tools/manifest.py; tests/suite/t3_contract.py",
+   "spec": "stock_profiles*.json 压成整数单位两份（各约 760KB，按口径分家）；L3 每日随事实表重算；进分发清单 18→20，App 刷新时两份都拉、只灌当前口径",
+   "deps": "stock_profiles.json / stock_profiles_strict.json",
+   "checks": [
+    "gen_profile_app 自检段（300001 成本/中位/胜率/n）",
+    "manifest 文件数 20、每个带 url/md5/size",
+    "t3_contract 契约断言通过",
+    "两份画像表同版同数量（t8_prof 同版断言）"
+   ],
+   "last_check": {
+    "date": "2026-12-04",
+    "result": "manual"
+   },
+   "risk": "清单加项需两端同时认得，旧面板遇到未知文件应跳过",
+   "related": [
+    "F-060",
+    "F-076",
+    "F-172"
+   ],
+   "last_ver": "11.4.0",
+   "since": "8.34.0",
+   "status": "active"
+  },
+  {
+   "id": "F-175",
+   "name": "详情页净期望样本窗口（六档切换 + 六行全景表）",
+   "side": "mobile",
+   "cat": "ui",
+   "code": "WinTable.java; Data.java(cellWin/cellWinLabels/CS_WIN/CS_LAB); StDetailActivity(WinTable.add); tools/gen_winrate_bi.py(win 六档); tools/gen_wr_bi.py(CS/CSL)",
+   "spec": "同格（结构档×加分档）净期望按 近10/22/66/130/250日 + 全样本 六档计算，编进判定表 CS/CSL；详情页默认只显示选中一档（六档切换条、记忆 prefs win_sel），下方『全部窗口』可展开六行全景表。每档带净期望 T+1~T+4、笔数 n、覆盖交易日 d；SE 只在选中档的那行小字给；该档无候选显示『—』。纯陈列，不写任何评价/提示话术，不参与判定与排序。",
+   "deps": "wr_zigzag.json / wr_strict.json（CS 块，约 34KB）",
+   "checks": [
+    "六档键名与顺序固定 r10/r22/r66/r130/r250/all（t3_contract）",
+    "每格每档 e/w/s 四元素且 n 与 d 同为 0 或同为正",
+    "CS 块体积 < 60KB",
+    "切换只重画本地数字，不发请求；选择持久化 win_sel",
+    "无候选档显示『—』，不拿 0.00 冒充数据"
+   ],
+   "last_check": {
+    "date": "2026-12-04",
+    "result": "manual"
+   },
+   "risk": "样本窗口是历史统计，短窗口有效样本为交易日数，数字本身不构成方向判断",
+   "related": [
+    "F-011",
+    "F-173",
+    "F-174"
+   ],
+   "last_ver": "11.5.6",
+   "since": "8.34.0",
+   "status": "active"
+  },
+  {
+   "id": "F-176",
+   "name": "样本窗口成为全局判定口径（六档 × 两口径）",
+   "side": "mobile",
+   "cat": "logic",
+   "code": "Data.java(WIN/WIN_KEY/WIN_NAME/W6E/W6A/W6M/W6N/W6D/buildWin6/setWin/syncWin/recentExp/recentN/cell250); WinBar.java; WinTable.java(切换同步全局); StScanActivity/StDetailActivity(WinBar); WrSync(syncWin); tools/gen_winrate_bi.py(win 补 alp/alpse/med); tools/gen_wr_bi.py(CS 补 a/ase/m + NaN 清洗); tests/suite/t3_contract.py",
+   "spec": "把『用多长的样本期算净期望』从展示层提升为与『口径（6%阈值/严格笔）』并列的全局开关。六档=近10/22/66/130/250 个交易日+全样本；每档预算 净期望/胜率/笔数/覆盖交易日/按日聚类SE/同池超额及其SE/净中位。选中档写 prefs win_idx，全站 recentExp/recentN/cell250 一律按该档取数，判定逻辑、阈值、闸门结构一行不改；短窗该格无票时给缺数据，不回落全样本。WinBar 在选票页与详情页提供切换，切完整页重建。",
+   "deps": "assets/wr_zigzag.json / wr_strict.json 的 CS/CSL；tools/winrate2_*.json 的 cells[*].win",
+   "checks": [
+    "CS 每档含 a/ase/m 四元素（t3_contract）",
+    "CS.all 与全样本 exp 逐格相等（t3_contract）",
+    "六档旧字段与 8.46.20 逐格零漂移（gen_winrate_bi 自检）",
+    "r250/all 两档 exp 与 r250 块、全样本 exp 一致",
+    "窗口键顺序 r10/r22/r66/r130/r250/all 固定",
+    "净期望表参数指纹与源码一致"
+   ],
+   "last_check": {
+    "date": "2026-12-04",
+    "result": "manual"
+   },
+   "risk": "短窗（10/22 日）独立观测只有 6~10 天，结论会剧烈跳动，属样本事实；旧包读新表只认 e/w/s，不受影响",
+   "related": [
+    "F-175",
+    "F-173",
+    "F-070"
+   ],
+   "last_ver": "11.5.6",
+   "since": "9.0.0",
+   "status": "active"
+  },
+  {
+   "id": "F-177",
+   "name": "详情页净期望·样本窗口按票（本股六档）",
+   "side": "mobile",
+   "cat": "data",
+   "code": "StockNet.java; WinTable.java(winData/add/paint/buildTable); StDetailActivity.java(WinTable.add); Data.java(cellOf/StockNet 装载); WrSync.java(StockNet.ensure/stockNetUrlOf); tools/gen_stock_net.py; tools/pipeline.py; tools/build_cdn_map.py",
+   "spec": "原来这块是「同格六档」——同一个结构档×加分档的所有票共用一个净期望，用户实测所有票数字一样、像没刷新；且本机名单行不带 cell，cellWin() 直接 return，整块根本不画。9.1.0 改为按票：新增 tools/gen_stock_net.py 用与判定表同源的回放明细（0 点=入选日收盘、T+k 收盘比、有效样本=T+4 有价、扣 0.15%）按票×六档算 净期望四档 + 笔数 + 胜率，产出 assets/stock_net_{zigzag,strict}.json（各约 0.54MB）。详情页六档卡按代码查本股：笔数≥30 用本股并显示 n 与胜率；不足则退回同格值并在行尾标「本格」；两者都没有的档整行不画。全景表默认展开。cell 兜底由 Data.cellOf() 从 t1+b 现拼，本机行也补写 cell。",
+   "deps": "assets/stock_net_zigzag.json / stock_net_strict.json；assets/wr_*.json(CS/CSL 同格兜底值)",
+   "status": "active",
+   "since": "9.1.0",
+   "checks": [
+    "本股六档表按票装载并定向解析",
+    "详情页六档卡按本股取数",
+    "六档全景表默认展开"
+   ],
+   "last_check": {
+    "date": "2026-12-04",
+    "result": "pass"
+   },
+   "risk": "本股值单窗样本少（近10日多数票 n<30）时仍是同格值，页面已标「本格」；本股均值噪声大，0.01pp 精度下多数落在 ±0.02，属样本事实不是 bug",
+   "related": [
+    "F-176",
+    "F-160"
+   ],
+   "last_ver": "11.5.6",
+   "desc": "每只票各自的六档净期望与笔数"
+  },
+  {
+   "id": "F-178",
+   "name": "首页/详情主行净期望取本股实测",
+   "side": "mobile",
+   "cat": "data",
+   "code": "Data.java(netPick/netTag); StDetailActivity.java(主行 net 覆盖); StMainActivity.java(池行 netTag)",
+   "spec": "首页池行与详情主行原来都读服务端 pick.json 的 net，而那是「结构档×加分档」的格子值（当日 8 只票全在 A|2，全显 −0.06%）。9.1.0 起净期望先取本股实测（StockNet，笔数≥30）：窗口沿用名单给的 hold（列表里没有这只票时按同一套挑窗规则从本股四档选），旗标改为 2=本股实测，界面不再加「≈」；本股不足 30 笔才退回名单 net，再退回本机格档估算。动作词仍只由服务端名单决定（srvOk→verdict），两个出口互不改。",
+   "deps": "StockNet；pick.json(PKP)；WEXP 格档表",
+   "status": "active",
+   "since": "9.1.0",
+   "checks": [
+    "首页净期望优先本股实测",
+    "本股笔数不足时退回名单口径"
+   ],
+   "last_check": {
+    "date": "2026-12-04",
+    "result": "pass"
+   },
+   "risk": "主行净期望（本股）与动作词（名单）可能不同源，页面已用「本股口径：该股 N 笔实测｜同格 A|2 为 X」一行写明；判定不受影响",
+   "related": [
+    "F-160",
+    "F-177"
+   ],
+   "last_ver": "11.5.6",
+   "desc": "首页与详情各显本股净期望"
+  },
+  {
+   "id": "F-179",
+   "name": "详情页单票诊断卡",
+   "side": "mobile",
+   "cat": "ui",
+   "code": "Diagnose.java; StDetailActivity.java(sec_diag 段)",
+   "spec": "9.8.0：把散在各卡的字段收成一份诊断，只输出「状态/依据/何时作废」，不产出买卖结论（判定链仍是唯一出口）。结构按 6 类归档（无结构/破位/突破/中枢震荡/上升笔/下降笔），位置按中枢分位 1/3、2/3 分三档，价量资三票表决，期望只陈列胜率/净期望/赔率不评价，风险给失效距离与 T+1，末段强制生成一条反证条件。缺数据（err/nocatch/envMiss）整段输出 -- 且不下结论，不补 0。折叠卡默认收起，副标题给一句摘要。",
+   "since": "9.8.0",
+   "last_ver": "11.5.6",
+   "status": "on",
+   "checks": [],
+   "deps": [
+    "F-011"
+   ],
+   "related": [
+    "F-011"
+   ],
+   "last_check": {
+    "date": "2026-12-04",
+    "result": "none"
+   }
+  },
+  {
+   "id": "F-180",
+   "name": "K线画笔与买点标记 + 诊断埋点",
+   "side": "mobile",
+   "cat": "ui",
+   "code": "Data.java(bps 落盘); KChart.java(bindBi/笔折线); StDetailActivity.java(bindBi 调用); Store.java(diagLog)",
+   "spec": "9.9.0：①日线 K 线图按真实笔顶点画折线（最近 12 个顶点，源数据是切笔函数原有输出，此前只存了笔数），买点标签 B1/B2/B3 贴在最后一笔端点；60/30 分与周线未落盘笔序列，不画。②诊断埋点：详情页每次展示诊断记一行「日期|代码|标签|当时价」到本机，同日同票去重，仅落流水不做判断，供 T+4 后对账命中率。",
+   "since": "9.9.0",
+   "last_ver": "11.5.6",
+   "status": "on",
+   "checks": [],
+   "deps": [
+    "F-179"
+   ],
+   "related": [
+    "F-179"
+   ],
+   "last_check": {
+    "date": "2026-12-04",
+    "result": "none"
+   }
+  },
+  {
+   "id": "F-181",
+   "name": "全池诊断横向比较页",
+   "side": "mobile",
+   "cat": "ui",
+   "code": "DiagListActivity.java; Diagnose.java(ord); StMainActivity.java(全部诊断入口); AndroidManifest.xml",
+   "spec": "9.10.0：池标题右端「全部诊断」进入一屏对比——每只票一行名字+摘要+一句结论，点击开底部弹层看全段。排序键 ord 只由结构与位置决定：中枢分位 0~30（下沿在前）、突破 40、无结构 80、破位 90、数据不全 100；同分按代码。明确不出推荐分与星级——排序答的是「先看谁」，不是「买谁」。 10.4.0：加分组筛选行（全部分组/主线/观察/打板/未分组），读 Store.group，与状态 chip 叠加生效；只筛不排，排序仍是下沿在前、破位沉底。 10.4.1：卡片首行加涨跌幅（红涨绿跌，取缓存 chgp）+ 阴/阳字（收<开为阴，暗色小字），两者口径不同故同时显示；不参与排序。 10.5.0：卡片加第三层「量·资金」（成交额、较昨倍数、主力净额与占比、5日累计、资金日期；日期非当日转警示色），池行摘要右端加「1.62× · 8.4亿」；口径：volr=较20日中位，volr1=较昨日；只陈列不进评分与排序。 10.6.0：量改同刻口径——今日累计成交量 / 昨日同一时刻累计成交量（30分K的 volume，昨日进行中那根按分钟折算），今日量与昨同刻量都上屏；盘中不再用「今日部分量 / 昨日全天量」的错口径；9:35 前与缺量显示「—」。 10.7.0：池行加「成交额 今/昨（亿）」紧跟代码、「均 今/昨均价」与「高/低」独立一行；均价今日取成交额/成交量真值，昨日用30分K量加权收盘近似并由均价×昨全天量反推昨额。诊断页不加均价与高低。 10.7.1：池行高低后加振幅（高-低）/低。 10.7.2：修均价不显示（vwap 计算移到比例早退之前，昨量缺失也保留今均价）；池行量价行按配色规范分亮度（标签五级灰、数字三级灰加粗、昨日均价四级灰、振幅≥7%转橙）。 10.7.3：池行每票只算一次 Diagnose（原来 3 次，池子大时主线程被拖长有 ANR 风险）；成交额与量价行两处新增陈列加 try/catch，异常只少一行不出整页崩。 10.7.4：新增 Crash 崩溃留痕（未捕获异常写 crash.txt，下次启动在首页摊出堆栈并可清除）。 10.7.5：池行新增陈列（成交额/均价/高低/振幅）总开关 POOL_EXTRA 关闭，退回 10.6.0 池行以隔离闪退；诊断页保留不改。 10.7.5：池行新增陈列（成交额/均价/高低/振幅）由 POOL_EXTRA 开关整体关闭，退回 10.6.0 池行；闪退原因确认由 10.7.2 引入，改为逐项开启定位。 10.7.6：池行陈列分三档开关，本轮只开档1（成交额），高低/振幅与均价仍关。 10.7.7：昨日成交额缺失修复——均价/昨额块真正移到早退之前，并加日线额比例兜底（单位靠今日am:今日amt抵消）。 10.7.8：昨额改为「今日额/较昨倍数」兜底（诊断与池行同一口径）；放行档2高低+振幅。 10.7.9：修闪退根因——Flow 未重写 generateDefaultLayoutParams，无 LayoutParams 的子 View 触发 ClassCastException；补三方法并给 pcell 显式布局参数，均价与高低振幅全部放行。 10.7.10：池行成交额只显示今日（按用户要求砍掉昨日额）；保留 Flow 闪退修复与均价/高低/振幅。 10.7.11：批量报价统一分片（qtGet，60只/片）——主池、观察区、轻量到价、追踪四处不再因 URL 过长整批为空；追踪原来超过60只直接丢弃已修。 10.7.12：昨日成交额改取日线真值（同花顺 v6 第7列，单位元），带量级自检；池行仍只显示今日额。 10.7.13：振幅改为（高−低）/昨收，与交易所口径一致；昨收缺失才退到除最低价。 10.7.14：均价改取日线真值（成交额/成交量=VWAP），不再依赖30分K；池行恢复今/昨成交额双数。 10.7.15：盘中量能改同刻校准（分母按已开盘分钟折算），诊断页标注「较20日中位同刻」；收盘后与全天口径重合。 10.7.16：把本次闪退固化为白盒门禁（自定义 ViewGroup 必须重写 generateDefaultLayoutParams；布局参数强转必须 instanceof），并修掉门禁查出的 3 处裸强转。 10.7.17：崩溃留痕补上下文（版本号/机型/系统/内存/最后所在页面），7 个主页面加 Crash.note 打点。 10.7.18：池行取数收口——Diagnose 一次建好、整行共用，删掉 _dj0 二次取数口径。 10.7.19：主池「明细·开/关」开关（收起均价高低振幅行，状态存 poolx）；池行分屏渲染，首屏60行+再看一批。 10.7.20：主池拆两个开关（明细=均价高低振幅行；摘要=诊断摘要含量能行），各自记忆；K 线图例按线色上色（MA5金/MA20蓝/MA60紫/MA10青）。 10.7.20：主池拆两个开关（明细行/摘要行各自可收起，poolx+poolsub）；K线图例 MA5/MA20/MA60/MA10 按各自线色上色（Spannable）。",
+   "since": "9.10.0",
+   "last_ver": "11.5.6",
+   "status": "on",
+   "checks": [],
+   "deps": [
+    "F-179",
+    "F-180"
+   ],
+   "related": [
+    "F-179"
+   ],
+   "last_check": {
+    "date": "2026-12-04",
+    "result": "none"
+   }
+  },
+  {
+   "id": "F-182",
+   "name": "诊断变化提醒（全池流水 + 结构变化通知）",
+   "side": "mobile",
+   "cat": "ui",
+   "code": "DiagAlert.afterRefresh / Store.diagAlertDay / RefreshService.doRefresh / DiagListActivity.applyFilter",
+   "spec": "深刷完成后对全池每只票写一次诊断流水（原来只有点进详情才记，没点过的票永远没有历史可比），并把「结构变了」的票汇总成一条通知：位置档跨区、突破、破位三类才推，量资方向翻转不推（每天在翻，推了等于没推）。同一天只推一次。通知点击进全池诊断页，正文只陈述「从哪到哪」，不判断好坏。全池页同步加四个筛选（全部/持仓/破位/数据不全），只筛不排。",
+   "since": "9.10.10",
+   "last_ver": "11.5.4",
+   "status": "active",
+   "checks": [
+    "深刷后全池写流水",
+    "结构变化才推送且一天一次",
+    "全池页可按持仓/破位/数据不全筛选"
+   ],
+   "deps": [
+    "F-179",
+    "F-180"
+   ],
+   "related": [
+    "F-179"
+   ],
+   "last_check": {
+    "date": "2026-12-04",
+    "result": "manual"
+   },
+   "desc": "结构变了才提醒，一天最多一条"
+  },
+  {
+   "id": "F-183",
+   "name": "FN-04 观察区变更提示（状态切换/中枢位移/行情陈旧）",
+   "side": "mobile",
+   "cat": "ui",
+   "code": "StScanPoolActivity.java(histTurn/hubMove/staleNote/卡片变更行)",
+   "spec": "10.1.2：观察区卡片在原有「已破 ZD·失效 / 站上 ZG·走强 / N天·旧信号 / 取价失败」之外，用一行「变更」补齐三类提示：①最近两条扫描状态不同才写「新转破/新转强/转旧/回中枢」；②后台深刷回写的当前中枢相对扫出时位移超 0.5% 写「中枢上移/中枢下移/中枢变化」；③行情时点 f[30] 非当日写「行情停在 MM-dd HH:mm（非当日）」，盘中超过 30 分钟未更新写「行情 xx 后未更新」，收盘后拿到 15:00 的价不算陈旧。三种提示全部来自页面已有的扫描历史、中枢字段和行情数组，不额外发请求、不重算等级；点变更行直接进详情看证据，不先触发联网重算。非当日价只说明这张卡用的是哪个时点的价，不作为风险结论。",
+   "since": "10.1.2",
+   "last_ver": "10.7.29",
+   "status": "active",
+   "checks": [
+    "观察区卡片标注变更并给陈旧价提示",
+    "观察区卡片直接标注状态切换、中枢位移与行情陈旧，并可点进证据"
+   ],
+   "deps": [
+    "F-014"
+   ],
+   "related": [
+    "F-014",
+    "F-063"
+   ],
+   "last_check": {
+    "date": "2026-12-04",
+    "result": "manual"
+   },
+   "desc": "卡片一行说清哪里变了，证据在详情页"
+  },
+  {
+   "id": "F-184",
+   "name": "FN-05 名单追踪筛选（日期/状态/战法/已买/已结算）",
+   "side": "mobile",
+   "cat": "ui",
+   "code": "StTrackActivity.java(buildFilters/pass/dayBlock)",
+   "spec": "10.1.2：名单追踪页顶部加三行可横滑筛选：日期（最近 5 个名单日）、状态（全部态/待开盘/不买/已买/已结算，其中已买=次日开盘已记且未被判不买，含持有中与已结算）、战法（台账里出现过的名字，超过 1 个才显示）。筛选只作用于展示：顶部四项（名单日/达线票/已结算/笔均净）与每日组数量、结算笔数、笔均净收益全部按筛选后样本统计，并写明「筛选后 X / Y 只」。不重取数、不重算收益、不改 PickTrack 台账本身。",
+   "since": "10.1.2",
+   "last_ver": "11.4.1",
+   "status": "active",
+   "checks": [
+    "追踪页按日期状态战法筛选并显示样本与笔均",
+    "追踪页按日期/状态/战法筛选且每日组显示样本数与笔均净收益"
+   ],
+   "deps": [
+    "F-112"
+   ],
+   "related": [
+    "F-112",
+    "F-115"
+   ],
+   "last_check": {
+    "date": "2026-12-04",
+    "result": "manual"
+   },
+   "desc": "大台账下按日期/状态/战法快速定位，统计与卡片同口径"
+  },
+  {
+   "id": "F-185",
+   "name": "每日扫描台账（当天一轮，自动或手动）",
+   "side": "mobile",
+   "cat": "ui",
+   "code": "ScanLog.java; ScanEngine.runOnce(auto); ScanLogActivity.java; Router.K_SCANLOG; StScanPoolActivity 顶部摘要",
+   "spec": "10.2.0：每天只记 15:05 自动扫描那一轮（ScanEngine.markDone 保证一天一次），手动扫描完全不进台账。每条记时点、扫了多少只、可做/相关/观察/达线各多少，以及当轮候选代码+等级+名称。台账页按日期倒序、一天一行可展开，块头写「MM-dd 周X · 时点 · 扫 N · 可做 N · 达线 N」，展开看当轮名单并可进详情，前一日没出现过的标「新进」。自动扫描失败也留一条并写原因，不写成「扫了 0 只」。按月分键存 scan_log_YYYYMM，保留最近 4 个自然月。",
+   "since": "10.2.0",
+   "last_ver": "10.7.29",
+   "status": "active",
+   "checks": [
+    "每天一轮扫描落台账（自动或手动都算）",
+    "扫描台账页按日展开且失败轮单列",
+    "扫描结果自动进观察区（可做+相对最优）",
+    "每日块显示大盘/合格池/可做/超额"
+   ],
+   "deps": [
+    "F-012"
+   ],
+   "related": [
+    "F-012",
+    "F-014"
+   ],
+   "last_check": {
+    "date": "2026-12-04",
+    "result": "manual"
+   },
+   "desc": "按天回看自动扫描扫到了什么"
+  },
+  {
+   "id": "F-186",
+   "name": "单票被扫记录（首次/最近/天数）",
+   "side": "mobile",
+   "cat": "ui",
+   "code": "ScanLog.hit; StScanPoolActivity 卡片「台账第 N 天」行",
+   "spec": "10.2.0：每只进入自动扫描名单的票，按独立键 scan_hit_<code> 记「被记过几天|首次|最近」；观察区卡片在轨迹行下方显示「台账第 N 天 · 首记 MM-dd · 最近 MM-dd」。只陈述事实，出现次数不进入任何打分、排序或推荐文案；观察区、主池原有归档与保存规则不变。",
+   "since": "10.2.0",
+   "last_ver": "10.7.29",
+   "status": "active",
+   "checks": [
+    "每天一轮扫描落台账（自动或手动都算）"
+   ],
+   "deps": [
+    "F-185"
+   ],
+   "related": [
+    "F-185",
+    "F-014"
+   ],
+   "last_check": {
+    "date": "2026-12-04",
+    "result": "pass"
+   },
+   "desc": "这只票被自动扫描记过几天"
+  },
+  {
+   "id": "F-187",
+   "name": "详情页首屏三行定调 + 锚点跳转",
+   "side": "mobile",
+   "cat": "ui",
+   "code": "StDetailActivity.java(topVerdict/fillVerdict/ddJump/scrollToTag)",
+   "spec": "10.7.36：原来首屏是「胶囊 → 现价 → K 线 → 判定卡」，一句话读法在折叠区、关键位在结构位卡里，要滚两三屏才知道该不该看。改为胶囊行下先摆一张三行卡：①一句话（结构档 t1v + structWhy + 距失效）；②关键位（止损 / 目标 / 失效 三个数，标注「同源·结构位卡」，数值与结构位卡同源不另算）；③分档读法（A/B/C 档 + 值得细读 / 只看结构 / 不必细读，颜色跟判决走）。卡内三枚锚点「→结构位 / →诊断 / →消息」滚到对应折叠卡标题；标签找不到静默不动作。判定卡仍是唯一给动作词与净期望的块（位置不变、仍在 ModelPick 之前）。",
+   "since": "10.7.36",
+   "last_ver": "11.5.6",
+   "status": "on",
+   "checks": [],
+   "deps": [
+    "F-179",
+    "F-178"
+   ],
+   "related": [
+    "F-179"
+   ],
+   "last_check": {
+    "date": "2026-12-04",
+    "result": "none"
+   }
+  },
+  {
+   "id": "F-188",
+   "name": "拉表完整性校验（逐张指纹 + 验不过不覆盖 + 16 张回执）",
+   "side": "mobile",
+   "cat": "data",
+   "code": "Digest.java / WrSync.fetch / assets/tbl_digest.json / tools/build_cdn_map.py",
+   "spec": "10.7.41：原来 18 项映射里一键拉 16 张，判据只有「非空」就覆盖缓存，且回执只数 4 张核心表。改为：新增 assets/tbl_digest.json（18 项 md5+字节数，manifest 取 14 张、4 张现算），App 拉每张过四关（非空 / 字节数 / 原始字节 md5 / 结构可解析，大表只做轻结构校验），任一不过不写缓存、不动内存、不 apply；回执改「落地 N/16 · 不符 k：表名(原因)」；设置页 wrFull 末尾追加一行完整性（不新增控件行）；指纹按原始字节算（Data.httpRaw），指针 latest.json 的 md5 一并保存不再丢弃。",
+   "since": "10.7.41",
+   "last_ver": "11.4.0",
+   "status": "on",
+   "checks": [],
+   "deps": [
+    "F-060"
+   ],
+   "related": [],
+   "last_check": {
+    "date": "2026-12-04",
+    "result": "none"
+   }
+  },
+  {
+   "id": "F-189",
+   "name": "弱市闸门次行给事实（拦截中/已解除/未取到三态）",
+   "side": "mobile",
+   "cat": "ui",
+   "code": "Data.regimeGateLine / REGIME_STOCKS / StMainActivity.renderGateSub",
+   "spec": "10.7.41：原来闸门次行只有弱市时才有内容（宽/阈值/截至日），解除后退化成常量「今日判定表结论 · 逐只依据点『全部诊断 ›』」，一个数字都没有，用户以为闸门口消失了。改为恒给状态词（闸门拦截中/闸门已解除/闸门表未取到）+ 宽度、阈值、截至日、样本数（regime.json 的 stocks 从此解析），日期落后 PKDAY 标「落后 N 天」，字段缺就少写不编数；主行文本、主行颜色、底色、绿色「✓ 数据已最新」徽标全部不动，行数仍两行。",
+   "since": "10.7.41",
+   "last_ver": "11.5.6",
+   "status": "on",
+   "checks": [],
+   "deps": [],
+   "related": [
+    "F-060"
+   ],
+   "last_check": {
+    "date": "2026-12-04",
+    "result": "none"
+   }
+  },
+  {
+   "id": "F-190",
+   "name": "空间板排序键（断板族高位提权 + 三处标记 + 两档统计）",
+   "side": "mobile",
+   "cat": "algo",
+   "code": "DragonTac.rankBroken/TOP_ON / DragonLocal.pump0/capRank/txt/famToday / StTacActivity.dragonPaper / StTacTrackActivity",
+   "spec": "11.0.0：断板族加第三键 top（昨日连板高度==昨日全市场最高连板），但只在 h≥4 时当首键（4 板空间板 +1.97 压过 4/5 板跟随 +0.79；3 板空间板无独立样本，不提权）。pool0 算 maxH，topOk=昨日池≥15只且快照≥800只，写 top/mh/tok 三个字段；tok=0 时整批 top=0 且页面明说「识别未启用」，不静默。首阴族方向相反（非最高且≥4板 +2.19 vs 最高 +1.31），只标 top 不改排序。三处标记：战法候选行「· 空间板(n板)」、选票卡角标「战法·断板·空间板N板」、逐笔页断板族拆「空间板/非空间板」两行（n<3 不给笔均）。名额 CAP={1,2,0}、TOTAL_CAP=3、COST=0.15 一行未动；TOP_ON=false 即回退 10.7.41 行为。",
+   "since": "11.0.0",
+   "last_ver": "11.5.4",
+   "status": "on",
+   "checks": [
+    "空间板：算 maxH 且 top 受池完整性闸门约束",
+    "空间板：断板排序走 rankBroken，首阴不加 top",
+    "空间板：名额与成本未动"
+   ],
+   "deps": [
+    "F-096"
+   ],
+   "related": [
+    "F-096"
+   ],
+   "last_check": {
+    "date": "2026-12-04",
+    "result": "pass"
+   }
+  },
+  {
+   "id": "F-191",
+   "name": "龙头族成本双档（0.15 回测口径 / 0.40 真实口径并排）",
+   "side": "mobile",
+   "cat": "algo",
+   "code": "DragonTac.COST_REAL/COST_GAP/retReal / DragonLocal.txt / StTacActivity.dragonPaper / StTacTrackActivity",
+   "spec": "11.0.1：0.15% 双边成本是回测理想值，未含冲击成本、滑点与买不到的那一分钱。新增 COST_REAL=0.40（+0.25pp 保守附加），真实口径不落第二份数据，由已存 ret（已扣 0.15）减 COST_GAP 换算。三处并排展示：战法页纸面汇总、逐笔页汇总、txt 结算行；并给一句「仍为正 / 已转负」。0.15 口径保留，仅为与回测基线对照。",
+   "since": "11.0.1",
+   "last_ver": "11.5.4",
+   "status": "on",
+   "checks": [
+    "成本双档：0.15 与 0.40 并排，真实口径由 ret 换算"
+   ],
+   "deps": [
+    "F-096"
+   ],
+   "related": [
+    "F-096"
+   ],
+   "last_check": {
+    "date": "2026-12-04",
+    "result": "pass"
+   }
+  },
+  {
+   "id": "F-192",
+   "name": "纸面漏结算补账（收盘价存根 + 缺价单列）",
+   "side": "mobile",
+   "cat": "data",
+   "code": "DragonLocal.cacheClose/K_CLOSE / settle0 / StTacTrackActivity",
+   "spec": "11.0.1：原来 settle0 只结算 day==today，手机某天没跑/没网就永久丢一笔，且 PickTrack.quote 只给实时价、事后取不回当天收盘价。改为 15:12 快照里顺手存当日收盘价到 dragon_close（只留 6 日，只存当日买入那批），次日 settle 用存根补账并标 bck=1；存根也没有则标 lost=1，逐笔页单列「缺价未结算 · 无法补账」且不计入胜率。绝不用实时价冒充历史价。",
+   "since": "11.0.1",
+   "last_ver": "11.4.1",
+   "status": "on",
+   "checks": [
+    "漏结算可补：收盘价存根 + 补账标记 + 缺价单列",
+    "补账只认当天存下的价，不拿实时价冒充历史"
+   ],
+   "deps": [
+    "F-096"
+   ],
+   "related": [
+    "F-096"
+   ],
+   "last_check": {
+    "date": "2026-12-04",
+    "result": "pass"
+   }
+  },
+  {
+   "id": "F-193",
+   "name": "龙头族可成交性过滤（开盘即涨停按买不到处理）",
+   "side": "mobile",
+   "cat": "algo",
+   "code": "PickTrack.quote(p[33]/p[34]) / DragonTac.unbuyable / DragonLocal.exec0",
+   "spec": "11.0.2：口径是「次日开盘买」，原来一律 ok=1，等于假设任何开盘价都成交得了。一字板与秒板在涨停价排队基本排不到，就算后来开板成交价也不是开盘价——不是少赚，是没有这一笔。改为 PickTrack.quote 带出腾讯 p[33]/p[34]（涨停/跌停价），开盘价 ≥ 涨停价-0.001 记 ok=0、why 写明「开盘即涨停，按买不到处理」，仍留痕进「没成交」组、不进胜率。取不到涨停价（zt≤0）或开盘价缺失时不判，宁可少判不误杀。",
+   "since": "11.0.2",
+   "last_ver": "11.4.1",
+   "status": "on",
+   "checks": [
+    "可成交性：开盘即涨停记买不到且留痕",
+    "可成交性取不到涨停价时不误判"
+   ],
+   "deps": [
+    "F-096"
+   ],
+   "related": [
+    "F-096"
+   ],
+   "last_check": {
+    "date": "2026-12-04",
+    "result": "pass"
+   }
+  },
+  {
+   "id": "F-194",
+   "name": "龙头族强涨闸门抬到 5%（原 3%）",
+   "side": "mobile",
+   "cat": "algo",
+   "code": "DragonTac.HOT / DragonLocal.pump0 / DragonLocal.txt",
+   "spec": "11.1.0：HOT 关闭线 3.0→5.0。依据 tools/hot_scan.py（2021-01~2026-12-03，断板+首阴 2403 笔）：按沪深300 20 日涨幅分档后关系不单调——m20<-3% 最好（+1.87/+2.25），-1~0% 最差（+0.07），+2~3% 次差（+0.25），+3~5% 反而是好档（+1.83、t2.73、胜率57.8），≥+5% 趋零（+0.10/+0.35）。旧 3% 线正好把 +3~5% 这段正期望关掉了。walk-forward：全开 +1.04 / 关≥5% +1.33 / 关≥3% +1.22 / 关≥2% +1.38，2026 段 1.57/1.59/1.44/1.36；关≥5% 保留 77% 样本且三年逐段好于全开，故改 5.0。降到 2% 的假设不成立。页面与 txt 的阈值文案改读常量，不再硬编码。",
+   "since": "11.1.0",
+   "last_ver": "11.2.0",
+   "status": "on",
+   "checks": [
+    "HOT 关闭线 5%，页面文案随常量走"
+   ],
+   "deps": [
+    "F-096"
+   ],
+   "related": [
+    "F-096",
+    "F-190"
+   ],
+   "last_check": {
+    "date": "2026-12-04",
+    "result": "pass"
+   }
+  },
+  {
+   "id": "F-195",
+   "name": "连板高度双源自愈（东财涨停池 lbc）",
+   "side": "mobile",
+   "cat": "algo",
+   "code": "DragonLocal.ztPool / parseZt / pump0",
+   "spec": "11.1.0：本地连板高度只认「昨日池 h+1」，池断一天（手机没跑、或那天全市场无涨停）次日高度全部退化成 1，空间板随之失效；08:30 盘前补算时池通常是空的，必然失真。改为收盘后与盘前补算都拉一次东财涨停池（getTopicZTPool，lbc 即含今日的连续涨停天数，2026-12-03 实测 tc=88、000158 lbc=6 口径一致），用 lbc 覆盖本地推算，池断档也能自愈。解析拆成纯函数 parseZt：qdate 必须等于目标日（非交易日会回上一交易日数据），不符即整批弃用；返回不足 20 只同样弃用，绝不半用。是否来自涨停池落 hs 字段（1=池、0=本地），txt 的判定行尾部标注来源。取不到就是原行为，无网络依赖风险。",
+   "since": "11.1.0",
+   "last_ver": "11.2.0",
+   "status": "on",
+   "checks": [
+    "高度双源：涨停池 lbc 覆盖本地推算，日期不符即弃用",
+    "高度来源落盘（hs=1 涨停池 / 0 本地）"
+   ],
+   "deps": [
+    "F-190"
+   ],
+   "related": [
+    "F-190",
+    "F-096"
+   ],
+   "last_check": {
+    "date": "2026-12-04",
+    "result": "pass"
+   }
+  },
+  {
+   "id": "F-196",
+   "name": "纸面账目可核对（逐笔分档后缀 / 四组分母 / 回测基线 / 近20笔）",
+   "side": "mobile",
+   "cat": "ui",
+   "code": "DragonTac.baseExp / StTacTrackActivity / StTacActivity.dragonPaper",
+   "spec": "11.1.1：三处「数据已落盘但页面没显示」。①逐笔行族标签补后缀：断板 top=1 显示「·空间板N板」、首阴 top=1 显示「·最高板」、tok≠1 显示「·未启用」，不新增控件，否则分段统计无法人工复现。②汇总行补四组分母「待结算 a · 没成交 b（c%）· 缺价 d」，占比分母用全部记录而非已结算（用已结算当分母会虚高），11.0.2 的可成交性比例一眼可见。③回测基线对照：新增纯函数 DragonTac.baseExp(fam,top,tok) 按实际笔数加权算基线（不用 CAP 名额权重——名额是限制不是分布），显示「回测基线 +x.xx%，差 ±x.xxpp」，样本不足 10 笔只写「样本不足」不给数；战法页纸面块与逐笔页共用同一函数，两页不会各算一套。④近 20 笔滚动笔均与胜率，判断近期漂移最直接的一行。⑤「没成交」组标「开盘即涨停 x / 其它 y」。",
+   "since": "11.2.0",
+   "last_ver": "11.5.4",
+   "status": "on",
+   "checks": [
+    "纸面账目：逐笔分档后缀与四组分母",
+    "纸面账目：回测基线同源且小样本不给数"
+   ],
+   "deps": [
+    "F-096",
+    "F-190",
+    "F-193"
+   ],
+   "related": [
+    "F-096",
+    "F-190",
+    "F-191",
+    "F-193",
+    "F-195"
+   ],
+   "last_check": {
+    "date": "2026-12-04",
+    "result": "pass"
+   }
+  },
+  {
+   "id": "F-197",
+   "name": "修指数页点第 6 个指数必崩（阈值数组按下标取越界）",
+   "side": "mobile",
+   "cat": "fix",
+   "code": "IndexActivity.thD/miD（替代 THD[]/MIND[]）/ calc / indTxt / 中枢宽度文案",
+   "spec": "11.2.1 修真机崩溃 ArrayIndexOutOfBoundsException: length=5; index=6 @ IndexActivity$5.run。原因：日线笔阈值 THD、中枢最小宽度 MIND 是两个 5 元素数组，按 cur 下标取（THD[cur]/MIND[cur]），而指数清单 10.7.26 加恒指、10.7.28 加韩指与日经、且已配置化，清单有 8 格——点第 6 格以后后台线程算 calc 时越界。改为按 code 查（thD/miD），未标定的恒指/韩指/日经用 0.04/0.008 兜底，不按清单顺序也不按下标。顺带修一处串位：indTxt 里背驰阈值原来读当前 cur，后台算完时用户已切指数就会拿新指数的阈值算旧指数，改为跟 sym 走。断言锁死：源码里不得再出现 THD[cur]/MIND[cur]/THD[c0]/MIND[c0]。",
+   "since": "11.2.1",
+   "last_ver": "11.2.1",
+   "status": "on",
+   "checks": [
+    "指数页阈值按 code 查，不按下标（清单可配置，下标必越界）",
+    "指数页未标定的指数有兜底阈值"
+   ],
+   "deps": [
+    "F-102"
+   ],
+   "related": [
+    "F-102",
+    "F-101"
+   ],
+   "last_check": {
+    "date": "2026-12-04",
+    "result": "pass"
+   }
+  },
+  {
+   "id": "F-198",
+   "name": "首页结论块加「看这 N 只」入口，名单可点开看逐只依据",
+   "side": "mobile",
+   "cat": "feat",
+   "code": "StMainActivity.pickRows / showPickList / 闸门块尾按钮",
+   "spec": "11.2.2 修真机反馈的一个断点：首页只渲染产线 concl 的一句话（「可做 8 只」），名单本身在 pick.json 的 picks 里、手机端没有任何入口，用户看得到数字点不到票。做法：闸门块仍保持整块点击＝强制拉一轮表（force 绕 6h TTL），只在块尾补一个右对齐小按钮「看这 N 只 ›」，N 取当前口径 Data.PKP 的实际条数，名单为空则按钮不渲染、不占位。弹窗不用 AlertDialog.setItems（8.32.3 已确认部分 ROM 选项行不渲染），改为手画卡片：序号+名称+代码、行业+收盘+当日涨跌、止损+结构A+加分+持仓天数，balp_sig<0 的加「分桶 x.xx% 显著更差」并转琥珀色；行点击按当前口径 Router.detail 进详情；底部标名单版本与数据日，并保留「不构成投资建议」。",
+   "since": "11.2.2",
+   "last_ver": "11.5.6",
+   "status": "on",
+   "checks": [
+    "首页结论块有名单入口且不抢「点一下拉表」",
+    "名单弹窗逐只给价格止损净期望且可进详情"
+   ],
+   "deps": [
+    "F-102",
+    "F-197"
+   ],
+   "related": [
+    "F-102"
+   ],
+   "last_check": {
+    "date": "2026-12-04",
+    "result": "pass"
+   }
+  },
+  {
+   "id": "F-199",
+   "name": "板块三处显示（池行 / 全池诊断 / 详情页顶部）+ 板块页看同板块其他票",
+   "side": "mobile",
+   "cat": "feat",
+   "code": "Ui.bkChip；Data.peers/peerRow/sameBk；BlockActivity；StMainActivity 池行、DiagListActivity 卡片、StDetailActivity 顶栏",
+   "spec": "11.3.0 方案 3+4。① 三处显示同一个板块标签（最宽 74dp、可点）：池行挂在诊断摘要行首（不加行高、名字行已被裁过五次）、诊断卡挂在「中枢/分位」之后（只陈列，不进五维不进排序）、详情页挂在标题栏下第一行（原来行业信息埋在中段「环境」卡，要翻三屏）。名字优先东财一级 ind，缺则回退申万三级 bname，两个都空就不渲染。② 点击进板块页：只取本机并集——今日名单（按 bname）→ 自选池 → 扫描缓存 rows（按 ind），按 code 去重，分三段陈列、段内按涨跌降序，行点击按当前口径进详情，页面写明「不含没扫过的全市场股票」。明确不拉东财 clist 全市场成分：该接口在当前环境 502/连接重置，做成按钮会变成点了没反应的死入口，宁可把覆盖面写在标题上。③ 强弱判定只用缓存里的 chgp 与 bchg，缺 bchg 时只显示名字，不补 0 造「跟随板块」。④ 板块页不出金色、不给星级：同板块扎堆是集中度风险信息，不是买入理由。 ⑤ 11.4.0：三处名字统一换 board.json 的细分行业（白酒Ⅲ/化学制药，397 个），表里没有才回退 ind/bname；板块页口径从「本机并集」升级为「全市场成分」，见 F-200。",
+   "since": "11.3.0",
+   "last_ver": "11.4.0",
+   "status": "on",
+   "checks": [
+    "板块标签三处共用一个小件且名字缺失不渲染",
+    "板块页按全市场表反查成分，不在手机端联网拉成分",
+    "板块页逐行可按当前口径进详情",
+    "板块只陈列不进五维与排序"
+   ],
+   "deps": [
+    "F-102"
+   ],
+   "related": [
+    "F-102",
+    "F-013"
+   ],
+   "last_check": {
+    "date": "2026-12-04",
+    "result": "pass"
+   }
+  },
+  {
+   "id": "F-200",
+   "name": "全市场板块表（board.json）+ 板块页全市场成分 + 名单板块分布",
+   "side": "mobile",
+   "cat": "feat",
+   "code": "assets/board.json；Data.ensureBk/bkName/bkCount/uniName/peers；BlockActivity 四段；StMainActivity.pickDist",
+   "spec": "11.4.0 方案 B+F。B：产线 tools/cache/board.json（5194 只 code→细分行业名，397 个板块，零空值）原样下发作 APK 内置表，随 manifest/cdn_map/tbl_digest 三份清单一起登记；手机只读文件、运行时零网络（东财 clist 在手机网络取不到成分，这条路已实测走不通）。板块页按板块名反查全市场成分，分四段：今日名单 > 自选池 > 扫描缓存（这三段有本地行情，按涨跌降序）> 全市场其余（只有名称与代码的细行，按代码升序，名称取 universe.json）；行点击一律按当前口径进详情。不给板块当日涨幅：细分行业涨幅本地没有数据源，拿东财一级涨幅贴上去就是错信息。F：名单弹窗顶部一行「N 只压在 M 个板块上」并点出重复板块（同一板块两只＝一个方向押两次），板块页顶部同样给分布并标本板块几只；只陈述不排序、不建议换谁。",
+   "since": "11.4.0",
+   "last_ver": "11.4.0",
+   "status": "on",
+   "checks": [
+    "板块表随包内置且四份清单口径一致",
+    "板块页给没有本地行情的票补名称且允许点进详情",
+    "板块页不显示未经数据源的板块涨幅",
+    "名单弹窗给出板块分布与重复板块"
+   ],
+   "deps": [
+    "F-199"
+   ],
+   "related": [
+    "F-199",
+    "F-102"
+   ],
+   "last_check": {
+    "date": "2026-12-04",
+    "result": "pass"
+   }
+  },
+  {
+   "id": "F-201",
+   "name": "池行成交额/成交量今昨口径 + 今日均价 + 盘中 30 秒刷新",
+   "side": "mobile",
+   "cat": "fix",
+   "code": "Data.dayIsToday/lastIsToday/vwapCalc/calcKline/vr1Same；PickTrack.quoteBatch；StMainActivity.amtPair/applyLivePx/rebuildPool",
+   "spec": "11.4.1 方案 1+2+3。①口径：同花顺日线盘中不含当天，旧代码把倒数第二根当今天、倒数第三根当昨天，导致「今额」是昨额、「昨额」是前昨额、「较昨」是昨/前昨——两个数都像全天量。改为按日期判断末根是不是今天，是则 shift=0（末根即今天），否则 shift=1（今天取实时额/量，昨天取末根）。②均价：vr1Same 原来一进来就清零 vwapT/vwapP 再「n<2 即 return」，30 分 K 缺根时均价被抹掉不重算，池行只剩金额。改为局部算、finally 里算得出才覆盖；今日均价优先实时额÷实时量（同源同刻），昨日用 30 分 K 量加权收盘近似。③文案：成交额由「8.3/6.1亿」改「今3.2/昨8.3亿」，均价行由「均 11.56/11.73」改「均 11.56 · 昨 11.73」，均价缺失写「—」不再整段不画。④刷新：quoteBatch 多解析成交量（p[36] 手→股）与成交额（p[37] 万→亿），带 30% 量级自检防索引错位；池行登记 4 个 TextView，30 秒线同步刷新金额与均价，昨额/昨均价从 poolPrev 取作参照。",
+   "since": "11.4.1",
+   "last_ver": "11.5.6",
+   "status": "on",
+   "checks": [
+    "盘中日线无当天这根时，今日额与昨日额不再互换（按末根日期判 shift）",
+    "均价算不出时显示「—」而不是整段消失",
+    "池行成交额与均价随 30 秒实时刷新一起更新",
+    "成交额文案区分今/昨，成交量单位为手、成交额为亿"
+   ],
+   "deps": [
+    "F-143",
+    "F-138"
+   ],
+   "related": [
+    "F-143",
+    "F-138",
+    "F-013"
+   ],
+   "last_check": {
+    "date": "2026-12-04",
+    "result": "manual"
+   }
+  }
+ ]
+}

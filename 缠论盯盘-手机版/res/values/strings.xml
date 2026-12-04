@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">缠论盯盘</string>
+    <string name="widget_desc">自选池缠论结构位：支撑、压力、失效清仓、买点卖点</string>
+</resources>

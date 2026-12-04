@@ -1,0 +1,42 @@
+[
+ {
+  "id": "F-096",
+  "r": "changed",
+  "why": "龙头族纸面账新增逐笔页 StTacTrackActivity：三族分组 + 待结算 + 没成交单列，页脚把逐笔均值与汇总并行自检（差 >0.01pp 报警）；判定/名额/记账口径未改"
+ },
+ {
+  "id": "F-090",
+  "r": "no-change",
+  "why": "时点条未改"
+ },
+ {
+  "id": "F-088",
+  "r": "no-change",
+  "why": "两档重算、名额常量未改"
+ },
+ {
+  "id": "F-016",
+  "r": "no-change",
+  "why": "选票页角标与名额行未改"
+ },
+ {
+  "id": "F-082",
+  "r": "no-change",
+  "why": "战法库生成脚本与 tactics.json 未改"
+ },
+ {
+  "id": "F-083",
+  "r": "no-change",
+  "why": "pick.py/pick.json 未改"
+ },
+ {
+  "id": "F-086",
+  "r": "no-change",
+  "why": "PickTrack 名单追踪记录与结算未改（本版动的是龙头族 K_TRACK 的展示层）"
+ },
+ {
+  "id": "F-179",
+  "r": "no-change",
+  "why": "详情页单票诊断卡未改"
+ }
+]

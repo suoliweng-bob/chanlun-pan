@@ -1,0 +1,9 @@
+{
+ "Data.java": "bestHold 锁T+1(0.15pp门槛)+成本分档costPct+短线质量分shortQ+情绪指标访问器",
+ "PickLocal.java": "次新硬剔、净期望扣成本差、排序改risk、情绪冰点闸门、仓位模板与连亏降档",
+ "PickTrack.java": "新增 recentNet(n) 供连亏降档",
+ "Universe.java": "除权日(XD/DR/XR)剔除、输出带日内最高/最低",
+ "AutoCand.java": "次新硬剔",
+ "ScanEngine.java": "次新硬剔",
+ "build.sh": "版本号 332 / 8.40.15"
+}

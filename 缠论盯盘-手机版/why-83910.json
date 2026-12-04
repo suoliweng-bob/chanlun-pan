@@ -1,0 +1,4 @@
+{
+ "IndexActivity.java": "指数页 cur 上界改为 IDX.length（原来 >2 归零，点第 4/5 格会被钳回上证）",
+ "build.sh": "版本 316 / 8.39.10"
+}

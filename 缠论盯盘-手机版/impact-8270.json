@@ -1,0 +1,20 @@
+[
+ {"id":"F-012","r":"changed","why":"列表页卡片的净期望胶囊走 netTag→netPick，本版起 T+4/隔夜两格加市况漂移，数字会变负"},
+ {"id":"F-014","r":"no-change","why":"观察区批次与状态逻辑未动"},
+ {"id":"F-015","r":"no-change","why":"一键加主池未动"},
+ {"id":"F-016","r":"no-change","why":"四步扫描未动"},
+ {"id":"F-017","r":"no-change","why":"自动候选触发条件未动"},
+ {"id":"F-031","r":"changed","why":"fetch.py 的 cell_net/_exn/bhtxt 三处接 drift_adj，面板净期望与判定数字同步变化"},
+ {"id":"F-064","r":"no-change","why":"结局回收未动"},
+ {"id":"F-070","r":"changed","why":"winrate.json 新增 ints.DRIFT/DRIFT_DATE，表结构扩字段；样本库与长历史口径未变"},
+ {"id":"F-078","r":"no-change","why":"版本日志机制本身未改，本版按现有闸门正常登记"},
+ {"id":"F-082","r":"no-change","why":"战法库生成未动"},
+ {"id":"F-085","r":"no-change","why":"PickLocal 判定链路不读 expOf/netTag，核对源码确认无调用"},
+ {"id":"F-086","r":"no-change","why":"名单跟踪结算未动"},
+ {"id":"F-087","r":"no-change","why":"战法表远程更新未动"},
+ {"id":"F-097","r":"no-change","why":"缺口战法未动"},
+ {"id":"F-113","r":"no-change","why":"名单对照基准未动"},
+ {"id":"F-124","r":"no-change","why":"提醒与止损位未动"},
+ {"id":"F-138","r":"changed","why":"主屏池行净期望胶囊与列表同源（netTag），T+4/隔夜档数值变化"},
+ {"id":"F-149","r":"no-change","why":"指数页未动"}
+]

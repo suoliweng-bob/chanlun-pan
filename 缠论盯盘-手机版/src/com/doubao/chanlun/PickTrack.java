@@ -1,0 +1,329 @@
+package com.doubao.chanlun;
+
+import android.content.Context;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+/**
+ * 名单跟踪闭环（7.31.0）：
+ *   15:05 定稿 → 把当日名单写进 track（记当日收盘价、低开上限、持有期、失效位）
+ *   次日 09:31 → 读开盘价，判「低开≤X%」条件是否满足，不满足记为「条件不成立，不买」
+ *   T+N 收盘   → 自动结算该笔净溢价（扣 0.15% 双边成本），逐日累计真实命中率
+ * 全部存 prefs 的 pick_track_json，只追加不清空历史。
+ */
+public class PickTrack {
+
+    static final String K = "pick_track_json";
+    static final double COST = 0.15;          // 双边成本（%）
+    static final int MAXITEMS = 240;          // 最多留 240 个交易日
+
+    static JSONArray load(Context c) {
+        try { return new JSONArray(Store.prefs(c).getString(K, "[]")); }
+        catch (Throwable e) { return new JSONArray(); }
+    }
+
+    static void save(Context c, JSONArray a) {
+        try { Store.prefs(c).edit().putString(K, a.toString()).apply(); } catch (Throwable ignore) { }
+    }
+
+    /**
+     * 8.40.15：最近 n 笔已结算的净收益合计（%）。连亏降档用——比加止损更符合已有回测：
+     * 止损会切掉右尾（A 档 +5.08% → +1.02%），降暴露不会。样本不足 3 笔返回 0（不降档）。
+     */
+    public static double recentNet(Context c, int n) {
+        try {
+            JSONArray a = load(c);
+            java.util.ArrayList<Double> rets = new java.util.ArrayList<Double>();
+            for (int i = a.length() - 1; i >= 0 && rets.size() < n; i--) {
+                JSONObject d = a.optJSONObject(i);
+                JSONArray ls = d == null ? null : d.optJSONArray("list");
+                if (ls == null) continue;
+                for (int k = ls.length() - 1; k >= 0 && rets.size() < n; k--) {
+                    JSONObject x = ls.optJSONObject(k);
+                    if (x != null && x.has("ret")) rets.add(Double.valueOf(x.optDouble("ret", 0)));
+                }
+            }
+            if (rets.size() < 3) return 0;
+            double s = 0;
+            for (int i = 0; i < rets.size(); i++) s += rets.get(i).doubleValue();
+            return s;
+        } catch (Throwable e) { return 0; }
+    }
+
+    /** 15:05 定稿后调用：把当日名单落成待跟踪记录 */
+    public static void addDay(Context c, JSONArray picks, String day, String tacVer) {
+        try {
+            JSONArray a = load(c);
+            for (int i = 0; i < a.length(); i++) {
+                JSONObject o = a.optJSONObject(i);
+                if (o != null && day.equals(o.optString("day"))) return;   // 当天只记一次
+            }
+            JSONObject d = new JSONObject();
+            d.put("day", day);
+            d.put("tac", tacVer == null ? "" : tacVer);
+            JSONArray ls = new JSONArray();
+            for (int i = 0; i < picks.length(); i++) {
+                JSONObject p = picks.getJSONObject(i);
+                if (p.optInt("ok") != 1) continue;                         // 只跟达线的，未达线不跟
+                JSONObject x = new JSONObject();
+                x.put("code", p.optString("code"));
+                x.put("name", p.optString("name"));
+                x.put("base", p.optDouble("price"));      // 定稿日收盘价
+                x.put("oo", p.optInt("oo_cap", -1));
+                x.put("hold", p.optInt("hold", 1));
+                x.put("net", p.optDouble("net"));
+                x.put("b", p.optInt("b"));
+                x.put("mkt", p.optInt("mkt", -1));
+                ls.put(x);
+            }
+            d.put("list", ls);
+            a.put(d);
+            while (a.length() > MAXITEMS) {
+                JSONArray b = new JSONArray();
+                for (int i = 1; i < a.length(); i++) b.put(a.get(i));
+                a = b;
+            }
+            save(c, a);
+        } catch (Throwable ignore) { }
+    }
+
+    /** 次日 09:31：记开盘价 + 判低开条件 */
+    public static void recordOpen(Context c) {
+        try {
+            String today = Fmt.now().substring(0, 10);
+            JSONArray a = load(c);
+            boolean dirty = false;
+            for (int i = 0; i < a.length(); i++) {
+                JSONObject d = a.getJSONObject(i);
+                String day = d.optString("day");
+                if (day.compareTo(today) >= 0) continue;                   // 只处理历史记录
+                JSONArray ls = d.optJSONArray("list");
+                if (ls == null) continue;
+                for (int k = 0; k < ls.length(); k++) {
+                    JSONObject x = ls.getJSONObject(k);
+                    if (x.has("open")) continue;                           // 已记过
+                    double[] q = quote(x.optString("code"));
+                    if (q == null || q[0] <= 0) continue;
+                    double base = x.optDouble("base");
+                    int oo = x.optInt("oo", -1);
+                    double open = q[0];
+                    double vr = q.length > 3 ? q[3] : 0;
+                    // 8.40.16：开盘分级确认。原来只有一条「低开≤X%」的上限，
+                    // 高开多少、低开多少、开盘有没有承接全都不看，等于把隔夜风险原样吃下。
+                    double gap = base > 0 ? (open / base - 1) * 100 : 0;
+                    int ok = 1;
+                    String why;
+                    if (oo >= 0 && base > 0 && open > base * (1 + oo / 100.0)) {
+                        ok = 0; why = "高开超过战法上限";
+                    } else if (gap > 3) {
+                        ok = 0; why = "高开 " + Fmt.fmt(gap, 1) + "%，不追";
+                    } else if (gap < -2) {
+                        ok = 0; why = "低开 " + Fmt.fmt(gap, 1) + "%，跳空破结构";
+                    } else if (vr > 0 && vr < 1.0) {
+                        ok = 0; why = "开盘量能不足（量比 " + Fmt.fmt(vr, 1) + "）";
+                    } else if (gap < -0.5) {
+                        ok = 1; why = "低开 " + Fmt.fmt(gap, 1) + "% 打折买";
+                    } else if (vr > 0 && vr < 1.5) {
+                        ok = 1; why = "开盘正常，量能偏弱（" + Fmt.fmt(vr, 1) + "）";
+                    } else {
+                        ok = 1; why = "开盘正常";
+                    }
+                    x.put("open", round2(open));
+                    x.put("okopen", ok);
+                    x.put("ogap", round2(gap));
+                    x.put("ovr", round2(vr));
+                    x.put("owhy", why);
+                    x.put("od", today);
+                    dirty = true;
+                }
+            }
+            if (dirty) save(c, a);
+        } catch (Throwable ignore) { }
+    }
+
+    /** 到期结算：T+N 收盘 - 开盘 - 成本 */
+    public static void settle(Context c) {
+        try {
+            String today = Fmt.now().substring(0, 10);
+            JSONArray a = load(c);
+            boolean dirty = false;
+            for (int i = 0; i < a.length(); i++) {
+                JSONObject d = a.getJSONObject(i);
+                String day = d.optString("day");
+                JSONArray ls = d.optJSONArray("list");
+                if (ls == null) continue;
+                for (int k = 0; k < ls.length(); k++) {
+                    JSONObject x = ls.getJSONObject(k);
+                    if (x.has("ret") || !x.has("open") || x.optInt("okopen", 0) != 1) continue;
+                    int hold = Math.max(1, x.optInt("hold", 1));
+                    // 粗筛：自然日不足 hold 天的先跳过，省请求
+                    if (days(day, today) < hold) continue;
+                    double exit = barClose(x.optString("code"), day, hold);
+                    if (exit <= 0) continue;
+                    double open = x.optDouble("open");
+                    double ret = (exit / open - 1) * 100 - COST;
+                    x.put("exit", round2(exit));
+                    x.put("ret", round2(ret));
+                    dirty = true;
+                }
+            }
+            if (dirty) save(c, a);
+        } catch (Throwable ignore) { }
+    }
+
+    /** 9:31 执行卡：今天哪只能买、开盘上限多少、持有几天 */
+    public static String execTxt(Context c) {
+        try {
+            String today = Fmt.now().substring(0, 10);
+            JSONArray a = load(c);
+            for (int i = a.length() - 1; i >= 0; i--) {
+                JSONObject d = a.getJSONObject(i);
+                JSONArray ls = d.optJSONArray("list");
+                if (ls == null || ls.length() == 0) continue;
+                StringBuilder b = new StringBuilder();
+                int cnt = 0;
+                for (int k = 0; k < ls.length(); k++) {
+                    JSONObject x = ls.getJSONObject(k);
+                    if (!today.equals(x.optString("od", ""))) continue;
+                    double base = x.optDouble("base"), open = x.optDouble("open");
+                    int oo = x.optInt("oo", -1);
+                    double cap = oo < 0 ? 0 : base * (1 + oo / 100.0);
+                    boolean okb = x.optInt("okopen", 0) == 1;
+                    b.append("\n  ").append(x.optString("name")).append(" ")
+                            .append(oo < 0 ? "开盘不限" : "上限 " + Fmt.fmt(cap, 2))
+                            .append("（今开 ").append(Fmt.fmt(open, 2))
+                            .append(x.optString("owhy", "").isEmpty() ? "" : "，" + x.optString("owhy"))
+                            .append("）→ ")
+                            .append(okb ? "可买" : "不买")
+                            .append("，T+").append(x.optInt("hold", 1)).append(" 收盘卖");
+                    cnt++;
+                }
+                if (cnt > 0) return "\n\n【9:31 执行卡 · " + today.substring(5) + "】" + b.toString();
+            }
+            return "";
+        } catch (Throwable e) { return ""; }
+    }
+
+    /** 跟踪统计：满足条件/已结算/平均溢价/胜率，全部由记录字段算，不写死 */
+    public static String txt(Context c) {
+        try {
+            JSONArray a = load(c);
+            int days = 0, n = 0, okOpen = 0, done = 0, win = 0;
+            double sum = 0;
+            for (int i = 0; i < a.length(); i++) {
+                JSONObject d = a.getJSONObject(i);
+                JSONArray ls = d.optJSONArray("list");
+                if (ls == null || ls.length() == 0) continue;
+                days++;
+                for (int k = 0; k < ls.length(); k++) {
+                    JSONObject x = ls.getJSONObject(k);
+                    n++;
+                    if (x.has("open")) { if (x.optInt("okopen", 0) == 1) okOpen++; }
+                    if (x.has("ret")) {
+                        done++;
+                        double r = x.optDouble("ret");
+                        sum += r;
+                        if (r > 0) win++;
+                    }
+                }
+            }
+            if (n == 0) return "\n\n【名单跟踪】还没有可跟踪的记录：等某个 15:05 定稿出了达线票，"
+                    + "次日 9:31 会自动记开盘、到期自动结算。";
+            StringBuilder b = new StringBuilder("\n\n【名单跟踪】");
+            b.append(days).append(" 个名单日 / ").append(n).append(" 只达线票");
+            if (okOpen > 0 || done > 0) b.append("；条件成立 ").append(okOpen).append(" 只");
+            if (done > 0) {
+                b.append("；已结算 ").append(done).append(" 笔，平均净 ")
+                        .append(sum / done >= 0 ? "+" : "").append(Fmt.fmt(sum / done, 2)).append("%，胜率 ")
+                        .append(Fmt.fmt(win * 100.0 / done, 1)).append("%");
+            } else {
+                b.append("；到期前不出结论");
+            }
+            b.append("\n（口径：T+1 开盘买、T+N 收盘卖、扣 0.15%；不满足低开条件的记为「不买」，不计入结算）");
+            return b.toString();
+        } catch (Throwable e) {
+            return "";
+        }
+    }
+
+    // ---------------- 取数 ----------------
+
+    /** 腾讯快照：{今开, 昨收, 现价}；取不到返回 null */
+    static double[] quote(String code) {
+        try {
+            String s = Data.http("https://qt.gtimg.cn/q=" + Data.mkt(code) + code, null, "GBK");
+            int a = s.indexOf('"'), b = s.lastIndexOf('"');
+            if (a < 0 || b <= a) return null;
+            String[] p = s.substring(a + 1, b).split("~");
+            if (p.length < 6) return null;
+            // 8.40.16：带出量比（腾讯第 50 位），开盘确认要看承接强弱
+            // 11.0.2：带出涨停价 / 跌停价（腾讯第 34 / 35 项，即 p[33]/p[34]），
+            // 用于判断「开盘价已在涨停上」——一字板与秒板按买不到处理。前 4 位不变，老调用方不受影响。
+            return new double[]{Fmt.num(p[5]), Fmt.num(p[4]), Fmt.num(p[3]),
+                    p.length > 49 ? Fmt.num(p[49]) : 0,
+                    p.length > 33 ? Fmt.num(p[33]) : 0,
+                    p.length > 34 ? Fmt.num(p[34]) : 0};
+        } catch (Throwable e) { return null; }
+    }
+
+    /** 批量实时价：一次请求取多只，返回 code -> {今开,昨收,现价,成交量(股),成交额(亿)}；失败返回空表 */
+    static java.util.HashMap<String, double[]> quoteBatch(java.util.List<String> codes) {
+        java.util.HashMap<String, double[]> m = new java.util.HashMap<String, double[]>();
+        if (codes == null || codes.isEmpty()) return m;
+        try {
+            java.util.ArrayList<String> ids = new java.util.ArrayList<String>();
+            for (String c : codes) {
+                if (c == null || c.length() == 0) continue;
+                ids.add(Data.mkt(c) + c);
+            }
+            if (ids.isEmpty()) return m;
+            // 10.7.11：原来写到 60 只就 break，第 61 只起被静默丢掉；改成全量分片
+            String s = Data.qtGet(ids);
+            for (String seg : s.split(";")) {
+                int a = seg.indexOf('"'), b = seg.lastIndexOf('"');
+                if (a < 0 || b <= a) continue;
+                String[] p = seg.substring(a + 1, b).split("~");
+                if (p.length < 6) continue;
+                // 11.4.1：带出成交量与成交额，池行的「今天」两个数才能跟着 30 秒刷新走
+                double px = Fmt.num(p[3]);
+                double vol = p.length > 36 ? Fmt.num(p[36]) * 100 : 0;      // 手 → 股
+                double amt = p.length > 37 ? Fmt.num(p[37]) * 1e4 : 0;      // 万 → 元
+                // 量级自检：均价 = 额/量，若跟现价差 30% 以上，多半是索引对错了，宁可不要
+                if (vol > 0 && amt > 0 && px > 0) {
+                    double vw = amt / vol;
+                    if (vw < px * 0.7 || vw > px * 1.3) { vol = 0; amt = 0; }
+                }
+                if (amt > 0) amt = amt / 1e8;
+                m.put(p[2], new double[]{Fmt.num(p[5]), Fmt.num(p[4]), px, vol, amt});
+            }
+        } catch (Throwable e) { }
+        return m;
+    }
+
+    /** 新浪日线：取「记录日之后第 hold 根」的收盘价；没有返回 0 */
+    static double barClose(String code, String day, int hold) {
+        try {
+            String s = Data.http("https://quotes.sina.cn/cn/api/json_v2.php/CN_MarketDataService.getKLineData?symbol="
+                    + Data.mkt(code) + code + "&scale=240&ma=no&datalen=40", "https://finance.sina.com.cn", "UTF-8");
+            JSONArray arr = new JSONArray(s);
+            int at = -1;
+            for (int i = 0; i < arr.length(); i++) {
+                String d0 = arr.getJSONObject(i).optString("day", "");
+                if (d0.startsWith(day)) { at = i; break; }
+            }
+            if (at < 0 || at + hold >= arr.length()) return 0;
+            return arr.getJSONObject(at + hold).optDouble("close", 0);
+        } catch (Throwable e) { return 0; }
+    }
+
+    static int days(String a, String b) {
+        try {
+            java.text.SimpleDateFormat f = new java.text.SimpleDateFormat("yyyy-MM-dd");
+            long x = f.parse(a).getTime(), y = f.parse(b).getTime();
+            return (int) Math.round((y - x) / 86400000.0);
+        } catch (Throwable e) { return 0; }
+    }
+
+    static double round2(double v) { return Math.round(v * 100) / 100.0; }
+}

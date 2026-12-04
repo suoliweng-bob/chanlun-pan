@@ -1,0 +1,4 @@
+[
+ {"id": "F-052", "r": "changed", "why": "build.sh versionCode 311→312、版本名 8.39.5→8.39.6"},
+ {"id": "F-060", "r": "changed", "why": "本版登记 3 个文件（StDetailActivity.java、新增 Flow.java、build.sh），影响面 2 条结论，无 pending；Flow 属详情页胶囊行布局，功能表无独立条目，故并入本条说明"}
+]

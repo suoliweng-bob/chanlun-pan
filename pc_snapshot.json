@@ -1,0 +1,22 @@
+{
+  "ts": "2026-11-29 22:08",
+  "files": {
+    "sync_tables.py": "43616b0c13ab7a289da591a3a7287884c7123fab",
+    "watchdog.ps1": "5c5268967e3b8655e9deb11a66283a27aaff8cd7",
+    "check_syntax.ps1": "5e6d90f85b50f3c9ce30bfbcd81228bb8a7eeae7",
+    "restart.ps1": "fb411b527153dcc087d6595ee35cae7238ec9b27",
+    "start-panel.vbs": "a7bf9349d668910082ae2424bdb70d91d55c7a47",
+    "exit-panel.vbs": "4bdca794d6116775955dbe9a39d27d0dddc39919",
+    "fetch.py": "1f97e24376b1e87bbb86e129fe0372e7839adf4b",
+    "卸载.ps1": "41249287276782c91bbd84b3faf87ee8878d9eeb",
+    "pc_patch_v720.py": "9cb1c4ea8264ef96a45f68a4638e728890dcdf0d",
+    "help.vbs": "cbe4bd96da65c07f75f527ef267438688c1b6094",
+    "widget.ps1": "5b6f85419364f833adebf9980a10856bc8b48179",
+    "打开面板.vbs": "6965df8c7157f134215afd537c20ff87ba862488",
+    "wr_server.ps1": "bd5e37ac16984ec0dcc8c14a2bb1c8a53db416a5",
+    "watchdog.vbs": "9ac756554b4a146e51232ce2b69a8b87ed203332",
+    "安装.ps1": "80bdafa7732c6db307cd360f33a7f7d014448135",
+    "autocand.py": "765dab0d2637a8005327dc60214d92fff511f807",
+    "help.ps1": "a39cc3810a21e9b4719dd2139f8def4e5da8e2aa"
+  }
+}

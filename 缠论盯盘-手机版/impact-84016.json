@@ -1,0 +1,452 @@
+[
+ {
+  "id": "F-001",
+  "r": "changed",
+  "why": "「{'id': 'F-001', 'name': '行情刷新（手动 + 定时）', 'side': 'mobile', 'cat': 'data', 'code': 'Data.refresh / RefreshService / RefreshJob', 'spec': '15 只池子批量取腾讯行情，写入 cache；深刷清 KCACHE 重取日线/30分/分时', 'deps': '腾讯 qt.gtimg.cn', 'status': 'active', 'since': 'v1.0', 'checks': ['主页 onResume 触发 rebuildPool / 指数重渲染'], 'last_check': {'date': '2026-12-01', 'result': 'pass'}, 'risk': '', 'related': [], 'last_ver': '8.40.15'}」开盘分级确认+档位失效预警+新口径上屏（Data.java）"
+ },
+ {
+  "id": "F-002",
+  "r": "changed",
+  "why": "「{'id': 'F-002', 'name': '日线中枢（6% zigzag）', 'side': 'mobile', 'cat': 'algo', 'code': 'Data.calcKline / zigzag / 中枢取最后4端点3段重叠', 'spec': 'ZD=各段低点最高，ZG=各段高点最低；ZG≤ZD 记笔延伸；补当日实时K线', 'deps': '同花顺 d.10jqka 日线', 'status': 'active', 'since': 'v1.0', 'checks': ['日线中枢：最后4端点3段重叠'], 'last_check': {'date': '2026-12-01', 'result': 'pass'}, 'risk': '', 'related': ['F-003', 'F-004', 'F-005', 'F-006', 'F-007', 'F-008', 'F-009', 'F-010', 'F-011', 'F-012'], 'last_ver': '8.40.15'}」开盘分级确认+档位失效预警+新口径上屏（Data.java）"
+ },
+ {
+  "id": "F-003",
+  "r": "changed",
+  "why": "「{'id': 'F-003', 'name': '买卖点判定', 'side': 'mobile', 'cat': 'algo', 'code': 'Data.calcKline（buy/sell 字段）', 'spec': '一买/二买/三买、三卖、顶背驰；卖点优先于买点展示', 'deps': '日线+30分', 'status': 'active', 'since': 'v1.0', 'checks': ['Data.selfWin 存在（个股自身胜率）'], 'last_check': {'date': '2026-12-01', 'result': 'pass'}, 'risk': '', 'related': ['F-004', 'F-011', 'F-012'], 'last_ver': '8.40.15'}」开盘分级确认+档位失效预警+新口径上屏（Data.java）"
+ },
+ {
+  "id": "F-004",
+  "r": "changed",
+  "why": "「{'id': 'F-004', 'name': '目标位与短线失效', 'side': 'mobile', 'cat': 'algo', 'code': 'Data.target', 'spec': '目标=ZG之上最近压力，无则 ZG+(ZG-ZD)；短线失效=30分ZD，未成型兜底 support[0]', 'deps': '日线+30分', 'status': 'active', 'since': 'v1.0', 'checks': ['目标位计算存在（压力/兜底）'], 'last_check': {'date': '2026-12-01', 'result': 'pass'}, 'risk': '', 'related': ['F-011', 'F-012'], 'last_ver': '8.40.15'}」开盘分级确认+档位失效预警+新口径上屏（Data.java）"
+ },
+ {
+  "id": "F-005",
+  "r": "changed",
+  "why": "「{'id': 'F-005', 'name': '支撑压力两档三档', 'side': 'mobile', 'cat': 'algo', 'code': 'Data.calcKline（support/resist）', 'spec': '支撑=下方底点降序2档，压力=上方顶点升序3档', 'deps': '日线', 'status': 'active', 'since': 'v1.0', 'checks': ['支撑压力计算存在'], 'last_check': {'date': '2026-12-01', 'result': 'pass'}, 'risk': '', 'related': ['F-011', 'F-012'], 'last_ver': '8.40.15'}」开盘分级确认+档位失效预警+新口径上屏（Data.java）"
+ },
+ {
+  "id": "F-006",
+  "r": "changed",
+  "why": "「{'id': 'F-006', 'name': '结构档 t1（A/B/C）', 'side': 'mobile', 'cat': 'algo', 'code': 'Data.t1grade', 'spec': 'A=向上笔且价>MA5且 faildist≥3；C=非向上未站MA5 或 faildist<3；其余 B', 'deps': '日线', 'status': 'active', 'since': 'v6.0', 'checks': ['Detail 显示个股自身（同结构档）'], 'last_check': {'date': '2026-12-01', 'result': 'manual'}, 'risk': '', 'related': ['F-007', 'F-008', 'F-009', 'F-010', 'F-011', 'F-012'], 'last_ver': '8.40.15'}」开盘分级确认+档位失效预警+新口径上屏（Data.java）"
+ },
+ {
+  "id": "F-007",
+  "r": "changed",
+  "why": "「{'id': 'F-007', 'name': '加分五项 + 可做度', 'side': 'mobile', 'cat': 'algo', 'code': 'Data.grade', 'spec': '①5日主力净额0~1亿 ②纳指>1% ③量比>2.5 ④当日涨幅>6% ⑤板块翻红；≥3→A/T+3，2→B/T+2，1→C/T+1，0→C/不做', 'deps': '新浪资金流/腾讯纳指/东财板块', 'status': 'active', 'since': 'v6.0', 'checks': ['AutoCand 取资金与板块后再算加分'], 'last_check': {'date': '2026-12-01', 'result': 'pass'}, 'risk': '', 'related': ['F-008', 'F-010', 'F-016', 'F-017', 'F-064'], 'last_ver': '8.40.15'}」开盘分级确认+档位失效预警+新口径上屏（Data.java）"
+ },
+ {
+  "id": "F-008",
+  "r": "changed",
+  "why": "「{'id': 'F-008', 'name': '四档胜率（查表）', 'side': 'mobile', 'cat': 'algo', 'code': 'Data.winRate / winrate.json', 'spec': '结构档×加分×窗口四档；样本<200 回退只按加分', 'deps': 'winrate.json', 'status': 'active', 'since': 'v6.9', 'checks': ['列表有综合胜率独立行'], 'last_check': {'date': '2026-12-01', 'result': 'pass'}, 'risk': '', 'related': ['F-010', 'F-011', 'F-012'], 'last_ver': '8.40.15'}」开盘分级确认+档位失效预警+新口径上屏（Data.java）"
+ },
+ {
+  "id": "F-009",
+  "r": "changed",
+  "why": "「{'id': 'F-009', 'name': '个股胜率（历史回溯 + 本地台账）', 'side': 'mobile', 'cat': 'algo', 'code': 'Data.selfWin + Samples', 'spec': '两套口径同处一行：①历史回溯＝该票同结构档逐日回溯 T+1~T+4（步长2，≥20 次才显示）；②本地台账＝每日记结构档/加分/收盘并回填 T+1~T+4（同结构同加分 ≥10 条显示）', 'deps': '同花顺日线 / Store.samples', 'status': 'active', 'since': 'v7.1', 'checks': ['Data.selfWin 存在（个股自身胜率）', '个股胜率两套口径同处一行', 'Samples 台账键存在'], 'last_check': {'date': '2026-12-01', 'result': 'manual'}, 'risk': '两套口径不同（向前记 vs 向后看），同一行里标清来源与样本数', 'related': ['F-011'], 'last_ver': '8.40.15'}」开盘分级确认+档位失效预警+新口径上屏（Data.java）"
+ },
+ {
+  "id": "F-010",
+  "r": "changed",
+  "why": "「{'id': 'F-010', 'name': '综合胜率五项修正 + ★分级', 'side': 'mobile', 'cat': 'algo', 'code': 'Data.adjWin', 'spec': '基线+位置(贴ZD+3/破ZD-8/贴ZG-4)+换手+量比+主力+板块，按窗口衰减；≥42★高胜，<35偏低', 'deps': '行内字段', 'status': 'active', 'since': 'v7.1', 'checks': ['Data.adjWin 存在（五项修正）', 'adjWin 五项都在'], 'last_check': {'date': '2026-12-01', 'result': 'pass'}, 'risk': '', 'related': ['F-011', 'F-012', 'F-031'], 'last_ver': '8.40.15'}」开盘分级确认+档位失效预警+新口径上屏（Data.java）"
+ },
+ {
+  "id": "F-011",
+  "r": "no-change",
+  "why": "详情页读数未动，本轮只改名单行与开盘执行卡"
+ },
+ {
+  "id": "F-012",
+  "r": "no-change",
+  "why": "列表卡片字段未动"
+ },
+ {
+  "id": "F-013",
+  "r": "changed",
+  "why": "「{'id': 'F-013', 'name': '主页指数横排（五支：上证/深成/创业板/沪深300/中证2000）', 'side': 'mobile', 'cat': 'ui', 'code': 'MainActivity.renderMarket', 'spec': '上证/深成/创业板/沪深300/中证2000 点位+带符号涨跌幅，涨红跌绿，刷新跟随。8.39.9：清单唯一出处 Data.IDX，首页每行 3 格、最多两行；指数走 30 秒轻量档同步刷新（Data.tickIdx），不再等全量刷新；中证2000 腾讯/新浪都没有，走东财 secid=2.932000。市场「温度」均值仍只取前三大指数，新加两支只做展示，不改既有判定口径。', 'deps': '腾讯指数 + 东财（中证2000）', 'status': 'active', 'since': 'v6.8', 'checks': ['主页指数卡渲染函数存在', '指数清单单一出处（首页与指数页同源）', '指数五支齐全（沪深300 + 中证2000）', '指数跟随刷新（30 秒轻量档也刷指数）'], 'last_check': {'date': '2026-12-01', 'result': 'pass'}, 'risk': '', 'related': [], 'last_ver': '8.40.15'}」开盘分级确认+档位失效预警+新口径上屏（Data.java）"
+ },
+ {
+  "id": "F-014",
+  "r": "no-change",
+  "why": "观察区分批/归档逻辑未动"
+ },
+ {
+  "id": "F-016",
+  "r": "no-change",
+  "why": "全市场扫描四级漏斗未动"
+ },
+ {
+  "id": "F-017",
+  "r": "no-change",
+  "why": "自动候选四道过滤未动（次新剔除已于 8.40.15 落地）"
+ },
+ {
+  "id": "F-025",
+  "r": "changed",
+  "why": "「{'id': 'F-025', 'name': '搜索（代码/名称）', 'side': 'mobile', 'cat': 'ui', 'code': 'Data.search + MainActivity 搜索框', 'spec': '输代码或名称模糊匹配，命中后直接进详情；无网时退化为池内匹配', 'deps': '', 'status': 'active', 'since': 'v1.0', 'checks': ['搜索取数存在'], 'last_check': {'date': '2026-12-01', 'result': 'pass'}, 'risk': '', 'related': [], 'last_ver': '8.40.15'}」开盘分级确认+档位失效预警+新口径上屏（Data.java）"
+ },
+ {
+  "id": "F-026",
+  "r": "changed",
+  "why": "「{'id': 'F-026', 'name': '板块归属与板块涨幅', 'side': 'mobile', 'cat': 'data', 'code': 'Data.boardOf + Store.boards', 'spec': '东财 slist 取所属板块与板块涨跌幅，缓存 30 分钟', 'deps': '东财 push2', 'status': 'active', 'since': 'v6.7', 'checks': ['观察区显示板块行'], 'last_check': {'date': '2026-12-01', 'result': 'pass'}, 'risk': '', 'related': [], 'last_ver': '8.40.15'}」开盘分级确认+档位失效预警+新口径上屏（Data.java）"
+ },
+ {
+  "id": "F-031",
+  "r": "no-change",
+  "why": "PC 端本轮未同步，仍是 8.40.15 口径"
+ },
+ {
+  "id": "F-052",
+  "r": "changed",
+  "why": "「{'id': 'F-052', 'name': '构建链与签名', 'side': 'tool', 'cat': 'tool', 'code': 'build.sh + keys/chanlun.jks', 'spec': 'aapt2→javac→d8→apksigner；证书 SHA-256 固定，可覆盖安装', 'deps': '', 'status': 'active', 'since': 'v1.0', 'checks': ['版本号与构建脚本一致'], 'last_check': {'date': '2026-12-01', 'result': 'pass'}, 'risk': '', 'related': [], 'last_ver': '8.40.15'}」开盘分级确认+档位失效预警+新口径上屏（build.sh）"
+ },
+ {
+  "id": "F-060",
+  "r": "changed",
+  "why": "本轮按硬规则完成：改后编译→功能表校验→verlog 登记→全量门禁，未跳步"
+ },
+ {
+  "id": "F-061",
+  "r": "changed",
+  "why": "「{'id': 'F-061', 'name': '观察区单票轻量取数', 'side': 'mobile', 'cat': 'perf', 'code': 'Data.quickOne + DetailActivity.autoCompute', 'spec': '观察区/搜索里不在主池的票点「详细」当场取行情+日线结构，1~2 秒；失败再退回全量深算', 'deps': 'Data.quickOne / Store.setCache / DetailActivity.autoCompute', 'status': 'active', 'since': 'v7.6', 'checks': ['单票轻量取数 quickOne 存在', '详情页先走轻量取数再退回全量'], 'last_check': {'date': '2026-12-01', 'result': 'pass'}, 'risk': '轻量口径不含30/60分与资金，与全量详情可能略有差异', 'related': [], 'last_ver': '8.40.15'}」开盘分级确认+档位失效预警+新口径上屏（Data.java）"
+ },
+ {
+  "id": "F-064",
+  "r": "no-change",
+  "why": "结局回收学习门槛未动"
+ },
+ {
+  "id": "F-070",
+  "r": "no-change",
+  "why": "样本库与胜率表未重算"
+ },
+ {
+  "id": "F-071",
+  "r": "changed",
+  "why": "「{'id': 'F-071', 'name': '期望收益（胜率×均涨 −(1−胜率)×均跌）', 'side': 'tool', 'cat': 'data', 'code': 'Data.winExp / WEXP；fetch.py winexp；DetailActivity / ListActivity / widget.ps1', 'spec': '每格同时给 T+1~T+4 期望，单位 0.01%；详情四档胜率行下方一行、列表金色行尾、面板胜率行尾显示', 'deps': 'winrate.json ints.WEXP', 'status': 'active', 'since': 'v7.11', 'checks': ['Data 有 WEXP 期望表', '详情页显示期望', '电脑面板有期望字段', '详情页显示期间最大浮盈', '股性权重按体检归零', '浮盈表已细化到 10 档'], 'last_check': {'date': '2026-12-01', 'result': 'manual'}, 'risk': '期望为正不等于单笔不亏，只表示同格子历史均值', 'related': ['F-070'], 'last_ver': '8.40.15'}」开盘分级确认+档位失效预警+新口径上屏（Data.java）"
+ },
+ {
+  "id": "F-072",
+  "r": "changed",
+  "why": "「{'id': 'F-072', 'name': '量价形态档（缩量涨停 / 缩量大涨 / 放量）', 'side': 'tool', 'cat': 'data', 'code': 'Data.vpat / VPWR / VPN / VPEX；fetch.py vpat', 'spec': '按当日涨幅与量比划 4 档，用 2 年 84.9 万样本统计绝对胜率与相对同期基线的超额；缩量涨停次日 65%、超额 +18pp；放量 43%、−5.5pp', 'deps': 'winrate.json vpat', 'status': 'active', 'since': 'v7.11', 'checks': ['Data 有 vpat 形态档', '列表显示形态档'], 'last_check': {'date': '2026-12-01', 'result': 'pass'}, 'risk': '缩量涨停日均约 8 只且一字板买不进，只作次日强度参考', 'related': ['F-070'], 'last_ver': '8.40.15'}」开盘分级确认+档位失效预警+新口径上屏（Data.java）"
+ },
+ {
+  "id": "F-073",
+  "r": "changed",
+  "why": "「{'id': 'F-073', 'name': '量比方向校正（放量为负向）', 'side': 'tool', 'cat': 'data', 'code': 'Data.adjWin / fetch.py 综合胜率修正', 'spec': '2 年样本超额胜率：量比<1 +0.7pp、1.5~2.5 −2.4pp、2.5~4 −3.8pp、>4 −7.6pp；综合胜率改为分段 −7~+2', 'deps': '无', 'status': 'active', 'since': 'v7.11', 'checks': ['量比方向已校正（放量为负）'], 'last_check': {'date': '2026-12-01', 'result': 'pass'}, 'risk': '与早期 3 个月样本结论相反，属实测纠错', 'related': ['F-071'], 'last_ver': '8.40.15'}」开盘分级确认+档位失效预警+新口径上屏（Data.java）"
+ },
+ {
+  "id": "F-076",
+  "r": "changed",
+  "why": "「{'id': 'F-076', 'name': '胜率表热更新 + 次日开盘买入（可执行）口径', 'side': 'mobile', 'cat': '选股/胜率', 'code': 'WrSync.java; Data.java(OWR/OEXP/applyWr/expOf/recRank); ListActivity; DetailActivity; tools/sync_wr.py --emit; tools/analyze_open.py', 'spec': 'APK 内置表只是兜底：启动时拉 http://<电脑>:8899/wr.json（版本不同才替换，失败沿用旧表）。表新增 OWR/OEXP（次日开盘买入口径），排序与期望一律用该口径；缩量涨停只算\"当日尾盘成立\"，次日追高标注负期望。', 'status': 'active', 'since': '2026-11-27', 'checks': ['Data 有次日开盘买入口径表', '两端可运行时热更新胜率表', '列表排序用可执行期望', '列表显示超额（近30日基线）', '缩量涨停已标注次日买入为负期望', '表里带近30日基线', '线上表文件（手机拉取用）存在且版本一致'], 'last_check': {'date': '2026-12-01', 'result': 'pass'}, 'related': ['F-070', 'F-071', 'F-072'], 'last_ver': '8.40.15'}」开盘分级确认+档位失效预警+新口径上屏（Data.java）"
+ },
+ {
+  "id": "F-077",
+  "r": "changed",
+  "why": "「{'id': 'F-077', 'name': '观察区点「详细」不再自动加入股票池（改为显式＋自选）', 'side': 'mobile', 'cat': '交互/池管理', 'code': 'Data.refresh(only 临时纳入) / DetailActivity(去掉 upsert，加＋自选)', 'spec': '详情页、观察区、扫描页三处点「详细」都只算结构不写池（Data.refresh 对池外票临时纳入内存、不落库）；只有详情页「＋自选」和「加进主池」按钮会真加', 'status': 'active', 'since': '2026-11-27', 'checks': ['点详细不会自动入池', '单票计算不再依赖池成员', '详情页有显式加自选入口', '观察区点详情不写池', '扫描页点详情不写池'], 'last_check': {'date': '2026-12-01', 'result': 'pass'}, 'related': ['F-076'], 'last_ver': '8.40.15'}」开盘分级确认+档位失效预警+新口径上屏（Data.java）"
+ },
+ {
+  "id": "F-078",
+  "r": "changed",
+  "why": "本轮新增版本 8.40.16/333 登记，指纹→功能反查→关联闭包已跑通"
+ },
+ {
+  "id": "F-079",
+  "r": "changed",
+  "why": "「{'id': 'F-079', 'name': '涨跌幅位置（冲高回吐 / 超跌反弹，只做两端）', 'side': 'mobile', 'cat': '选股/幅度', 'code': 'Data.java(ampPos/AMP_UP/AMP_DN); DetailActivity(位置行 + 净期望修正)', 'spec': '用信号日单日涨幅 a 与近 5 日累计涨幅 m5 判定位置：a>7% 或 m5>10% → 冲高回吐（到期历史 −0.55pp，前后半段 −0.66/−0.47 同号）；a<−7% 或 m5<−10% → 超跌反弹（+0.49pp，前后 +0.46/+0.52 同号）；中间段无判别力不修正。修正封顶 ±0.6pp，只做小幅调整，不参与排序。', 'status': 'active', 'since': '2026-11-27', 'checks': ['涨跌幅位置只做两端修正'], 'last_check': {'date': '2026-12-01', 'result': 'pass'}, 'related': ['F-071', 'F-060'], 'last_ver': '8.40.15'}」开盘分级确认+档位失效预警+新口径上屏（Data.java）"
+ },
+ {
+  "id": "F-080",
+  "r": "changed",
+  "why": "「{'id': 'F-080', 'name': '股性因子权重归零（体检结论）', 'side': 'mobile', 'cat': '选股/胜率', 'code': 'Data.java(CHAR_CAP=0.0); DetailActivity(拆解行注明); fetch.py(stock_char)', 'spec': 'Fama-MacBeth + 滚动样本外检验：过去 250 日个股胜率对未来胜率相关 −0.02（320 票 −0.021 / 事件池 11.98 万对 −0.018），最优收缩为 0。故权重归零，「本票近 250 日胜率」仍展示、不进算式。若日后有新口径验证出信号再恢复。', 'status': 'active', 'since': '2026-11-27', 'checks': ['股性权重按体检归零'], 'related': ['F-071'], 'last_ver': '8.40.15', 'last_check': {'date': '2026-12-01', 'result': 'pass'}}」开盘分级确认+档位失效预警+新口径上屏（Data.java）"
+ },
+ {
+  "id": "F-081",
+  "r": "changed",
+  "why": "「{'id': 'F-081', 'name': '状态化选股偏好（顺逆风）', 'side': 'mobile', 'cat': '选股/胜率', 'code': 'Data.java(regimeState/regimeFit/stockM20/REGIME_TXT); DetailActivity(状态偏好行)', 'spec': 'HMM 3 状态 × 6 套规则交叉回测（320 票 700 天，T+1 开盘买 T+4 收盘卖扣 0.15%），只收前后半段同号的结论：高波市偏好高波动 +0.59pp（前+0.43/后+0.74）、避开放量 −0.31pp（−0.31/−0.31）；中波上行市避动量 −1.06pp（−0.84/−1.27）、避放量 −0.40pp（−0.45/−0.35）、偏好缩量 +0.14pp；低波市全池 −0.15%、六套规则全负→提示空仓。用 18 格波动/动量档近似状态，只出提示不进净期望，避免突破修正项 ±0.30 封顶。', 'status': 'active', 'since': '2026-11-27', 'checks': ['状态偏好行按当前状态出顺逆风', '状态偏好只收前后同号结论', '状态偏好不进净期望'], 'related': ['F-014'], 'last_check': {'date': '2026-12-01', 'result': 'pass'}, 'last_ver': '8.40.15'}」开盘分级确认+档位失效预警+新口径上屏（Data.java）"
+ },
+ {
+  "id": "F-082",
+  "r": "no-change",
+  "why": "战法库表未重算，仍用 TAC 现有表"
+ },
+ {
+  "id": "F-083",
+  "r": "changed",
+  "why": "「{'id': 'F-083', 'name': '每日 11:40 战法名单（T+N 高溢价 + 避雷）', 'side': 'mobile', 'cat': '选股/胜率', 'code': 'tools/pick.py; tools/pick.json; Data.java(applyPick/pickTxt); WrSync.java(pickUrl); MainActivity(战法弹窗)', 'spec': '每天 11:40 用实时快照算结构档 + 五项加分，映射到 tactics.json 中当前市场档过门的战法，按『战法笔均净 + 涨跌幅位置修正(±0.30)』排序出 N≤4 名单；避雷：涨停/接近涨停、ST/退、20日均额<0.5亿 一律不入首选；每个人的怎么做文案由该票字段拼出。净期望 < +0.30 标『未达线』，全部未达线时结论为只观察不下手。热更新走 wr.json 同目录的 pick.json。', 'status': 'active', 'since': '2026-11-28', 'checks': ['净期望 = 战法笔均净 + 位置修正(±0.30)', '名单不含ST/退', '名单不含涨停/接近涨停', '名单20日均额>=0.5亿', '每票怎么做由字段拼出', 'ok标记与可做线一致', 'applyPick不触碰胜率常量'], 'related': ['F-076', 'F-082'], 'last_check': {'date': '2026-12-01', 'result': 'manual'}, 'last_ver': '8.40.15'}」开盘分级确认+档位失效预警+新口径上屏（Data.java）"
+ },
+ {
+  "id": "F-084",
+  "r": "changed",
+  "why": "「{'id': 'F-084', 'name': '本机战法选股（11:32 午间预览 + 15:05 收盘定稿）', 'side': 'mobile', 'cat': '选股/胜率', 'code': 'src/com/doubao/chanlun/PickLocal.java; src/com/doubao/chanlun/TacTable.java; tools/_gen_tactable.py', 'spec': '不依赖电脑端：全市场快照(东财 clist) → 复用既有 6% zigzag 结构档/五项加分 → 映射内置战法表(市场档×加分档，TacTable 107 条) → 净期望=战法日均净溢价+位置修正(冲高-0.30/超跌+0.20) → 排序出道，≥0.30% 标达线。避雷：涨停/ST/低价/成交额过小不入首选。输出与 pick.json 同构，直接走 Data.applyPick 渲染，手机上优先于服务器旧表。触发：RefreshService/RefreshJob 每 tick 检查，交易日 11:32 起跑一次、15:05 起跑一次，当天每槽位只跑一次；长按「战法」或弹窗「本机重算」可强制重跑。', 'status': 'active', 'since': '2026-11-28', 'checks': ['战法表来自 TacTable（107 条），不联网也能算', '净期望 = perday + 位置修正；≥0.30 记达线', '涨停(ch≥9.5)/ST/停牌 不入首选', '输出可被 Data.applyPick 解析（同 pick.json 结构）', '当天本机结果优先于服务器 pick.json'], 'related': ['F-014', 'F-082', 'F-083'], 'last_check': {'date': '2026-12-01', 'result': 'manual'}, 'last_ver': '8.40.15'}」开盘分级确认+档位失效预警+新口径上屏（Data.java,PickLocal.java）"
+ },
+ {
+  "id": "F-085",
+  "r": "changed",
+  "why": "「{'id': 'F-085', 'name': '14:45 名单复核（变更对比 + 跌破失效位移出）', 'side': 'mobile', 'cat': '选股/胜率', 'code': 'src/com/doubao/chanlun/PickLocal.java', 'spec': '交易日 14:45 起自动跑：①对当日名单逐只取现价，算相对名单价的日内涨跌；②全市场重算一次，与上午名单比对出新进/退出；③现价跌破失效位（日线中枢下沿，来自 t1grade 的 failPx）的票移出名单，另列「今日剔除」并写原因。复核后名单替换原名单，剔除清单留在 pick 里可回看。每个时点当天只跑一次。', 'status': 'active', 'since': '2026-11-28', 'checks': ['复核后名单不含跌破失效位的票', '剔除清单含失效位价格与现价', '新进/退出由两次名单的 code 集合差算出', '复核段文本每行由字段拼出'], 'related': ['F-084'], 'last_check': {'date': '2026-12-01', 'result': 'manual'}, 'last_ver': '8.40.15'}」开盘分级确认+档位失效预警+新口径上屏（PickLocal.java）"
+ },
+ {
+  "id": "F-086",
+  "r": "changed",
+  "why": "「{'id': 'F-086', 'name': '名单跟踪闭环（9:31 记开盘 + T+N 自动结算）', 'side': 'mobile', 'cat': '选股/胜率', 'code': 'src/com/doubao/chanlun/PickTrack.java', 'spec': '15:05 定稿把达线票写进 pick_track_json（记定稿收盘价、低开上限 oo、持有期、净期望）；次日 9:31 取今开，判「低开≤oo%」是否成立，不成立记 okopen=0 不计入结算；T+N 收盘按日线第 hold 根收盘价结算，净溢价=卖出/开盘-1-0.15%，逐日累计平均净与胜率。只追加不删除，最多留 240 个名单日。', 'status': 'active', 'since': '2026-11-28', 'checks': ['只有 ok=1 的达线票进跟踪', '不满足低开条件的记为不买、不计结算', '结算扣 0.15% 双边成本', '统计的平均净/胜率由记录字段算出'], 'related': ['F-084', 'F-085'], 'last_check': {'date': '2026-12-01', 'result': 'manual'}, 'last_ver': '8.40.15'}」开盘分级确认+档位失效预警+新口径上屏（PickTrack.java）"
+ },
+ {
+  "id": "F-087",
+  "r": "changed",
+  "why": "「{'id': 'F-087', 'name': '战法表远程更新（不用重装 APK）', 'side': 'mobile', 'cat': '选股/胜率', 'code': 'src/com/doubao/chanlun/PickLocal.java; src/com/doubao/chanlun/WrSync.java', 'spec': 'pick 逻辑改用「生效表」：prefs 里更新下来的 tactics.json 优先，否则 APK 内置 TacTable。战法表更新按钮拉 wr.json 同目录 tactics.json，比对 ver 字符串，只有服务器版本更新才覆盖并提示「旧→新（n 条过门）」，同版或更旧一律不动；拉不到/格式不对保留现有表。原「重新拉表」（拉 wr.json+pick.json 覆盖名单）已下线——名单只认本机算的口径。', 'status': 'active', 'since': '2026-11-28', 'checks': ['同版或更旧不覆盖', '格式不对不动现有表', '生效表版本显示在页面状态行'], 'related': ['F-082', 'F-084', 'F-095'], 'last_check': {'date': '2026-12-01', 'result': 'manual'}, 'last_ver': '8.40.15'}」开盘分级确认+档位失效预警+新口径上屏（PickLocal.java）"
+ },
+ {
+  "id": "F-088",
+  "r": "changed",
+  "why": "「{'id': 'F-088', 'name': '两档重算（快速 12 只 / 标准全市场）', 'side': 'mobile', 'cat': '选股/胜率', 'code': 'src/com/doubao/chanlun/PickLocal.java; src/com/doubao/chanlun/MainActivity.java; src/com/doubao/chanlun/Data.java', 'spec': '弹窗「重算」先选档：快速只对当前名单逐只取快照价，算相对名单价涨跌与是否跌破失效位，写 now/chg2/broken，约 5 秒，不换名单；标准沿用全市场重选，约 1~2 分钟。名单行在有快速结果时追加「现价 x +y% 破位」由字段拼出。', 'status': 'active', 'since': '2026-11-28', 'checks': ['快速重算不改名单成分', '快速结果只写 now/chg2/broken 三个字段', '标准重算仍走 120 只候选全市场'], 'related': ['F-084', 'F-085'], 'last_check': {'date': '2026-12-01', 'result': 'manual'}, 'last_ver': '8.40.15'}」开盘分级确认+档位失效预警+新口径上屏（Data.java,PickLocal.java）"
+ },
+ {
+  "id": "F-089",
+  "r": "changed",
+  "why": "「{'id': 'F-089', 'name': '漏档补跑（标「补算」）', 'side': 'mobile', 'cat': '选股/胜率', 'code': 'src/com/doubao/chanlun/PickLocal.java', 'spec': 'maybeRun 按 op→am→rv→pm 顺序检查，缺哪档先补哪档（一次只跑一档，下一个 tick 继续），补出来的结果在槽位标签后标「（补算 HH:mm）」，不冒充按时点算的那一版；补跑用当时的数据，不重放历史快照。', 'status': 'active', 'since': '2026-11-28', 'checks': ['补跑顺序固定 op→am→rv→pm', '补算结果带时间标记', '一次 tick 只跑一档，不并发'], 'related': ['F-084', 'F-086'], 'last_check': {'date': '2026-12-01', 'result': 'manual'}, 'last_ver': '8.40.15'}」开盘分级确认+档位失效预警+新口径上屏（PickLocal.java）"
+ },
+ {
+  "id": "F-090",
+  "r": "changed",
+  "why": "「{'id': 'F-090', 'name': '页面状态行（哪一档/几点算的/表版本）', 'side': 'mobile', 'cat': '选股/胜率', 'code': 'src/com/doubao/chanlun/PickLocal.java; src/com/doubao/chanlun/MainActivity.java', 'spec': '战法页顶部一行：名单日期+时分、槽位标签（午间预览/收盘前复核/收盘定稿/手动重算，补算另标）、n 只/几达线、快速重算时间、战法表版本；不是今天的名单红字提示「不是今天的」。', 'status': 'active', 'since': '2026-11-28', 'checks': ['状态行字段全部来自 pick 与 prefs', '非当天名单有显式提示'], 'related': ['F-088', 'F-089'], 'last_check': {'date': '2026-12-01', 'result': 'manual'}, 'last_ver': '8.40.15'}」开盘分级确认+档位失效预警+新口径上屏（PickLocal.java）"
+ },
+ {
+  "id": "F-091",
+  "r": "changed",
+  "why": "「{'id': 'F-091', 'name': '名单同行业最多 2 只', 'side': 'mobile', 'cat': '选股/胜率', 'code': 'src/com/doubao/chanlun/PickLocal.java', 'spec': '选票时按细分行业计数，同一行业满 2 只后后续的票直接跳过（n_skip 里计数）。目的：避免 12 只全是同一个板块，实盘一损俱损。行业来自 boardOf。', 'status': 'active', 'since': '2026-11-28', 'checks': ['同行业第 3 只起不再入名单', '行业为空的不受限'], 'related': ['F-084'], 'last_check': {'date': '2026-12-01', 'result': 'manual'}, 'last_ver': '8.40.15'}」开盘分级确认+档位失效预警+新口径上屏（PickLocal.java）"
+ },
+ {
+  "id": "F-092",
+  "r": "changed",
+  "why": "「{'id': 'F-092', 'name': '9:31 执行卡（开盘上限价 + 买不买）', 'side': 'mobile', 'cat': '选股/胜率', 'code': 'src/com/doubao/chanlun/PickLocal.java', 'spec': 'recordOpen 记 open/okopen 时同时记 od=当日；页面上生成【9:31 执行卡】：每只给「上限 x.xx（今开 y.yy）→ 可买/不买（高开超过上限），T+N 收盘卖」，上限价 = 定稿收盘 × (1+oo%)。把次日开盘要不要下手变成一眼能读的一行。', 'status': 'active', 'since': '2026-11-28', 'checks': ['上限价由 base 与 oo 算出', '不买的原因写明高开超过上限'], 'related': ['F-086'], 'last_check': {'date': '2026-12-01', 'result': 'manual'}, 'last_ver': '8.40.15'}」开盘分级确认+档位失效预警+新口径上屏（PickLocal.java）"
+ },
+ {
+  "id": "F-093",
+  "r": "changed",
+  "why": "「{'id': 'F-093', 'name': '档位体检 + 自动降级（只降不升、样本≥30）', 'side': 'mobile', 'cat': '选股/胜率', 'code': 'src/com/doubao/chanlun/PickLocal.java', 'spec': '从 pick_track_json 的已结算记录按「市场档+加分档」聚合笔数与平均净；样本≥30 笔且平均净<0 时，该档当轮名单直接标 ok=0 并写明原因（降为观察，不进首选）；不足 30 笔只展示不下结论。页面上每档给一句体检结论。降级只看实盘结算，不改战法表阈值、不改 ACT_ON。', 'status': 'active', 'since': '2026-11-28', 'checks': ['样本<30 笔不降级', '降级后该票 ok=0 且带原因', '不改 ACT_ON 与战法表'], 'related': ['F-014', 'F-086', 'F-084'], 'last_check': {'date': '2026-12-01', 'result': 'manual'}, 'last_ver': '8.40.15'}」开盘分级确认+档位失效预警+新口径上屏（PickLocal.java）"
+ },
+ {
+  "id": "F-094",
+  "r": "changed",
+  "why": "「{'id': 'F-094', 'name': '战法表回滚到内置', 'side': 'mobile', 'cat': '选股/胜率', 'code': 'src/com/doubao/chanlun/PickLocal.java', 'spec': 'hasUpdate 判当前是否在用更新表；rollback 清掉 prefs 里的 tactics_json/ver 回到 APK 内置。「战法表更新」检查结果为已是最新且正在用更新表时，弹确认框可一键回滚。', 'status': 'active', 'since': '2026-11-28', 'checks': ['回滚后 tacVer 等于内置版本', '回滚不删跟踪记录'], 'related': ['F-087'], 'last_check': {'date': '2026-12-01', 'result': 'manual'}, 'last_ver': '8.40.15'}」开盘分级确认+档位失效预警+新口径上屏（PickLocal.java）"
+ },
+ {
+  "id": "F-095",
+  "r": "changed",
+  "why": "「{'id': 'F-095', 'name': '同一 WiFi 自动找电脑面板（不手抄 IP）', 'side': 'mobile', 'cat': '选股/胜率', 'code': 'src/com/doubao/chanlun/LanFind.java; src/com/doubao/chanlun/MainActivity.java; src/com/doubao/chanlun/PickLocal.java', 'spec': '设置页「自动找」按钮：取手机 WiFi 地址与网关推出所在 /24 网段，48 线程并发探 8899 的 /ver（连接超时 260ms、总预算 9s），命中后用 /wr.json 是否含 \"ver\" 或 /tactics.json 是否含 \"passed\" 复核，避免同端口别的程序误判；找到即写入表地址并立即拉表，找不到按「服务没起 / 不同 WiFi / 防火墙 / AP 隔离」四条提示，且不动现有地址与表。地址为空时点「战法表更新」也会先自动找一次，找到就顺手拉表。扫描只在用户动作时触发，不在后台静默扫网段。', 'deps': 'wr_server.ps1 的 /ver、/wr.json、/tactics.json 路由', 'status': 'active', 'since': '2026-11-28', 'checks': ['找到后写入地址并立即拉表', '找不到不动现有地址与表', '地址为空时战法表更新自动触发一次扫描', '不在后台静默扫网段'], 'related': ['F-087', 'F-076'], 'last_check': {'date': '2026-12-01', 'result': 'manual'}, 'last_ver': '8.40.15'}」开盘分级确认+档位失效预警+新口径上屏（PickLocal.java）"
+ },
+ {
+  "id": "F-096",
+  "r": "changed",
+  "why": "「{'id': 'F-096', 'name': '龙头族三族纸面跑（首阴/断板/二板深低开）', 'side': 'mobile', 'cat': '选股/胜率', 'code': 'src/com/doubao/chanlun/DragonTac.java; src/com/doubao/chanlun/DragonLocal.java; src/com/doubao/chanlun/PickLocal.java; src/com/doubao/chanlun/MainActivity.java', 'spec': '只在收盘后用东财全市场快照（20 页、按成交额降序）自算涨停与连板高度（主板 9.5%、创业/科创 19.5%、北交所 29.5%、ST 4.5%），池子留 6 个交易日，据此生成次日候选：龙头首阴（昨连板≥2、今未涨停、今跌≤−4%，上限 2）、断板次日（昨涨停、今未封、今 −2%~+6%，上限 3）、二板+深低开（今连板≥2，次日开盘≤昨收−3% 才成立，只取低开最深 1 只）；三族合计≤4 只。次日 9:31 取开盘价落地并记纸面单，当日 15:05 按收盘价结算并扣 0.15%（三族都只做 T+1：开盘买、当日收盘卖）。沪深300 20 日 >+3% 的强涨档整族关闭，只记录不出票。纸面跑阶段仅显示在战法页独立段、不并入今日名单、不写自选；页面对账目标 30 个交易日或 60 笔、符号一致率≥70%、笔均落在回测 ±0.40pp 内才放开。', 'deps': '东财 push2 clist 全市场快照；腾讯实时报价（PickTrack.quote）', 'status': 'active', 'since': '2026-11-28', 'checks': ['15:05 判涨停并生成次日候选，池子只留 6 日', '9:31 按开盘价落地，族三低开不到 −3% 不做', '15:05 按收盘价结算并扣 0.15%', '强涨档整族关闭只记录', '纸面跑不并入今日名单、不写自选'], 'related': ['F-082', 'F-083', 'F-086'], 'last_check': {'date': '2026-12-01', 'result': 'manual'}, 'last_ver': '8.40.15'}」开盘分级确认+档位失效预警+新口径上屏（PickLocal.java）"
+ },
+ {
+  "id": "F-097",
+  "r": "changed",
+  "why": "「{'id': 'F-097', 'name': '缺口未补战法（双通道：双创盘后定价 / 主板盘中）', 'side': 'mobile', 'cat': '选股/胜率', 'code': 'src/com/doubao/chanlun/GapTac.java; src/com/doubao/chanlun/GapLocal.java; src/com/doubao/chanlun/PickLocal.java; src/com/doubao/chanlun/MainActivity.java', 'spec': '尾盘买入口径（当日收盘价买入、次日卖出、扣 0.15%）下，15 类战法里唯一双板块三年全正且尾盘真买得到的一条。判定：今日最低价高于昨收（向上跳空未回补）、今日收红、涨幅 1%~9%、尾盘未封板、剔除 ST 与退市。按通道分流：300/301 走「双创·盘后定价」（688/689 自 7.38.0 起默认不参与，开关 ALLOW_STAR=false，以后需要再打开），15:05 出终选、15:05-15:30 由用户在券商按收盘价挂盘后固定价格交易；其余走「主板·盘中」，14:45 出名单、14:50 前后买入。7.37.0 起档位改为四态（见 F-098）：按「板块×四态」格子的净期望开仓——双创开主升(+2.12%)与震高(+0.31%)，主板只开主升(+1.36%)；主跌、震荡·低波一律不出票并写明原因。每条通道最多 3 只、合计 ≤4 只，按缺口幅度排序。次日 15:05 结算，回写分通道笔均与胜率；连续 20 笔滚动为负自动停用。', 'deps': '东财 push2 clist 快照（f2/f3/f15/f16/f17/f18）；腾讯实时报价（PickTrack.quote）', 'status': 'active', 'since': '2026-11-28', 'checks': ['缺口与涨幅条件按冻结阈值筛，封板票剔除', '五档开关按 GapTac.OPEN 生效，不开要写明原因', '双创走盘后、主板走盘中，两条通道各自限 3 只', '次日 15:05 结算并扣 0.15%', '连续 20 笔为负自动停用'], 'related': ['F-082', 'F-083', 'F-086', 'F-096'], 'last_check': {'date': '2026-12-01', 'result': 'manual'}, 'last_ver': '8.40.15'}」开盘分级确认+档位失效预警+新口径上屏（PickLocal.java）"
+ },
+ {
+  "id": "F-098",
+  "r": "changed",
+  "why": "「{'id': 'F-098', 'name': '四态市场状态机（主升/主跌/震荡·低波/震荡·高波）', 'side': 'mobile', 'cat': '选股/胜率', 'code': 'src/com/doubao/chanlun/StateTac.java; src/com/doubao/chanlun/Data.java; src/com/doubao/chanlun/PickLocal.java; src/com/doubao/chanlun/GapTac.java', 'spec': '用沪深300 日线一次判出四种状态：20 日涨幅 >+3% 且 60 日 >+5% 为主升；20 日 <-3% 且 60 日 <-5% 为主跌；其余为震荡，再按 20 日已实现波动在近 250 个交易日中的分位切低波(≤50)/高波(>50)。Data.mktWarm 在原有 m20/波动分位/量能分位之外补算 60 日动量并写入 MKTC[6]，StateTac.state 只读 MKTC、不碰网络。分档实测（1430 交易日、尾盘买 T+1 收盘卖、扣 0.15%）：主升占 16.4%、主跌 10.4%、震低 38.7%、震高 34.5%；缺口未补双创四态依次 +2.12/+0.33/-0.01/+0.31%，主板 +1.36/+0.28/+0.05/+0.16%；趋势类（平台突破、MA5 金叉、20 日新高）只在主升为正，反转类（超跌反弹、长下影）只在震高为正，两条腿方向相反。状态同时决定 gap 战法开关与名单是否可执行，页面顶部横幅写当前状态与该态该做什么、不做什么。', 'deps': '新浪 sh000300 日线 600 根（Data.mktWarm）；tools/tail_multi.py 四态分组重跑', 'status': 'active', 'since': '2026-11-28', 'checks': ['四态只用 20 日/60 日动量与波动分位判定，不看未来数据', 'MKTC 第 7 位存 60 日动量，缺失时按震荡·低波（最保守）处理', '主升/主跌/震低/震高四种显示名与横幅文案由 StateTac 统一给出', '缺口战法开关与名单可执行性都由状态决定，不另设一套判断', '分档数字改动必须重跑 tail_multi.py 并登记版本日志'], 'related': ['F-082', 'F-086', 'F-097', 'F-099'], 'last_check': {'date': '2026-12-01', 'result': 'manual'}, 'last_ver': '8.40.15'}」开盘分级确认+档位失效预警+新口径上屏（Data.java,PickLocal.java）"
+ },
+ {
+  "id": "F-099",
+  "r": "changed",
+  "why": "「{'id': 'F-099', 'name': '低波震荡期「只看不动」观察视图', 'side': 'mobile', 'cat': '选股/胜率', 'code': 'src/com/doubao/chanlun/StateTac.java; src/com/doubao/chanlun/PickLocal.java; src/com/doubao/chanlun/Data.java', 'spec': '状态为震荡·低波时（历史占 38.7%、全池 T+1 净期望为负），名单不再给可执行买点：所有票 ok 强制为 0、打 unc=1 标记，why 里只写客观位置（失效位是多少、现价在其上方几个点，或已跌破）加一句「本状态历史净期望为负，买点不成立，不确定」，不出现几点买、买多少、持几天这类执行指令；结论行改写为「只列观察 N 只，给位置不给买卖指令，不进台账」；当日 15:05 不调用 PickTrack.addDay，观察票不参与结算、不计入胜率。状态回到主升或震高后自动恢复可执行名单，无需人工开闸。', 'deps': 'StateTac.obs / StateTac.obsNote；PickTrack.addDay', 'status': 'active', 'since': '2026-11-28', 'checks': ['震低时所有票 ok=0 且带 unc=1', 'why 只含位置与「不确定」，不含买卖指令', '震低不写台账、不结算、不计胜率', '回到主升或震高自动恢复可执行'], 'related': ['F-082', 'F-098'], 'last_check': {'date': '2026-12-01', 'result': 'manual'}, 'last_ver': '8.40.15'}」开盘分级确认+档位失效预警+新口径上屏（Data.java,PickLocal.java,PickTrack.java）"
+ },
+ {
+  "id": "F-100",
+  "r": "changed",
+  "why": "「{'id': 'F-100', 'name': '统计口径修正：按日聚合 + 日级 t 检验 + Wilson 下界', 'side': 'mobile', 'cat': '选股/胜率', 'code': 'tools/tail_multi.py; src/com/doubao/chanlun/GapTac.java; src/com/doubao/chanlun/Data.java', 'spec': '原统计把同一天几百只票当独立样本，笔级 t 值被放大数百倍。改为：格内样本先按交易日聚合成等权组合日收益（一天一个观测），再算日均净溢价、日级 t 值、按日胜率与 Wilson 95% 下界（小样本不虚高）、近 250 个交易日滚动均值，并计算各年收益贡献占比，任一年 ≥70% 标「单年主导」。重跑结论：笔级看着强的格子几乎全部塌掉——缺口未补双创四态日级 +0.10/-0.08/-0.19/-0.23（t 0.3/-0.2/-1.4/-1.4），主板 -0.16/-0.07/-0.27/-0.18（t -0.7/-0.2/-2.9/-1.8）；超跌反弹主板震高笔级 +1.51、胜 75%，日级 -1.62（t -5.6）方向相反；趋势类主升日级也仅 +0.04~+0.11。全表唯一显著为正的是首板封死族（t 6.3~12.1，日胜率 65%~81%），但收盘封板买不到。据此把缺口战法开关收紧到只留双创主升（日级为正但不显著，小仓验证），其余全关，页面同时显示日级与笔级两个数并标注显著性与样本天数。', 'deps': 'tools/nfq_samples.npz；tools/hs300 日线（四态判定）', 'status': 'active', 'since': '2026-11-28', 'checks': ['同日多票聚合为一个观测，不再按笔做显著性', '每格给日级 t 值，|t|<2 一律标「不显著」', '胜率给 Wilson 95% 下界，不用点估计', '给近 250 个交易日滚动均值，说明当下是否还有效', '单一年份贡献 ≥70% 标「单年主导，待验证」', '页面同时显示日级与笔级，禁止只展示好看的笔级数'], 'related': ['F-014', 'F-070', 'F-083', 'F-097', 'F-098'], 'last_check': {'date': '2026-12-01', 'result': 'manual'}, 'last_ver': '8.40.15'}」开盘分级确认+档位失效预警+新口径上屏（Data.java）"
+ },
+ {
+  "id": "F-101",
+  "r": "changed",
+  "why": "「{'id': 'F-101', 'name': '今日执行结论（按日级门槛一句话给做/不做）', 'side': 'mobile', 'cat': '选股/胜率', 'code': 'src/com/doubao/chanlun/StateTac.java; src/com/doubao/chanlun/PickLocal.java; src/com/doubao/chanlun/Data.java; src/com/doubao/chanlun/GapLocal.java', 'spec': '把「该状态到底做不做」收敛成一句由状态与日级数字拼出的话，直接显示在名单页与缺口页：主升→只做双创缺口小仓验证（日级 +0.10%/日、t 0.3 不显著；主板已关 -0.16）；主跌→今日空仓（各格全负）；震高→缺口关闭（双创 -0.23、主板 -0.18），只观察；震低→只观察，买点不成立。另起一句写全表唯一显著为正的是首板封死族（+3.58 t6.3 / +1.68 t7.2，日胜率 65%~81%），但收盘封板买不到，只做记录。口径由 tools/s4_gate.json 逐格核过：满足「日均>0 且 t≥1 且 近250日>0 且 非单年主导 且 日数≥60」的格子只有首板封死 6 格，全部买不到，所以可买入口径下默认空仓是数据结论而非漏跑。', 'deps': 'tools/tail_scan.json 的 s4 体检结果；tools/s4_gate.json', 'status': 'active', 'since': '2026-11-28', 'checks': ['四态各给一句话结论，含日级数字与 t 值', '空仓写「今日空仓」，不留空白', '唯一显著族单独说明并点明买不到', '结论由状态与数字拼出，不用通用话术'], 'related': ['F-097', 'F-098', 'F-100'], 'last_check': {'date': '2026-12-01', 'result': 'manual'}, 'last_ver': '8.40.15'}」开盘分级确认+档位失效预警+新口径上屏（Data.java,PickLocal.java）"
+ },
+ {
+  "id": "F-102",
+  "r": "changed",
+  "why": "「{'id': 'F-102', 'name': '主名单独过日级门槛（四态×加分档 24 格）', 'side': 'mobile', 'cat': '选股/胜率', 'code': 'tools/s4_b.py; src/com/doubao/chanlun/GateB.java; src/com/doubao/chanlun/PickLocal.java; src/com/doubao/chanlun/Data.java', 'spec': '主名单原按战法表的笔级净期望排序，不看该组合按日聚合是否成立。新增四态×加分档 24 格的日级体检（tools/s4_b.py → tools/s4_b.json）：每格给日级均值、t 值、日级观测天数、日胜率、Wilson 下界、近 250 日与单年主导标记，写进 GateB 常量表。票必须同时满足「该格日均>0 且 t≥1.0」才保留可执行标记，否则 ok=0 并在 why 写明「日级 x%/日、t y（n 日，单年主导），不显著，降为观察」；每票还带一行短标签「日级 +0.28%/日 t 1.0 90日」。实测 24 格无一 t≥2：最好的是主跌×加分4（+0.64 t1.7，但 54 日且单年主导）、主升×加分3（+0.28 t1.0，90 日单年主导），其余多为负，因此主名单已基本全为观察，与「今日空仓」结论一致。', 'deps': 'tools/nfq_samples.npz；tools/cache/hs300.json（四态）', 'status': 'active', 'since': '2026-11-28', 'checks': ['24 格全部落盘可复核', 't<1.0 一律不给可执行标记并写明原因', '单年主导必须出现在话术里', '每票显示所属格子的日级短标签', '门槛只降不升，不得放宽以凑出名单'], 'related': ['F-083', 'F-100', 'F-101'], 'last_check': {'date': '2026-12-01', 'result': 'manual'}, 'last_ver': '8.40.15'}」开盘分级确认+档位失效预警+新口径上屏（Data.java,PickLocal.java）"
+ },
+ {
+  "id": "F-103",
+  "r": "changed",
+  "why": "「{'id': 'F-103', 'name': '观察行压成四项（位置/结构档/日级 t 与日均）', 'side': 'mobile', 'cat': '选股/胜率', 'code': 'src/com/doubao/chanlun/GateB.java; src/com/doubao/chanlun/PickLocal.java; src/com/doubao/chanlun/Data.java', 'spec': '上一版观察行把「净期望 + 日级标签 + why 长句」三串拼在一行，一屏放不下 3 只。改为单独拼装四项：代码名称、价格涨幅、结构档+加分（如 A3）、该格日级 t 与日均（如 t1.0 +0.28%），行尾统一标「？」表示不确定；不写净期望、不写买法、不写 why 长句（原因看该票详情）。GateB 新增 briefS() 输出最紧凑写法，PickLocal 每票多写一个 dts 字段，Data 观察段头说明「标？为不确定」，超过 12 只写「另有 N 只，见详情页」。可执行段仍用原来的全量写法，不受影响。', 'deps': 'src/com/doubao/chanlun/GateB.java 的 R 表（四态×加分档 24 格日级体检）', 'status': 'active', 'since': '2026-11-28', 'checks': ['观察行只含四项，不含净期望与 why 长句', '行尾标？并在段头解释为不确定', '观察行最多 12 条，超出写明另有几只', '可执行段写法不变', 'briefS 输出长度 <=18 字符'], 'related': ['F-083', 'F-099', 'F-102'], 'last_check': {'date': '2026-12-01', 'result': 'manual'}, 'last_ver': '8.40.15'}」开盘分级确认+档位失效预警+新口径上屏（Data.java,PickLocal.java）"
+ },
+ {
+  "id": "F-106",
+  "r": "changed",
+  "why": "「{'id': 'F-106', 'name': '全表过门 4 条（笔级→日级→能不能做）写进战法页', 'side': 'mobile', 'cat': '选股/胜率', 'code': 'src/com/doubao/chanlun/TableTop.java; src/com/doubao/chanlun/Data.java; tools/口径说明.md', 'spec': 'tail_scan.json 全表 15 族×四态里，笔级净>0 且过样本门槛的只有 4 条，但页面只说「唯一显著的是首板封死」，其余 3 条用户看不到。新增 TableTop 常量表（TS-20261128），把 4 条逐条写成「族·板块 笔级净/胜率 → 日级均值%/日 t（日数）｜结论」，接入战法页【今日战法】之后、【今日可执行】之前。结论列直接点明：首板封死双创/主板两条买不到（收盘封板）、缺口未补双创不显著只能小仓验证、缺口未补主板日级 −0.16（t−0.7）已关。另落一份 tools/口径说明.md，把每个离线产物的字段逐个标成笔级/日级，并写明「日级只在 s4lib 实现」。', 'deps': 'tools/tail_scan.json 的 pass 4 条与各自 s4 字段', 'status': 'active', 'since': '2026-11-28', 'checks': ['恰好 4 条且数字与 tail_scan.json 一致', '每条同时给笔级与日级两个数', '买不到的两条必须写买不到', '缺口主板必须写日级为负已关', '插入位置在今日战法之后、可执行之前', '口径说明覆盖全部离线产物'], 'related': ['F-082', 'F-100', 'F-101'], 'last_check': {'date': '2026-12-01', 'result': 'manual'}, 'last_ver': '8.40.15'}」开盘分级确认+档位失效预警+新口径上屏（Data.java）"
+ },
+ {
+  "id": "F-107",
+  "r": "changed",
+  "why": "「{'id': 'F-107', 'name': '战法表切尾盘买入口径（收盘买）+ 日级体检 + 2026 衰减结论', 'side': 'mobile', 'cat': '选股/胜率', 'code': 'tools/tactic.py; tools/pick.py; src/com/doubao/chanlun/Data.java; src/com/doubao/chanlun/StateTac.java', 'spec': '用户口径是「当天收盘买、T+1~T+4 卖」，但战法表一直是「次日开盘买」（净收益里扣掉隔夜跳空 oo）。本轮把 tactic.py 的净收益改成 f − COST（收盘买，省掉跳空成本），开盘口径保留为 BUY=open 对照；收盘口径下不再筛「次日低开」，格子从 288 降到 96、过门从 107 条降到 36 条；每格补日级体检（s4lib）。pick.py 跟随：how 文案按 buy 字段写成「当日收盘买（尾盘照价），T+N 收盘卖」，并剔除 688/689（与手机端 ALLOW_STAR=false 一致），pick.json 带 buy 字段。手机端 Data 读 buy 并在战法页顶部显示「买入口径 收盘买/开盘买」，StateTac 写明尾盘口径复算结论。关键发现：36 条过门里 9 条日级 t≥2，全部集中在「沪深300 20 日涨>2%（或跌<-2%）× 持 T+3/T+4」，但分年复核（tools/top9_check.json）显示全部是 2024 强、2025 中等、2026 趋零或转负，近 250 日只剩 +0.22~+0.40，故不放开执行、每季复核。', 'deps': 'tools/nfq_samples.npz；tools/cache/hs300.json；tools/s4lib.py', 'status': 'active', 'since': '2026-11-28', 'checks': ['净收益不再扣隔夜跳空', '收盘口径不筛次日低开', '36 条过门全部带日级指标', '9 条 t>=2 且集中在 T+3/T+4', '9 条 2026 全部趋零/转负', 'pick.py 剔 688/689', '页面显示买入口径', '结论写明暂不放开执行'], 'related': ['F-082', 'F-070', 'F-100', 'F-101'], 'last_check': {'date': '2026-12-01', 'result': 'manual'}, 'last_ver': '8.40.15'}」开盘分级确认+档位失效预警+新口径上屏（Data.java）"
+ },
+ {
+  "id": "F-108",
+  "r": "changed",
+  "why": "「{'id': 'F-108', 'name': '内嵌表切收盘口径：排序主键换 WEXP｜RG/MKT2/PAYOFF 重算 + 口径注释纠正', 'side': 'mobile', 'cat': '选股/胜率', 'code': 'src/com/doubao/chanlun/Data.java; tools/gen_close_tables.py', 'spec': '7.47 只切了离线战法表，手机端内嵌的胜率/期望表仍是开盘口径，页面会自相矛盾。本轮先用 tools/_caliber_check.py 逐格反推每张表到底是哪个口径：WEXP/WS 命中收盘口径（54/60 格）、OEXP/OWR 命中开盘口径（48/60 格）、MKT2 是 100% 开盘口径（15/15 逐格复现、偏差 0）、PAYOFF 和 RG 实际就是收盘口径（重算完全一致，旧注释「T+1 开盘买」是写错的）。据此：① expOf 主键 oexpM→wexpM（当日收盘买），oexpM 保留作「错过尾盘、次日开盘追」的对照；② RG/RGW/RGN 改用新窗口 20251118 重算值；③ MKT2/MKT2N/MKT2F 换收盘口径全样本值；④ PAYOFF 注释纠正；⑤ 缩量涨停文案改成两口径对照。门槛规则（涨市加分>=3、平市加分<=1 拦）一个字没动 —— 用户明确拒绝自动改门槛。', 'deps': 'tools/nfq_samples.npz；tools/cache/hs300.json', 'status': 'active', 'since': '2026-11-28', 'checks': ['PAYOFF 重算逐格一致（证明旧表本是收盘口径）', 'WEXP 命中收盘口径 54/60', 'OEXP 命中开盘口径 48/60', 'MKT2 旧表 15/15 是开盘口径', '主键改为 wexpM', 'oexpM 保留作对照', 'MKT2 三行换新值', '门槛规则未改动'], 'related': ['F-070', 'F-014', 'F-102', 'F-107', 'F-083'], 'last_check': {'date': '2026-12-01', 'result': 'manual'}, 'last_ver': '8.40.15'}」开盘分级确认+档位失效预警+新口径上屏（Data.java）"
+ },
+ {
+  "id": "F-109",
+  "r": "changed",
+  "why": "「{'id': 'F-109', 'name': '战法弹窗改两段式：顶部一句结论 + 精简正文，长文本收进「统计」二级页', 'side': 'mobile', 'cat': '界面', 'code': 'src/com/doubao/chanlun/MainActivity.java(showTactics/setTacTxt/showStats/pickRecalc); src/com/doubao/chanlun/Data.java(pickHead/pickBrief/pickDetail/tacShort/PKT)', 'spec': '用户反馈战法弹窗「太难看、复杂了」：8 条战法平铺，每条都重复「平-2~+2%｜次日低开≤0%｜n3825」，再堆全表 4 条过门、口径说明、执行回顾、体检、缺口、龙头，一共七八个模块挤在一个 TextView 里。改为两段式：① 顶部独立 TextView（15.5sp 加粗）只写两行——日期·口径·市场档，和「今日 N 只可做 / 今日空仓」；② 正文只留可做名单、战法前 3 条（战法名瘦身成「加分x 持Tx」，市场档与低开条件全局说一次）、其余折叠成「其余 N 条 ≤+x%」、观察最多 8 只；③ 口径、全表过门、执行回顾、体检、缺口、龙头、「战法表更新」全部搬进「统计」二级弹窗。硬约束不变：空仓结论、不构成投资建议、观察区不给指令。', 'deps': '无', 'status': 'active', 'since': '2026-11-28', 'checks': ['主视图有独立加粗结论行', '主视图不再重复次日低开条件', '主视图不再有表版本行', '主视图不再放赔率与样本数', '其余战法折叠成一句', '观察区最多 8 只', '全表过门移入统计页', '口径说明移入统计页', '执行回顾/体检/缺口/龙头移入统计页', '战法表更新入口保留', '风险提示保留'], 'related': ['F-083', 'F-084', 'F-085', 'F-108'], 'last_check': {'date': '2026-12-01', 'result': 'manual'}, 'last_ver': '8.40.15'}」开盘分级确认+档位失效预警+新口径上屏（Data.java）"
+ },
+ {
+  "id": "F-110",
+  "r": "changed",
+  "why": "「{'id': 'F-110', 'name': '名单避雷：ST/退市、已封涨停（分 20cm/10cm）、名称未知一律不进首选', 'side': 'mobile', 'cat': '风控', 'code': 'src/com/doubao/chanlun/PickLocal.java; tools/pick.py', 'spec': \"重跑 pick.json 时发现 12 只「可做」里混着 ST大烨，再查 601026/300557/300937 是「代码当名字」。根因是顺序错了：ST 靠名称判断，而名称补取放在避雷之后（且只补前 5 只），名称没取到的票 nm==code，'ST' 判断永远不成立，整只漏过去。改法：① pick.py 把名称补全提到 bad() 之前并覆盖全名单；② bad() 加「名称未知」兜底，理由写「判断不了是不是 ST/退市，先不入首选」；③ 观察区名称补到 12 只；④ 本机 PickLocal 同步加 ST/退 与名称未知拦截，并把涨停阈值按板块拆开——主板 9.5%、创业板/科创 19.5%（原来一律 9.5%，20cm 票涨 15% 仍会被当成可做）。重跑后 ST 全清、名称无缺失、无已封涨停。\", 'deps': 'tools/pick.py 依赖新浪行情批量接口', 'status': 'active', 'since': '2026-11-28', 'checks': ['本机区分 20cm 与 10cm', '本机挡 ST/退市', '本机挡名称未知', '名称补全在 bad() 之前', '名称未知有兜底理由', '观察区名称补到 12 只', 'pick.json 无 ST/退市', 'pick.json 无代码当名字', '主板无已封涨停', '20cm 板无已封涨停'], 'related': ['F-017', 'F-016', 'F-012'], 'last_check': {'date': '2026-12-01', 'result': 'manual'}, 'last_ver': '8.40.15'}」开盘分级确认+档位失效预警+新口径上屏（PickLocal.java）"
+ },
+ {
+  "id": "F-113",
+  "r": "no-change",
+  "why": "名单对照基准未动"
+ },
+ {
+  "id": "F-114",
+  "r": "changed",
+  "why": "「{'id': 'F-114', 'name': '超跌事件名单（事件型，测试中）', 'side': 'mobile', 'cat': '选股/胜率', 'code': 'tools/pick.py(--dip-amt/--dip-top, DIP); tools/track.py(dip 组); src Data.java(PKDIP/pickBrief); TrackActivity.java(sum4 + 每日明细)', 'spec': '跌≥7% 且收盘未封死跌停 + 前一日涨 0~3%（剔高位崩）+ 5日累计跌>18% + 20日均额≥2亿 + 非ST非次新；每日最多 3 只，无票则空。190 交易日 17678 个事件实测：全样本 +0.19%(胜48.9%)，加三条规则后 305 只 +3.21%(胜58.0%)，次日开盘买 +2.89%。买点次日开盘，卖点 T+2 收盘，最晚 T+3', 'deps': '本地日线缓存 tools/cache/bars_nfq', 'status': 'active', 'since': '8.4.0', 'checks': ['dip-top 默认 3', '前日 0~3% 剔除高位崩', '5日跌>18%', '剔封死跌停', 'Data 解析 dip', 'TrackActivity 有 sum4', 'track.json 有 dip_t2 与明细'], 'last_check': {'date': '2026-12-01', 'result': 'manual'}, 'risk': '月度极不稳定：2026-07 −1.01%（129 只）、2026-10 −1.37%、2026-11 +10.38%；单日最差 −20%，须小仓分散。样本仅 190 天，仍需纸面跟踪验证', 'related': ['F-083', 'F-107', 'F-113'], 'last_ver': '8.40.15'}」开盘分级确认+档位失效预警+新口径上屏（Data.java）"
+ },
+ {
+  "id": "F-115",
+  "r": "changed",
+  "why": "「{'id': 'F-115', 'name': '追踪页逐笔 T+1~T+4 + 同日大盘参照柱', 'side': 'mobile', 'cat': '选股/胜率', 'code': 'tools/pick.py(--dip-amt/--dip-top, DIP); tools/track.py(dip 组); src Data.java(PKDIP/pickBrief); TrackActivity.java(sum4 + 每日明细)', 'spec': '跌≥7% 且收盘未封死跌停 + 前一日涨 0~3%（剔高位崩）+ 5日累计跌>18% + 20日均额≥2亿 + 非ST非次新；每日最多 3 只，无票则空。190 交易日 17678 个事件实测：全样本 +0.19%(胜48.9%)，加三条规则后 305 只 +3.21%(胜58.0%)，次日开盘买 +2.89%。买点次日开盘，卖点 T+2 收盘，最晚 T+3', 'deps': '本地日线缓存 tools/cache/bars_nfq', 'status': 'active', 'since': '8.4.0', 'checks': ['dip-top 默认 3', '前日 0~3% 剔除高位崩', '5日跌>18%', '剔封死跌停', 'Data 解析 dip', 'TrackActivity 有 sum4', 'track.json 有 dip_t2 与明细'], 'last_check': {'date': '2026-12-01', 'result': 'manual'}, 'risk': '月度极不稳定：2026-07 −1.01%（129 只）、2026-10 −1.37%、2026-11 +10.38%；单日最差 −20%，须小仓分散。样本仅 190 天，仍需纸面跟踪验证', 'related': ['F-083', 'F-107', 'F-113'], 'last_ver': '8.40.15', 'desc': '每日块显示同日大盘/可做均值/合格池均值/超额差值（尾盘与开盘双口径）；每只票补 T+1–T+4 逐日涨跌，满 4 天标「已过持有期」，未到显示「—」；主页面今日战法每只票带 4 格持有表现'}」开盘分级确认+档位失效预警+新口径上屏（Data.java）"
+ },
+ {
+  "id": "F-116",
+  "r": "changed",
+  "why": "「{'id': 'F-116', 'name': '明日开盘（超跌事件）独立第三块 + 盘中预判/收盘定稿', 'side': 'mobile', 'cat': '选股/胜率', 'code': 'tools/pick.py(--dip-amt/--dip-top, DIP); tools/track.py(dip 组); src Data.java(PKDIP/pickBrief); TrackActivity.java(sum4 + 每日明细)', 'spec': '跌≥7% 且收盘未封死跌停 + 前一日涨 0~3%（剔高位崩）+ 5日累计跌>18% + 20日均额≥2亿 + 非ST非次新；每日最多 3 只，无票则空。190 交易日 17678 个事件实测：全样本 +0.19%(胜48.9%)，加三条规则后 305 只 +3.21%(胜58.0%)，次日开盘买 +2.89%。买点次日开盘，卖点 T+2 收盘，最晚 T+3', 'deps': '本地日线缓存 tools/cache/bars_nfq', 'status': 'active', 'since': '8.4.0', 'checks': ['dip-top 默认 3', '前日 0~3% 剔除高位崩', '5日跌>18%', '剔封死跌停', 'Data 解析 dip', 'TrackActivity 有 sum4', 'track.json 有 dip_t2 与明细'], 'last_check': {'date': '2026-12-01', 'result': 'manual'}, 'risk': '月度极不稳定：2026-07 −1.01%（129 只）、2026-10 −1.37%、2026-11 +10.38%；单日最差 −20%，须小仓分散。样本仅 190 天，仍需纸面跟踪验证', 'related': ['F-083', 'F-107', 'F-113'], 'last_ver': '8.40.15', 'desc': '主页面在可做票下方、观察区上方单独成块：买点明早开盘、卖点T+2收盘最晚T+3、单只≤5%；pick.py 按快照时间自动判 prov（盘中=1预判/收盘=0定稿），预判只提示不定买点'}」开盘分级确认+档位失效预警+新口径上屏（Data.java）"
+ },
+ {
+  "id": "F-117",
+  "r": "changed",
+  "why": "「{'id': 'F-117', 'name': '统计依据分两层（今天 / 回顾与体检折叠）', 'side': 'mobile', 'cat': '选股/胜率', 'code': 'tools/pick.py(--dip-amt/--dip-top, DIP); tools/track.py(dip 组); src Data.java(PKDIP/pickBrief); TrackActivity.java(sum4 + 每日明细)', 'spec': '跌≥7% 且收盘未封死跌停 + 前一日涨 0~3%（剔高位崩）+ 5日累计跌>18% + 20日均额≥2亿 + 非ST非次新；每日最多 3 只，无票则空。190 交易日 17678 个事件实测：全样本 +0.19%(胜48.9%)，加三条规则后 305 只 +3.21%(胜58.0%)，次日开盘买 +2.89%。买点次日开盘，卖点 T+2 收盘，最晚 T+3', 'deps': '本地日线缓存 tools/cache/bars_nfq', 'status': 'active', 'since': '8.4.0', 'checks': ['dip-top 默认 3', '前日 0~3% 剔除高位崩', '5日跌>18%', '剔封死跌停', 'Data 解析 dip', 'TrackActivity 有 sum4', 'track.json 有 dip_t2 与明细'], 'last_check': {'date': '2026-12-01', 'result': 'manual'}, 'risk': '月度极不稳定：2026-07 −1.01%（129 只）、2026-10 −1.37%、2026-11 +10.38%；单日最差 −20%，须小仓分散。样本仅 190 天，仍需纸面跟踪验证', 'related': ['F-083', 'F-107', 'F-113'], 'last_ver': '8.40.15', 'desc': '点开「统计依据」第一屏只显示今天的状态结论与战法明细；执行统计/复盘/追踪/体检/缺口/龙头收进「回顾与体检」折叠，点开才展开，内容不删'}」开盘分级确认+档位失效预警+新口径上屏（Data.java）"
+ },
+ {
+  "id": "F-118",
+  "r": "changed",
+  "why": "「{'id': 'F-118', 'name': '配色规范（止损改琥珀红）', 'side': 'mobile', 'cat': '选股/胜率', 'code': 'tools/pick.py(--dip-amt/--dip-top, DIP); tools/track.py(dip 组); src Data.java(PKDIP/pickBrief); TrackActivity.java(sum4 + 每日明细)', 'spec': '跌≥7% 且收盘未封死跌停 + 前一日涨 0~3%（剔高位崩）+ 5日累计跌>18% + 20日均额≥2亿 + 非ST非次新；每日最多 3 只，无票则空。190 交易日 17678 个事件实测：全样本 +0.19%(胜48.9%)，加三条规则后 305 只 +3.21%(胜58.0%)，次日开盘买 +2.89%。买点次日开盘，卖点 T+2 收盘，最晚 T+3', 'deps': '本地日线缓存 tools/cache/bars_nfq', 'status': 'active', 'since': '8.4.0', 'checks': ['dip-top 默认 3', '前日 0~3% 剔除高位崩', '5日跌>18%', '剔封死跌停', 'Data 解析 dip', 'TrackActivity 有 sum4', 'track.json 有 dip_t2 与明细'], 'last_check': {'date': '2026-12-01', 'result': 'manual'}, 'risk': '月度极不稳定：2026-07 −1.01%（129 只）、2026-10 −1.37%、2026-11 +10.38%；单日最差 −20%，须小仓分散。样本仅 190 天，仍需纸面跟踪验证', 'related': ['F-083', 'F-107', 'F-113'], 'last_ver': '8.40.15', 'desc': '止损/停手/空仓由黄 #FFD166 改琥珀红 #FF8A65，与「可做金 #FFC24B」「测试中橙 #FFA83C」拉开；三层明度骨架不变：亮=票名价格、中=点位关键词、暗=解释'}」开盘分级确认+档位失效预警+新口径上屏（Data.java）"
+ },
+ {
+  "id": "F-119",
+  "r": "changed",
+  "why": "「{'id': 'F-119', 'name': '配色收敛与闸门（Palette 唯一来源）', 'side': 'mobile', 'cat': '选股/胜率', 'code': 'tools/pick.py(--dip-amt/--dip-top, DIP); tools/track.py(dip 组); src Data.java(PKDIP/pickBrief); TrackActivity.java(sum4 + 每日明细)', 'spec': '跌≥7% 且收盘未封死跌停 + 前一日涨 0~3%（剔高位崩）+ 5日累计跌>18% + 20日均额≥2亿 + 非ST非次新；每日最多 3 只，无票则空。190 交易日 17678 个事件实测：全样本 +0.19%(胜48.9%)，加三条规则后 305 只 +3.21%(胜58.0%)，次日开盘买 +2.89%。买点次日开盘，卖点 T+2 收盘，最晚 T+3', 'deps': '本地日线缓存 tools/cache/bars_nfq', 'status': 'active', 'since': '8.4.0', 'checks': ['dip-top 默认 3', '前日 0~3% 剔除高位崩', '5日跌>18%', '剔封死跌停', 'Data 解析 dip', 'TrackActivity 有 sum4', 'track.json 有 dip_t2 与明细', '语义色统一走 Palette（页面无字面色值）'], 'last_check': {'date': '2026-12-01', 'result': 'manual'}, 'risk': '月度极不稳定：2026-07 −1.01%（129 只）、2026-10 −1.37%、2026-11 +10.38%；单日最差 −20%，须小仓分散。样本仅 190 天，仍需纸面跟踪验证', 'related': ['F-083', 'F-107', 'F-113'], 'last_ver': '8.40.15', 'desc': '新增 Palette.java 定义 18 个语义色；全工程 61 处近似色归并（绿/橙/金/灰各并档）；新增 verify_palette 闸门，规范外彩色值构建即失败'}」开盘分级确认+档位失效预警+新口径上屏（Data.java）"
+ },
+ {
+  "id": "F-123",
+  "r": "changed",
+  "why": "「{'id': 'F-123', 'name': '止损位双轨取近 + ATR 区间校验', 'side': 'mobile', 'cat': 'algo', 'code': 'Data.java(kline 的 ATR20/stop 段)', 'spec': '原来 stop = 日线ZD − 0.3×ATR20，对急涨脱离型票折算 2.4 ATR，回测 40 日 18 个买点 0 次触发（等于没设止损）；改为：结构位只有距现价 0.5~1.5 ATR 内才采用，区间外一律回落 1.0 ATR，并输出 atrMul 供上屏与拦截；8.9.0 起倍数锁定为 1.0（常量 Data.ATR_STOP_MUL，379 条/344 可用/299 票复校），改倍数须走人工标注', 'deps': '无（复用已有 KCACHE 日线）', 'status': 'active', 'since': '8.8.0', 'checks': ['结构位在 0.5~1.5 ATR 内采用结构位', '超出区间回落 1.0 ATR', 'atrMul 随 pick 输出', '失效位只给距离不给价'], 'last_check': {'date': '2026-12-01', 'result': 'manual'}, 'risk': 'ATR 倍数仅单票 18 样本校准，需多票复校后再锁', 'related': ['F-124'], 'last_ver': '8.40.15', 'desc': '广立微实测：原 56.22（2.36ATR）→ 新 63.33（1.00ATR）'}」开盘分级确认+档位失效预警+新口径上屏（Data.java）"
+ },
+ {
+  "id": "F-124",
+  "r": "no-change",
+  "why": "价格提醒已在 8.39.0 下线，无实现可改"
+ },
+ {
+  "id": "F-125",
+  "r": "changed",
+  "why": "「{'id': 'F-125', 'name': '交易时段 30 秒轻量到价', 'side': 'mobile', 'cat': 'perf', 'code': 'Data.java(tickPrices) + RefreshService.java(loop)', 'spec': '原来固定 300 秒全量刷新，盘中止损无意义；改为交易时段固定 30 秒一次：1 个请求取池内现价改写 cache 的 price 再跑 Alert.check；全量重算仍按 Store.interval（每 interval/30 次），非交易时段不轮询', 'deps': 'qt.gtimg.cn 批量快照', 'status': 'active', 'since': '8.8.0', 'checks': ['交易时段轮询 30 秒', '轻量 tick 不重算结构', '全量重算仍按 Store.interval', '非交易时段不轮询'], 'last_check': {'date': '2026-12-01', 'result': 'manual'}, 'risk': '免费接口无 SLA，连续失败需退避并显示行情不可用', 'related': ['F-124'], 'last_ver': '8.40.15', 'desc': '单次 1 请求，10 只实测 0.4s'}」开盘分级确认+档位失效预警+新口径上屏（Data.java）"
+ },
+ {
+  "id": "F-132",
+  "r": "no-change",
+  "why": "详情页实时价轮询未动"
+ },
+ {
+  "id": "F-133",
+  "r": "no-change",
+  "why": "对比页卡片裁剪未动"
+ },
+ {
+  "id": "F-135",
+  "r": "changed",
+  "why": "「{'id': 'F-135', 'name': '对比页价格跟随实时（批量取价）', 'side': 'mobile', 'cat': 'data', 'code': 'PickTrack.quoteBatch / ListActivity.refreshLive', 'spec': '对比页原显示 pick 快照（上一交易日收盘），与到价提醒（30 秒轮询实时）、详情页实时价三处口径不一致。新增 PickTrack.quoteBatch 一次请求取全池（qt.gtimg.cn 逗号批量，上限 60 只），ListActivity 在 onResume 起始 + 每 30 秒刷新，把现价与涨跌幅写回列表对象后重建；汇总行号数「价 HH:mm 实时」，未取到则显示「价取快照」。非交易时段不请求', 'deps': 'DetailActivity 实时价（8.9.4）同口径', 'status': 'active', 'since': '8.9.7', 'checks': ['quoteBatch 解析 v_ 段并以代码为键', 'build() 内用 live 覆盖 price/chgp', 'summary 末尾带「价 HH:mm 实时」', '非交易时段直接 return 不请求'], 'last_check': {'date': '2026-12-01', 'result': 'manual'}, 'risk': '批量接口失败时回落到快照价，页面会标注「价取快照」', 'related': ['F-132', 'F-133'], 'last_ver': '8.40.15', 'desc': '列表价与提醒价同一口径，10 只一批约 0.4s'}」开盘分级确认+档位失效预警+新口径上屏（PickTrack.java）"
+ },
+ {
+  "id": "F-138",
+  "r": "no-change",
+  "why": "主屏池行现价列未动"
+ },
+ {
+  "id": "F-147",
+  "r": "no-change",
+  "why": "加分明细「命中 n/5 / 计 x/4」文案未动"
+ },
+ {
+  "id": "F-148",
+  "r": "changed",
+  "why": "「{'id': 'F-148', 'name': '可做判定本机自推（不依赖act字段）', 'side': 'mobile', 'cat': 'data', 'code': 'Data.actOf', 'spec': 'PC 的 panel_data.json 不输出 act 字段，两端读不到会各自退成默认值（手机 C、PC 空），出现「一端说可做、一端说不做」。新增 Data.actOf：有 act 用 act；没有则按本机已有判据推——ok=1→A 可做，净期望已达 +0.30% 但门槛未过→B 等回踩，其余→C 不做。详情页/对比页/行解析四处统一调用', 'deps': 'ok / net 字段 + ACT_ON 阈值', 'status': 'active', 'since': '8.9.18', 'checks': ['有 act 时原样使用', 'ok=1 显示可做', 'net≥0.30 但 ok=0 显示等回踩', '其余显示不做'], 'last_check': {'date': '2026-12-01', 'result': 'manual'}, 'risk': '若 PC 后续补 act 且语义不同，act 仍优先，需再核对', 'related': ['F-118', 'F-147'], 'last_ver': '8.40.15', 'desc': '缺字段也不至于两端说反话'}」开盘分级确认+档位失效预警+新口径上屏（Data.java）"
+ },
+ {
+  "id": "F-149",
+  "r": "no-change",
+  "why": "指数页三级别结构与五支指数未动"
+ },
+ {
+  "id": "F-150",
+  "r": "changed",
+  "why": "「{'id': 'F-150', 'name': '周线级别（个股+指数）', 'side': 'mobile', 'cat': 'data', 'code': 'Data.ohlcWeek / Data.weekThr + DetailActivity.applyK + IndexActivity', 'spec': '日线 1100 根按 ISO 自然周聚合成周线（约 230 周）。个股详情页 K 线加第 5 个胶囊「周线」（200 根，显示 120 根），指数页结构表加第 4 行「周线」并可点切图。周线中枢自己算：阈值 = 2.2×近 120 周平均振幅、夹在 6%~22%、间隔 3 周——直接套日线 6% 会在同一根 K 上同时记顶和底，232 周能切出 380+ 点。周线图不画止损与失效线', 'deps': 'Data.sym 市场前缀 / KCACHE 10 分钟缓存', 'status': 'active', 'since': '8.9.52', 'checks': ['周线按 ISO 周聚合，不是按字符串截月份', '阈值随个股周振幅浮动，夹在 6%~22%', '周线笔带 3 周最小间隔，不漏双记', '取数失败时回退到日线档不空白', '周线图不画日线止损'], 'last_check': {'date': '2026-12-01', 'result': 'manual'}, 'risk': '周线慢，只作大级别背景；T+1~T+4 的买点不能用周线定', 'related': ['F-011', 'F-149'], 'last_ver': '8.40.15', 'desc': '周线不容易被单日资金做出来'}」开盘分级确认+档位失效预警+新口径上屏（Data.java）"
+ },
+ {
+  "id": "F-151",
+  "r": "changed",
+  "why": "「{'id': 'F-151', 'name': '两套切笔口径的数据层（qzigzag / 严格笔）', 'side': 'mobile', 'cat': 'data', 'code': 'src/com/doubao/chanlun/BiCmpActivity.java; src/com/doubao/chanlun/Data.java(applyPickStrict/biOverlap/SPP); src/com/doubao/chanlun/WrSync.java(strictUrl/K_PICKS); tools/pick.py(--bi)', 'spec': '同一批票、两套切笔各自出名单：6% 阈值(zigzag)走 pick.json，线上出票链路一字不改；严格笔(包含合并→分型→交替+间隔4根)走 pick_strict.json，由 pick.py --bi strict 生成。8.11.0 起不再并排对照（8.10.0 的页内双 tab 形态已废），两套改为在全局口径下二选一，交互面见 F-152；本条目只管数据层：两份 json 各自成文、不合并、不投票、不互相修正', 'deps': '面板同目录 pick_strict.json（tools/pick.py --bi strict --out pick_strict.json）', 'status': 'active', 'since': 'v8.10.0', 'checks': ['pick.py 不传 --bi 时输出 bi=zigzag，pick.json 与 8.9.55 一致', 'pick.py --bi strict 输出 bi=strict，写独立文件，不覆盖 pick.json', '两次回放可复现（asof 20261127 两次结果一致）', '严格笔名单与阈值名单各自成文，不做合并或加权', '缺 pick_strict.json 时阈值口径照常，不报错'], 'last_check': {'date': '2026-12-01', 'result': 'manual'}, 'risk': '严格笔中枢带宽可能窄到 1.4%（招商南油 3.65/3.60），易被误读成箱体很紧；页面必须同时给笔数与带宽', 'related': ['F-083', 'F-087'], 'last_ver': '8.40.15'}」开盘分级确认+档位失效预警+新口径上屏（Data.java）"
+ },
+ {
+  "id": "F-152",
+  "r": "changed",
+  "why": "「{'id': 'F-152', 'name': '全局切笔口径（进软件先选一套，整个 App 跟随）', 'side': 'mobile', 'cat': 'data', 'code': 'Data.java(BID/JZ/JS/biPts/setBi/syncBi/parsePick/biTag); MainActivity.java(askBi/applyBi/biSwitchBar); Store.java(setCache 盖口径戳 / cacheBi / cacheStale); WrSync.java(applyCache 先 syncBi); IndexActivity.java(calc/indTxt); DetailActivity.java(口径警示/npts×带宽); ScanActivity/ScanPoolActivity/ListActivity(标题带口径); TacActivity(严格笔无战法库提示); TrackActivity(台账共用说明)', 'spec': '整个 App 一次只跑一套切笔：BID=0 用 6% 阈值 zigzag（线上出票口径），BID=1 用标准缠论笔（严格笔）。首次进 App 弹二选一，选完记住；首页顶部常驻口径条可随时改。切换后名单(PKP)、本地日线中枢/买卖点/支撑压力/背离、指数页日线中枢全部按新口径重算，两套永不并排。本地切笔统一收在 Data.biPts()，zigzag 的底标 0、biStrict 的底标 -1 在入口对齐成 0。不跟口径的四处：60/30 分中枢（分钟级无严格笔实现）、周线（本就是严格笔）、12% 中期中枢（背景区间）、股性表与战法库（zigzag 历史样本统计）。', 'deps': '面板同目录 pick.json 与 pick_strict.json；本机 SharedPreferences bi_mode', 'status': 'active', 'since': 'v8.11.0', 'checks': ['首次安装进入先弹口径二选一，不选不能进；选完写 bi_mode，重进不再弹', '首页顶部常驻「口径 · xx」，点它可换另一套，换完整个 App 都变', '切到严格笔后选票页标题显示「选票 · 严格笔」，观察区/对比同步', '切口径后旧结构缓存被识别并重算，不出现两套口径的数同屏', '严格笔模式下「战法」页明确写无战法库，不空白也不给假表', '追踪页只显示当前口径那份台账；拉到另一套的文件时明确提示口径不一致，不硬算', '详情页日线中枢随口径变，并强制显示「N 笔 · 带宽 x%」', '首页口径条同时摆两套当日只数（未拉到显示「未拉」），点一下切另一套', '切到已经算过的那套直接用自己那份缓存，不再每次都等 20~40 秒'], 'last_check': {'date': '2026-12-01', 'result': 'manual'}, 'risk': '严格笔候选会明显少于 6% 阈值（全市场可做 12 只且两套零重合）；切口径必须重算 20~40 秒，不重算就是两套数混屏；严格笔不产出战法库', 'related': ['F-151', 'F-150', 'F-149', 'F-148', 'F-083'], 'last_ver': '8.40.15', 'desc': '一次只跑一套，避免两套数同屏互相污染'}」开盘分级确认+档位失效预警+新口径上屏（Data.java）"
+ },
+ {
+  "id": "F-153",
+  "r": "changed",
+  "why": "「{'id': 'F-153', 'name': '两套口径数据物理隔离（代码一份/数据两份/开关一处）', 'side': 'mobile', 'cat': 'data', 'code': 'Data.java(biFile/pickCountOf); Store.java(cacheKey/hasCache); WrSync.java(trackUrl); TrackActivity.java(K/render); tools/track.py(--bi/_paths); wr_server.ps1(/track_strict.json)', 'spec': '6% 阈值与严格笔两套口径的数据全链分家：pick.json/pick_strict.json、pick_hist.jsonl/pick_hist_strict.jsonl、track.json/track_strict.json、App 缓存 cache_zigzag/cache_strict 与 track_json/track_strict_json、面板 /track.json 与 /track_strict.json。track.py 一次只读一本存档、只写一份台账，代码里不存在「同时读两本」的路径；pick.py 的 --hist 默认值按口径自选，漏传也不会互相污染。行情缓存与成本参数不隔离（只读事实，共用才可比）。文件名规则收敛到 Data.biFile() 与 _paths() 两个入口，新增按口径分家的产物只改这两处。约定写在项目根《口径隔离约定.md》', 'deps': 'Data.BID / Data.biFile；tools/track.py _paths；面板同目录两份 track', 'status': 'active', 'since': 'v8.12.0', 'checks': ['跑 track.py --bi zigzag 只写 track.json，--bi strict 只写 track_strict.json，两边不出现对方的票', '存档里混进别的口径记录时 track.py 跳过并打印，不静默算进去', 'App 台账按口径拉自己那份文件；拉到另一套的文件时明确提示口径不一致', '首页口径条能同时看到两套当日只数', '新增一份按口径分家的文件，只需改 Data.biFile 与 _paths 两处'], 'last_check': {'date': '2026-12-01', 'result': 'manual'}, 'risk': '两套各自成文件后，面板目录必须同时存在两份（缺一份 App 只提示缺文件，不退回另一套）；若误把 --hist 指到对方文件，被污染的存档会被跳过而看上去「少了一天」', 'related': ['F-152', 'F-151', 'F-086', 'F-016'], 'last_ver': '8.40.15', 'desc': '避免一套出错或重算连带另一套，也让加功能不用写两遍'}」开盘分级确认+档位失效预警+新口径上屏（Data.java）"
+ },
+ {
+  "id": "F-158",
+  "r": "changed",
+  "why": "「{'id': 'F-158', 'name': '严格笔战法库（本口径样本）', 'side': 'mobile', 'cat': '选股/胜率', 'status': 'active', 'since': 'v8.19.2', 'last_ver': '8.40.15', 'code': 'TacTableSt.java(内置表); PickLocal.java(tacBody/tacVer/tacCount/checkUpdate 按 BID 分路, K_TACS/K_TACVS); WrSync.java(tacUrl 分路); ZzTacActivity/StTacActivity(版本行)', 'spec': '用严格笔端点重算 495.6 万条票×日样本（_samples_strict.py），按同一套战法门（样本≥2000、前后半段同向、至少两年为正、均值>0）出 tactics_strict.json，过门 6 条全在平市档加分3/4；App 侧两套表各用各的常量与缓存键，严格笔不再显示「没有战法库」。', 'deps': 'tools/nfq_samples_strict.npz; tools/gen_tac_bi.py; tools/_gen_tactable.py strict', 'checks': ['严格笔口径战法页显示版本与过门条数、不再留白', '两套战法表互不覆盖（K_TAC 与 K_TACS 分离）'], 'risk': '涨市/跌市档无过门战法（严格笔加分4在涨市净 -0.62%~-0.71%，反向），页面须显示「本档无过门战法」而不是空白', 'related': ['F-078', 'F-090', 'F-152'], 'last_check': {'date': '2026-12-01', 'result': 'pass'}, 'desc': '补上严格笔口径的战法库，结束整页留白'}」开盘分级确认+档位失效预警+新口径上屏（PickLocal.java）"
+ },
+ {
+  "id": "F-160",
+  "r": "changed",
+  "why": "「{'id': 'F-160', 'name': '主屏池行净期望（名单口径优先）', 'side': 'mobile', 'cat': 'data', 'code': 'Data.netTag / StMainActivity.rebuildPool / ZzMainActivity.rebuildPool', 'spec': '主屏股票池每行名称后面看不到这只票值不值得做，必须点进详情才知道净期望。改为名称行右侧加一个胶囊：名单里有这只票就显示 picks 行的 net 与 hold，即详情页判定卡同一个数；名单里没有则用本机结构档×加分档估算，前面加「≈」以示区别；连 t1 都没有就不画。正红负绿，与价格配色一致（8.24.4：名称所在水平行必须 MATCH_PARENT——8.24.1 加 weight 但父容器 WRAP_CONTENT，测量顺序导致名字宽度算成 0，整行只剩代码）（8.24.6：净期望改为名字下方独立一行——与名字同行抢宽度三次都失败：胶囊被裁、名字宽度 0 消失。）（8.24.7：票行只留徽标数字，如「+0.21%」/「≈+0.21%」；「净」与「T+4」移到池标题行说明一次。）（8.24.9：数字挪到代码行、名字行只放名字；估算路径补「位置+市场」修正，与详情页共用 Data.netPick。）', 'deps': 'pick.json（PKP 名单）、WEXP 格档表', 'status': 'active', 'since': '8.24.0', 'checks': ['池行名称后含净期望且读名单口径', '池行净期望只在代码行', '净期望首页与详情同口径'], 'last_check': {'date': '2026-12-01', 'result': 'pass'}, 'risk': '名单缺失时回退本机估算，会与详情页有差——已用「≈」标识，不做二次校正', 'related': ['F-138', 'F-115'], 'last_ver': '8.40.15', 'desc': '池内直接看到该票净期望与窗口'}」开盘分级确认+档位失效预警+新口径上屏（Data.java）"
+ },
+ {
+  "id": "F-165",
+  "r": "changed",
+  "why": "「{'id': 'F-165', 'name': '净期望按结构档分档 + 行情/超额拆开', 'side': 'mobile', 'cat': 'ui', 'code': 'Data.expOf / Data.alphaOf / Data.medOf / DetailActivity 判定卡', 'spec': '原「第 49 轮 t1 归零」把 A/B/C 三档按样本量合并成一张表，但 C 档占样本 90%、A 档只有 7.3%，合并后 A 档被淹没：实测 A 档加分2 的超额 alpha +0.15%、B 档加分2 只有 +0.00%，两者置信区间不重叠，说明结构档有预测力。改为 expOf 按结构档取格（优先近 250 日 cell250，缺表回退全样本 WEXP）。同时判定卡新增一行，把格均值拆成「行情」与「超额 alpha」：alpha = 格均值 − 该事件当日全样本均值（按天加权），并并列事件级真中位。实测 A2 T+4 的 +0.91% 里有 +0.76% 是当天行情，只剩 +0.15% 是结构档挣的。', 'deps': 'WEXP/ALPHA/MEDB/R250EXP 三表', 'status': 'active', 'since': '8.26.0', 'checks': ['净期望按结构档分档', '超额 alpha 与中位可查', '详情并列行情与超额', '净期望只出现一次（判定卡主行）', '主算式与提示分行（vcalc 拆行）'], 'last_check': {'date': '2026-12-01', 'result': 'pass'}, 'risk': '分档后 A 档净期望会明显上移、C 档下移，可做名单会变；市场转弱时 alpha 仍在但绝对收益为负，卡片已给「超额抵不过成本」提示', 'related': ['F-160'], 'last_ver': '8.40.15', 'desc': '把行情从选股能力里剥出来'}」开盘分级确认+档位失效预警+新口径上屏（Data.java）"
+ },
+ {
+  "id": "F-166",
+  "r": "changed",
+  "why": "「{'id': 'F-166', 'name': '估计量准确性修订（ATR/量比/波动/收缩/个股胜率）', 'side': 'mobile', 'cat': 'algo', 'code': 'Data 里 ATR、volr、stockVol、expShrunk、selfWin 五处', 'spec': '① ATR 由 20 根 TR 算术平均改 Wilder RMA(20)，避免窗口滚动时止损位一次跳 5%；② volr 基准由前 5 日均额改前 20 日中位额，抗一字板/停牌/长假；③ stockVol 收缩用有效独立样本 cnt/band 而非 cnt（band=4 时原 λ 虚高 4 倍），VOL_SHRINK 150→40；④ expShrunk 加权分母同步乘 λ（原分子乘、分母不乘，结果系统性偏低），缺表回退不再返回 0；⑤ selfWin 步长 2→4 消除 75% 窗口重叠、胜率加 Beta 收缩（先验 50%、权重 20 笔），并标注当前不接入展示（200 根 K 线只有约 32 个起点，分档后不足 10 个）。', 'deps': 'Data.atr / Data.volr / Data.stockVol / Data.expShrunk / Data.selfWin', 'status': 'active', 'since': '8.26.0', 'checks': ['ATR 为 Wilder 递推', '量比为 20 日中位额', '波动倍数按有效独立样本收缩', '收缩权重分子分母同步', '个股胜率步长按持有期'], 'last_check': {'date': '2026-12-01', 'result': 'pass'}, 'risk': 'ATR 与量比口径变化会移动止损位与 ±5 分评分，属会改判定的改动，需观察一周', 'related': ['F-160'], 'last_ver': '8.40.15', 'desc': '五处统计口径按定义修正'}」开盘分级确认+档位失效预警+新口径上屏（Data.java）"
+ },
+ {
+  "id": "F-167",
+  "r": "changed",
+  "why": "「{'id': 'F-167', 'name': '按档市况漂移校准净期望', 'side': 'mobile', 'cat': 'algo', 'code': 'Data.driftOf/expRaw/expOf；DetailActivity 净期望与判定；fetch.py drift_adj/cell_net/_exn', 'spec': '净期望拆成「原始格均值(expRaw) + 市况漂移(driftOf)」。漂移 = 近20日全样本均值 − 近250日全样本均值（样本按持有期 h 分组，lag=h+1 防前视），写入 winrate.json ints.DRIFT、PC 端写 fetch.py 常量并可被表覆盖。只校准回放验证过的两格：加分3 的 T+4（DRIFT[2]）、加分4 的隔夜 T+1（DRIFT[0]），乘收缩系数 0.5；T+2/T+3 与加分0~2 不校准（λ 扫描显示这几档的高估是结构性的，归零要外推到 λ=1.5~3.5，不成立）。漂移只改展示与判定数值，不改 ACT_ON；选持有期一律走 expRaw，避免漂移把窗口判断带偏。回放（113.2 万笔成熟期）λ=1.0 把偏差从 +0.367pp 压到 +0.157pp，但 IC 从 +0.0147 翻到 −0.0251，所以它只能当水平标尺、不能进排序。', 'deps': 'Data.expRaw / Data.expOf / Data.driftOf / winrate.json ints.DRIFT / fetch.py drift_adj', 'status': 'active', 'since': '8.27.0', 'checks': ['期望区分原始值与漂移值', '漂移只校准 T+4 与隔夜档', '选持有期不看漂移', '详情页标注市况校准幅度'], 'last_check': {'date': '2026-12-01', 'result': 'pass'}, 'risk': '漂移每天随近20日行情变，极端行情下（如 h=3 到 −3.13%）会把 T+4 净期望压成大负、面板大面积判不做；DRIFT 不每日重跑会滞后', 'related': ['F-165', 'F-166'], 'last_ver': '8.40.15', 'desc': '让净期望跟着市况走，而不是用五年前的均值报今天的账'}」开盘分级确认+档位失效预警+新口径上屏（Data.java）"
+ },
+ {
+  "id": "F-168",
+  "r": "no-change",
+  "why": "样本层涨跌停可成交剔除未动"
+ },
+ {
+  "id": "F-169",
+  "r": "changed",
+  "why": "「{'id': 'F-169', 'name': '60 格多重比较（BH）显著性进界面', 'side': 'mobile', 'cat': 'algo', 'code': 'Data.BHSIG/bhOf；DetailActivity 判定卡显著性行；fetch.py BHSIG/bh_sig/bhtxt', 'spec': '净期望是「3 结构档 × 5 加分档 × 4 窗口 = 60 格」里挑出来的，单看一格 +0.63% 会把运气当能力。本轮把多重比较做全：超额 alpha = 本格收益 − 同一交易日、同一窗口的全样本均值（同池同期基准，剥掉当日行情与创业板 beta 差），按日聚合成年内 250 个日值后做日级 t 检验，再用 Benjamini-Hochberg 对 56 个有效格做 FDR 校正。结论：FDR 5% 下 16 格显著、**全部为负**（C|3 四窗口 −0.32~−0.55、A|3 四窗口 −0.32~−0.77、C|4 四窗口 −0.34~−0.56、A|0 的 T+4 −0.47、A|1 的 T+4 −0.25、A|4 的 T+3 −0.62），**没有一格显著为正**。也就是说 32 个正净期望的格子靠的是行情，加分加得越多反而越跑输同池平均。界面把这条结论摆在数字旁边：详情页判定卡新增一行「多重比较（60 格 BH）：本格超额显著更差/更强/不显著」。', 'deps': 'Data.BHSIG / Data.bhOf / DetailActivity / fetch.py BHSIG / bh_8290.py', 'status': 'active', 'since': '8.29.0', 'checks': ['详情页显示多重比较结论', 'BH 表与统计脚本一致', '两端 BH 表同源'], 'last_check': {'date': '2026-12-01', 'result': 'manual'}, 'risk': 'BH 只校正 60 格这一层，不含「格内选股」与「换样本期」的重复试验；同池同期基准含大量 C 档，A/B 档相对它天然偏高，负 alpha 有一部分是基准构成造成的，方向可信、幅度不可当绝对值', 'related': ['F-165', 'F-167', 'F-168'], 'last_ver': '8.40.15', 'desc': '把「60 格里挑出来的最好一格」按多重比较校正后再看，结果显示没有一格靠选股赚钱'}」开盘分级确认+档位失效预警+新口径上屏（Data.java）"
+ },
+ {
+  "id": "F-172",
+  "r": "no-change",
+  "why": "分桶超额表与弱市闸门未动"
+ },
+ {
+  "id": "F-173",
+  "r": "changed",
+  "why": "「{'id': 'F-173', 'name': '详情页个股画像（自身/窗口/同格三层，并行展示）', 'side': 'mobile', 'cat': 'ui', 'code': 'Prof.java(apply/of/card/posText); Data.java(applyProf/profOk/profVer/profCard/profFileFor); DetailActivity(pcard)', 'spec': '判定卡一个字不改，卡下另起一张：①这只票自己全样本 T+1~T+4 的中位/均值/胜率/四分位/尾部/净中位/成本/n；②近250、近60 两个窗口对照；③同格 peer 中位/净/胜率/n 与本格自有样本量+置信；另给『今日净期望落在该股历史哪一段』。全部整数解析、后台线程填充，表未载入整卡隐藏', 'deps': 'profiles_zigzag.json / profiles_strict.json（内置 assets + 线上缓存）', 'checks': ['详情页判定卡数值与 8.33.0 逐字一致（并行不是替换）', '画像卡 n/中位/净中位与 tools 侧生成器自检口径一致', '断电无表时卡片不占位不报错', '画像数值逐项对账（t8_prof 全绿）'], 'last_check': {'date': '2026-12-01', 'result': 'manual'}, 'risk': '画像只描述历史分布，不含买卖结论', 'related': ['F-011', 'F-165', 'F-172'], 'last_ver': '8.40.15', 'since': '8.34.0', 'status': 'active'}」开盘分级确认+档位失效预警+新口径上屏（Data.java）"
+ }
+]

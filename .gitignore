@@ -1,0 +1,81 @@
+# ───────────────────────────────────────────────
+# 缠论盯盘 · 仓库忽略规则
+# 原则：只收「能重建结果的东西」——源码、脚本、配置、测试、版本账本。
+#       产物、缓存、大样本、私钥一律不收。
+# ───────────────────────────────────────────────
+
+# ── 构建产物 ──
+*.apk
+*.apk.idsig
+*.dex
+*.class
+*.jar
+!libs/*.jar
+build/
+dist/
+缠论盯盘-手机版/build/
+
+# ── 日志 ──
+*.log
+build*.log
+stdout.txt
+
+# ── Python ──
+__pycache__/
+*.pyc
+*.pyo
+.venv/
+venv/
+
+# ── 大样本 / 缓存（tools 下约 2.9G）──
+缠论盯盘-手机版/tools/cache/
+缠论盯盘-手机版/tools/_kline_cache/
+缠论盯盘-手机版/tools/ml_rank/
+缠论盯盘-手机版/tools/v2_fwd/
+缠论盯盘-手机版/tools/__pycache__/
+缠论盯盘-手机版/tools/*/__pycache__/
+缠论盯盘-手机版/tools/_*
+!缠论盯盘-手机版/tools/_*.py
+缠论盯盘-手机版/tools/*.npy
+缠论盯盘-手机版/tools/*.npz
+缠论盯盘-手机版/tools/*.npz.bak-*
+缠论盯盘-手机版/tools/*.jsonl
+缠论盯盘-手机版/tools/*.jsonl.bak-*
+缠论盯盘-手机版/tools/*.pkl
+缠论盯盘-手机版/tools/*.csv
+缠论盯盘-手机版/tools/*.png
+缠论盯盘-手机版/tools/data_sources/*.json
+
+# ── 根目录一次性抓包 / 备份（统一 `_` 前缀）──
+/_*
+*.bak-*
+bak/
+_bak/
+
+# ── 签名私钥：绝不入库 ──
+缠论盯盘-手机版/keys/*.jks
+缠论盯盘-手机版/keys/*.keystore
+*.jks
+*.keystore
+local.properties
+*.key
+*.p12
+
+# ── 系统 / 编辑器 ──
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.swp
+*~
+
+# ── 工具链输出（tools 下的 json 都是产线中间结果／回放文件，交付用的在 assets/）──
+缠论盯盘-手机版/tools/*.json
+!缠论盯盘-手机版/tools/param_fp.json
+
+# ── 工具缓存 / 备份包 ──
+.tmp-tool-results/
+备份_*
+*.tar.gz
+*.zip
+*.asset-bak-*

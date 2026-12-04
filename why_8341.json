@@ -1,0 +1,5 @@
+{
+ "t8_prof.py": "L9 画像数值复刻：全量逐格对账 + 卡片文案契约 + 白盒断言",
+ "run_all.py": "STEPS 追加 L9（画像对账）",
+ "verify_tbl.py": "CHECKS 加画像两条，跑 t8_prof 返回码"
+}

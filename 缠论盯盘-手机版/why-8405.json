@@ -1,0 +1,9 @@
+{
+ "Data.java": "东财 bars 的 day 原样保留；新增 MinK 类与 dayMin(code,scale,maxN)：按最后一根的日期截取当日全部 K，返回 OHLC 四行 + \"HH:mm\" 时刻",
+ "IndexActivity.java": "1 分档改走 Data.dayMin(sym,1,400)，新增 t1 字段存时刻；rebindChart 里 1 分档把时刻交给图组件（chart.times）",
+ "KChart.java": "新增 times 字段与横轴绘制：按显示窗口末尾对齐，首/1/4/半/3/4/末 五个时刻画在底部，左右夹紧防出界",
+ "KChartView.java": "同上（指数页用的那份）；times 字段与横轴绘制，windows 末尾对齐",
+ "StDetailActivity.java": "新增「1 分」chip（lvl=4）、kh 数组扩到 5、kt1 存时刻；1 分档取当天 400 根显示 120 根，中枢用 Tech.minZS 现算，不画止损/失效位；图例写「1 分 N 根（当日）」",
+ "Tech.java": "新增 minZS(k,th,gap,minw)：最近四个笔点的重叠区，宽度不足 minw 视为未成形——与指数页 calc 同一套取法",
+ "build.sh": "版本号 8.40.5 / 322"
+}

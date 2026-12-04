@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>缠论盯盘 · 详情页展示项评审表</title>
+<style>
+  :root{
+    --bg:#0e1116; --card:#151a21; --card2:#1a2028; --line:#232a34;
+    --txt:#e6ebf2; --txt2:#aab4c2; --txt3:#78838f;
+    --key:#e8b64c; --stop:#e2685d; --acc:#4fa3e3; --up:#e05a4f; --down:#3fae7a;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--txt);
+    font-family:"PingFang SC","Noto Sans SC","Microsoft YaHei",-apple-system,sans-serif;
+    line-height:1.65;-webkit-font-smoothing:antialiased}
+  .wrap{max-width:1180px;margin:0 auto;padding:40px 22px 80px}
+  header{border-bottom:1px solid var(--line);padding-bottom:22px;margin-bottom:30px}
+  h1{font-size:26px;margin:0 0 10px;letter-spacing:.5px}
+  .sub{color:var(--txt3);font-size:13px}
+  .tag{display:inline-block;font-size:11px;padding:2px 8px;border:1px solid var(--line);
+    border-radius:20px;color:var(--txt2);margin-right:6px}
+  h2{font-size:17px;margin:46px 0 14px;padding-left:11px;border-left:3px solid var(--acc)}
+  h3{font-size:14px;color:var(--txt2);margin:26px 0 10px;font-weight:600}
+  p{color:var(--txt2);font-size:13.5px;margin:8px 0}
+  .cols{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+  .box{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px 18px}
+  .box h4{margin:0 0 10px;font-size:13.5px;color:var(--txt)}
+  .good h4{color:var(--down)} .bad h4{color:var(--stop)}
+  ol,ul{margin:0;padding-left:19px} li{font-size:13px;color:var(--txt2);margin:7px 0}
+  li b{color:var(--txt);font-weight:600}
+  table{width:100%;border-collapse:collapse;margin:12px 0 4px;font-size:12.5px}
+  th{text-align:left;color:var(--txt3);font-weight:500;font-size:11.5px;
+    padding:9px 10px;border-bottom:1px solid var(--line);letter-spacing:.3px;white-space:nowrap}
+  td{padding:10px;border-bottom:1px solid rgba(35,42,52,.7);vertical-align:top;color:var(--txt2)}
+  td.item{color:var(--txt);font-weight:600;white-space:nowrap}
+  tr:hover td{background:rgba(79,163,227,.04)}
+  .v{display:inline-block;font-size:11px;padding:1px 7px;border-radius:4px;white-space:nowrap}
+  .v1{background:rgba(232,182,76,.14);color:var(--key);border:1px solid rgba(232,182,76,.3)}
+  .v2{background:rgba(79,163,227,.13);color:var(--acc);border:1px solid rgba(79,163,227,.3)}
+  .v3{background:rgba(120,131,143,.15);color:var(--txt3);border:1px solid rgba(120,131,143,.3)}
+  .v4{background:rgba(226,104,93,.13);color:var(--stop);border:1px solid rgba(226,104,93,.3)}
+  .legend{font-size:12px;color:var(--txt3);margin:10px 0 0}
+  .legend span{margin-right:14px}
+  .note{background:var(--card2);border-left:2px solid var(--key);padding:12px 15px;
+    border-radius:0 8px 8px 0;font-size:13px;color:var(--txt2);margin:16px 0}
+  footer{margin-top:56px;padding-top:18px;border-top:1px solid var(--line);
+    color:var(--txt3);font-size:12px}
+  @media(max-width:820px){.cols{grid-template-columns:1fr}
+    table{font-size:12px} td.item{white-space:normal}}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header>
+  <h1>详情页展示项评审表</h1>
+  <div class="sub">缠论盯盘 9.7.4（420）· 竖屏详情页全量展示项 · 以「这一项对下单有没有用」为唯一标准</div>
+  <div style="margin-top:12px">
+    <span class="tag">评审对象 12 个区块</span>
+    <span class="tag">67 个展示项</span>
+    <span class="tag">2026-12-02</span>
+  </div>
+</header>
+
+<h2>一、总评</h2>
+<div class="cols">
+  <div class="box good">
+    <h4>做得对的六件事</h4>
+    <ol>
+      <li><b>结论只有一个出口。</b>页头动作词、结论句、一句话读法都走同一个判定函数，一页不会出现三种说法——很多同类软件做不到。</li>
+      <li><b>统计数带出处。</b>净期望按票实测、扣完成本、标出样本量；短窗样本不足 5 笔时明说「只作参考」，不硬凑。</li>
+      <li><b>结构位按动作分段。</b>上排「在哪买」、下排「什么情况走」，颜色与语义绑定（金=动手、红=离场），扫一眼就知道该看哪。</li>
+      <li><b>缺数据敢承认。</b>环境没取到会写原因，分时没回会写「缺」，页尾有读法图例，还有参数指纹和数据源状态。</li>
+      <li><b>不承诺收益。</b>净期望只陈列不判断，写明 T+1 敞口，风险提示到位。</li>
+      <li><b>可追溯。</b>每张表带 asof 与版本，参数改了忘重算会被构建挡下来。</li>
+    </ol>
+  </div>
+  <div class="box bad">
+    <h4>更像问题的地方</h4>
+    <ol>
+      <li><b>密度过载。</b>一屏 60+ 个数字，竖屏要滑 5 屏。核心结论与背景信息字号接近、位置相邻，眼睛没有落点。</li>
+      <li><b>两手并列，没说谁说了算。</b>统计层说「值得做」，结构层说「还没买点」，页面把两者并排摆着，主判据要靠用户自己猜。</li>
+      <li><b>合成分是伪精确。</b>评分 0-100、情绪 0-100 由固定权重拼出，权重不可解释，却长得像客观测量值。</li>
+      <li><b>默认折叠制造空卡。</b>结构、消息面默认收起，首屏只剩两个标题条，第一眼像页面坏了（截图里正是这样）。</li>
+      <li><b>概念门槛高。</b>笔、中枢、ZD/ZG、背驰、力度比，没读过缠论的人基本无法独立读懂第三屏之后。</li>
+      <li><b>仓位给到百分比。</b>「亏 1% → 仓位≤13%」算得对，但读者会直接照做，这已经越过「陈列」的边界。</li>
+    </ol>
+  </div>
+</div>
+
+<h2>二、逐项评审</h2>
+<p class="legend">
+  <span><b class="v v1">核心</b> 决定买不买/在哪买</span>
+  <span><b class="v v2">辅助</b> 辅助择时择价</span>
+  <span><b class="v v3">背景</b> 了解即可</span>
+  <span><b class="v v4">风险</b> 易被误读</span>
+</p>
+
+<h3>1 · 页头与状态（第 0 屏）</h3>
+<table>
+<tr><th style="width:150px">展示项</th><th>当前内容</th><th style="width:110px">来源</th><th style="width:70px">价值</th><th>问题与建议</th></tr>
+<tr><td class="item">返回 / 名称 / 笔</td><td>「‹返回 春晖智控 笔」，笔=当前切笔口径</td><td>本机偏好</td><td><span class="v v1">核心</span></td><td>口径标签容易被当成「笔记」，建议改成「严格笔」三字全称</td></tr>
+<tr><td class="item">刷新 / 自选 / 横向对比</td><td>右上三个入口</td><td>—</td><td><span class="v v2">辅助</span></td><td>刷新只重算这一只，这个语义没写出来，用户会以为要整页重载</td></tr>
+<tr><td class="item">另一套口径提示</td><td>「另一套（6% 阈值）：当天候选池里没有它」</td><td>PickLocal</td><td><span class="v v3">背景</span></td><td>放在最顶部，信息价值低于「这只票现在能不能做」，建议下沉到页尾</td></tr>
+<tr><td class="item">样本窗切换</td><td>「样本窗 · 近130日（130 个交易日）」可点开六档</td><td>StockNet</td><td><span class="v v1">核心</span></td><td>六个窗口 × 两套口径 × 三层画像，组合太多；建议只暴露三个常用档，其余收进「更多」</td></tr>
+<tr><td class="item">股票池状态</td><td>「不在池·本页只看，不会自动入池」</td><td>Store</td><td><span class="v v2">辅助</span></td><td>说得清楚，保留</td></tr>
+<tr><td class="item">高 / 低 / 涨跌幅</td><td>当日最高最低、涨跌幅</td><td>实时快照</td><td><span class="v v2">辅助</span></td><td>盘中与结构时点不同，已有标注；建议把「今高今低」与「60日高低」分开写，现在容易混</td></tr>
+</table>
+
+<h3>2 · 结论区「这只票怎么做」</h3>
+<table>
+<tr><th style="width:150px">展示项</th><th>当前内容</th><th style="width:110px">来源</th><th style="width:70px">价值</th><th>问题与建议</th></tr>
+<tr><td class="item">一句话结论</td><td>可做 / 观察 / 不做 / 预备 + 一段白话</td><td>verdict() 单出口</td><td><span class="v v1">核心</span></td><td>全页最该放大的东西，现在 13pt，和下面说明文字差一档而已；建议做成整页最大视觉元素</td></tr>
+<tr><td class="item">结构买点 有/无</td><td>「结构买点 暂无（可做=值得做，不是现在有买点）」</td><td>buy 字段</td><td><span class="v v1">核心</span></td><td>9.6.0 新增，方向对。但它只是灰字一行，实际承担的是「别把可做当现在买」的关键提示，权重被低估</td></tr>
+<tr><td class="item">净期望主行</td><td>+x.xx%（扣成本）+ 动作词</td><td>StockNet 按票</td><td><span class="v v1">核心</span></td><td>页面唯一允许出现的绝对收益数，克制得好</td></tr>
+<tr><td class="item">六档窗口全景</td><td>T+1~T+4 各档净期望</td><td>StockNet</td><td><span class="v v2">辅助</span></td><td>六行数字对下单帮助有限；建议默认只显示「本档 + 全样本」两行</td></tr>
+<tr><td class="item">评分构成</td><td>「净 +0.42% ｜ 位置 ｜ 市场 → 合计」</td><td>EnvScore</td><td><span class="v v2">辅助</span></td><td>可解释性好，是合成分里做得对的部分</td></tr>
+<tr><td class="item">赢时/亏时分布</td><td>「赢时 +x% 均 ｜ 常见 +y%，亏时 −z%」</td><td>历史分布</td><td><span class="v v1">核心</span></td><td>比净期望更有用——它告诉你「一笔大概长什么样」。建议提到主行下面紧邻位置</td></tr>
+<tr><td class="item">位置×市场修正</td><td>「修正 位置（高位）＋市场（退潮）→ 合计 −1.8pp」</td><td>EnvScore</td><td><span class="v v2">辅助</span></td><td>推理链清楚，保留</td></tr>
+</table>
+
+<h3>3 · 结构位卡（哪里买 / 哪里卖 / 哪里清仓）</h3>
+<table>
+<tr><th style="width:150px">展示项</th><th>当前内容</th><th style="width:110px">来源</th><th style="width:70px">价值</th><th>问题与建议</th></tr>
+<tr><td class="item">回踩 · 支撑</td><td>价位 + 「破位不接」</td><td>calcKline</td><td><span class="v v1">核心</span></td><td>与「买点」的关系没写死：是「到这里挂单」还是「到这里观察」，建议二选一写清</td></tr>
+<tr><td class="item">加 · 站上ZG</td><td>中枢上沿 + 「放量才加」</td><td>中枢</td><td><span class="v v1">核心</span></td><td>「放量」没有阈值，等于没约束；建议给出倍数（如 ≥1.3 倍）</td></tr>
+<tr><td class="item">目标 · 下一压力</td><td>价位 + 「冲不过先减」</td><td>压力位</td><td><span class="v v2">辅助</span></td><td>压力位来自前高，弱市里经常到不了，建议标「历史压力，非承诺」</td></tr>
+<tr><td class="item">减 · 破MA5</td><td>MA5 + 「失守减半」</td><td>均线</td><td><span class="v v1">核心</span></td><td>与「跌破就走」有优先级冲突没写明：破 MA5 减半后，再破止损是全清还是也减半</td></tr>
+<tr><td class="item">止损（四来源）</td><td>「止损 · 结构位 / ATR / 失效位 / 中枢下沿」</td><td>stopk 标记</td><td><span class="v v1">核心</span></td><td>9.5.6 改得好。四种来源的可靠性不同，建议在标签后加一句「结构位最硬，ATR 是机械兜底」</td></tr>
+<tr><td class="item">短线失效 · 30分ZD</td><td>价位 + 「日内会变」</td><td>30 分结构</td><td><span class="v v2">辅助</span></td><td>「日内会变」是好提示，但用户仍会当止损用；建议只作背景色，不给独立格子</td></tr>
+<tr><td class="item">走坏 · 日线ZD</td><td>价位 + 「只标结构，不作卖出线」</td><td>日线中枢</td><td><span class="v v2">辅助</span></td><td>9.3.9 统一过口径，现在与「跌破就走」并列，容易读成两条卖出线——同一数字在页面出现 4 次</td></tr>
+<tr><td class="item">支撑/压力列表</td><td>多档数列</td><td>calcKline</td><td><span class="v v3">背景</span></td><td>数字堆叠，和上面格子重复；建议收起</td></tr>
+</table>
+
+<h3>4 · 结构 · 三个周期</h3>
+<table>
+<tr><th style="width:150px">展示项</th><th>当前内容</th><th style="width:110px">来源</th><th style="width:70px">价值</th><th>问题与建议</th></tr>
+<tr><td class="item">周/日/30分 三行</td><td>方向、笔、中枢、背驰、共振</td><td>calcKline</td><td><span class="v v2">辅助</span></td><td>信息本身有价值，但「周线共振 / 两周期共振」这类结论没有解释共振的定义</td></tr>
+<tr><td class="item">背驰（力度比）</td><td>「底背驰 力度比 0.62」</td><td>divCalc 归一</td><td><span class="v v2">辅助</span></td><td>归一后语义清楚了，但 0.75/0.9 阈值没写；用户无法判断 0.62 到底是强是弱</td></tr>
+<tr><td class="item">中枢延伸 N 段</td><td>「中枢 ZD~ZG，延伸3段」</td><td>zsN</td><td><span class="v v3">背景</span></td><td>专业但少用，保留即可</td></tr>
+<tr><td class="item">MA5/10/20 状态</td><td>均线值与排列</td><td>calcKline</td><td><span class="v v2">辅助</span></td><td>与「破MA5 减半」呼应，位置离得远，建议同屏联动</td></tr>
+</table>
+
+<h3>5 · 消息面</h3>
+<table>
+<tr><th style="width:150px">展示项</th><th>当前内容</th><th style="width:110px">来源</th><th style="width:70px">价值</th><th>问题与建议</th></tr>
+<tr><td class="item">公告摘要</td><td>最近公告标题 + 时间</td><td>公告接口</td><td><span class="v v2">辅助</span></td><td>默认折叠 + 常为空，等于没有；建议折叠标题上直接显示「近 7 日 N 条」</td></tr>
+</table>
+
+<h3>6 · 环境 · 板块 / 资金 / 避雷 / 评分</h3>
+<table>
+<tr><th style="width:150px">展示项</th><th>当前内容</th><th style="width:110px">来源</th><th style="width:70px">价值</th><th>问题与建议</th></tr>
+<tr><td class="item">行业 / 地域 / 题材</td><td>板块名 + 板块涨跌</td><td>东财 stock/get</td><td><span class="v v2">辅助</span></td><td>单一数据源，接口一挂整块空（截图即此）；无第二源可退</td></tr>
+<tr><td class="item">板块主力净额</td><td>x.xx 亿 + 强于/弱于板块</td><td>东财 f62</td><td><span class="v v3">背景</span></td><td>「板块主力」与「个股主力」两个口径并列，用户分不清谁是谁；建议改名「板块资金」</td></tr>
+<tr><td class="item">个股主力 + 占比</td><td>x.xx 亿（占成交 y%）</td><td>东财</td><td><span class="v v2">辅助</span></td><td>占比这个分母（成交额）没写，专业用户会追问</td></tr>
+<tr><td class="item">量能倍数</td><td>2.68 倍（今日额÷前5日均额）放量</td><td>K 线</td><td><span class="v v1">核心</span></td><td>口径写得最清楚的一项，是全页范本</td></tr>
+<tr><td class="item">分时四段</td><td>「早盘 +0.8%(32%) 午前 −0.3%(21%)…」</td><td>分时接口</td><td><span class="v v3">背景</span></td><td>数据密度高、决策价值低；建议只在盘中显示</td></tr>
+<tr><td class="item">状态 / 避雷</td><td>非涨跌停、无明显雷区</td><td>规则表</td><td><span class="v v1">核心</span></td><td>「没雷」比「涨得好」更重要，位置应上移</td></tr>
+<tr><td class="item">情绪 0-100</td><td>市场×60% + 个股×40%</td><td>EnvScore</td><td><span class="v v4">风险</span></td><td>权重固定但无依据，0/100 会被读成「极度悲观」。9.7.4 已改为缺数据时不下结论，但正常时的权重仍不可解释</td></tr>
+<tr><td class="item">量化评分 0-100 → 档位</td><td>0/100（分项）→ 回避</td><td>calcScore</td><td><span class="v v4">风险</span></td><td>同上。建议直接废掉总分，只留分项加减，或明确写「权重为经验值」</td></tr>
+<tr><td class="item">仓位口径</td><td>单笔风险 7.83% → 亏1%仓位≤13%</td><td>止损距</td><td><span class="v v4">风险</span></td><td>算得没错，但它已经是「建议」。要么删掉绝对百分比，要么写成「若你按 1% 止损，用这个数自己算」</td></tr>
+<tr><td class="item">两段式执行</td><td>回踩半仓、站上ZG补、破MA5减半</td><td>固定话术</td><td><span class="v v2">辅助</span></td><td>全页最像「操作指令」的一段，与「不构成建议」有张力</td></tr>
+</table>
+
+<h3>7 · 页尾</h3>
+<table>
+<tr><th style="width:150px">展示项</th><th>当前内容</th><th style="width:110px">来源</th><th style="width:70px">价值</th><th>问题与建议</th></tr>
+<tr><td class="item">观察区轨迹</td><td>存入后每天记的价与状态</td><td>Store.scanHist</td><td><span class="v v2">辅助</span></td><td>只有存过的票才有，价值高但发现率低</td></tr>
+<tr><td class="item">规则参考</td><td>「向上笔未确认买点：等回踩 ZG/MA20 不破再看」</td><td>rule()</td><td><span class="v v1">核心</span></td><td>这段其实是最可执行的建议，却放在最底、最灰</td></tr>
+<tr><td class="item">读法图例</td><td>-- / 缺 / 0.00 三态说明</td><td>9.6.2</td><td><span class="v v2">辅助</span></td><td>放对位置了</td></tr>
+</table>
+
+<h2>三、按优先级给的处理建议</h2>
+<div class="note">
+先改「结论的可读性」，再改「信息的多少」——现在的问题不是缺信息，是好信息被埋在第 3 屏。
+</div>
+<table>
+<tr><th style="width:56px">优先级</th><th style="width:230px">动作</th><th>具体做法</th></tr>
+<tr><td><span class="v v4">P0</span></td><td>空卡不能是空白</td><td>结构、消息面折叠标题后加一行摘要（如「日线向上笔 · 中枢 29.0~31.1」「近 7 日 0 条公告」），让人知道里面有没有东西</td></tr>
+<tr><td><span class="v v4">P0</span></td><td>放大结论</td><td>一句话结论与「结构买点 有/无」提到 16~19pt，占满一屏宽度，其余信息降一档</td></tr>
+<tr><td><span class="v v1">P1</span></td><td>砍合成分</td><td>删「情绪 0-100」与「量化评分总分」，只保留分项加减明细（净/位置/市场/结构各自几 pp）</td></tr>
+<tr><td><span class="v v1">P1</span></td><td>仓位改成公式</td><td>把「仓位≤13%」改为「止损距 7.83%，1% 风险对应 12.8% 仓位——自己决定用不用」</td></tr>
+<tr><td><span class="v v1">P1</span></td><td>明确主从</td><td>结论区加一句固定话术：「统计只回答值不值得做，买点看结构位」——把 P2-12 那行升级成显式规则</td></tr>
+<tr><td><span class="v v2">P2</span></td><td>去重</td><td>ZG、ZD、止损各只出现一次，其余处写「见结构位卡」</td></tr>
+<tr><td><span class="v v2">P2</span></td><td>阈值可读</td><td>背驰标「0.75 以下为背驰」、放量标「1.3 倍以上」，让数字可比</td></tr>
+<tr><td><span class="v v3">P3</span></td><td>术语注释</td><td>笔/中枢/ZD/ZG 首次出现点一下给一句话解释</td></tr>
+</table>
+
+<footer>
+本表为工程与信息设计评审，基于 9.7.4（420）源码与页面实际渲染。所有结论不构成投资建议，也不指导实盘买卖。
+</footer>
+</div>
+</body>
+</html>

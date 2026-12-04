@@ -1,0 +1,47 @@
+[
+ {
+  "id": "F-040",
+  "r": "changed",
+  "why": "指纹命中：market_table.py（6 项门抽成 quality_gate()，passed=all(ok) 口径不变）"
+ },
+ {
+  "id": "F-042",
+  "r": "changed",
+  "why": "指纹命中：新增 tests/suite/t11_cron.py（11 条任务快照断言），任务本身未改点"
+ },
+ {
+  "id": "F-051",
+  "r": "changed",
+  "why": "指纹命中：verify_tbl.py（新增 t9/t11 通用 runner 与断言）"
+ },
+ {
+  "id": "F-060",
+  "r": "changed",
+  "why": "指纹命中：verify_tbl.py（断言数 552→553）"
+ },
+ {
+  "id": "F-070",
+  "r": "changed",
+  "why": "指纹命中：market_table.py（v2 表主流程改调同一门函数）"
+ },
+ {
+  "id": "F-071",
+  "r": "no-change",
+  "why": "期望公式未动：median/winrate 口径、round4、日等权全部保持，门只读取该值做单调性判定"
+ },
+ {
+  "id": "F-072",
+  "r": "no-change",
+  "why": "形态分类阈值未动（缩量涨停/缩量大涨/放量三档定义与 8.33 一致），门只取该档超额做阈值比较"
+ },
+ {
+  "id": "F-074",
+  "r": "changed",
+  "why": "指纹命中：market_table.py（v2 门与 v1 门统一为同一实现）"
+ },
+ {
+  "id": "F-040",
+  "r": "no-change",
+  "why": "research_pos.py 只做离线研究，不改产线门与阈值；结论只进文档"
+ }
+]

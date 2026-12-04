@@ -1,0 +1,85 @@
+<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>雷赛智能 002979 收盘技术解构 2026-11-24</title><style>
+:root{--bg:#fbfaf7;--ink:#1c1a17;--red:#8a2b20;--up:#a8321f;--dn:#1f6b4a;--line:#d8d3c8;--mut:#6b665e}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--ink);font:14px/1.72 -apple-system,"PingFang SC","Microsoft YaHei",sans-serif;padding:14px;max-width:1080px;margin:0 auto}
+h1{font-size:19px;font-weight:600;letter-spacing:.02em;margin-bottom:3px}
+h2{font-size:15px;font-weight:600;margin:22px 0 9px;padding-bottom:5px;border-bottom:1px solid var(--line)}
+.lead{font-size:13.5px;margin:8px 0 10px;padding:11px 13px;background:#fff;border-left:3px solid var(--red);line-height:1.8}
+.note{font-size:11.5px;color:var(--mut);line-height:1.65;margin:6px 0}
+.nums{display:grid;grid-template-columns:repeat(3,1fr);gap:1px;background:var(--line);border:1px solid var(--line);margin:10px 0}
+.nums>div{background:#fff;padding:8px 9px}
+.nums .k{font-size:10.5px;color:var(--mut)}
+.nums .v{font-size:14.5px;font-weight:600;font-variant-numeric:tabular-nums;margin-top:1px}
+.tw{overflow-x:auto;border:1px solid var(--line);background:#fff;margin:9px 0}
+table{border-collapse:collapse;table-layout:auto;width:100%;font-variant-numeric:tabular-nums}
+th,td{padding:6px 5px;border-bottom:1px solid var(--line);font-size:11.5px;text-align:left;vertical-align:top;word-break:break-word}
+th{background:#f3f0e9;font-weight:600;font-size:10.5px;color:var(--mut)}
+tr:last-child td{border-bottom:none}
+.r{text-align:right}.c{text-align:center}
+.up{color:var(--up)}.dn{color:var(--dn)}.mut{color:var(--mut)}
+.xs th,.xs td{font-size:9.5px;padding:4px 4px}
+.tt{padding-left:8px}
+.warn{background:#fdf6f0;border-left:3px solid var(--red);padding:9px 11px;font-size:12px;line-height:1.75;margin:9px 0}
+.card{background:#fff;border:1px solid var(--line);padding:10px 12px;font-size:12px;line-height:1.75;margin:9px 0}
+.tag{display:inline-block;font-size:10px;padding:1px 5px;border:1px solid var(--line);color:var(--mut);margin-right:4px}
+.f{color:#8a2b20}.j{color:#22557f}.y{color:#7a5c00}
+@media(max-width:560px){body{padding:10px}.nums{grid-template-columns:repeat(2,1fr)}}
+
+
+.s-h{color:#8a2b20;font-weight:700;border-bottom:2px solid #8a2b20;padding-bottom:1px}
+.s-c{color:#1f6b4a;font-weight:600;border-bottom:1px dotted #1f6b4a;padding-bottom:1px}
+.s-w{color:#1f4e79;font-weight:600}
+.s-i{color:#151310;font-weight:700}
+.s-s{color:#7a4a10;font-weight:600;background:#f5efe1;border-radius:2px;padding:0 2px}
+.legend{font-size:11px;line-height:1.9;color:#6b665e;margin:2px 0 8px;letter-spacing:.3px}
+.legend b{font-weight:400;color:#6b665e}
+.tm{white-space:nowrap}
+
+.s-h{color:#a8321f;font-weight:700;font-size:15px}
+.s-c{color:#1f6b4a;font-weight:600;font-size:13px;border-bottom:1px dotted #1f6b4a}
+.s-w{color:#1b4f8a;font-weight:600;font-size:14px}
+.s-r{color:#a8801c;font-weight:700;font-size:13px}
+.s-s{background:#efe3d2;color:#6b4a2a;font-size:11px;padding:0 4px;border-radius:2px}
+.s-i{color:#1c1a17;font-weight:700}
+td.nb,th.nb{white-space:nowrap}
+</style></head><body>
+<h1>雷赛智能 · 002979｜收盘技术解构</h1>
+<div class="note">2026-11-24 收盘（15:26 取数）｜任务池｜深主板｜数据源：腾讯 qt 收盘 + 同花顺日线（含今日 bar）+ ifzq 分钟线 + chan 引擎</div>
+<div class="nums">
+<div><div class="k">收盘 / 涨跌</div><div class="v">46.65 <span class="up">+2.48%</span></div></div>
+<div><div class="k">开 / 高 / 低</div><div class="v">46.56 / 48.38 / 45.99</div></div>
+<div><div class="k">成交额 / 额比</div><div class="v">7.49 亿 / 0.89</div></div>
+<div><div class="k">换手 / 振幅 / 量比</div><div class="v">7.08% / 5.25% / 1.07</div></div>
+</div>
+<h2>1. 结论三层</h2>
+<div class="card"><b>客观事实</b>：收 46.65（+2.48%），成交额 7.49 亿（昨 8.45 亿、额比 0.89），全日均价 47.20，收盘相对均价 -1.17%；日内区间 45.99–48.38，当前处在当日区间 28% 位置（20 日区间位 31%）。<br>
+<b>结构结论</b>：日线第 94 笔（向上，自 44.4），中枢 [51.35, 57.02]，现价<span class="s-w">中枢下 距下沿-9.2%</span>，走势 盘整，背驰 无，买卖点 三卖。<br>
+<b>盘面性质</b>：冲高回落（振幅 5.25%、额比 0.89、收盘距均价 -1.17%）。</div>
+<h2>2. 日线量价（近 12 日）</h2>
+<div class="tw"><table class="xs"><colgroup><col style="width:16%"><col style="width:13%"><col style="width:13%"><col style="width:13%"><col style="width:14%"><col style="width:16%"><col style="width:15%"></colgroup>
+<tr><th>日期</th><th class="c">开</th><th class="c">高</th><th class="c">低</th><th class="c">收</th><th class="c">额(亿)</th><th class="c">涨跌</th></tr><tr><td class='nb'>11-09</td><td class='r nb'>51.01</td><td class='r nb'>54.50</td><td class='r nb'>50.99</td><td class='r up nb'>52.80</td><td class='r nb'>9.69</td><td class='r nb'>3.5%</td></tr><tr><td class='nb'>11-10</td><td class='r nb'>54.00</td><td class='r nb'>57.53</td><td class='r nb'>53.57</td><td class='r up nb'>55.98</td><td class='r nb'>10.89</td><td class='r nb'>3.7%</td></tr><tr><td class='nb'>11-11</td><td class='r nb'>55.50</td><td class='r nb'>59.31</td><td class='r nb'>55.46</td><td class='r up nb'>58.23</td><td class='r nb'>10.34</td><td class='r nb'>4.9%</td></tr><tr><td class='nb'>11-12</td><td class='r nb'>57.87</td><td class='r nb'>58.31</td><td class='r nb'>53.50</td><td class='r dn nb'>53.80</td><td class='r nb'>11.71</td><td class='r nb'>-7.0%</td></tr><tr><td class='nb'>11-13</td><td class='r nb'>54.19</td><td class='r nb'>55.68</td><td class='r nb'>52.76</td><td class='r dn nb'>52.98</td><td class='r nb'>8.35</td><td class='r nb'>-2.2%</td></tr><tr><td class='nb'>11-16</td><td class='r nb'>52.51</td><td class='r nb'>52.76</td><td class='r nb'>49.70</td><td class='r dn nb'>49.91</td><td class='r nb'>6.87</td><td class='r nb'>-5.0%</td></tr><tr><td class='nb'>11-17</td><td class='r nb'>49.76</td><td class='r nb'>50.69</td><td class='r nb'>47.05</td><td class='r dn nb'>47.30</td><td class='r nb'>7.68</td><td class='r nb'>-4.9%</td></tr><tr><td class='nb'>11-18</td><td class='r nb'>47.84</td><td class='r nb'>47.99</td><td class='r nb'>44.56</td><td class='r dn nb'>45.48</td><td class='r nb'>7.12</td><td class='r nb'>-4.9%</td></tr><tr><td class='nb'>11-19</td><td class='r nb'>45.90</td><td class='r nb'>46.07</td><td class='r nb'>44.20</td><td class='r dn nb'>44.40</td><td class='r nb'>4.49</td><td class='r nb'>-3.3%</td></tr><tr><td class='nb'>11-20</td><td class='r nb'>43.07</td><td class='r nb'>44.01</td><td class='r nb'>41.31</td><td class='r dn nb'>41.55</td><td class='r nb'>5.66</td><td class='r nb'>-3.5%</td></tr><tr><td class='nb'>11-23</td><td class='r nb'>40.76</td><td class='r nb'>45.71</td><td class='r nb'>40.41</td><td class='r up nb'>45.52</td><td class='r nb'>8.45</td><td class='r nb'>11.7%</td></tr><tr><td class='nb'>11-24</td><td class='r nb'>46.56</td><td class='r nb'>48.38</td><td class='r nb'>45.99</td><td class='r up nb'>46.65</td><td class='r nb'>7.49</td><td class='r nb'>0.2%</td></tr></table></div>
+<h2>3. 分时四段</h2>
+<div class="tw"><table class="xs"><colgroup><col style="width:32%"><col style="width:24%"><col style="width:20%"><col style="width:24%"></colgroup>
+<tr><th>时段</th><th class="c">额(亿)</th><th class="c">占比</th><th class="c">段内高 / 低</th></tr><tr><td>09:30-10:00</td><td class='r nb'>3.28</td><td class='r nb'>43.8%</td><td class='r nb'>48.30 / 46.14</td></tr><tr><td>10:00-11:30</td><td class='r nb'>1.74</td><td class='r nb'>23.2%</td><td class='r nb'>47.82 / 46.95</td></tr><tr><td>13:00-14:30</td><td class='r nb'>1.76</td><td class='r nb'>23.5%</td><td class='r nb'>47.98 / 46.40</td></tr><tr><td>14:30-15:00</td><td class='r nb'>0.62</td><td class='r nb'>8.3%</td><td class='r nb'>46.87 / 46.51</td></tr></table></div>
+<div class="note">决定性时段：09:30-10:00（额 3.28 亿，占全天 44%）。</div>
+<h2>4. VWAP 偏离</h2>
+<div class="card">当日 VWAP 47.20，收盘偏离 <span class="dn">-1.17%</span>；全天多数时间在均价下方运行；昨日 VWAP 暂无（日线口径仅成交额，无分钟源回溯）。按 L1-8：落在 −2%～+2% 无信号区 → 只持/观察，不给买卖结论。</div>
+<h2>5. 均线与区间位</h2>
+<div class="card">MA5 44.72（+4.3%）｜MA10 48.58（-4.0%）｜MA20 50.49（-7.6%）｜MA60 52.37（-10.9%）｜MA120 54.90（-15.0%）。<br>
+20 日区间 40.41–60.35，位置 31%；60 日区间 40.41–60.35，位置 31%。位置 >70% 的票按 22:00 条款结论降一档，本页不给追高建议。</div>
+<h2>6. 简化缠论</h2>
+<div class="card">笔：日线第 94 笔向上，自 44.4 至 46.65；中枢 [51.35, 57.02]（中轴 54.19）；位置 <b>中枢下 距下沿-9.2%</b>；背驰 无（比例 3.66）；买卖点 三卖。<br>
+与今日分时结构是否一致：基本一致——分时低点在09:30-10:00，与向上笔起点吻合。</div>
+<h2>7. 相对强度（对深主板基准）</h2>
+<div class="card">当日 +2.77pct｜5 日 +0.62pct｜10 日 -9.39pct（个股 5 日 -1.4%、基准 -2.0%）。全天跑赢基准。</div>
+<h2>8. 关键位（3 压力 + 2 支撑 + 1 失效位）</h2>
+<div class="card">压力：48.58（MA10）｜50.49（MA20）｜60.35（20 日高）。<br>支撑：44.72（MA5）｜40.41（20 日低）。<br>失效位：<b>44.01</b>（跌破即趋势失效，按定稿/自算取更远者）。<br>距失效位 6.0%，<span class="mut">达标</span>。</div>
+<h2>9. 三情景（不写概率）</h2>
+<div class="card"><b>偏强</b>：站上 50.49（MA20）且当日额 ≥ 9.0 亿 → 目标 60.35。<br>
+<b>基准</b>：44.72–50.49 之间震荡、额 6.0–9.0 亿 → 只持/观察。<br>
+<b>偏弱</b>：跌破 44.01 且额 ≥ 8.2 亿 → 趋势失效，先走。</div>
+<h2>10. 方法与数据缺口</h2>
+<div class="note">缺口：昨日 VWAP、分钟级资金流、板块净申赎均暂无（无源）。简化实现：缠论为日线笔＋中枢的简化识别，笔端点用 3% 阈值合并，未做多级别递归；ATR5 用 5 日真实波幅均值；区间位用 20/60 日高低点。采样误差：收盘价为 15:26 取数，集合竞价后无变化。</div>
+<div class="note">本页为公开行情数据整理，不构成投资建议，不指导实盘买卖。</div>
+</body></html>

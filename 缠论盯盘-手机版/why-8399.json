@@ -1,0 +1,11 @@
+{
+ "Data.java": "指数清单收口 Data.IDX（5 支）+ 东财补位 emQuote/idxQuotes + 30 秒级 tickIdx + bars 统一 K 线出口；温度均值仍锁前 3",
+ "IndexActivity.java": "IDX=Data.IDX，THD/MIND 扩到 5 档（含实测标定），标签横向可滚，周线/量能改走 Data.bars",
+ "StMainActivity.java": "指数行改竖排两行动态出格，refreshLivePx 追加 tickIdx+重绘（修「指数不刷新」），注释内网地址改占位",
+ "RefreshService.java": "轻量档补 Data.tickIdx，指数即便不开首页也跟随刷新",
+ "WidgetProvider.java": "小组件指数格限前 3 个，防一行溢出",
+ "LanFind.java": "仅注释措辞：内网地址改占位写法，逻辑未动",
+ "verify_tbl.py": "新增 3 条断言（清单同源/五支齐全/跟随刷新）",
+ "gen_features.py": "F-013 生成源同步为五支口径，避免重生成回退",
+ "build.sh": "版本 315 / 8.39.9"
+}

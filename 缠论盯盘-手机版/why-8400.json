@@ -1,0 +1,14 @@
+{
+ "StMainActivity.java": "设置整组下沉到池子后、说明改 ? 弹窗、加卡片说明改弹窗、导航末位去边距、口径说明缩短、主文字色收口",
+ "IndexActivity.java": "图上方加四段级别控件、指标卡最小高度、口径说明折叠、主文字与次灰收口",
+ "HelpActivity.java": "新增「看分级上色样例」入口（样例搬到 SimData）",
+ "SimData.java": "承接分级上色样例文案（sampleReport）",
+ "Palette.java": "新增 TXT0（首屏主文字），收口 24 处写死的 0xFFF2F6FA",
+ "Ui.java": "主文字色改 Palette.TXT0（同值）",
+ "StDetailActivity.java": "3 处主文字色改 Palette.TXT0（同值）",
+ "StListActivity.java": "3 处主文字色改 Palette.TXT0（同值）",
+ "StTacActivity.java": "1 处主文字色改 Palette.TXT0（同值）",
+ "StTrackActivity.java": "1 处主文字色改 Palette.TXT0（同值）",
+ "HistoryActivity.java": "2 处主文字色改 Palette.TXT0（同值）",
+ "build.sh": "版本 317 / 8.40.0"
+}

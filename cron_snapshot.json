@@ -1,0 +1,84 @@
+{
+ "snapshot_at": "2026-11-30 10:39:47",
+ "count": 11,
+ "timezone": "Asia/Shanghai",
+ "jobs": [
+  {
+   "id": 17491660974082,
+   "title": "A股盘前预判·06:10",
+   "schedule": "10 6 * * 1-5",
+   "enabled": true,
+   "tz": "Asia/Shanghai"
+  },
+  {
+   "id": 17734984266498,
+   "title": "A股早八点·日韩与外盘跟踪",
+   "schedule": "rrule:8,9/12,34",
+   "enabled": true,
+   "tz": "Asia/Shanghai"
+  },
+  {
+   "id": 17101540791298,
+   "title": "A股盘中盯盘·开盘段",
+   "schedule": "rrule:9,10/21,35",
+   "enabled": true,
+   "tz": "Asia/Shanghai"
+  },
+  {
+   "id": 16494209642754,
+   "title": "A股盘中盯盘·上午段",
+   "schedule": "rrule:9,11/20,50",
+   "enabled": true,
+   "tz": "Asia/Shanghai"
+  },
+  {
+   "id": 16561487830018,
+   "title": "A股午间复盘",
+   "schedule": "50 11 * * 1-5",
+   "enabled": true,
+   "tz": "Asia/Shanghai"
+  },
+  {
+   "id": 16664551785218,
+   "title": "A股盘中盯盘·午后段",
+   "schedule": "rrule:13,14/15,35",
+   "enabled": true,
+   "tz": "Asia/Shanghai"
+  },
+  {
+   "id": 17101540809730,
+   "title": "A股收盘复盘总结＋个股收盘单页·15:21",
+   "schedule": "21 15 * * 1-5",
+   "enabled": true,
+   "tz": "Asia/Shanghai"
+  },
+  {
+   "id": 17635433056514,
+   "title": "A股月度全量归档",
+   "schedule": "rrule:MONTHLY -1",
+   "enabled": true,
+   "tz": "Asia/Shanghai"
+  },
+  {
+   "id": 17630695235330,
+   "title": "A股次日启动板块推荐·晚10点",
+   "schedule": "rrule:16,22/0,10",
+   "enabled": true,
+   "tz": "Asia/Shanghai"
+  },
+  {
+   "id": 18335397992194,
+   "title": "每日胜率表重算",
+   "schedule": "30 23 * * *",
+   "enabled": true,
+   "tz": "Asia/Shanghai"
+  },
+  {
+   "id": 18507136843522,
+   "title": "刷新编排自检",
+   "schedule": "50 23 * * *",
+   "enabled": true,
+   "tz": "Asia/Shanghai"
+  }
+ ]
+}

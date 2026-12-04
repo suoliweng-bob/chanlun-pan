@@ -1,0 +1,8 @@
+{
+ "Data.java": "新增 mSlot/slotText/fillGaps：1 分钟 K 按交易时段 240 槽网格化，缺的分钟沿用上一根收盘价补一字线并标 isFill、记 filled；补数超过总数一半（或 30 根）则不补，避免整屏假线",
+ "IndexActivity.java": "1 分档接 isFill（字段 f1），rebindChart 里交给图组件淡画；图例在有补的分钟时追加「· 补 N 分钟」",
+ "KChart.java": "新增 isFill 字段与 setFilled：补出来的那根颜色加 0x55 alpha，淡画",
+ "KChartView.java": "同上（指数页用的那份）",
+ "StDetailActivity.java": "1 分档接 isFill（字段 kf1），applyK 里交给 KChart 淡画；图例追加「· 补 N 分钟」",
+ "build.sh": "版本号 8.40.6 / 323"
+}

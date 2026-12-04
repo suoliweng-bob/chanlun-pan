@@ -1,0 +1,82 @@
+{
+ "files": {
+  "board.json": {
+   "bytes": 131401,
+   "md5": "4f73e5179e588ebdbf8a920129e5f428"
+  },
+  "bucket_alpha.json": {
+   "bytes": 12941,
+   "md5": "13e81ec9367152232b1ab0290015dcbf"
+  },
+  "bucket_alpha_strict.json": {
+   "bytes": 13047,
+   "md5": "cbce99b263e06c229983d5e7ac844baa"
+  },
+  "maxexp.json": {
+   "bytes": 1461,
+   "md5": "3127952ae6ff299a456e85fbd7e1c55c"
+  },
+  "model_pick.json": {
+   "bytes": 1595,
+   "md5": "56e0edf63668ba0778d4fefa8caf082f"
+  },
+  "pick.json": {
+   "bytes": 31604,
+   "md5": "b898c644e7a8d42f62b1dc5e9795edb3"
+  },
+  "pick_strict.json": {
+   "bytes": 24503,
+   "md5": "424ac2986d49ae00029d4d82aaca030e"
+  },
+  "prof.txt": {
+   "bytes": 77835,
+   "md5": "4c09bcf33b105c215b2dbd2db70a48cd"
+  },
+  "profiles_strict.json": {
+   "bytes": 2892064,
+   "md5": "a553037047d3feff6ba115d060251910"
+  },
+  "profiles_zigzag.json": {
+   "bytes": 2854097,
+   "md5": "cad0764b52aad5b11e32cc76c37a256a"
+  },
+  "regime.json": {
+   "bytes": 152,
+   "md5": "44277f27d8a8de2e38d921c8eff2d859"
+  },
+  "stock_net_strict.json": {
+   "bytes": 1903260,
+   "md5": "a32966f86261e5e4ffd3ede5482a14f8"
+  },
+  "stock_net_zigzag.json": {
+   "bytes": 1963731,
+   "md5": "fac5338e8294e3a0373cdded29920452"
+  },
+  "tactics.json": {
+   "bytes": 63297,
+   "md5": "9af0ea532c4b1ac1f55f6999e593b91d"
+  },
+  "tactics_strict.json": {
+   "bytes": 80220,
+   "md5": "865a8b48d3a5d7cd3d31082949a97659"
+  },
+  "track.json": {
+   "bytes": 8385919,
+   "md5": "8c60eb7b24e410c8d66512395beb7b5b"
+  },
+  "track_strict.json": {
+   "bytes": 8406420,
+   "md5": "beaae6e7fa7cd105fba9f7a5a0ab3d5c"
+  },
+  "wr_strict.json": {
+   "bytes": 51870,
+   "md5": "6dee98c3b43f6e737c1a2a9c826c4ae7"
+  },
+  "wr_zigzag.json": {
+   "bytes": 51720,
+   "md5": "35d57e3a44bf663f524dd6cfd65c3513"
+  }
+ },
+ "n": 19,
+ "ver": "20261204-0920"
+}

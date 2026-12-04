@@ -1,0 +1,4 @@
+{
+ "build.sh": "版本号 8.40.12 / 329",
+ "tests/suite/t8_detail_values.py": "I24 断言同步：状态行由 String s 拼接改为 Spannable 分段拼接，匹配串兼容两种写法"
+}

@@ -1,0 +1,7 @@
+{
+ "Data.java": "tickIdx 串行化+失败计数+stale 标记；refresh 指数兜底标 stale；tickPrices 改只改 price",
+ "Store.java": "新增 editCache（锁内读改写）与 setCacheKeepIdx（写前合并 idx/健康度）",
+ "RefreshService.java": "doRefresh 加 busy 互斥；深刷未完成时退成轻刷；指数连续失败退避",
+ "IndexActivity.java": "口径行：实时/日线/缓存 + 最近失败 N 次，沿用旧值标时间",
+ "build.sh": "版本号 331 / 8.40.14"
+}

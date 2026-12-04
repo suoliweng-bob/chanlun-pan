@@ -1,0 +1,110 @@
+# -*- coding: utf-8 -*-
+"""构建 App 专用公网映射 assets/cdn_map.json。
+
+为什么单独出一份：
+  url_map.json 是产线全量文件的「文件名 -> 公网 URL」映射（含 manifest/PC 用的项）。
+  手机 WrSync 只拉其中一部分，且 App 内部用的逻辑文件名是固定的（如 model 用 model_pick.json、
+  旧股性用 prof.txt）。这里只挑 App 真实会拉的文件，缺一个就报错，避免内置半截映射导致拉不到。
+
+输入：tools/url_map.json
+输出：assets/cdn_map.json
+用法：python3 build_cdn_map.py
+"""
+import hashlib
+import io
+import json
+import os
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.dirname(HERE)
+
+# App（WrSync）实际拉取的逻辑文件名，顺序即 cdn_map 内顺序
+# 含 refresh 的 13 项 + tacUrl 用的两套战法表（共 15 项）
+NEED = [
+    "pick.json", "pick_strict.json",
+    "track.json", "track_strict.json",
+    "tactics.json", "tactics_strict.json",
+    "wr_zigzag.json", "wr_strict.json",
+    "bucket_alpha.json", "bucket_alpha_strict.json",
+    "regime.json",
+    "profiles_zigzag.json", "profiles_strict.json",
+    "model_pick.json",
+    "prof.txt",
+    # 8.46.9：三口径表（净中值 / 踩雷率 / 四天上限），随手机端读表一起拉
+    "maxexp.json",
+    # 9.1.0：按票六档净期望（本股实测，首页/详情主行显示各自的值）
+    "stock_net_zigzag.json", "stock_net_strict.json",
+    # 11.4.0：全市场板块归属，板块页按板块反查成分用
+    "board.json",
+]
+
+
+def main():
+    um = json.load(io.open(os.path.join(HERE, "url_map.json"), encoding="utf-8"))
+    out, missing = {}, []
+    for fn in NEED:
+        u = um.get(fn, "")
+        if not u:
+            missing.append(fn)
+        else:
+            out[fn] = u
+    if missing:
+        print("缺少公网地址，先上传并回填 url_map：%s" % ",".join(missing))
+        return 1
+    dst = os.path.join(ROOT, "assets", "cdn_map.json")
+    with io.open(dst, "w", encoding="utf-8") as fp:
+        json.dump(out, fp, ensure_ascii=False, indent=1)
+    print("cdn_map -> %s（%d 项，%d B）" % (dst, len(out), os.path.getsize(dst)))
+    for fn in NEED:
+        print("  %-26s %s" % (fn, out[fn]))
+
+    # 10.7.41：指纹清单（App 端拉表完整性校验用）。
+    # 为什么不并进 cdn_map：改形状会连带影响 loadCdnMap / pullPointer / verify_cdn / gen_latest --flat
+    # 以及外部 latest.json 契约；单起一份是纯增量，旧包与旧指针都不受影响。
+    rc = write_digest()
+    return rc
+
+
+def write_digest():
+    """产出 assets/tbl_digest.json：18 项 md5 + 字节数。
+
+    指纹口径（与 App 的 Digest.java 一致）：**原始文件字节**，不做 trim、不做换行归一。
+    md5 优先取 manifest.json（产线已算好），manifest 未收录的 4 张（wr_zigzag / wr_strict /
+    prof.txt / maxexp.json）在 tools/ 目录现算；找不到原件直接报错退出，不允许静默跳过。
+    """
+    mf_p = os.path.join(HERE, "manifest.json")
+    mf = {}
+    ver = ""
+    if os.path.exists(mf_p):
+        m = json.load(io.open(mf_p, encoding="utf-8"))
+        ver = m.get("ver", "")
+        for f in m.get("files", []):
+            mf[f["name"]] = f
+    files, missing = {}, []
+    for fn in NEED:
+        src = os.path.join(HERE, fn)
+        row = mf.get(fn)
+        if row and row.get("md5") and row.get("size"):
+            files[fn] = {"md5": row["md5"], "bytes": int(row["size"])}
+            continue
+        if not os.path.exists(src):
+            missing.append(fn)          # 既没 manifest 也没磁盘原件 → 报错，不出半截清单
+            continue
+        b = io.open(src, "rb").read()
+        files[fn] = {"md5": hashlib.md5(b).hexdigest(), "bytes": len(b)}
+        print("  现算指纹 %-24s %s" % (fn, files[fn]["md5"]))
+    if missing:
+        print("缺原件、无法取指纹：%s（先在 tools/ 下生成，或并入 manifest）" % ",".join(missing))
+        return 1
+    dst = os.path.join(ROOT, "assets", "tbl_digest.json")
+    obj = {"ver": ver or "unknown", "n": len(files), "files": files}
+    with io.open(dst, "w", encoding="utf-8") as fp:
+        json.dump(obj, fp, ensure_ascii=False, indent=1, sort_keys=True)
+    total = sum(v["bytes"] for v in files.values())
+    print("tbl_digest -> %s（%d 项，%.1f MB，ver %s）"
+          % (dst, len(files), total / 1048576.0, obj["ver"]))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

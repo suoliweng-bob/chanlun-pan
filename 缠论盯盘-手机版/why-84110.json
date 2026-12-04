@@ -1,0 +1,4 @@
+{
+ "build.sh": "版本号 8.40.11 / 328",
+ "src/com/doubao/chanlun/StMainActivity.java": "顶部状态行由整段 TXT2 改为分层上色（时段 TXT4 / 刷新时间 超30分钟转 WARN / 自动关 STOP / 只数 TXT3 / 跌破清位 >0 转 STOP 加粗）；口径段 styleSeg 未选中态补 LINE 描边、字色提到 TXT3，选中态字色改 Palette.BG，两段边界不再糊在一起"
+}

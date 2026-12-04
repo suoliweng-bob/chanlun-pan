@@ -1,0 +1,22 @@
+[
+ {
+  "id": "F-082",
+  "r": "no-change",
+  "why": "本轮只改手机端两页的展示与一个纯函数（DragonTac.baseExp），未动 tactic.py 与 tactics.json，战法库内容与产线口径不变"
+ },
+ {
+  "id": "F-083",
+  "r": "no-change",
+  "why": "pick.py / pick.json 与 11:40 名单流程未动；本轮改的是龙头族纸面记账的展示"
+ },
+ {
+  "id": "F-086",
+  "r": "no-change",
+  "why": "PickTrack 的记开盘、T+N 结算、quote 取价一行未改；新加的 baseExp 只服务龙头族 K_TRACK 的对照展示"
+ },
+ {
+  "id": "F-195",
+  "r": "no-change",
+  "why": "涨停池双源取数与 parseZt 一字未动；只有 txt 判定行沿用上一版的 hs 标注，本轮未改 DragonLocal"
+ }
+]

@@ -1,0 +1,6 @@
+[
+ {"id": "F-051", "r": "changed", "why": "verify_tbl.py 两条 F-162 断言（maTxt 图例、MA60 实画）的源码目标随类外移从 StDetailActivity.java 改为 KChart.java，断言语义不变"},
+ {"id": "F-052", "r": "changed", "why": "build.sh versionCode 310→311、版本名 8.39.4→8.39.5"},
+ {"id": "F-060", "r": "changed", "why": "本版按硬规则登记 4 项影响面结论，无 pending 项；两个新增文件在 --files 显式列出"},
+ {"id": "F-162", "r": "changed", "why": "KChart、ZDChart 从 StDetailActivity 内部静态类外移为同包独立类（KChart.java/ZDChart.java），方法体逐字搬移、类名与调用点不变，显示行为零变化；详情页 2168→1967 行"}
+]

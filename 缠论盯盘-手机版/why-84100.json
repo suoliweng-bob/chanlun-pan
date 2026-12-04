@@ -1,0 +1,6 @@
+{
+ "build.sh": "版本号 8.40.13 / 330",
+ "src/com/doubao/chanlun/Data.java": "中证2000 取不到的三处原因一起修：①stock/get 的 ut 原来只写 fa5fd 老 token，现在 bd1d9/fa5fd 两套都试，且记住上次成功的域名；②实时快照挂掉退 K 线（kline 不带 ut，最稳），用最后两根日线算点位与涨跌幅，标 src=kline；③全量刷新里指数原来取不到就 continue，数组会变短，首页按序号取第 5 格越界永远 --，改成缺的依次退 K 线、退缓存旧值、最后占位 -1，长度恒为 5；tickIdx 合并改按代码对齐，不再按下标。http 增加可指定超时的重载，轮询单跳 4+6 秒",
+ "src/com/doubao/chanlun/IndexActivity.java": "指数页顶部：日线兜底的格子注明「日线兜底」，不当实时价看",
+ "src/com/doubao/chanlun/StMainActivity.java": "首页指数格：日线兜底的点位后加小字「日」，与实时格区分"
+}

@@ -1,0 +1,16 @@
+{
+ "Data.java": "内置表全部换新（WR/WRN/WRB/WEXP/ALPHA/OWR/OEXP/R250B），R250EXP 由 null 改内置；grade 换新累进公式；MKT2/MKT2N/MKT2F 重算为市场档总闸口径",
+ "GateB.java": "执行门方向翻转：从「要求显著为正」改「只拦显著为负」，24 格按新 b 用笔级+日聚类标准误重算",
+ "MktEnv.java": "mktEnvGate 升级为市场档总闸（平市全停/涨市1~2分/跌市0~1分），新增 mktGateWhy 给拦截原因",
+ "PickLocal.java": "接入市场档总闸，执行判定改 !gbBlock && mktOk",
+ "StDetailActivity.java": "加分明细改 /4，五项展开换成空间三档 + 缩量回踩",
+ "TacTable.java": "战法库内置表按新门重生成，10 条通过，VER=TAC-20261130-b4",
+ "build.sh": "版本号 334 / 8.41.0",
+ "mkt_nfq.py": "--bonus {v1,v2} 开关，v2 新累进公式；dump 不再写 tag_cfg",
+ "_samples_strict.py": "严格笔样本产线：新累进公式 + 单调门 0.01pp 容差 + 不写 tag_cfg",
+ "tactic.py": "质量门改「后两段同号+近一年同号」，VER 加 -b4",
+ "gates.py": "单调门加 0.01pp 容差（严格笔 b1/b2 实测 +0.048/+0.052，四舍五入并列被误判倒挂）",
+ "gen_grade_tables.py": "GateB 与 cell250 重算脚本，t 检验改笔级均值+日聚类标准误",
+ "TacTableSt.java": "严格笔战法表按新门重生成（32 条通过），VER=TAC-20261130-b4",
+ "gen_tac_bi.py": "严格笔战法表产线：门与主口径统一，VER 加 -b4"
+}

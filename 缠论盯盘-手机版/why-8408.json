@@ -1,0 +1,14 @@
+{
+ "Palette.java": "TXT0 归并为 TXT1（规范只有一档一级白 FFFFFF），注释标旧值来源",
+ "IndexActivity.java": "顶部注脚/说明/加载中/未选 chip 从 CODE 改成 TXT5、TXT4；大字与标题走一级白",
+ "StDetailActivity.java": "标题行不再用状态色整行染色，改一级白（状态仍由胶囊表达）；新增 pxShow：现价一级白 + 涨跌幅小一号红绿；昨收注脚 CODE→TXT5",
+ "StMainActivity.java": "首页指数格：名称 TXT4 / 点位 TXT1 分色，平盘去 CODE，卡片底回 Palette.CARD、描边改规范色 alpha；新鲜度徽标改 DONE/WARN；市场温度两行分层（首行金/灰/琥珀红，次行 TXT4），判决行可做=金、不做=琥珀红；27 处越界色归一到规范色",
+ "StScanActivity.java": "风险/无买点/候选三种描边半透明色归一（F2635F→FF6B6B、93A4B5→95A3B1、E8C070→FFC24B）",
+ "KChart.java": "蜡烛涨色 F45B5B→FF6B6B；MA60 B08BFF→B48CE8；刻度 6E7C8C→7E8B99",
+ "KChartView.java": "同上（指数页那份）",
+ "StTacActivity.java": "选中蓝 7FC4FF→4EA6FF",
+ "ModelPick.java": "弹窗列字 6E7C8B→7E8B99",
+ "tests/verify_palette.py": "白名单去掉 F2F6FA；正则改为连 8 位 ARGB 一起查（以前换 alpha 可绕过）；输出加 PASS n / FAIL n 供门禁解析",
+ "tests/suite/run_all.py": "新增 L7「配色规范」层——以前闸门写好但没进门禁，越界色长期没人拦",
+ "build.sh": "版本号 8.40.8 / 325"
+}

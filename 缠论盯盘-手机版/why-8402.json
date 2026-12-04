@@ -1,0 +1,7 @@
+{
+ "Data.java": "指数一格统一出口 idxObj()：补 今开/最高/最低/昨收/时点 五字段；新增 idxSnap() 按代码读缓存；东财 f86 Unix 时间转 yyyyMMddHHmmss",
+ "IndexActivity.java": "顶部 30 秒实时栏（现价+涨跌额+涨跌幅 / 今开·高·低·昨收·时点）+ 今日盘中合成 K + 图尾说明；新增页面内 30 秒循环（复用 Data.tickIdx，不另开取数）",
+ "KChartView.java": "ghostLast：盘中合成 K 半透明画、均线跳过这一根",
+ "StDetailActivity.java": "六块卡片化 + 标题按项折叠（sections/packSection 替换 foldTail），默认前两块展开",
+ "build.sh": "版本号 8.40.2 / 319"
+}

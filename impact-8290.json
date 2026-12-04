@@ -1,0 +1,432 @@
+[
+ {
+  "id": "F-001",
+  "r": "no-change",
+  "why": "本轮只改 DetailActivity 的判定卡（新增一行显著性结论）、Data 新增常量表 BHSIG 与 bhOf()、build.sh 升版本号；该功能逻辑与数值未动。"
+ },
+ {
+  "id": "F-002",
+  "r": "no-change",
+  "why": "本轮只改 DetailActivity 的判定卡（新增一行显著性结论）、Data 新增常量表 BHSIG 与 bhOf()、build.sh 升版本号；该功能逻辑与数值未动。"
+ },
+ {
+  "id": "F-003",
+  "r": "no-change",
+  "why": "本轮只改 DetailActivity 的判定卡（新增一行显著性结论）、Data 新增常量表 BHSIG 与 bhOf()、build.sh 升版本号；该功能逻辑与数值未动。"
+ },
+ {
+  "id": "F-004",
+  "r": "no-change",
+  "why": "本轮只改 DetailActivity 的判定卡（新增一行显著性结论）、Data 新增常量表 BHSIG 与 bhOf()、build.sh 升版本号；该功能逻辑与数值未动。"
+ },
+ {
+  "id": "F-005",
+  "r": "no-change",
+  "why": "本轮只改 DetailActivity 的判定卡（新增一行显著性结论）、Data 新增常量表 BHSIG 与 bhOf()、build.sh 升版本号；该功能逻辑与数值未动。"
+ },
+ {
+  "id": "F-006",
+  "r": "no-change",
+  "why": "本轮只改 DetailActivity 的判定卡（新增一行显著性结论）、Data 新增常量表 BHSIG 与 bhOf()、build.sh 升版本号；该功能逻辑与数值未动。"
+ },
+ {
+  "id": "F-007",
+  "r": "no-change",
+  "why": "本轮只改 DetailActivity 的判定卡（新增一行显著性结论）、Data 新增常量表 BHSIG 与 bhOf()、build.sh 升版本号；该功能逻辑与数值未动。"
+ },
+ {
+  "id": "F-008",
+  "r": "no-change",
+  "why": "本轮只改 DetailActivity 的判定卡（新增一行显著性结论）、Data 新增常量表 BHSIG 与 bhOf()、build.sh 升版本号；该功能逻辑与数值未动。"
+ },
+ {
+  "id": "F-009",
+  "r": "no-change",
+  "why": "本轮只改 DetailActivity 的判定卡（新增一行显著性结论）、Data 新增常量表 BHSIG 与 bhOf()、build.sh 升版本号；该功能逻辑与数值未动。"
+ },
+ {
+  "id": "F-010",
+  "r": "no-change",
+  "why": "本轮只改 DetailActivity 的判定卡（新增一行显著性结论）、Data 新增常量表 BHSIG 与 bhOf()、build.sh 升版本号；该功能逻辑与数值未动。"
+ },
+ {
+  "id": "F-011",
+  "r": "changed",
+  "why": "详情页判定卡新增一行「多重比较（60 格 BH）」结论"
+ },
+ {
+  "id": "F-012",
+  "r": "changed",
+  "why": "列表卡片展示的净期望文字随判定卡同步（同一份 bhtxt/判定链路）"
+ },
+ {
+  "id": "F-014",
+  "r": "no-change",
+  "why": "本轮只改 DetailActivity 的判定卡（新增一行显著性结论）、Data 新增常量表 BHSIG 与 bhOf()、build.sh 升版本号；该功能逻辑与数值未动。"
+ },
+ {
+  "id": "F-015",
+  "r": "no-change",
+  "why": "本轮只改 DetailActivity 的判定卡（新增一行显著性结论）、Data 新增常量表 BHSIG 与 bhOf()、build.sh 升版本号；该功能逻辑与数值未动。"
+ },
+ {
+  "id": "F-016",
+  "r": "no-change",
+  "why": "全市场选票逻辑未动"
+ },
+ {
+  "id": "F-017",
+  "r": "no-change",
+  "why": "收盘候选逻辑未动"
+ },
+ {
+  "id": "F-025",
+  "r": "no-change",
+  "why": "本轮只改 DetailActivity 的判定卡（新增一行显著性结论）、Data 新增常量表 BHSIG 与 bhOf()、build.sh 升版本号；该功能逻辑与数值未动。"
+ },
+ {
+  "id": "F-026",
+  "r": "no-change",
+  "why": "本轮只改 DetailActivity 的判定卡（新增一行显著性结论）、Data 新增常量表 BHSIG 与 bhOf()、build.sh 升版本号；该功能逻辑与数值未动。"
+ },
+ {
+  "id": "F-031",
+  "r": "no-change",
+  "why": "本轮只改 DetailActivity 的判定卡（新增一行显著性结论）、Data 新增常量表 BHSIG 与 bhOf()、build.sh 升版本号；该功能逻辑与数值未动。"
+ },
+ {
+  "id": "F-052",
+  "r": "no-change",
+  "why": "本轮只改 DetailActivity 的判定卡（新增一行显著性结论）、Data 新增常量表 BHSIG 与 bhOf()、build.sh 升版本号；该功能逻辑与数值未动。"
+ },
+ {
+  "id": "F-060",
+  "r": "no-change",
+  "why": "闸门脚本未动，按同一流程登记 8.29.0"
+ },
+ {
+  "id": "F-061",
+  "r": "no-change",
+  "why": "本轮只改 DetailActivity 的判定卡（新增一行显著性结论）、Data 新增常量表 BHSIG 与 bhOf()、build.sh 升版本号；该功能逻辑与数值未动。"
+ },
+ {
+  "id": "F-064",
+  "r": "no-change",
+  "why": "本轮只改 DetailActivity 的判定卡（新增一行显著性结论）、Data 新增常量表 BHSIG 与 bhOf()、build.sh 升版本号；该功能逻辑与数值未动。"
+ },
+ {
+  "id": "F-070",
+  "r": "no-change",
+  "why": "样本库未变（2510571 条），本轮只读它算显著性"
+ },
+ {
+  "id": "F-071",
+  "r": "no-change",
+  "why": "本轮只改 DetailActivity 的判定卡（新增一行显著性结论）、Data 新增常量表 BHSIG 与 bhOf()、build.sh 升版本号；该功能逻辑与数值未动。"
+ },
+ {
+  "id": "F-072",
+  "r": "no-change",
+  "why": "本轮只改 DetailActivity 的判定卡（新增一行显著性结论）、Data 新增常量表 BHSIG 与 bhOf()、build.sh 升版本号；该功能逻辑与数值未动。"
+ },
+ {
+  "id": "F-073",
+  "r": "no-change",
+  "why": "本轮只改 DetailActivity 的判定卡（新增一行显著性结论）、Data 新增常量表 BHSIG 与 bhOf()、build.sh 升版本号；该功能逻辑与数值未动。"
+ },
+ {
+  "id": "F-075",
+  "r": "no-change",
+  "why": "本轮只改 DetailActivity 的判定卡（新增一行显著性结论）、Data 新增常量表 BHSIG 与 bhOf()、build.sh 升版本号；该功能逻辑与数值未动。"
+ },
+ {
+  "id": "F-076",
+  "r": "no-change",
+  "why": "本轮只改 DetailActivity 的判定卡（新增一行显著性结论）、Data 新增常量表 BHSIG 与 bhOf()、build.sh 升版本号；该功能逻辑与数值未动。"
+ },
+ {
+  "id": "F-077",
+  "r": "no-change",
+  "why": "本轮只改 DetailActivity 的判定卡（新增一行显著性结论）、Data 新增常量表 BHSIG 与 bhOf()、build.sh 升版本号；该功能逻辑与数值未动。"
+ },
+ {
+  "id": "F-078",
+  "r": "no-change",
+  "why": "闸门脚本未动，按同一流程登记 8.29.0"
+ },
+ {
+  "id": "F-079",
+  "r": "no-change",
+  "why": "本轮只改 DetailActivity 的判定卡（新增一行显著性结论）、Data 新增常量表 BHSIG 与 bhOf()、build.sh 升版本号；该功能逻辑与数值未动。"
+ },
+ {
+  "id": "F-080",
+  "r": "no-change",
+  "why": "本轮只改 DetailActivity 的判定卡（新增一行显著性结论）、Data 新增常量表 BHSIG 与 bhOf()、build.sh 升版本号；该功能逻辑与数值未动。"
+ },
+ {
+  "id": "F-081",
+  "r": "no-change",
+  "why": "本轮只改 DetailActivity 的判定卡（新增一行显著性结论）、Data 新增常量表 BHSIG 与 bhOf()、build.sh 升版本号；该功能逻辑与数值未动。"
+ },
+ {
+  "id": "F-082",
+  "r": "no-change",
+  "why": "本轮只改 DetailActivity 的判定卡（新增一行显著性结论）、Data 新增常量表 BHSIG 与 bhOf()、build.sh 升版本号；该功能逻辑与数值未动。"
+ },
+ {
+  "id": "F-083",
+  "r": "no-change",
+  "why": "本轮只改 DetailActivity 的判定卡（新增一行显著性结论）、Data 新增常量表 BHSIG 与 bhOf()、build.sh 升版本号；该功能逻辑与数值未动。"
+ },
+ {
+  "id": "F-084",
+  "r": "no-change",
+  "why": "本轮只改 DetailActivity 的判定卡（新增一行显著性结论）、Data 新增常量表 BHSIG 与 bhOf()、build.sh 升版本号；该功能逻辑与数值未动。"
+ },
+ {
+  "id": "F-085",
+  "r": "no-change",
+  "why": "本轮只改 DetailActivity 的判定卡（新增一行显著性结论）、Data 新增常量表 BHSIG 与 bhOf()、build.sh 升版本号；该功能逻辑与数值未动。"
+ },
+ {
+  "id": "F-086",
+  "r": "no-change",
+  "why": "本轮只改 DetailActivity 的判定卡（新增一行显著性结论）、Data 新增常量表 BHSIG 与 bhOf()、build.sh 升版本号；该功能逻辑与数值未动。"
+ },
+ {
+  "id": "F-087",
+  "r": "no-change",
+  "why": "本轮只改 DetailActivity 的判定卡（新增一行显著性结论）、Data 新增常量表 BHSIG 与 bhOf()、build.sh 升版本号；该功能逻辑与数值未动。"
+ },
+ {
+  "id": "F-088",
+  "r": "no-change",
+  "why": "本轮只改 DetailActivity 的判定卡（新增一行显著性结论）、Data 新增常量表 BHSIG 与 bhOf()、build.sh 升版本号；该功能逻辑与数值未动。"
+ },
+ {
+  "id": "F-097",
+  "r": "no-change",
+  "why": "本轮只改 DetailActivity 的判定卡（新增一行显著性结论）、Data 新增常量表 BHSIG 与 bhOf()、build.sh 升版本号；该功能逻辑与数值未动。"
+ },
+ {
+  "id": "F-098",
+  "r": "no-change",
+  "why": "本轮只改 DetailActivity 的判定卡（新增一行显著性结论）、Data 新增常量表 BHSIG 与 bhOf()、build.sh 升版本号；该功能逻辑与数值未动。"
+ },
+ {
+  "id": "F-099",
+  "r": "no-change",
+  "why": "本轮只改 DetailActivity 的判定卡（新增一行显著性结论）、Data 新增常量表 BHSIG 与 bhOf()、build.sh 升版本号；该功能逻辑与数值未动。"
+ },
+ {
+  "id": "F-100",
+  "r": "no-change",
+  "why": "本轮只改 DetailActivity 的判定卡（新增一行显著性结论）、Data 新增常量表 BHSIG 与 bhOf()、build.sh 升版本号；该功能逻辑与数值未动。"
+ },
+ {
+  "id": "F-101",
+  "r": "no-change",
+  "why": "本轮只改 DetailActivity 的判定卡（新增一行显著性结论）、Data 新增常量表 BHSIG 与 bhOf()、build.sh 升版本号；该功能逻辑与数值未动。"
+ },
+ {
+  "id": "F-102",
+  "r": "no-change",
+  "why": "本轮只改 DetailActivity 的判定卡（新增一行显著性结论）、Data 新增常量表 BHSIG 与 bhOf()、build.sh 升版本号；该功能逻辑与数值未动。"
+ },
+ {
+  "id": "F-103",
+  "r": "no-change",
+  "why": "本轮只改 DetailActivity 的判定卡（新增一行显著性结论）、Data 新增常量表 BHSIG 与 bhOf()、build.sh 升版本号；该功能逻辑与数值未动。"
+ },
+ {
+  "id": "F-106",
+  "r": "no-change",
+  "why": "本轮只改 DetailActivity 的判定卡（新增一行显著性结论）、Data 新增常量表 BHSIG 与 bhOf()、build.sh 升版本号；该功能逻辑与数值未动。"
+ },
+ {
+  "id": "F-107",
+  "r": "no-change",
+  "why": "本轮只改 DetailActivity 的判定卡（新增一行显著性结论）、Data 新增常量表 BHSIG 与 bhOf()、build.sh 升版本号；该功能逻辑与数值未动。"
+ },
+ {
+  "id": "F-108",
+  "r": "no-change",
+  "why": "本轮只改 DetailActivity 的判定卡（新增一行显著性结论）、Data 新增常量表 BHSIG 与 bhOf()、build.sh 升版本号；该功能逻辑与数值未动。"
+ },
+ {
+  "id": "F-109",
+  "r": "no-change",
+  "why": "本轮只改 DetailActivity 的判定卡（新增一行显著性结论）、Data 新增常量表 BHSIG 与 bhOf()、build.sh 升版本号；该功能逻辑与数值未动。"
+ },
+ {
+  "id": "F-113",
+  "r": "no-change",
+  "why": "本轮只改 DetailActivity 的判定卡（新增一行显著性结论）、Data 新增常量表 BHSIG 与 bhOf()、build.sh 升版本号；该功能逻辑与数值未动。"
+ },
+ {
+  "id": "F-114",
+  "r": "no-change",
+  "why": "本轮只改 DetailActivity 的判定卡（新增一行显著性结论）、Data 新增常量表 BHSIG 与 bhOf()、build.sh 升版本号；该功能逻辑与数值未动。"
+ },
+ {
+  "id": "F-115",
+  "r": "no-change",
+  "why": "本轮只改 DetailActivity 的判定卡（新增一行显著性结论）、Data 新增常量表 BHSIG 与 bhOf()、build.sh 升版本号；该功能逻辑与数值未动。"
+ },
+ {
+  "id": "F-116",
+  "r": "no-change",
+  "why": "本轮只改 DetailActivity 的判定卡（新增一行显著性结论）、Data 新增常量表 BHSIG 与 bhOf()、build.sh 升版本号；该功能逻辑与数值未动。"
+ },
+ {
+  "id": "F-117",
+  "r": "no-change",
+  "why": "本轮只改 DetailActivity 的判定卡（新增一行显著性结论）、Data 新增常量表 BHSIG 与 bhOf()、build.sh 升版本号；该功能逻辑与数值未动。"
+ },
+ {
+  "id": "F-118",
+  "r": "no-change",
+  "why": "本轮只改 DetailActivity 的判定卡（新增一行显著性结论）、Data 新增常量表 BHSIG 与 bhOf()、build.sh 升版本号；该功能逻辑与数值未动。"
+ },
+ {
+  "id": "F-119",
+  "r": "no-change",
+  "why": "本轮只改 DetailActivity 的判定卡（新增一行显著性结论）、Data 新增常量表 BHSIG 与 bhOf()、build.sh 升版本号；该功能逻辑与数值未动。"
+ },
+ {
+  "id": "F-123",
+  "r": "no-change",
+  "why": "本轮只改 DetailActivity 的判定卡（新增一行显著性结论）、Data 新增常量表 BHSIG 与 bhOf()、build.sh 升版本号；该功能逻辑与数值未动。"
+ },
+ {
+  "id": "F-124",
+  "r": "no-change",
+  "why": "本轮只改 DetailActivity 的判定卡（新增一行显著性结论）、Data 新增常量表 BHSIG 与 bhOf()、build.sh 升版本号；该功能逻辑与数值未动。"
+ },
+ {
+  "id": "F-125",
+  "r": "no-change",
+  "why": "本轮只改 DetailActivity 的判定卡（新增一行显著性结论）、Data 新增常量表 BHSIG 与 bhOf()、build.sh 升版本号；该功能逻辑与数值未动。"
+ },
+ {
+  "id": "F-126",
+  "r": "no-change",
+  "why": "本轮只改 DetailActivity 的判定卡（新增一行显著性结论）、Data 新增常量表 BHSIG 与 bhOf()、build.sh 升版本号；该功能逻辑与数值未动。"
+ },
+ {
+  "id": "F-127",
+  "r": "no-change",
+  "why": "本轮只改 DetailActivity 的判定卡（新增一行显著性结论）、Data 新增常量表 BHSIG 与 bhOf()、build.sh 升版本号；该功能逻辑与数值未动。"
+ },
+ {
+  "id": "F-128",
+  "r": "no-change",
+  "why": "本轮只改 DetailActivity 的判定卡（新增一行显著性结论）、Data 新增常量表 BHSIG 与 bhOf()、build.sh 升版本号；该功能逻辑与数值未动。"
+ },
+ {
+  "id": "F-129",
+  "r": "no-change",
+  "why": "本轮只改 DetailActivity 的判定卡（新增一行显著性结论）、Data 新增常量表 BHSIG 与 bhOf()、build.sh 升版本号；该功能逻辑与数值未动。"
+ },
+ {
+  "id": "F-130",
+  "r": "no-change",
+  "why": "本轮只改 DetailActivity 的判定卡（新增一行显著性结论）、Data 新增常量表 BHSIG 与 bhOf()、build.sh 升版本号；该功能逻辑与数值未动。"
+ },
+ {
+  "id": "F-131",
+  "r": "no-change",
+  "why": "本轮只改 DetailActivity 的判定卡（新增一行显著性结论）、Data 新增常量表 BHSIG 与 bhOf()、build.sh 升版本号；该功能逻辑与数值未动。"
+ },
+ {
+  "id": "F-132",
+  "r": "no-change",
+  "why": "本轮只改 DetailActivity 的判定卡（新增一行显著性结论）、Data 新增常量表 BHSIG 与 bhOf()、build.sh 升版本号；该功能逻辑与数值未动。"
+ },
+ {
+  "id": "F-138",
+  "r": "no-change",
+  "why": "本轮只改 DetailActivity 的判定卡（新增一行显著性结论）、Data 新增常量表 BHSIG 与 bhOf()、build.sh 升版本号；该功能逻辑与数值未动。"
+ },
+ {
+  "id": "F-142",
+  "r": "no-change",
+  "why": "本轮只改 DetailActivity 的判定卡（新增一行显著性结论）、Data 新增常量表 BHSIG 与 bhOf()、build.sh 升版本号；该功能逻辑与数值未动。"
+ },
+ {
+  "id": "F-146",
+  "r": "no-change",
+  "why": "本轮只改 DetailActivity 的判定卡（新增一行显著性结论）、Data 新增常量表 BHSIG 与 bhOf()、build.sh 升版本号；该功能逻辑与数值未动。"
+ },
+ {
+  "id": "F-147",
+  "r": "no-change",
+  "why": "本轮只改 DetailActivity 的判定卡（新增一行显著性结论）、Data 新增常量表 BHSIG 与 bhOf()、build.sh 升版本号；该功能逻辑与数值未动。"
+ },
+ {
+  "id": "F-148",
+  "r": "no-change",
+  "why": "本轮只改 DetailActivity 的判定卡（新增一行显著性结论）、Data 新增常量表 BHSIG 与 bhOf()、build.sh 升版本号；该功能逻辑与数值未动。"
+ },
+ {
+  "id": "F-149",
+  "r": "no-change",
+  "why": "本轮只改 DetailActivity 的判定卡（新增一行显著性结论）、Data 新增常量表 BHSIG 与 bhOf()、build.sh 升版本号；该功能逻辑与数值未动。"
+ },
+ {
+  "id": "F-150",
+  "r": "no-change",
+  "why": "本轮只改 DetailActivity 的判定卡（新增一行显著性结论）、Data 新增常量表 BHSIG 与 bhOf()、build.sh 升版本号；该功能逻辑与数值未动。"
+ },
+ {
+  "id": "F-151",
+  "r": "no-change",
+  "why": "本轮只改 DetailActivity 的判定卡（新增一行显著性结论）、Data 新增常量表 BHSIG 与 bhOf()、build.sh 升版本号；该功能逻辑与数值未动。"
+ },
+ {
+  "id": "F-152",
+  "r": "no-change",
+  "why": "本轮只改 DetailActivity 的判定卡（新增一行显著性结论）、Data 新增常量表 BHSIG 与 bhOf()、build.sh 升版本号；该功能逻辑与数值未动。"
+ },
+ {
+  "id": "F-153",
+  "r": "no-change",
+  "why": "本轮只改 DetailActivity 的判定卡（新增一行显著性结论）、Data 新增常量表 BHSIG 与 bhOf()、build.sh 升版本号；该功能逻辑与数值未动。"
+ },
+ {
+  "id": "F-160",
+  "r": "no-change",
+  "why": "本轮只改 DetailActivity 的判定卡（新增一行显著性结论）、Data 新增常量表 BHSIG 与 bhOf()、build.sh 升版本号；该功能逻辑与数值未动。"
+ },
+ {
+  "id": "F-162",
+  "r": "no-change",
+  "why": "本轮只改 DetailActivity 的判定卡（新增一行显著性结论）、Data 新增常量表 BHSIG 与 bhOf()、build.sh 升版本号；该功能逻辑与数值未动。"
+ },
+ {
+  "id": "F-165",
+  "r": "no-change",
+  "why": "分档净期望表数值未动（仍为 8.28.0 剔除后那张），本轮只加显著性标注"
+ },
+ {
+  "id": "F-166",
+  "r": "no-change",
+  "why": "五处估计量口径未动"
+ },
+ {
+  "id": "F-167",
+  "r": "no-change",
+  "why": "漂移校准代码未动"
+ },
+ {
+  "id": "F-168",
+  "r": "no-change",
+  "why": "样本剔除逻辑未动"
+ },
+ {
+  "id": "F-169",
+  "r": "changed",
+  "why": "8.29.0 新增：60 格多重比较（BH）显著性表 + 详情页结论行"
+ }
+]

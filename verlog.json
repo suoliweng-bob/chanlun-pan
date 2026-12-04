@@ -1,0 +1,28 @@
+{
+ "roots": [
+  {
+   "name": "mobile",
+   "path": "缠论盯盘-手机版",
+   "globs": [
+    "src/com/doubao/chanlun/*.java",
+    "tests/*.py",
+    "tests/suite/*.py",
+    "build.sh",
+    "AndroidManifest.xml",
+    "res/raw/*.txt",
+    "tools/*.py"
+   ],
+   "skip": [
+    "__pycache__",
+    "/build/",
+    "/dist/"
+   ]
+  }
+ ],
+ "pc_snap": "pc_snapshot.json",
+ "meta_skip": [
+  "缠论盯盘-手机版/功能清单.json",
+  "缠论盯盘-手机版/功能清单.md",
+  "缠论盯盘-手机版/功能变更记录.jsonl"
+ ]
+}
