@@ -473,6 +473,11 @@ def main():
     ok("W13-1 页头待办标已破位数", "只已破位" in tac and "tacHeadBase" in tac)
     ok("W13-2 破位数来自实时价判定", "boolean broken = stop > 0 && v[2] < stop;" in tac)
 
+    # 11.5.15：板块页「全市场其余」默认折叠，别让 120 只细行把页面撑成一条长滑道
+    blk = rd("BlockActivity.java")
+    ok("W14-1 全市场段有折叠上限", "ALL_CAP = 20" in blk and "shown >= ALL_CAP" in blk)
+    ok("W14-2 展开插回原位", "root.indexOfChild(more)" in blk and "root.removeView(more)" in blk)
+
     # ---------------- 附加发现（不判失败） ----------------
     zz = sum(len(re.findall(r"0xFF[0-9A-Fa-f]{6}", rd(f))) for f in files if f.startswith(("Zz", "St")))
     if zz > 100:

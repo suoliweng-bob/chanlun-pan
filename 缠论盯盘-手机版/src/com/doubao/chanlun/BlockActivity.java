@@ -146,6 +146,11 @@ public class BlockActivity extends Activity {
         String[] TAGN = {"名单", "池", "缓存", "全市场"};
         String[] TAGD = {"今日名单里同板块", "自选池里同板块", "扫过但没进池/名单", "全市场其余（本机无行情）"};
         int[] TAGX = {nList, nPool, nCache, nAll};
+        // 11.5.15：第四段（全市场其余）默认只铺前 ALL_CAP 只，其余折起来。
+        // 汽车零部件这类 120 只的板块，前两段往往只有个位数，剩下 110 多行细行要一路滑到底，
+        // 而这一段的票本机连行情都没有——滑完也判断不了什么，折叠不影响任何结论。
+        final int ALL_CAP = 20;
+        final List<JSONObject> restAll = new ArrayList<JSONObject>();
         for (int t = 0; t < TAGN.length; t++) {
             if (TAGX[t] == 0) continue;
             TextView sec = new TextView(this);
@@ -154,10 +159,32 @@ public class BlockActivity extends Activity {
             sec.setTextColor(Palette.TXT4);
             sec.setPadding(0, dp(t == 0 ? 2 : 12), 0, dp(5));
             root.addView(sec);
+            int shown = 0;
             for (int i = 0; i < ps.size(); i++) {
                 JSONObject o = ps.get(i);
                 if (!TAGN[t].equals(o.optString("tag", ""))) continue;
-                root.addView("全市场".equals(TAGN[t]) ? rowThin(o) : row(o));
+                if (t == 3) {
+                    if (shown >= ALL_CAP) { restAll.add(o); continue; }
+                    shown++;
+                }
+                root.addView(t == 3 ? rowThin(o) : row(o));
+            }
+            if (t == 3 && !restAll.isEmpty()) {
+                final TextView more = new TextView(this);
+                more.setText("展开其余 " + restAll.size() + " 只（本机无行情，只能看名字）");
+                more.setTextSize(11.5f);
+                more.setTextColor(Palette.ACCENT);
+                more.setPadding(dp(11), dp(9), dp(11), dp(9));
+                more.setOnClickListener(new View.OnClickListener() {
+                    @Override public void onClick(View v) {
+                        // 展开后插在按钮原位，按钮自己退场——顺序与折叠前完全一致
+                        int at = root.indexOfChild(more);
+                        if (at < 0) return;
+                        for (int k = 0; k < restAll.size(); k++) root.addView(rowThin(restAll.get(k)), at + k);
+                        root.removeView(more);
+                    }
+                });
+                root.addView(more);
             }
         }
 
