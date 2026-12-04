@@ -27,6 +27,7 @@ public class Diagnose {
     public double vr1p = 0, vToday = 0, vPrev = 0;   // 10.6.0：同刻量比 + 今日量 / 昨同刻量（股）
     public boolean vr1full = false;                   // 该倍数是否全天口径
     public double vwapT = 0, vwapP = 0, amtP = 0;    // 10.7.0：今日实时均价 / 昨日均价 / 昨日成交额（亿）
+    public String qDay = "";                         // 11.6.5：行情快照所属交易日（决定「今/昨」还是「收/前」）
     public double hi = 0, lo = 0;                     // 10.7.0：今日最高 / 最低
     public double pc = 0;                             // 10.7.13：昨收，振幅的分母
     public double main = 0, mainr = 0, f5 = 0;
@@ -87,9 +88,11 @@ public class Diagnose {
         g.vToday = o.optDouble("vt", 0);
         g.vPrev = o.optDouble("vp", 0);
         g.vwapT = o.optDouble("wvt", 0); g.vwapP = o.optDouble("wvp", 0); g.amtP = o.optDouble("amtp", 0);
-        // 10.7.8：昨额最终兜底——昨额 = 今日额 / 较昨倍数。两个数都在同一份 JSON 里，单位天然一致，
-        // 不依赖 30 分 K 是否取到、也不依赖日线 am 的单位（那两条路在不同机型/数据源下都可能给不出值）
-        if (g.amtP <= 0 && g.amt > 0 && g.volr1 > 0) g.amtP = Tech.round2(g.amt / g.volr1);
+        // 11.6.5：快照日。非交易日/盘前，「今天」其实不存在，文案要说「收 T / 前 T-1」
+        g.qDay = o.optString("qd", "");
+        // 11.6.5：删掉「昨额 = 今额 / 较昨倍数」这条兜底。分子分母同源相除，
+        // 非交易日恰好都指向 T 日，乘回来就是今额本身——「今=昨」就是这么被坐实的。
+        // 缺就不显示，宁可少一个数。
         g.hi = o.optDouble("high", 0); g.lo = o.optDouble("low", 0); g.pc = o.optDouble("prev", 0);
         g.main = o.optDouble("main", 0);
         g.mainr = o.optDouble("mainr", 0);
@@ -212,11 +215,11 @@ public class Diagnose {
                   .append(volr >= 1.30 ? "放量" : volr < 0.80 ? "缩量" : "平量").append("）");
                 if (g.amt > 0) s3.append("，成交 ").append(amtTxt(g.amt));
                 if (g.vr1p > 0) {
-                    s3.append(g.vr1full ? "，较昨 " : "，较昨同刻 ")
-                      .append(Fmt.fmt(g.vr1p, 2)).append("×（今 ").append(volTxt(g.vToday))
-                      .append(" / 昨 ").append(volTxt(g.vPrev)).append("）");
+                    s3.append(g.vr1full ? ("，较" + g.prevWord() + "日 ") : ("，较" + g.prevWord() + "日同刻 "))
+                      .append(Fmt.fmt(g.vr1p, 2)).append("×（").append(g.todayWord()).append(" ").append(volTxt(g.vToday))
+                      .append(" / ").append(g.prevWord()).append(" ").append(volTxt(g.vPrev)).append("）");
                 } else if (g.hasV1) {
-                    s3.append("，较昨全天 ").append(Fmt.fmt(g.volr1, 2)).append("×");
+                    s3.append("，较" + g.prevWord() + "日全天 ").append(Fmt.fmt(g.volr1, 2)).append("×");
                 }
             }
             s3.append(s3.length() > 0 ? "；" : "").append("主力 ").append(Fmt.fmt(main, 2)).append(" 亿（占成交 ")
@@ -292,6 +295,16 @@ public class Diagnose {
     }
 
     /** 10.6.0：成交量说人话（入参是股）。1 手=100 股，显示用万手 */
+    /** 11.6.5：非交易日/盘前，「今天」其实是最后交易日 T，文案改「收/前」；交易日仍是「今/昨」 */
+    public boolean offDay() {
+        String q = qDay == null ? "" : qDay.trim();
+        return q.length() >= 8 && !q.substring(0, 8).equals(Data.todayYmd());
+    }
+
+    public String todayWord() { return offDay() ? "收" : "今"; }
+
+    public String prevWord() { return offDay() ? "前" : "昨"; }
+
     public static String volTxt(double sh) {
         if (sh <= 0) return "--";
         double wan = sh / 100.0 / 10000.0;      // 万手

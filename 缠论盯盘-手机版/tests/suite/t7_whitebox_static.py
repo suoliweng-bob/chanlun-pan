@@ -505,6 +505,21 @@ def main():
     ok("W17-3 非交易时段标明非实时", "非实时" in pk and "今天 " in pk)
     ok("W17-4 报价时刻取自行情源而非本机时间", "p[30]" in rd("PickTrack.java") and "qtTxt(" in pk)
 
+    # 11.6.5：非交易日快照就是 T 日那一笔——判「今天」必须看快照日，不许拿本机日期顶替，
+    # 否则分子分母同源，量比恒 1.00×、今昨数字一模一样
+    ds_ = rd("Data.java")
+    diag = rd("Diagnose.java")
+    ok("W18-1 快照交易日取自行情源", "r.qDay = ts.substring(0, 8)" in ds_ and '"qd"' in ds_)
+    ok("W18-2 日线末根按快照日判今天", "lastIsQuoteDay(r, ds, m) ? 0 : 1" in ds_
+       and "lastIsToday(ds, m) ? 0 : 1" not in ds_)
+    ok("W18-3 昨额不许由较昨倍数反推", "amtP = Tech.round2(g.amt / g.volr1)" not in diag
+       and "g.amtP = Tech.round2(g.amt / g.volr1)" not in diag)
+    _i_vt, _i_wvt = ds_.find('o.put("vt", r.vToday)'), ds_.find('o.put("wvt", r.vwapT)')
+    ok("W18-4 均价/昨额独立落盘（不挂在 vr1p 块里）", _i_wvt > _i_vt > 0
+       and "}" in ds_[_i_vt:_i_wvt] and 'o.put("amtp", r.amtP)' in ds_)
+    ok("W18-5 非交易日文案用「收/前」", "offDay()" in diag and '" · 前 "' in msrc
+       and "amtPair(_aT, _aP, _dg0 != null && _dg0.offDay())" in msrc)
+
     # ---------------- 附加发现（不判失败） ----------------
     zz = sum(len(re.findall(r"0xFF[0-9A-Fa-f]{6}", rd(f))) for f in files if f.startswith(("Zz", "St")))
     if zz > 100:

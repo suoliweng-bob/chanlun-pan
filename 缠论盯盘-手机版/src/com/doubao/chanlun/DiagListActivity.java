@@ -482,11 +482,11 @@ public class DiagListActivity extends Activity {
         // 10.6.0：同刻口径优先——盘中拿「今天的累计量」比「昨天到这一刻的累计量」，
         // 分子分母都上屏，倍数才有意义（8 亿比 800 万 和 8 亿比 6 亿，是两件事）
         if (g.vr1p > 0) {
-            r3.addView(seg("今 ", Palette.TXT5, 10f, false));
+            r3.addView(seg(g.todayWord() + " ", Palette.TXT5, 10f, false));
             TextView tvT = seg(Diagnose.volTxt(g.vToday), Palette.TXT3, 11f, true);
             r3.addView(tvT);
             if (g.amt > 0) r3.addView(seg("（" + Diagnose.amtTxt(g.amt) + "）", Palette.TXT5, 9.5f, false));
-            r3.addView(seg("　昨" + (g.vr1full ? " " : "同刻 "), Palette.TXT5, 10f, false));
+            r3.addView(seg("　" + g.prevWord() + (g.vr1full ? " " : "同刻 "), Palette.TXT5, 10f, false));
             TextView tvP = seg(Diagnose.volTxt(g.vPrev), Palette.TXT3, 11f, true);
             r3.addView(tvP);
             r3.addView(seg("　", Palette.TXT5, 10f, false));
@@ -498,14 +498,14 @@ public class DiagListActivity extends Activity {
         } else if (g.hasV1) {
             r3.addView(seg("成交 ", Palette.TXT5, 10f, false));
             r3.addView(seg(Diagnose.amtTxt(g.amt), Palette.TXT3, 11f, true));
-            r3.addView(seg("　较昨全天 ", Palette.TXT5, 10f, false));
+            r3.addView(seg("　较" + g.prevWord() + "日全天 ", Palette.TXT5, 10f, false));
             r3.addView(seg(Diagnose.mulTxt(g.volr1), volColor(g.volr1), 11f, true));
             any3 = true;
         } else if (g.amt > 0) {
             r3.addView(seg("成交 ", Palette.TXT5, 10f, false));
             r3.addView(seg(Diagnose.amtTxt(g.amt), Palette.TXT3, 11f, true));
             // 11.5.7：昨量根数不全与「压根没取到」分开说，不拿 1.00× 或「—」搪塞
-            r3.addView(seg("　" + (DataPrev.prevVolIncomplete(_code) ? "昨量不全" : "较昨同刻 —"), Palette.TXT5, 10f, false));
+            r3.addView(seg("　" + (DataPrev.prevVolIncomplete(_code) ? "昨量不全" : "较" + g.prevWord() + "日同刻 —"), Palette.TXT5, 10f, false));
             any3 = true;
         }
         if (g.hasFlow) {

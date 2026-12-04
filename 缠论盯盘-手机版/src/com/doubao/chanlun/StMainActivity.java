@@ -1041,10 +1041,14 @@ public class StMainActivity extends Activity {
     /** 11.4.1：1 位小数时 0.9 亿要涨到 1.0 才变，盘中看着像不动。10 亿以内给两位 */
     String amt1(double v) { return Fmt.fmt(v, v < 10 ? 2 : 1); }
 
-    String amtPair(double t, double p) {
-        if (t > 0 && p > 0) return "今" + amt1(t) + "/昨" + amt1(p) + "亿";
-        if (t > 0) return "今" + amt1(t) + "亿";
-        if (p > 0) return "昨" + amt1(p) + "亿";
+    String amtPair(double t, double p) { return amtPair(t, p, false); }
+
+    /** 11.6.5：非交易日/盘前，T 日前缀用「收」、T-1 用「前」，不再冒充「今/昨」 */
+    String amtPair(double t, double p, boolean off) {
+        String a = off ? "收" : "今", b = off ? "前" : "昨";
+        if (t > 0 && p > 0) return a + amt1(t) + "/" + b + amt1(p) + "亿";
+        if (t > 0) return a + amt1(t) + "亿";
+        if (p > 0) return b + amt1(p) + "亿";
         return "";
     }
 
@@ -1326,7 +1330,7 @@ public class StMainActivity extends Activity {
             } catch (Throwable ignore) { }   // 10.7.3：新增的陈列字段一律不许把首页拖死
             if (POOL_AMT && (_aT > 0 || _aP > 0)) {
                 TextView atv = new TextView(this);
-                atv.setText(amtPair(_aT, _aP));
+                atv.setText(amtPair(_aT, _aP, _dg0 != null && _dg0.offDay()));
                 atv.setTextSize(10f);
                 atv.setSingleLine(true);
                 atv.setTextColor(Palette.TXT5);
@@ -1381,13 +1385,17 @@ public class StMainActivity extends Activity {
                 double _vr = _dj.optDouble("vr1p", 0);
                 boolean _hf = _dj.optInt("vr1full", 0) == 1;
                 double _vt = _dj.optDouble("vt", 0), _vp = _dj.optDouble("vp", 0);
+                // 11.6.5：非交易日/盘前，「今天」不存在——量能格只给倍数（收 T ÷ 前 T-1），
+                // 不再并列「今x/昨y万手」；额那一段已经在代码行按「收/前」交代过了。
+                boolean _off = _dg0 != null && _dg0.offDay();
                 if (_amt > 0 || _hv1 || _vr > 0) {
                     StringBuilder vb = new StringBuilder();
                     if (_vr > 0) {
                         // 10.6.0：同刻口径。倍数在前，今日量在后——池行只给一眼能比的数
                         vb.append(Diagnose.mulTxt(_vr));
                         // 11.5.7：今/昨那一段收口到 volPair，单位后缀只写一次
-                        if (_vt > 0) vb.append(" · ").append(Diagnose.volPair(_vt, _vp));
+                        if (_vt > 0 && !_off) vb.append(" · ").append(Diagnose.volPair(_vt, _vp));
+                        if (_off) vb.append(" · 全天");
                     } else if (_hv1) {
                         vb.append(Diagnose.mulTxt(_dj.optDouble("volr1", 0))).append(" · 全天");
                         if (_amt > 0) vb.append(" · ").append(Diagnose.amtTxt(_amt));
@@ -1458,7 +1466,7 @@ public class StMainActivity extends Activity {
                         pf.addView(vtv);
                         _vwapTv = vtv;
                         if (_gd.vwapP > 0) {
-                            pf.addView(pcell(" · 昨 ", Palette.TXT5, false));
+                            pf.addView(pcell(_gd.offDay() ? " · 前 " : " · 昨 ", Palette.TXT5, false));
                             pf.addView(pcell(Fmt.fmt(_gd.vwapP, 2), Palette.TXT4, false));
                         }
                     }

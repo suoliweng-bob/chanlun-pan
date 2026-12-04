@@ -60,6 +60,7 @@ public class Data {
         public double vToday = 0, vPrev = 0; // 10.6.0：今日累计量 / 昨日同刻累计量（股），分子分母都上屏
         public double vwapT = 0, vwapP = 0;  // 10.7.0：今日实时均价 / 昨日均价
         public double volT = 0;              // 11.4.1：今日累计成交量（股），腾讯 f36(手)×100；均价的分母
+        public String qDay = "";             // 11.6.5：行情快照所属交易日（腾讯 f30 的日期）
         public double amtP = 0;              // 10.7.0：昨日成交额（亿），由昨日均价×昨日全天量推得
         public double ma20w = 0;        // 周线 MA20
         public String wt = "周线--";     // 周线趋势
@@ -2661,6 +2662,15 @@ public class Data {
         // 11.4.1：今日累计成交量（手 → 股）。均价的分母、同刻比的分子都要它，
         // 以前只取额不取量，均价只能去日线里凑，日线又常常没有今天这一根。
         r.volT = f.length > 36 ? Fmt.num(f[36]) * 100.0 : 0;
+        // 11.6.5：快照属于哪个交易日——腾讯 f30「yyyyMMddHHmmss」。非交易日/盘前，快照就是上一个
+        // 交易日那一笔，靠它才能把「收 T / 前 T-1」和「今 / 昨」分开；不许用本机日期顶替。
+        r.qDay = "";
+        try {
+            if (f.length > 30) {
+                String ts = f[30] == null ? "" : f[30].trim().replace("-", "");
+                if (ts.length() >= 8) r.qDay = ts.substring(0, 8);
+            }
+        } catch (Throwable ignore) { }
         r.turn = Fmt.num(f[38]);
         r.pe = f.length > 39 ? Fmt.num(f[39]) : 0;      // 市盈率TTM（腾讯第40位）
         r.mcap = f.length > 45 ? Fmt.num(f[45]) : 0;    // 总市值(亿)
@@ -2737,6 +2747,30 @@ public class Data {
         return m >= 1 && ds != null && ds.length >= m && dayIsToday(ds[m - 1]);
     }
 
+    /**
+     * 11.6.5：日线末根是否就是「行情快照所属那一天」。
+     *
+     * 旧判据只问「末根是不是今天」：非交易日必然为否，于是分子用快照额（其实是 T 日）、
+     * 分母用日线末根（也是 T 日）——同一天相除，量比恒 1.00×、今昨数字一模一样。
+     * 改成问「末根 == 快照日」：周末末根 12-04、快照也是 12-04，就把它当「今天」，
+     * 「昨天」自然落到 12-03，较昨与均价回到真实比值。
+     * 快照日缺失（旧缓存/接口没给 f30）时退回旧判据，行为不变。
+     */
+    static boolean lastIsQuoteDay(Row r, String[] ds, int m) {
+        if (m < 1 || ds == null || ds.length < m) return false;
+        String q = (r == null || r.qDay == null) ? "" : r.qDay.trim().replace("-", "");
+        if (q.length() < 8) return lastIsToday(ds, m);
+        String d = ds[m - 1] == null ? "" : ds[m - 1].trim().replace("-", "");
+        return d.length() >= 8 && d.substring(0, 8).equals(q.substring(0, 8));
+    }
+
+    /** 11.6.5：这份行情是不是「今天的」（非交易日/盘前为否）。页面文案按它切「今/昨」与「收/前」 */
+    static boolean quoteIsToday(Row r) {
+        String q = (r == null || r.qDay == null) ? "" : r.qDay.trim();
+        if (q.length() < 8) return true;          // 没有快照日：不改变原有显示
+        return q.substring(0, 8).equals(todayYmd());
+    }
+
     /** 10.7.14：均价取真值。日线每根都带「成交额(元)」和「成交量(股)」，两者一除就是当日 VWAP，
      *  精度不需要近似（600519 20261202：58.98亿 / 3,982,832股 = 1480.74，收盘 1481.78，对得上）。
      *  11.4.1 修正：日线末根不是今天时，昨天要往后退一根；今天的均价改用实时额÷实时量
@@ -2746,7 +2780,7 @@ public class Data {
             if (v == null || am == null) return;
             int m = Math.min(v.length, am.length);
             if (m < 1) return;
-            int shift = lastIsToday(ds, m) ? 0 : 1;   // 日线有没有今天这一根
+            int shift = lastIsQuoteDay(r, ds, m) ? 0 : 1;   // 11.6.5：末根==快照日（非交易日即 T 日）就当今天
             // 11.5.1：昨天那一根 = m-2（末根是今天）或 m-1（末根是昨天）。
             // 旧写法 m-1-shift 两种情况都少一天：盘中止损/均价一直拿「前天」当昨天。
             int y = m - 2 + shift;
@@ -2833,7 +2867,7 @@ public class Data {
         // 中位数向下更稳，同一只票的 volr 会整体略升（约 +1~3%），放量/缩量判定阈值未动。
         // 11.4.1：日线没有今天时，“今日额”取实时额 r.amt；中位样本仍是 m-21..m-2（不含 m-1，
         // 因为 m-1 就是昨天，不能既当分子又进分母）。
-        int dshift = lastIsToday(ds, m) ? 0 : 1;
+        int dshift = lastIsQuoteDay(r, ds, m) ? 0 : 1;   // 11.6.5：同上，避免非交易日今昨同源
         // 11.5.1：两个下标必须分开写清楚，混着用就会整体错一天。
         //   last = 末根；yIdx = 昨天；今天那根只在 dshift==0 时存在（= last）。
         int last = m - 1;
@@ -3161,6 +3195,7 @@ public class Data {
             r.vr1p = o.optDouble("vr1p"); r.vr1full = o.optInt("vr1full", 0) == 1;
             r.vToday = o.optDouble("vt", 0); r.vPrev = o.optDouble("vp", 0);
             r.vwapT = o.optDouble("wvt", 0); r.vwapP = o.optDouble("wvp", 0); r.amtP = o.optDouble("amtp", 0);
+        r.qDay = o.optString("qd", "");   // 11.6.5：快照日，缓存重进也要能区分「今天」与「上一交易日」
         }
         r.ma20w = o.optDouble("ma20w"); r.wt = o.optString("wt", "周线--");
         r.reso = o.optString("reso", "");
@@ -5948,10 +5983,13 @@ public class Data {
         if (r.vr1p > 0) {
             o.put("vr1p", r.vr1p); if (r.vr1full) o.put("vr1full", 1);   // 10.6.0：同刻量比
             o.put("vt", r.vToday); o.put("vp", r.vPrev);                 // 今日量 / 昨同刻量（股）
-            if (r.vwapT > 0) o.put("wvt", r.vwapT);                      // 10.7.0：今日实时均价
-            if (r.vwapP > 0) o.put("wvp", r.vwapP);                      // 昨日均价
-            if (r.amtP > 0) o.put("amtp", r.amtP);                       // 昨日成交额（亿）
         }
+        // 11.6.5：均价与昨额从 vr1p 块里搬出来独立落盘。原先 30 分 K 没算出来（vr1p=0）就整组丢失，
+        // 重进 App 均价变「—」，昨额只能靠 amt/volr1 反推——那正是「今=昨」的制造机。
+        o.put("qd", r.qDay);                                             // 快照所属交易日
+        if (r.vwapT > 0) o.put("wvt", r.vwapT);                          // 今日（或 T 日）均价
+        if (r.vwapP > 0) o.put("wvp", r.vwapP);                          // 昨（或前一交易日）均价
+        if (r.amtP > 0) o.put("amtp", r.amtP);                           // 昨（或前一交易日）成交额（亿）
         o.put("ma20w", r.ma20w);
         o.put("wt", r.wt);
         o.put("reso", r.reso);
