@@ -1518,7 +1518,7 @@ public class StDetailActivity extends Activity {
             cb.append("结构位没算出来，今天不做位置判断。");
         }
         }
-        body(cb.toString());
+        seg("怎么买", Palette.KEY, cutTag(cb.toString()));
         // 走：8.9.0 只保留两条执行线——机械止损（跌破就走）+ 时间到期；缠论结构降为参考
         // 8.39.1：到价提醒已下线，措辞不再承诺推送
         // 8.39.2：止损价只写在结构位卡，这句只讲"跌破就走"，同一数字不再出现第四次
@@ -1530,14 +1530,14 @@ public class StDetailActivity extends Activity {
         if (zd > 0) cs.append("日线跌破 ZD 即结构离场（与止损同权，哪个先到按哪个走）；");
         if (sl.length() > 0 && !"无".equals(sl)) cs.append("缠论卖点「").append(sl).append("」仅作参考");
         if (cs.toString().endsWith("；")) cs.setLength(cs.length() - 1);
-        body(cs.append("。").toString());
+        seg("怎么卖", Palette.STOP, cutTag(cs.append("。").toString()));
         // 9.3.6：止损从「卖」里拆出来单列——它是刹车，不是择时，混在卖点里会被当成可选动作
         StringBuilder ct = new StringBuilder("【跌破就走】");
         if (stv > 0) ct.append("跌破止损即走、不抢反弹（止损位见结构位卡）");
         else ct.append("止损位未算出（ATR 不足），这条缺失，只按时间卖");
         // 9.3.9：这句必须写——尾盘买进当日不能卖，止损价不是保证成交价
         ct.append("。T+1 下当日买进当日卖不掉：次日跳空低开时实际亏损会大于止损位，仓位按最坏跳空算，别按止损位倒推满仓");
-        body(ct.append("。").toString());
+        seg("跌破就走", Palette.WARN, cutTag(ct.append("。").toString()));
 
         // 8.40.10：ATR 目标与盈亏比——8.35.3 就一直在算、也存进了 JSON，但从来没有上屏（承诺的"折叠区展示"没落地）
         // 9.3.6：原来「划不划算」「能摸到多少」两段说的都是同一件事——空间，合成一段
@@ -1564,8 +1564,8 @@ public class StDetailActivity extends Activity {
             else cr.append("，但到日期望是负的，摸到的会还回去，所以不设止盈、只按到期卖");
             crHas = true;
         }
-        body(crHas ? cr.append("。").toString()
-                : "【空间多大】ATR 不足或止损没算出来，这一版算不了盈亏比。");
+        seg("空间多大", Palette.TARGET, crHas ? cutTag(cr.append("。").toString())
+                : "ATR 不足或止损没算出来，这一版算不了盈亏比。");
         // 8.9.16：区间文案之外补一行真实基线（一次性统计落盘，n<30 不出数）
         String bl = BaseStat.line();
         if (bl.length() > 0) body(bl);
@@ -2777,6 +2777,46 @@ public class StDetailActivity extends Activity {
             }
         });
         box.addView(tv);
+    }
+
+    /** 11.8.3：正文分区——左色条 + 语义小标题 + 正文。
+     *  「这只票怎么做」原来四段【怎么买】【怎么卖】【跌破就走】【空间多大】全是同色同号的长句，
+     *  读起来连成一片；这里复用板块页 secCard 的视觉语言，把每段的动作词提到行首、按语义分色。 */
+    void seg(String tag, int color, String text) {
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.HORIZONTAL);
+        box.setPadding(0, dp(7), 0, 0);
+        View bar = new View(this);
+        bar.setBackgroundColor(color);
+        LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(dp(2), LinearLayout.LayoutParams.MATCH_PARENT);
+        blp.topMargin = dp(1);
+        blp.bottomMargin = dp(1);
+        box.addView(bar, blp);
+        LinearLayout col = new LinearLayout(this);
+        col.setOrientation(LinearLayout.VERTICAL);
+        col.setPadding(dp(8), 0, 0, 0);
+        TextView h = new TextView(this);
+        h.setText(tag);
+        h.setTextSize(10.5f);
+        h.setTextColor(color);
+        h.setTypeface(null, Typeface.BOLD);
+        col.addView(h);
+        TextView b = new TextView(this);
+        b.setText(Tint.of(text));
+        b.setTextSize(12);
+        b.setTextColor(Palette.TXT2);
+        b.setLineSpacing(dp(2), 1f);
+        b.setPadding(0, dp(1), 0, 0);
+        col.addView(b);
+        box.addView(col, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+        (sink != null ? sink : root).addView(box);
+    }
+
+    /** 去掉正文自带的【xx】前缀——标题已经写在卡片小标题上，正文里不再重复一遍 */
+    static String cutTag(String t) {
+        if (t == null) return "";
+        int i = t.indexOf("\u3011");
+        return i >= 0 && t.startsWith("\u3010") ? t.substring(i + 1).trim() : t;
     }
 
     TextView body(String t) {

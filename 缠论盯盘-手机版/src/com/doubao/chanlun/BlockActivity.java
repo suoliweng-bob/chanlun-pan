@@ -41,6 +41,7 @@ public class BlockActivity extends Activity {
     int _rank = 0;              // 11.8.2 排名档：0 全部 / 10 / 20 / 50（本板块当日涨幅名次）
     int _cap = 0;               // 11.8.2 市值档：0 全部 / 1 <50亿 / 2 50-200亿 / 3 ≥200亿（流通）
     final HashMap<String, Integer> _rk = new HashMap<String, Integer>();
+    String _chgLead = "", _amtLead = "";   // 11.8.3：板块龙一（涨幅）/ 资金龙一（成交额）
     TextView[] _rp = new TextView[4];   // 排名胶囊：全部/前10/前20/前50
     TextView[] _cp = new TextView[4];   // 市值胶囊：全部/<50/50-200/≥200
     String _q = "";             // 本地搜索串
@@ -481,6 +482,21 @@ public class BlockActivity extends Activity {
             }
         });
         for (int i = 0; i < cs.size(); i++) _rk.put(cs.get(i), Integer.valueOf(i + 1));
+        // 11.8.3：两个「龙一」——涨幅第一是强势龙头，成交额第一是资金龙头，平时不是同一只
+        _chgLead = cs.isEmpty() ? "" : cs.get(0);
+        _amtLead = "";
+        double best = 0;
+        for (int i = 0; i < cs.size(); i++) {
+            double[] v = _bq.get(cs.get(i));
+            if (v != null && v.length >= 5 && v[4] > best) { best = v[4]; _amtLead = cs.get(i); }
+        }
+    }
+
+    /** 11.8.3：龙一徽标——「涨龙」金（最强）、「额龙」蓝（钱最多），同一只两个都挂 */
+    String leadTxt(String code) {
+        boolean c = code.equals(_chgLead), a = code.equals(_amtLead);
+        if (c && a) return "涨龙·额龙";
+        return c ? "涨龙" : a ? "额龙" : "";
     }
 
     /** 11.8.2：流通市值（亿）。没有报价或接口没给 → 0（当缺，不当 0 亿） */
@@ -1092,7 +1108,7 @@ public class BlockActivity extends Activity {
         loadBlockQuotes();
 
         TextView foot = new TextView(this);
-        foot.setText("名次＝本板块当日涨幅排名（只排有报价的票）；市值＝流通市值，与价格同一次报价请求取回。" +
+        foot.setText("名次＝本板块当日涨幅排名（只排有报价的票）；涨龙＝涨幅第一、额龙＝成交额第一；市值＝流通市值，与价格同一次报价请求取回。" +
                 "分类来源：产线 board.json（东财细分行业，397 个；5194 只，零空值）。"
                 + "细分行业当日涨幅本地没有数据源，页面上不显示；一级板块涨幅见详情页「环境」卡。");
         foot.setTextSize(9.5f);
@@ -1395,6 +1411,15 @@ public class BlockActivity extends Activity {
         rkv.setTextColor(rk == 0 ? Palette.TXT5 : rk <= 3 ? Palette.KEY : rk <= 10 ? Palette.ACCENT : Palette.TXT5);
         rkv.setMinWidth(dp(24));
         nameRow.addView(rkv);
+        String ld = leadTxt(code);
+        if (!ld.isEmpty()) {
+            TextView lv = new TextView(this);
+            lv.setText(ld);
+            lv.setTextSize(9.5f);
+            lv.setTextColor(code.equals(_chgLead) ? Palette.KEY : Palette.ACCENT);
+            lv.setPadding(0, 0, dp(4), 0);
+            nameRow.addView(lv);
+        }
         TextView nmv = new TextView(this);
         nmv.setText(name + "  " + code);
         nmv.setTextSize(13);

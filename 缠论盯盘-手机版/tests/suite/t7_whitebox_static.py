@@ -644,6 +644,18 @@ def main():
     ok("W31-4 缺市值不说成 0 亿", "return \"流通 —\";" in bk_)
     ok("W31-5 四段标题按语义分色", "int[] TAGCOL = {Palette.KEY, Palette.ACCENT, Palette.TXT3, Palette.TXT4}" in bk_)
 
+    # ---------------- 11.8.3 详情页正文分区 + 板块龙一 ----------------
+    ok("W32-1 怎么做四段改分区小卡", "void seg(String tag, int color, String text)" in dt_
+       and dt_.count('seg("怎么买"')==1 and 'seg("怎么卖"' in dt_
+       and 'seg("跌破就走"' in dt_ and 'seg("空间多大"' in dt_)
+    ok("W32-2 分区标题与正文分离、正文去前缀", "static String cutTag(String t)" in dt_
+       and "cutTag(cb.toString())" in dt_ and 'indexOf("\\u3011")' in dt_)
+    ok("W32-3 四段按语义分色不靠加粗", 'seg("怎么买", Palette.KEY' in dt_
+       and 'seg("怎么卖", Palette.STOP' in dt_ and 'seg("跌破就走", Palette.WARN' in dt_)
+    ok("W33-1 板块龙一两只（涨龙/额龙）", "String leadTxt(String code)" in bk_
+       and "_chgLead = cs.isEmpty()" in bk_ and "_amtLead" in bk_)
+    ok("W33-2 龙一徽标与名次同处、色不同", 'lv.setTextColor(code.equals(_chgLead) ? Palette.KEY : Palette.ACCENT)' in bk_)
+
     # ---------------- 附加发现（不判失败） ----------------
     zz = sum(len(re.findall(r"0xFF[0-9A-Fa-f]{6}", rd(f))) for f in files if f.startswith(("Zz", "St")))
     if zz > 100:
