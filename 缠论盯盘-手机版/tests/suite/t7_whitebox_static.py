@@ -533,6 +533,16 @@ def main():
     # 11.6.7：池行只有一行宽——量格不许再拼「收 X / 前 Y」长文案，否则状态列折行、诊断入口被顶掉
     ok("W18-10 量格走 volPair 且不拼全称", '" · 收 "' not in msrc and '" / 前 "' not in msrc)
 
+    # 11.6.8：板块页从「名单走过」变成「能判断」——但强度只能写本机样本，不许冒充板块涨幅
+    bk_ = rd("BlockActivity.java")
+    ok("W19-1 板块强度必须标本机样本且样本不足不给中位", "只样本" in bk_ and "st.n >= 5" in bk_
+       and "不够给中位数" in bk_)
+    ok("W19-2 不支持全市场板块涨幅（无数据源不硬贴）", "板块涨幅" not in bk_ or "不显示" in bk_)
+    ok("W19-3 名单集中度超半数给橙警示", "share > 0.5" in bk_ and "押注单一" in bk_)
+    ok("W19-4 板块页量格复用同口径出口", "Diagnose.volPair(" in bk_ and "Diagnose.mulTxt(" in bk_
+       and "Diagnose.of(rj)" in bk_)
+    ok("W19-5 从池行进来的票可定位", "_rankK" in bk_ and "本板块第" in bk_)
+
     # ---------------- 附加发现（不判失败） ----------------
     zz = sum(len(re.findall(r"0xFF[0-9A-Fa-f]{6}", rd(f))) for f in files if f.startswith(("Zz", "St")))
     if zz > 100:

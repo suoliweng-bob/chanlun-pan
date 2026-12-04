@@ -32,6 +32,116 @@ public class BlockActivity extends Activity {
 
     int dp(int v) { return (int) (v * getResources().getDisplayMetrics().density); }
 
+    // 11.6.8：页面级共享——本机缓存行、从池行进来的那只票、它在板块内的涨幅排名
+    java.util.HashMap<String, JSONObject> _rm = new java.util.HashMap<String, JSONObject>();
+    String _self = "";
+    int _rankK = 0, _rankN = 0;
+
+    /** 缓存行（code → 完整 JSON）：状态、量、额都从这里取，口径与池行同源 */
+    java.util.HashMap<String, JSONObject> rowsMap() {
+        java.util.HashMap<String, JSONObject> m = new java.util.HashMap<String, JSONObject>();
+        try {
+            String s = Store.cache(this);
+            if (s != null && s.length() > 2) {
+                org.json.JSONArray rows = new JSONObject(s).optJSONArray("rows");
+                if (rows != null) {
+                    for (int i = 0; i < rows.length(); i++) {
+                        JSONObject o = rows.optJSONObject(i);
+                        if (o != null) m.put(o.optString("code", ""), o);
+                    }
+                }
+            }
+        } catch (Throwable ignore) { }
+        return m;
+    }
+
+    /** 本机样本统计：只算有行情的三段（名单/池/缓存），全市场其余不参与 */
+    static class Stat {
+        int n, up, dn, amtN;
+        double med, amtT, amtP;
+    }
+
+    Stat stat(List<JSONObject> ps, java.util.HashMap<String, JSONObject> rm) {
+        Stat st = new Stat();
+        java.util.ArrayList<Double> chs = new java.util.ArrayList<Double>();
+        for (int i = 0; i < ps.size(); i++) {
+            JSONObject o = ps.get(i);
+            if ("全市场".equals(o.optString("tag", ""))) continue;
+            double ch = o.optDouble("chg", Double.NaN);
+            if (!Double.isNaN(ch) && !Double.isInfinite(ch)) {
+                chs.add(ch);
+                if (ch > 0) st.up++;
+                else if (ch < 0) st.dn++;
+            }
+            JSONObject r = rm.get(o.optString("code", ""));
+            if (r != null) {
+                double a = r.optDouble("amt", 0), p = r.optDouble("amtp", 0);
+                if (a > 0 && p > 0) { st.amtT += a; st.amtP += p; st.amtN++; }
+            }
+        }
+        st.n = chs.size();
+        if (st.n > 0) {
+            java.util.Collections.sort(chs);
+            st.med = st.n % 2 == 1 ? chs.get(st.n / 2)
+                    : (chs.get(st.n / 2 - 1) + chs.get(st.n / 2)) / 2.0;
+        }
+        return st;
+    }
+
+    /** 段内中位（有行情的才参与）：返回「+1.20%」或空串（样本不足 3 只不给） */
+    String secMedian(List<JSONObject> ps, String tag) {
+        java.util.ArrayList<Double> chs = new java.util.ArrayList<Double>();
+        for (int i = 0; i < ps.size(); i++) {
+            JSONObject o = ps.get(i);
+            if (!tag.equals(o.optString("tag", ""))) continue;
+            double ch = o.optDouble("chg", Double.NaN);
+            if (!Double.isNaN(ch) && !Double.isInfinite(ch)) chs.add(ch);
+        }
+        if (chs.size() < 3) return "";
+        java.util.Collections.sort(chs);
+        double m = chs.size() % 2 == 1 ? chs.get(chs.size() / 2)
+                : (chs.get(chs.size() / 2 - 1) + chs.get(chs.size() / 2)) / 2.0;
+        return (m >= 0 ? "+" : "") + Fmt.fmt(m, 2) + "%";
+    }
+
+    /** 今日名单：{总数, 本板块只数} */
+    int[] pkStat(String bk) {
+        int[] a = new int[]{0, 0};
+        try {
+            synchronized (Data.PKP) {
+                for (int i = 0; i < Data.PKP.size(); i++) {
+                    JSONObject p = Data.PKP.get(i);
+                    String code = p.optString("code", "");
+                    if (code.isEmpty()) continue;
+                    a[0]++;
+                    String k = p.optString("bname", "");
+                    if (k.isEmpty()) k = Data.bkName(this, code);
+                    if (bk.equals(k)) a[1]++;
+                }
+            }
+        } catch (Throwable ignore) { }
+        return a;
+    }
+
+    /** 量格文案：与池行同口径（非交易日 = 日线两日量对；交易日 = 同刻量比） */
+    String volCell(JSONObject rj, Diagnose dg) {
+        double amt = rj.optDouble("amt", 0);
+        boolean off = dg != null && dg.offDay();
+        if (off) {
+            double vrd = rj.optDouble("vrd", 0), vq = rj.optDouble("vq", 0), vpt = rj.optDouble("vpt", 0);
+            if (vrd > 0 && vq > 0) {
+                return Diagnose.mulTxt(vrd) + " · "
+                        + (vpt > 0 ? Diagnose.volPair(vq, vpt) : Diagnose.volTxt(vq));
+            }
+            return vq > 0 ? Diagnose.volTxt(vq) : (amt > 0 ? "额 " + Diagnose.amtTxt(amt) : "");
+        }
+        double vr = rj.optDouble("vr1p", 0), vt = rj.optDouble("vt", 0), vp = rj.optDouble("vp", 0);
+        if (vr > 0 && vt > 0) return Diagnose.mulTxt(vr) + " · " + Diagnose.volPair(vt, vp);
+        double v1 = rj.optDouble("volr1", 0);
+        if (v1 > 0) return Diagnose.mulTxt(v1) + " · 全天";
+        return amt > 0 ? "额 " + Diagnose.amtTxt(amt) : "";
+    }
+
     @Override protected void onCreate(Bundle b) {
         Crash.note("板块");
         super.onCreate(b);
@@ -67,6 +177,30 @@ public class BlockActivity extends Activity {
         root.setOrientation(LinearLayout.VERTICAL);
         root.setBackgroundColor(Palette.BG);
         root.setPadding(dp(14), dp(10), dp(14), dp(20));
+
+        // 11.6.8：本机样本强度（只算三段有行情的票）。这不是板块涨幅——样本小，标题必须写清几只。
+        java.util.HashMap<String, JSONObject> rm = rowsMap();
+        Stat st = stat(ps, rm);
+        int[] pkx = pkStat(bk);
+        // 11.6.8：页面级共享（row 里要用），并从池行带进来的那只票算「本板块第 k/n」
+        _rm = rm;
+        _self = self;
+        try {
+            JSONObject selfRow = rm.get(self);
+            double myCh = selfRow == null ? Double.NaN : selfRow.optDouble("chgp", Double.NaN);
+            if (!Double.isNaN(myCh) && !Double.isInfinite(myCh)) {
+                int k = 0, n = 0;
+                for (int i = 0; i < ps.size(); i++) {
+                    JSONObject o = ps.get(i);
+                    if ("全市场".equals(o.optString("tag", ""))) continue;
+                    double ch = o.optDouble("chg", Double.NaN);
+                    if (Double.isNaN(ch) || Double.isInfinite(ch)) continue;
+                    n++;
+                    if (ch > myCh) k++;
+                }
+                if (n > 0) { _rankK = k + 1; _rankN = n + 1; }   // +1：self 不在 ps 里
+            }
+        } catch (Throwable ignore) { }
 
         // ── 标题行 ──
         LinearLayout h = new LinearLayout(this);
@@ -107,6 +241,48 @@ public class BlockActivity extends Activity {
         note.setLineSpacing(dp(2), 1f);
         note.setPadding(0, dp(3), 0, dp(7));
         root.addView(note);
+
+        // ── 11.6.8：本板块强度（本机样本口径） ──
+        if (st.n >= 5) {
+            TextView sv = new TextView(this);
+            sv.setText("本机 " + st.n + " 只样本：中位 " + (st.med >= 0 ? "+" : "") + Fmt.fmt(st.med, 2)
+                    + "% ｜ " + st.up + " 涨 " + st.dn + " 跌");
+            sv.setTextSize(11);
+            sv.setTextColor(st.med > 0 ? Palette.UP : st.med < 0 ? Palette.DOWN : Palette.TXT3);
+            sv.setPadding(0, dp(2), 0, dp(3));
+            root.addView(sv);
+        } else if (st.n > 0) {
+            TextView sv = new TextView(this);
+            sv.setText("本机只有 " + st.n + " 只样本，不够给中位数（至少 5 只）——" + st.up + " 涨 " + st.dn + " 跌");
+            sv.setTextSize(10.5f);
+            sv.setTextColor(Palette.TXT4);
+            sv.setPadding(0, dp(2), 0, dp(3));
+            root.addView(sv);
+        }
+        if (st.amtN > 0) {
+            TextView av = new TextView(this);
+            av.setText("样本成交额 收 " + Fmt.fmt(st.amtT, 2) + " / 前 " + Fmt.fmt(st.amtP, 2)
+                    + " 亿（" + st.amtN + " 只，两日都有才算）");
+            av.setTextSize(10.5f);
+            av.setTextColor(Palette.TXT4);
+            av.setPadding(0, 0, 0, dp(4));
+            root.addView(av);
+        }
+
+        // ── 11.6.8：名单在本板块的集中度（押注单一 = 风险信息，不是推荐） ──
+        if (pkx[0] >= 2 && pkx[1] > 0) {
+            double share = pkx[1] * 1.0 / pkx[0];
+            boolean heavy = share > 0.5;
+            TextView cv = new TextView(this);
+            cv.setText(heavy
+                    ? "⚠ 名单 " + pkx[1] + "/" + pkx[0] + " 只压在本板块——押注单一，一只走坏就全受影响"
+                    : "名单 " + pkx[1] + "/" + pkx[0] + " 只在本板块（占比 " + Math.round(share * 100) + "%）");
+            cv.setTextSize(10.5f);
+            cv.setTextColor(heavy ? Palette.WARN : Palette.TXT4);
+            cv.setLineSpacing(dp(2), 1f);
+            cv.setPadding(0, 0, 0, dp(6));
+            root.addView(cv);
+        }
 
         // ── 今日名单分布（F）：这一张名单压在几个板块上 ──
         String dist = distLine(bk, self);
@@ -154,7 +330,9 @@ public class BlockActivity extends Activity {
         for (int t = 0; t < TAGN.length; t++) {
             if (TAGX[t] == 0) continue;
             TextView sec = new TextView(this);
-            sec.setText(TAGD[t] + " · " + TAGX[t] + " 只");
+            // 11.6.8：段标题带段内中位数，一眼看出这一段整体强弱，不用逐个读
+            String md = secMedian(ps, TAGN[t]);
+            sec.setText(TAGD[t] + " · " + TAGX[t] + " 只" + (md.isEmpty() ? "" : " ｜ 中位 " + md));
             sec.setTextSize(11);
             sec.setTextColor(Palette.TXT4);
             sec.setPadding(0, dp(t == 0 ? 2 : 12), 0, dp(5));
@@ -246,7 +424,7 @@ public class BlockActivity extends Activity {
         return sb.toString();
     }
 
-    /** 有本地行情的票：两行（名称+代码 / 标签），右侧价格与涨跌。点击进详情（按当前口径） */
+    /** 有本地行情的票：两行（名称+代码 / 状态+量），右侧价格与涨跌。点击进详情（按当前口径） */
     View row(final JSONObject o) {
         final String code = o.optString("code", "");
         String name = o.optString("name", "");
@@ -256,7 +434,9 @@ public class BlockActivity extends Activity {
         c.setOrientation(LinearLayout.HORIZONTAL);
         c.setGravity(Gravity.CENTER_VERTICAL);
         c.setPadding(dp(11), dp(9), dp(11), dp(9));
-        c.setBackground(Ui.bg(Palette.CARD, Palette.LINE, Ui.R_CARD, this));
+        // 11.6.8：从池行点进来那只票给淡描边，滑到哪都知道「我那只」在这
+        boolean me = code.equals(_self);
+        c.setBackground(Ui.bg(Palette.CARD, me ? Palette.ACCENT_40 : Palette.LINE, Ui.R_CARD, this));
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
         lp.bottomMargin = dp(6);
@@ -274,21 +454,43 @@ public class BlockActivity extends Activity {
         nmv.setEllipsize(android.text.TextUtils.TruncateAt.END);
         left.addView(nmv);
 
+        // 11.6.8：状态与量沿用池行同一套出口（Diagnose），这页不再只有价格
+        JSONObject rj = _rm.get(code);
+        Diagnose dg = rj == null ? null : Diagnose.of(rj);
         TextView sub = new TextView(this);
         String hs = Store.holdSince(this, code);
         StringBuilder sb = new StringBuilder();
         String tg = o.optString("tag", "");
         sb.append("名单".equals(tg) ? "今日名单" : "池".equals(tg) ? "自选池" : "扫描缓存");
+        if (dg != null && dg.sub != null && !dg.sub.isEmpty()) sb.append(" · ").append(dg.sub);
         if (!hs.isEmpty()) sb.append(" · T+").append(Math.max(0, Store.daysSince(this, hs)));
         double net = o.optDouble("net", Double.NaN);
         if (!Double.isNaN(net) && !Double.isInfinite(net)) {
-            sb.append(" · 名单净期望 ").append(net >= 0 ? "+" : "").append(Fmt.fmt(net, 2)).append("%");
+            sb.append(" · 净期望 ").append(net >= 0 ? "+" : "").append(Fmt.fmt(net, 2)).append("%");
         }
+        if (me && _rankN > 0) sb.append(" · 本板块第 ").append(_rankK).append("/").append(_rankN);
         sub.setText(sb.toString());
         sub.setTextSize(10f);
         sub.setTextColor(Palette.TXT4);
+        sub.setSingleLine(true);
+        sub.setEllipsize(android.text.TextUtils.TruncateAt.END);
         sub.setPadding(0, dp(2), 0, 0);
         left.addView(sub);
+
+        // 量格：与池行同口径（非交易日走日线两日量对，单位只写一次）
+        if (rj != null) {
+            String vt = volCell(rj, dg);
+            if (!vt.isEmpty()) {
+                TextView vv = new TextView(this);
+                vv.setText(vt);
+                vv.setTextSize(10f);
+                vv.setTextColor(Palette.TXT5);
+                vv.setSingleLine(true);
+                vv.setEllipsize(android.text.TextUtils.TruncateAt.END);
+                vv.setPadding(0, dp(2), 0, 0);
+                left.addView(vv);
+            }
+        }
         c.addView(left);
 
         double px = o.optDouble("price", Double.NaN);
