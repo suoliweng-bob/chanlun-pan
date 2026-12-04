@@ -2566,25 +2566,34 @@ public class Data {
             JSONObject d = j.optJSONObject("data");
             JSONArray l = d == null ? null : d.optJSONArray("list");
             if (l == null) return null;
-            // 只留近 days 个自然日（含今天）
+            // 11.7.7：口径改成「近 days 个交易日」——周末不计数，否则周一早上会把上周五的公告漏掉。
+            // 日期比较也不用 SimpleDateFormat 解析 notice_date（东财返回的是「2026-12-05 00:00:00」这种
+            // 空格分隔格式，按 ISO 的 'T' 解析会全部失败、被当成过期静默丢掉——11.7.6 就是这么空白的）。
             java.util.Calendar cut = java.util.Calendar.getInstance();
-            cut.add(java.util.Calendar.DAY_OF_MONTH, -days);
-            java.text.SimpleDateFormat ymd = new java.text.SimpleDateFormat("yyyy-MM-dd");
-            java.text.SimpleDateFormat iso = new java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss");
-            java.util.Date floor = cut.getTime();
+            int cnt = 0;
+            while (cnt < days) {
+                cut.add(java.util.Calendar.DAY_OF_MONTH, -1);
+                int dow = cut.get(java.util.Calendar.DAY_OF_WEEK);
+                if (dow != java.util.Calendar.SATURDAY && dow != java.util.Calendar.SUNDAY) cnt++;
+            }
+            String cutoff = new java.text.SimpleDateFormat("yyyyMMdd").format(cut.getTime());
             out = new java.util.ArrayList<String[]>();
+            int rows = 0;
             for (int i = 0; i < l.length(); i++) {
                 JSONObject o = l.optJSONObject(i);
                 if (o == null) continue;
-                String raw = o.optString("notice_date", "");
-                java.util.Date dt = null;
-                try { dt = raw.length() >= 19 ? iso.parse(raw.substring(0, 19)) : (raw.length() >= 10 ? ymd.parse(raw.substring(0, 10)) : null); }
-                catch (Exception ignore) { }
-                if (dt == null || dt.before(floor)) continue;
+                rows++;
+                String raw = o.optString("notice_date", "").trim();
+                if (raw.length() < 10) continue;
+                String day = raw.substring(0, 10);                  // 2026-12-05
+                String d8 = day.replace("-", "");
+                if (d8.length() != 8 || d8.compareTo(cutoff) < 0) continue;
                 String t = o.optString("title", "").trim();
                 if (t.isEmpty()) continue;
-                out.add(new String[]{ymd.format(dt), t});
+                out.add(new String[]{day, t});
             }
+            // 接口给了数据却一条都认不出来：当作取数异常，不冒充「没有公告」
+            if (out.isEmpty() && rows > 0) out = null;
         } catch (Throwable t) { out = null; }
         synchronized (ANN_CACHE) { ANN_CACHE.put(key, out); }
         return out;

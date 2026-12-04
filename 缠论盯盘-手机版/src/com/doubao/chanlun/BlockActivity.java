@@ -258,13 +258,13 @@ public class BlockActivity extends Activity {
     }
 
     /**
-     * 11.7.4：本板块近 3 日公告聚合。
+     * 11.7.4：本板块近 3 个交易日公告聚合。
      * 只查样本里涨幅波动最大的 10 只（有行情才进样本），串行拉，异步回填。
      * 接口全失败时写「接口无数据」，不写「无公告」——两者含义不同。
      */
     void addAnnCard(List<JSONObject> ps) {
         final TextView tv = new TextView(this);
-        tv.setText("近 3 日公告 取数中…");
+        tv.setText("近 3 个交易日公告 取数中…");
         tv.setTextSize(10.5f);
         tv.setTextColor(Palette.TXT4);
         tv.setLineSpacing(dp(2), 1f);
@@ -286,7 +286,7 @@ public class BlockActivity extends Activity {
             picks.add(new String[]{code, nm});
         }
         if (picks.isEmpty()) {
-            tv.setText("近 3 日公告 无样本，不查");
+            tv.setText("近 3 个交易日公告 无样本，不查");
             return;
         }
 
@@ -314,11 +314,11 @@ public class BlockActivity extends Activity {
                 int n = picks.size();
                 if (hits.isEmpty()) {
                     tv.setText(fFail >= n
-                            ? "近 3 日公告 接口无数据（" + n + " 只均失败，等下次刷新）"
-                            : "近 3 日公告 无（查了 " + n + " 只）");
+                            ? "近 3 个交易日公告 接口无数据（" + n + " 只均失败，等下次刷新）"
+                            : "近 3 个交易日公告 无（查了 " + n + " 只）");
                     return;
                 }
-                StringBuilder b = new StringBuilder("近 3 日公告 " + hits.size() + " 条 / 查了 " + n + " 只");
+                StringBuilder b = new StringBuilder("近 3 个交易日公告 " + hits.size() + " 条 / 查了 " + n + " 只");
                 int show = Math.min(hits.size(), 5);
                 for (int i = 0; i < show; i++) {
                     String[] h = hits.get(i);

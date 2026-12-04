@@ -566,7 +566,7 @@ def main():
        and "BkHist.series(" in bk_)
 
     # ---------------- 11.7.4 板块公告聚合 ----------------
-    ok("W22-1 公告接口失败与真无公告分开表述", "接口无数据" in bk_ and "近 3 日公告 无（查了" in bk_
+    ok("W22-1 公告接口失败与真无公告分开表述", "接口无数据" in bk_ and "近 3 个交易日公告 无（查了" in bk_
        and "return null;" in ds_ and "annList" in ds_)
     ok("W22-2 只查近 3 日且最多 10 只", 'annList(BlockActivity.this, picks.get(i)[0], 3)' in bk_
        and "picks.size() < 10" in bk_)
@@ -585,6 +585,14 @@ def main():
     ok("W24-2 本板块 0 只名单分布要明说", "本板块 0 只 ｜ 今日名单" in bk_)
     ok("W24-3 无名称只写一次代码", '"  · 仅代码"' in bk_ and "name + \"  \" + code" in bk_)
     ok("W24-4 无行情段空名称沉底", "coldOrder" in bk_ and "ea ? 1 : -1" in bk_)
+
+    # ---------------- 11.7.7 公告日期口径 ----------------
+    seg_ann = ds_.split("annList(Context")[1].split("ANN_RISK")[0]
+    ok("W25-1 公告日期不再按 ISO T 解析", "yyyy-MM-dd'T'HH:mm:ss" not in seg_ann
+       and 'raw.substring(0, 10)' in seg_ann)
+    ok("W25-2 近 N 个交易日按周末跳过", "DAY_OF_WEEK" in seg_ann and "SATURDAY" in seg_ann
+       and "d8.compareTo(cutoff)" in seg_ann)
+    ok("W25-3 有数据却认不出来不冒充无公告", "if (out.isEmpty() && rows > 0) out = null;" in seg_ann)
 
     # ---------------- 附加发现（不判失败） ----------------
     zz = sum(len(re.findall(r"0xFF[0-9A-Fa-f]{6}", rd(f))) for f in files if f.startswith(("Zz", "St")))
