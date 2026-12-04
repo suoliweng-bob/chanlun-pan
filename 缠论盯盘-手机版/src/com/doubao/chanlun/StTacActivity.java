@@ -748,7 +748,7 @@ public class StTacActivity extends Activity {
      */
     String tacVolTxt(double[] lv, String code) {
         if (lv == null || lv.length < 4 || lv[3] <= 0) return "";
-        double prev = Data.prevSameVol(code, Data.hmOf(Fmt.now()));
+        double prev = DataPrev.prevSameVol(code, DataPrev.hmOf(Fmt.now()));
         return "量 " + Diagnose.volLine(lv[3], prev);
     }
 
@@ -765,7 +765,7 @@ public class StTacActivity extends Activity {
         for (String k : tacTv.keySet()) cs.add(k);
         if (cs.isEmpty()) return;
         // 11.5.3：候选票最多八只，一次全补（每票一天只真拉一次）
-        Data.ensureP5Batch(cs, 8);
+        DataPrev.ensureP5Batch(cs, 8);
         new Thread(new Runnable() { @Override public void run() {
             try {
                 final java.util.HashMap<String, double[]> m = PickTrack.quoteBatch(cs);

@@ -209,7 +209,7 @@ public class StDetailActivity extends Activity {
                     Store.upsert(StDetailActivity.this, code, "observe", false);
                     // 11.5.6：加完就在后台把这只票的昨量取回来，回池即有倍率（单只、约 0.3 秒）
                     new Thread(new Runnable() { @Override public void run() {
-                        try { Data.ensureP5(code); } catch (Throwable ignore) { }
+                        try { DataPrev.ensureP5(code); } catch (Throwable ignore) { }
                     } }).start();
                     addSelf.setVisibility(android.view.View.GONE);
                     android.widget.Toast.makeText(StDetailActivity.this, "已加入自选（观察）", android.widget.Toast.LENGTH_SHORT).show();
