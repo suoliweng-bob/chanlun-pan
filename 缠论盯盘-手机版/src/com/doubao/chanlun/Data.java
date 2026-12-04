@@ -62,6 +62,8 @@ public class Data {
         public double volT = 0;              // 11.4.1：今日累计成交量（股），腾讯 f36(手)×100；均价的分母
         public String qDay = "";             // 11.6.5：行情快照所属交易日（腾讯 f30 的日期）
         public double amtP = 0;              // 10.7.0：昨日成交额（亿），由昨日均价×昨日全天量推得
+        public double volP = 0;              // 11.6.6：前一交易日全日成交量（股），日线倒数第二根
+        public double volrD = 0;             // 11.6.6：日线口径量比 = T 全日量 / T-1 全日量（非交易日唯一可用口径）
         public double ma20w = 0;        // 周线 MA20
         public String wt = "周线--";     // 周线趋势
         public String reso = "";        // 共振/逆势/中性
@@ -2781,6 +2783,18 @@ public class Data {
             int m = Math.min(v.length, am.length);
             if (m < 1) return;
             int shift = lastIsQuoteDay(r, ds, m) ? 0 : 1;   // 11.6.5：末根==快照日（非交易日即 T 日）就当今天
+            // 11.6.6：日线两日量对——非交易日唯一站得住的口径。
+            // shift=0：末根就是 T（周末/盘后），T-1 是 m-2；shift=1：末根还停在 T-1，T 量取快照。
+            // 单位都是股（同花顺日线第 6 列实测为股，与腾讯 f36×100 同级），不做任何折算。
+            try {
+                double qT = shift == 0 ? v[m - 1] : r.volT;
+                double qP = shift == 0 ? (m >= 2 ? v[m - 2] : 0) : v[m - 1];
+                if (qT > 0 && qP > 0) {
+                    r.volP = qP;
+                    double rr = qT / qP;
+                    if (rr > 0 && rr < 100) r.volrD = Tech.round2(rr);
+                }
+            } catch (Throwable ignore) { }
             // 11.5.1：昨天那一根 = m-2（末根是今天）或 m-1（末根是昨天）。
             // 旧写法 m-1-shift 两种情况都少一天：盘中止损/均价一直拿「前天」当昨天。
             int y = m - 2 + shift;
@@ -3194,9 +3208,16 @@ public class Data {
         if (o.has("vr1p")) {
             r.vr1p = o.optDouble("vr1p"); r.vr1full = o.optInt("vr1full", 0) == 1;
             r.vToday = o.optDouble("vt", 0); r.vPrev = o.optDouble("vp", 0);
-            r.vwapT = o.optDouble("wvt", 0); r.vwapP = o.optDouble("wvp", 0); r.amtP = o.optDouble("amtp", 0);
-        r.qDay = o.optString("qd", "");   // 11.6.5：快照日，缓存重进也要能区分「今天」与「上一交易日」
         }
+        // 11.6.6：这几个键必须与 vr1p 平级读。11.6.5 写到外面却从这里读，周末没有 vr1p 键时
+        // 快照日/均价/昨额全部读回 0——写对了读不回来，等于没修。
+        r.qDay = o.optString("qd", "");       // 快照所属交易日
+        if (o.has("wvt")) r.vwapT = o.optDouble("wvt", 0);
+        if (o.has("wvp")) r.vwapP = o.optDouble("wvp", 0);
+        if (o.has("amtp")) r.amtP = o.optDouble("amtp", 0);
+        if (o.has("vpt")) r.volP = o.optDouble("vpt", 0);
+        if (o.has("vrd")) r.volrD = o.optDouble("vrd", 0);
+        if (o.has("vq")) r.volT = o.optDouble("vq", 0);
         r.ma20w = o.optDouble("ma20w"); r.wt = o.optString("wt", "周线--");
         r.reso = o.optString("reso", "");
         r.m30 = o.optString("m30", "--"); r.zg30 = o.optDouble("zg30"); r.zd30 = o.optDouble("zd30");
@@ -5990,6 +6011,9 @@ public class Data {
         if (r.vwapT > 0) o.put("wvt", r.vwapT);                          // 今日（或 T 日）均价
         if (r.vwapP > 0) o.put("wvp", r.vwapP);                          // 昨（或前一交易日）均价
         if (r.amtP > 0) o.put("amtp", r.amtP);                           // 昨（或前一交易日）成交额（亿）
+        if (r.volP > 0) o.put("vpt", r.volP);                            // 11.6.6：前一交易日全日量（股）
+        if (r.volrD > 0) o.put("vrd", r.volrD);                          // 11.6.6：日线两日量比
+        if (r.volT > 0) o.put("vq", r.volT);                             // 11.6.6：快照当日累计量（股），T 的绝对量
         o.put("ma20w", r.ma20w);
         o.put("wt", r.wt);
         o.put("reso", r.reso);

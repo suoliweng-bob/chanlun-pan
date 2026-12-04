@@ -519,6 +519,17 @@ def main():
        and "}" in ds_[_i_vt:_i_wvt] and 'o.put("amtp", r.amtP)' in ds_)
     ok("W18-5 非交易日文案用「收/前」", "offDay()" in diag and '" · 前 "' in msrc
        and "amtPair(_aT, _aP, _dg0 != null && _dg0.offDay())" in msrc)
+    # 11.6.6：量的绝对数必须回来。同刻量比在周末没有「今天」，只能走日线两根（T 与 T-1 全日量）
+    ok("W18-6 快照日/均价/昨额与 vr1p 平级读", 'if (o.has("wvt")) r.vwapT' in ds_
+       and 'r.qDay = o.optString("qd", "");' in ds_)
+    _i_qd, _i_blk = ds_.find('r.qDay = o.optString("qd", "");'), ds_.find('if (o.has("vr1p")) {')
+    # 块内读 = 块没闭合就到了 qd；只在「中间已经闭合过一层 }」时才算搬出去了
+    ok("W18-7 qd 不许读在 vr1p 块内", _i_qd > _i_blk > 0
+       and "\n        }" in ds_[_i_blk:_i_qd])
+    ok("W18-8 日线两日量比例与落盘", "r.volrD = Tech.round2(rr)" in ds_
+       and 'o.put("vrd", r.volrD)' in ds_ and 'o.put("vpt", r.volP)' in ds_)
+    ok("W18-9 非交易日量能格只认日线量对", "if (_off) {" in msrc and "Diagnose.volTxt(_vq)" in msrc
+       and " / 前 " in msrc and 'vb.append("量 —")' in msrc)
 
     # ---------------- 附加发现（不判失败） ----------------
     zz = sum(len(re.findall(r"0xFF[0-9A-Fa-f]{6}", rd(f))) for f in files if f.startswith(("Zz", "St")))

@@ -1385,17 +1385,29 @@ public class StMainActivity extends Activity {
                 double _vr = _dj.optDouble("vr1p", 0);
                 boolean _hf = _dj.optInt("vr1full", 0) == 1;
                 double _vt = _dj.optDouble("vt", 0), _vp = _dj.optDouble("vp", 0);
+                // 11.6.6：非交易日走日线两日量对（T 全日量 vs T-1 全日量），同刻量比在周末没有「今天」可比
+                double _vrd = _dj.optDouble("vrd", 0), _vpt = _dj.optDouble("vpt", 0);
+                double _vq = _dj.optDouble("vq", 0);
                 // 11.6.5：非交易日/盘前，「今天」不存在——量能格只给倍数（收 T ÷ 前 T-1），
                 // 不再并列「今x/昨y万手」；额那一段已经在代码行按「收/前」交代过了。
                 boolean _off = _dg0 != null && _dg0.offDay();
-                if (_amt > 0 || _hv1 || _vr > 0) {
+                if (_amt > 0 || _hv1 || _vr > 0 || _vrd > 0) {
                     StringBuilder vb = new StringBuilder();
-                    if (_vr > 0) {
+                    if (_off) {
+                        // 11.6.6：非交易日只有一条口径——T 与 T-1 都是全天量，两个绝对量一起上屏，
+                        // 只给倍数等于让人猜 8 亿还是 800 万在比。同刻量比周末没有「今天」，绝不回退到它。
+                        if (_vrd > 0) {
+                            vb.append(Diagnose.mulTxt(_vrd));
+                            if (_vq > 0) vb.append(" · 收 ").append(Diagnose.volTxt(_vq));
+                            if (_vpt > 0) vb.append(" / 前 ").append(Diagnose.volTxt(_vpt));
+                        } else {
+                            vb.append("量 —");   // 日线不足两根：宁可缺，不拿同刻假数顶
+                        }
+                    } else if (_vr > 0) {
                         // 10.6.0：同刻口径。倍数在前，今日量在后——池行只给一眼能比的数
                         vb.append(Diagnose.mulTxt(_vr));
                         // 11.5.7：今/昨那一段收口到 volPair，单位后缀只写一次
-                        if (_vt > 0 && !_off) vb.append(" · ").append(Diagnose.volPair(_vt, _vp));
-                        if (_off) vb.append(" · 全天");
+                        if (_vt > 0) vb.append(" · ").append(Diagnose.volPair(_vt, _vp));
                     } else if (_hv1) {
                         vb.append(Diagnose.mulTxt(_dj.optDouble("volr1", 0))).append(" · 全天");
                         if (_amt > 0) vb.append(" · ").append(Diagnose.amtTxt(_amt));
@@ -1407,7 +1419,7 @@ public class StMainActivity extends Activity {
                     vtv.setText(vb.toString());
                     vtv.setTextSize(10f);
                     vtv.setSingleLine(true);
-                    double _rv = _vr > 0 ? _vr : _dj.optDouble("volr1", 0);
+                    double _rv = _off ? _vrd : (_vr > 0 ? _vr : _dj.optDouble("volr1", 0));
                     vtv.setTextColor(_rv >= 1.30 ? Palette.KEY : Palette.TXT5);
                     vtv.setPadding(dp(6), 0, 0, 0);
                     drow.addView(vtv);
