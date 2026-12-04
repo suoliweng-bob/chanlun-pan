@@ -72,6 +72,18 @@ def load_mm():
     return arr, {c: i for i, c in enumerate(meta["codes"])}, meta["offsets"], src, int(meta.get("asof") or 0)
 
 
+def load_nfq():
+    """不复权表（_bars_mm.npy），只在前复权表覆盖不足时补缺口用。
+
+    12-05：前复权表唯一输入 cache/bars（bars_legacy，01 前复权）自 11-27 按声明关闭，
+    _bars_mm_qfq 永久停在 20261126；不复权表由 bars_nfq（core 组）每天更新。
+    qfq 覆盖不到 T+4 的日子，用同票同 T 的不复权收盘价补，避免最近十个交易日样本整批丢弃。
+    """
+    arr = np.load(os.path.join(HERE, "_bars_mm.npy"), mmap_mode="r")
+    meta = json.load(open(os.path.join(HERE, "_bars_mm.json"), encoding="utf-8"))
+    return arr, {c: i for i, c in enumerate(meta["codes"])}, meta["offsets"], "nfq", 0
+
+
 def main():
     bi = (sys.argv[1] if len(sys.argv) > 1 else "zigzag").strip().lower()
     cand_p = os.path.join(HERE, "_cand2_%s.jsonl" % bi)
@@ -129,36 +141,39 @@ def main():
     n_far = [0]
     n_live = [0]
     arr, midx, moff, src, asof = load_mm()
+    qfq_asof = asof          # 前复权表本身算到哪天（样本 asof 在后面会被改成 days_sorted[-1]）
+    # 12-05：前复权表 _bars_mm_qfq 的唯一输入是 cache/bars（bars_legacy，01 前复权），
+    # 该源自 11-27 按 data_sources 声明关闭，表永久停在 20261126。qfq 覆盖不到 T+4 时，
+    # 最近十来个交易日的样本会整批当「未走完」丢弃 → r10 窗一个样本都没有 → 旧版在这里
+    # IndexError 整层回滚（12-04 夜连续两轮）。两条修法都不改历史口径：
+    #   ① 缺口位置用同票同 T 的不复权价补，qfq 有价的地方一律不动；
+    #   ② 某窗真的空着就跳过该窗，不再崩。
+    arr2 = midx2 = moff2 = None
+    fill_on = False
+    if src == "qfq":
+        try:
+            arr2, midx2, moff2, _s2, _a2 = load_nfq()
+            fill_on = True
+            print("不复权备用表已载入：前复权 asof=%s，缺口用它补" % (asof or "?"), flush=True)
+        except Exception as e:
+            print("不复权备用表加载失败（只用前复权）：%s" % e, flush=True)
     asof_ord = int(ymd2ord(np.array([asof], dtype=np.int64))[0]) if asof else 0
     F = np.full((N, 4), np.nan, dtype=np.float32)
-    order = np.argsort(codei, kind="stable")
-    pos = 0
-    while pos < N:
-        ci = int(codei[order[pos]])
-        j = pos
-        while j < N and int(codei[order[j]]) == ci:
-            j += 1
-        rows_idx = order[pos:j]
-        pos = j
-        ci2 = midx.get(codes[ci])
-        if ci2 is None:
-            continue
-        blk = arr[moff[ci2]:moff[ci2 + 1]]
-        if blk.shape[0] < 2:
-            continue
-        dts = blk[:, 0].astype(np.int64)
-        cls = blk[:, 4]
-        dd = day[rows_idx]
+    n_fill = [0]
+
+    def calc_ticket(dts, cls, dd, dd_o, cost_i, nrow):
+        """单票 4 档收益：T+k 收盘 / T 收盘 - 1，再扣该票成本；拿不到价填 NaN。
+
+        返回 (矩阵, 越界记惩罚笔数, 越界未走完笔数, 跨期过长笔数)。
+        """
+        out = np.full((nrow, 4), np.nan, dtype=np.float32)
+        c_pen = c_live = c_far = 0
+        if len(dts) < 2:
+            return out, c_pen, c_live, c_far
         i = np.searchsorted(dts, dd, side="right") - 1
         good = (i >= 0) & (dts[np.clip(i, 0, len(dts) - 1)] == dd)
         base = np.where(good, cls[np.clip(i, 0, len(dts) - 1)], np.nan)
         oo = ymd2ord(dts)
-        dd_o = ymd2ord(dd)
-        cost_i = COST
-        if TIER_ON:
-            tv = blk[-250:, 5] * blk[-250:, 4]
-            amt = float(np.nanmedian(tv)) / 1e8 if tv.size else 0.0
-            cost_i = 0.50 if amt < 0.5 else (0.30 if amt < 3.0 else COST)
         for k in range(1, 5):
             jj = i + k
             okk = good & (jj < len(dts))
@@ -174,21 +189,70 @@ def main():
                 dead = (asof_ord - int(oo[-1])) > 10
                 if dead:
                     val = np.where(over, PEN - cost_i, val)
+                    c_pen += int(over.sum())
                 else:
-                    n_live[0] += int(over.sum())
+                    c_live += int(over.sum())
             # 跨期过长 = 长期停牌后复牌：也不是 4 日收益，同样按惩罚记
             if okk.any():
                 gap = oo[np.clip(jj, 0, len(dts) - 1)] - dd_o
                 far = okk & (gap > MAXGAP)
                 if far.any():
                     val = np.where(far, PEN - cost_i, val)
-            F[rows_idx, k - 1] = val
-            if over.any() and (asof_ord - int(oo[-1])) > 10:
-                n_pen[0] += int(over.sum())
-            if okk.any():
-                n_far[0] += int((okk & (gap > MAXGAP)).sum())
-    print("收益完成 %.1fs，有效样本 %d（越界记惩罚 %d / 越界未走完丢弃 %d / 跨期>%d天记惩罚 %d）"
-          % (time.time() - t0, int(np.isfinite(F[:, 3]).sum()), n_pen[0], n_live[0], MAXGAP, n_far[0]), flush=True)
+                c_far += int(far.sum())
+            out[:, k - 1] = val
+        return out, c_pen, c_live, c_far
+
+    order = np.argsort(codei, kind="stable")
+    pos = 0
+    while pos < N:
+        ci = int(codei[order[pos]])
+        j = pos
+        while j < N and int(codei[order[j]]) == ci:
+            j += 1
+        rows_idx = order[pos:j]
+        pos = j
+        code = codes[ci]
+        bq = b2 = None
+        ci2 = midx.get(code)
+        if ci2 is not None:
+            blk = arr[moff[ci2]:moff[ci2 + 1]]
+            if blk.shape[0] >= 2:
+                bq = blk
+        if fill_on:
+            c2 = midx2.get(code)
+            if c2 is not None:
+                blk2 = arr2[moff2[c2]:moff2[c2 + 1]]
+                if blk2.shape[0] >= 2:
+                    b2 = blk2
+        if bq is None and b2 is None:
+            continue
+        dd = day[rows_idx]
+        dd_o = ymd2ord(dd)
+        ref = bq if bq is not None else b2
+        cost_i = COST
+        if TIER_ON:
+            tv = ref[-250:, 5] * ref[-250:, 4]
+            amt = float(np.nanmedian(tv)) / 1e8 if tv.size else 0.0
+            cost_i = 0.50 if amt < 0.5 else (0.30 if amt < 3.0 else COST)
+        v = np.full((len(rows_idx), 4), np.nan, dtype=np.float32)
+        if bq is not None:
+            v, p1, l1, f1 = calc_ticket(bq[:, 0].astype(np.int64), bq[:, 4], dd, dd_o, cost_i, len(rows_idx))
+            n_pen[0] += p1
+            n_live[0] += l1
+            n_far[0] += f1
+        if b2 is not None:
+            miss = ~np.isfinite(v[:, 3])
+            if miss.any():
+                v2, p2, _l2, f2 = calc_ticket(b2[:, 0].astype(np.int64), b2[:, 4], dd, dd_o, cost_i, len(rows_idx))
+                got = miss & np.isfinite(v2[:, 3])
+                if got.any():
+                    v[got] = v2[got]
+                    n_fill[0] += int(got.sum())
+                    n_pen[0] += p2
+                    n_far[0] += f2
+        F[rows_idx] = v
+    print("收益完成 %.1fs，有效样本 %d（越界记惩罚 %d / 越界未走完丢弃 %d / 跨期>%d天记惩罚 %d / 前复权缺口用不复权补 %d 笔）"
+          % (time.time() - t0, int(np.isfinite(F[:, 3]).sum()), n_pen[0], n_live[0], MAXGAP, n_far[0], n_fill[0]), flush=True)
 
     ok = np.isfinite(F[:, 3])
     days_sorted = np.array(sorted(set(day.tolist())), dtype=np.int64)
@@ -208,6 +272,11 @@ def main():
             m = ok & (day >= cut)
         # 该窗子集按代码排序一次，分段切片——不做逐票全量布尔扫描
         sub_idx = np.where(m)[0]
+        if sub_idx.size == 0:
+            # 12-05：该窗一个有效样本都没有时跳过。旧版会让 bounds 生成 (0,0)，
+            # 接着 sub_ci[0] 打空数组 → IndexError → 整层回滚（12-04 夜 r10 就是这么崩的）。
+            print("  %-5s 无有效样本，跳过该窗" % key, flush=True)
+            continue
         sub_ci = codei[sub_idx]
         srt = np.argsort(sub_ci, kind="stable")
         sub_idx, sub_ci = sub_idx[srt], sub_ci[srt]
@@ -244,7 +313,7 @@ def main():
         _p = ""
         print("参数指纹跳过：%s" % e)
     j = {"ver": "STOCKNET3-%s" % time.strftime("%Y%m%d"), "bi": bi, "cost": COST, "u": 3, "pen": PEN,
-         "pfp": _p, "src": src,
+         "pfp": _p, "src": src, "qfq_asof": qfq_asof, "fill": n_fill[0],
          "asof": asof, "w": [w[0] for w in WINS], "n": len(dst), "c": dst}
     open(out_p, "w", encoding="utf-8").write(json.dumps(j, ensure_ascii=False, separators=(",", ":")))
     print("输出 %s：%d 只 / %.1f KB / %.1fs"
