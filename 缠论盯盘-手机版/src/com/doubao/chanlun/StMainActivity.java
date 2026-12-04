@@ -165,6 +165,32 @@ public class StMainActivity extends Activity {
         quotaT.setLineSpacing(dp(1), 1f);
         quotaT.setPadding(0, 0, 0, dp(2));
         todayCard.addView(quotaT);
+
+        // 11.6.2：名单入口放回「名单 N 只」这一行下面，不再单独占一块横在两张卡之间。
+        // 之所以敢放回卡内：今日状态卡整块没有点击（拉表挂在闸门卡与「刷新」按钮上），
+        // 点这一行不会被拉表抢走；整行宽 + 38dp 高，也点不到别的行上去。
+        final List<JSONObject> pkRows = pickRows();
+        if (!pkRows.isEmpty()) {
+            TextView pgo = new TextView(this);
+            pgo.setText("看这 " + pkRows.size() + " 只的逐只明细 ›");
+            pgo.setTextSize(11.5f);
+            pgo.setTextColor(Palette.ACCENT);
+            pgo.setGravity(Gravity.CENTER_VERTICAL);
+            pgo.setPadding(dp(9), dp(0), dp(9), dp(0));
+            pgo.setMinHeight(dp(38));
+            pgo.setBackground(Ui.bg(Palette.ROW, Palette.ACCENT_20, Ui.R_BTN, this));
+            LinearLayout.LayoutParams plp = new LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+            plp.topMargin = dp(5);
+            plp.bottomMargin = dp(3);
+            pgo.setLayoutParams(plp);
+            pgo.setOnClickListener(new View.OnClickListener() {
+                @Override public void onClick(View v) {
+                    try { startActivity(Router.pick(StMainActivity.this)); } catch (Throwable ignore) { }
+                }
+            });
+            todayCard.addView(pgo);
+        }
         LinearLayout stRow = new LinearLayout(this);
         stRow.setOrientation(LinearLayout.HORIZONTAL);
         stRow.setGravity(Gravity.CENTER_VERTICAL);
@@ -260,32 +286,7 @@ public class StMainActivity extends Activity {
         // 11.2.2：名单入口。真机反馈「首页只写可做 8 只，看不到是哪 8 只」——concl 是产线拼好的
         // 一句话，名单本身（pick.json 的 picks）在手机上没有任何入口。整块点击仍是「强制拉表」，
         // 这里只在块尾补一个小按钮，点开用候选卡样式列名单；没拉到名单时按钮不出现，不占位。
-        final List<JSONObject> pkRows = pickRows();
         root.addView(gbox);
-
-        // 11.6.1：名单入口从 gbox 里挪出来单独成行。原来它是 gbox 的子 View、宽度只有文字那么宽，
-        // 点偏几像素就落到 gbox 的「点一下拉表」上——真机上的表现就是「想进名单，结果在拉表」。
-        // 现在整行是独立可点块，边界清楚，和拉表彻底分开。
-        if (!pkRows.isEmpty()) {
-            TextView pgo = new TextView(this);
-            pgo.setText("看这 " + pkRows.size() + " 只 ›　名单逐只明细");
-            pgo.setTextSize(11.5f);
-            pgo.setTextColor(Palette.ACCENT);
-            pgo.setGravity(Gravity.CENTER_VERTICAL);
-            pgo.setPadding(dp(11), dp(9), dp(11), dp(9));
-            pgo.setBackground(Ui.bg(Palette.CARD, Palette.LINE, Ui.R_BTN, this));
-            LinearLayout.LayoutParams plp = new LinearLayout.LayoutParams(
-                    LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-            plp.topMargin = dp(8);
-            pgo.setLayoutParams(plp);
-            pgo.setOnClickListener(new View.OnClickListener() {
-                @Override public void onClick(View v) {
-                    // 11.6.0：名单是独立页面，返回走 activity 栈，天然回到原处
-                    try { startActivity(Router.pick(StMainActivity.this)); } catch (Throwable ignore) { }
-                }
-            });
-            root.addView(pgo);
-        }
 
         // —— 温度读数条：不铺卡片底，左侧 3dp 竖条表示冷热（金/灰/琥珀红）——
         mkv = new TextView(this);
