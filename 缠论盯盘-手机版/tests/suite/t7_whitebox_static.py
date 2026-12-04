@@ -496,9 +496,11 @@ def main():
     # 只陈列不推荐：页面不许自己重排/增删名单，判定与名额的唯一来源仍是产线名单
     ok("W16-6 页面不重算名单", "PKP.add(" not in pk and "Collections.sort" not in pk and "grade =" not in pk)
 
-    # 11.6.1：名单入口与「点一下拉表」必须物理分开；盘后也要给最近一次报价，但不许说成实时
-    ok("W17-1 名单入口不在拉表块里", "gbox.addView(pgo)" not in msrc
-       and "todayCard.addView(pgo)" in msrc and "Router.pick(StMainActivity.this)" in msrc)
+    # 11.6.4：名单入口进闸门卡（名单=结论），但拉表热区收窄到结论区 gateHead，
+    # 整卡 gbox 不再绑点击——两段热区不重叠，不再靠「点得准」区分
+    ok("W17-1 名单入口在闸门卡内且与拉表热区分开", "gbox.addView(pgo)" in msrc
+       and "gateHead.setOnClickListener" in msrc and "gbox.setOnClickListener" not in msrc
+       and "todayCard.addView(pgo)" not in msrc and "Router.pick(StMainActivity.this)" in msrc)
     ok("W17-2 名单页首帧无条件取一次价", "startTick(force)" in pk and "booted" in pk)
     ok("W17-3 非交易时段标明非实时", "非实时" in pk and "今天 " in pk)
     ok("W17-4 报价时刻取自行情源而非本机时间", "p[30]" in rd("PickTrack.java") and "qtTxt(" in pk)

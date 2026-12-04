@@ -837,10 +837,13 @@ CHECKS = {
     '首页结论块有名单入口且不抢「点一下拉表」': lambda: has(
         'StMainActivity.java', 'pickRows()', 'Router.pick(StMainActivity.this)', 'pgo.setOnClickListener',
         '正在拉表…')
-        # 11.6.2：入口放进「今日状态」卡（该卡整块无点击，不会被拉表抢走），
-        # 且绝不能是 gbox（整块点击=拉表）的子 View
-        and 'gbox.addView(pgo)' not in rd('StMainActivity.java')
-        and 'todayCard.addView(pgo)' in rd('StMainActivity.java'),
+        # 11.6.4：入口挂进闸门卡（名单属于结论，不再放在「数据与后台」卡里），
+        # 但拉表热区必须收窄到 gateHead（结论两行）；整卡 gbox 不许再绑点击。
+        # 这是 11.6.1「点名单变成拉表」的结构性解法，不是靠点得准。
+        and 'gbox.addView(pgo)' in rd('StMainActivity.java')
+        and 'gateHead.setOnClickListener' in rd('StMainActivity.java')
+        and 'gbox.setOnClickListener' not in rd('StMainActivity.java')
+        and 'todayCard.addView(pgo)' not in rd('StMainActivity.java'),
     # 11.6.0：名单从首页弹窗搬成独立页面（弹窗点进详情只能先关掉，返回就回不到名单）
     '名单页逐只给价格止损净期望且可进详情': lambda: has(
         'StPickActivity.java', 'class StPickActivity', 'Router.detail(StPickActivity.this, Data.BID',

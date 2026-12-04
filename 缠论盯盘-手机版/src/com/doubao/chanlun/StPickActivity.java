@@ -63,6 +63,9 @@ public class StPickActivity extends Activity {
         final List<JSONObject> ps = pickRows();
         final String today = Fmt.now().substring(0, 10).replace("-", "");
         fresh = !Data.PKDAY.isEmpty() && Data.PKDAY.equals(today);
+        // 11.6.4：休市日拿着最近交易日的名单是正常态，标题不再打橙色「非今日」
+        final boolean wk = !fresh && !Data.PKDAY.isEmpty() && !PickLocal.tradeDay()
+                && Data.PKDAY.equals(Spot.prevWorkday(today));
         lastKey = Data.PKVER + "|" + Data.PKDAY;
         booted = false;
         final String dayTxt = Data.PKDAY.length() == 8
@@ -88,9 +91,10 @@ public class StPickActivity extends Activity {
         h.addView(back);
         TextView title = new TextView(this);
         title.setText(ps.isEmpty() ? "今日名单"
-                : (fresh ? ("可做 " + ps.size() + " 只") : (dayTxt + " 名单 · 非今日")));
+                : (fresh ? ("可做 " + ps.size() + " 只")
+                : (wk ? (dayTxt + " 名单 · 周末休市") : (dayTxt + " 名单 · 非今日"))));
         title.setTextSize(16);
-        title.setTextColor(fresh || ps.isEmpty() ? Palette.TXT0 : Palette.KEY);
+        title.setTextColor(fresh || ps.isEmpty() || wk ? Palette.TXT0 : Palette.KEY);
         title.setTypeface(null, Typeface.BOLD);
         title.setMaxLines(1);
         title.setEllipsize(android.text.TextUtils.TruncateAt.END);

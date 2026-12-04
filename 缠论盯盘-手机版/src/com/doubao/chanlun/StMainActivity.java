@@ -166,31 +166,9 @@ public class StMainActivity extends Activity {
         quotaT.setPadding(0, 0, 0, dp(2));
         todayCard.addView(quotaT);
 
-        // 11.6.2：名单入口放回「名单 N 只」这一行下面，不再单独占一块横在两张卡之间。
-        // 之所以敢放回卡内：今日状态卡整块没有点击（拉表挂在闸门卡与「刷新」按钮上），
-        // 点这一行不会被拉表抢走；整行宽 + 38dp 高，也点不到别的行上去。
+        // 11.6.4：名单入口不再放「今日状态 · 数据与后台」卡里——那张卡讲的是后台状态，
+        // 名单是结论。入口改到下面的闸门卡内（见 gbox），本卡只留名额构成一行。
         final List<JSONObject> pkRows = pickRows();
-        if (!pkRows.isEmpty()) {
-            TextView pgo = new TextView(this);
-            pgo.setText("看这 " + pkRows.size() + " 只的逐只明细 ›");
-            pgo.setTextSize(11.5f);
-            pgo.setTextColor(Palette.ACCENT);
-            pgo.setGravity(Gravity.CENTER_VERTICAL);
-            pgo.setPadding(dp(9), dp(0), dp(9), dp(0));
-            pgo.setMinHeight(dp(38));
-            pgo.setBackground(Ui.bg(Palette.ROW, Palette.ACCENT_20, Ui.R_BTN, this));
-            LinearLayout.LayoutParams plp = new LinearLayout.LayoutParams(
-                    LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-            plp.topMargin = dp(5);
-            plp.bottomMargin = dp(3);
-            pgo.setLayoutParams(plp);
-            pgo.setOnClickListener(new View.OnClickListener() {
-                @Override public void onClick(View v) {
-                    try { startActivity(Router.pick(StMainActivity.this)); } catch (Throwable ignore) { }
-                }
-            });
-            todayCard.addView(pgo);
-        }
         LinearLayout stRow = new LinearLayout(this);
         stRow.setOrientation(LinearLayout.HORIZONTAL);
         stRow.setGravity(Gravity.CENTER_VERTICAL);
@@ -252,8 +230,13 @@ public class StMainActivity extends Activity {
         gbox.setOrientation(LinearLayout.VERTICAL);
         gbox.setPadding(dp(12), dp(9), dp(12), dp(9));
         gbox.setVisibility(View.GONE);
-        gbox.addView(verdictT);
-        gbox.addView(gateSub);
+        // 11.6.4：闸门卡拆两段——「结论区」可点=拉表（维持 9.10.26 的手感），
+        // 「名单行」独立整宽、点=进名单页。两段热区不重叠，不再靠「点得准」区分。
+        LinearLayout gateHead = new LinearLayout(this);
+        gateHead.setOrientation(LinearLayout.VERTICAL);
+        gateHead.addView(verdictT);
+        gateHead.addView(gateSub);
+        gbox.addView(gateHead);
         gateBox = gbox;
         gatePh = vph;
         gbox.setVisibility(View.VISIBLE);   // 10.7.38：永不隐藏
@@ -272,10 +255,10 @@ public class StMainActivity extends Activity {
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
         gatelp.bottomMargin = dp(8);
         gbox.setLayoutParams(gatelp);
-        // 9.10.26：9.10.25 把新鲜度徽标并进次行、freshT 不再 addView，徽标自带的
-        // 「点击=强制拉表」（8.38.3）跟着 View 一起丢了，注释却还留着。这里挂回闸门整块：
-        // 点一下＝强制拉一轮表（force，绕 6 小时 TTL），与设置里「拉表」同一入口逻辑。
-        gbox.setOnClickListener(new View.OnClickListener() {
+        // 9.10.26：新鲜度徽标并进次行后，徽标自带的「点击=强制拉表」跟着丢了。
+        // 11.6.4：拉表热区从「整卡」收窄到「结论区」（verdictT + gateSub 那两行），
+        // 与下方名单行彻底分开——这是 11.6.1「点名单变成拉表」的结构性解法。
+        gateHead.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) {
                 toast("正在拉表…");
                 WrSync.refresh(StMainActivity.this, true, new Runnable() {
@@ -283,9 +266,29 @@ public class StMainActivity extends Activity {
                 });
             }
         });
-        // 11.2.2：名单入口。真机反馈「首页只写可做 8 只，看不到是哪 8 只」——concl 是产线拼好的
-        // 一句话，名单本身（pick.json 的 picks）在手机上没有任何入口。整块点击仍是「强制拉表」，
-        // 这里只在块尾补一个小按钮，点开用候选卡样式列名单；没拉到名单时按钮不出现，不占位。
+        // 11.6.4：名单入口挂进闸门卡（用户反馈：名单是结论，应该跟「今天做不做」放一起）。
+        // 弱市时闸门说「只观察不下手」，而名单里仍可能有好几只打分靠前的票——所以文案点明
+        // 这是「打分卡」排序结果，避免被读成「闸门放开了」。整行宽 40dp，独立热区。
+        if (!pkRows.isEmpty()) {
+            TextView pgo = new TextView(this);
+            pgo.setText("名单 " + pkRows.size() + " 只（打分卡）· 看逐只明细 ›");
+            pgo.setTextSize(11.5f);
+            pgo.setTextColor(Palette.ACCENT);
+            pgo.setGravity(Gravity.CENTER_VERTICAL);
+            pgo.setPadding(dp(10), dp(0), dp(10), dp(0));
+            pgo.setMinHeight(dp(40));
+            pgo.setBackground(Ui.bg(Palette.ROW, Palette.ACCENT_20, Ui.R_BTN, this));
+            LinearLayout.LayoutParams plp = new LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+            plp.topMargin = dp(8);
+            pgo.setLayoutParams(plp);
+            pgo.setOnClickListener(new View.OnClickListener() {
+                @Override public void onClick(View v) {
+                    try { startActivity(Router.pick(StMainActivity.this)); } catch (Throwable ignore) { }
+                }
+            });
+            gbox.addView(pgo);
+        }
         root.addView(gbox);
 
         // —— 温度读数条：不铺卡片底，左侧 3dp 竖条表示冷热（金/灰/琥珀红）——

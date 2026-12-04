@@ -61,25 +61,78 @@ public class Spot {
     /** 名单不是今天的（跨日 / 未更新） */
     static boolean stale() {
         String d = Data.PKDAY;
-        return d == null || d.length() != 8 || !d.equals(Data.todayYmd());
+        if (d == null || d.length() != 8) return true;
+        String t = Data.todayYmd();
+        if (d.equals(t)) return false;
+        // 11.6.4：休市日（周末）只要表是「最近一个工作日」的，就不算旧。
+        // 周六上午拿着 12-04 收盘表是正常状态，原来一律报橙「不是今天的」，全是假警报。
+        // 法定节假日仍按工作日近似（离线拿不到交易所日历），最多多报一天。
+        if (!PickLocal.tradeDay() && d.equals(prevWorkday(t))) return false;
+        return true;
     }
 
-    /** 一行时点条：⚠ 不是今天的 · 12-03 23:56 版 · 距今 4 小时前 · 下次 15:12 */
+    /** 上一个工作日（周末回退；节假日近似） */
+    static String prevWorkday(String ymd) {
+        try {
+            java.text.SimpleDateFormat f = new java.text.SimpleDateFormat("yyyyMMdd");
+            java.util.Calendar c = java.util.Calendar.getInstance();
+            c.setTime(f.parse(ymd));
+            for (int i = 0; i < 10; i++) {
+                c.add(java.util.Calendar.DAY_OF_MONTH, -1);
+                int wd = c.get(java.util.Calendar.DAY_OF_WEEK);
+                if (wd != java.util.Calendar.SATURDAY && wd != java.util.Calendar.SUNDAY) break;
+            }
+            return f.format(c.getTime());
+        } catch (Throwable e) { return ""; }
+    }
+
+    /** 表生成时刻（pick.json 的 ts）：12-05 00:26；拿不到就空 */
+    static String genAt() {
+        String s = Data.PKTS;
+        if (s == null || s.length() < 16) return "";
+        return s.substring(5, 10) + " " + s.substring(11, 16);
+    }
+
+    /**
+     * 一行时点条。
+     *
+     * 11.6.4 改口径：原来把「名单日」和「表生成时刻」拼成一句「12-04 00:26 版 · 距今 13 分钟」，
+     * 读者会误认为这是一份 12-04 凌晨的旧表；而「距今」其实算的是表的生成时间。现在分两种说法：
+     *  · 交易日当天：12-05 15:12 版 · 距今 8 分钟 · 下次 11:32
+     *  · 休市日（表=最近交易日）：12-04 收盘版 · 表生成 12-05 00:26 · 周六休市 · 下次 下一交易日 09:26
+     *  · 真的落后：⚠ 名单还停在 12-03（12-04 00:26 生成）· 距今 1 天前 · 下次 09:26
+     */
     static String line() {
         StringBuilder b = new StringBuilder();
-        if (stale()) b.append("⚠ 不是今天的 · ");
         String dd = Data.PKDAY;
-        if (dd != null && dd.length() == 8) {
-            b.append(dd.substring(4, 6)).append("-").append(dd.substring(6, 8)).append(" ");
-        } else {
-            b.append("未同步 ");
-        }
+        boolean has = dd != null && dd.length() == 8;
+        String md = has ? dd.substring(4, 6) + "-" + dd.substring(6, 8) : "";
+        boolean today = has && dd.equals(Data.todayYmd());
         String at = Data.PKBATCH == null ? "" : Data.PKBATCH.trim();
         if (at.isEmpty()) at = hhmmOfTs();
-        if (!at.isEmpty()) b.append(at).append(" 版 · ");
-        String a = age();
-        if (!a.isEmpty()) b.append("距今 ").append(a).append(" · ");
-        b.append("下次 ").append(nextWord());
+        String g = genAt();
+
+        if (stale()) {
+            b.append("⚠ 名单还停在 ").append(has ? md : "未知日");
+            if (!g.isEmpty()) b.append("（").append(g).append(" 生成）");
+            String a = age();
+            if (!a.isEmpty()) b.append(" · 距今 ").append(a);
+            b.append(" · 下次 ").append(nextWord());
+            return b.toString();
+        }
+        if (today) {
+            b.append(md).append(" ");
+            if (!at.isEmpty()) b.append(at).append(" 版 · ");
+            String a = age();
+            if (!a.isEmpty()) b.append("距今 ").append(a).append(" · ");
+            b.append("下次 ").append(nextWord());
+            return b.toString();
+        }
+        // 休市日：表就是最近交易日的收盘结果，属于正常态，不报警
+        b.append(md).append(" 收盘版");
+        if (!g.isEmpty()) b.append(" · 表生成 ").append(g);
+        b.append(" · ").append(Data.todayWeekend() ? "周末休市" : "休市");
+        b.append(" · 下次 下一交易日 ").append(L[0]);
         return b.toString();
     }
 
