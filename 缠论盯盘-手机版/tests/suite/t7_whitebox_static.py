@@ -492,9 +492,16 @@ def main():
     ok("W16-3 现价走统一报价链且 10 秒一轮",
        "PickTrack.quoteBatch" in pk and "postDelayed(ptick, 10000)" in pk and "isTradingSession()" in pk)
     ok("W16-4 非今日名单不叫可做", "名单 · 非今日" in pk and "Data.PKDAY.equals(today)" in pk)
-    ok("W16-5 取不到现价就明说，不拿名单价冒充", "现价取不到" in pk and "较成本" in pk)
+    ok("W16-5 取不到价就明说，不拿名单价冒充", "取不到报价" in pk and "较成本" in pk)
     # 只陈列不推荐：页面不许自己重排/增删名单，判定与名额的唯一来源仍是产线名单
     ok("W16-6 页面不重算名单", "PKP.add(" not in pk and "Collections.sort" not in pk and "grade =" not in pk)
+
+    # 11.6.1：名单入口与「点一下拉表」必须物理分开；盘后也要给最近一次报价，但不许说成实时
+    ok("W17-1 名单入口不自嵌在拉表块里", "gbox.addView(pgo)" not in msrc
+       and "Router.pick(StMainActivity.this)" in msrc)
+    ok("W17-2 名单页首帧无条件取一次价", "startTick(force)" in pk and "booted" in pk)
+    ok("W17-3 非交易时段标明非实时", "非实时" in pk and "今天 " in pk)
+    ok("W17-4 报价时刻取自行情源而非本机时间", "p[30]" in rd("PickTrack.java") and "qtTxt(" in pk)
 
     # ---------------- 附加发现（不判失败） ----------------
     zz = sum(len(re.findall(r"0xFF[0-9A-Fa-f]{6}", rd(f))) for f in files if f.startswith(("Zz", "St")))

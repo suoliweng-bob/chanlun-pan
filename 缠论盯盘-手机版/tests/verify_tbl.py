@@ -837,6 +837,8 @@ CHECKS = {
     '首页结论块有名单入口且不抢「点一下拉表」': lambda: has(
         'StMainActivity.java', 'pickRows()', 'Router.pick(StMainActivity.this)', 'pgo.setOnClickListener',
         '正在拉表…')
+        # 11.6.1：入口必须独立成块，不能是 gbox 的子 View——嵌在里面时点偏就落到拉表上
+        and 'gbox.addView(pgo)' not in rd('StMainActivity.java')
         and rd('StMainActivity.java').index('pgo.setOnClickListener')
         > rd('StMainActivity.java').index('gbox.setOnClickListener'),
     # 11.6.0：名单从首页弹窗搬成独立页面（弹窗点进详情只能先关掉，返回就回不到名单）

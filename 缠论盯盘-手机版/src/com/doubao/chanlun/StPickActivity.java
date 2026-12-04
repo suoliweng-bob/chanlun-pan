@@ -40,6 +40,8 @@ public class StPickActivity extends Activity {
     final java.util.HashMap<String, Double> cost = new java.util.HashMap<String, Double>();
     TextView liveNote;
     boolean fresh = false;
+    String lastKey;
+    boolean booted = false;   // 首帧必须拉一次：盘后进页面也要看到「今天收在多少」
 
     @Override protected void onCreate(Bundle b) {
         Crash.note("名单");
@@ -61,6 +63,8 @@ public class StPickActivity extends Activity {
         final List<JSONObject> ps = pickRows();
         final String today = Fmt.now().substring(0, 10).replace("-", "");
         fresh = !Data.PKDAY.isEmpty() && Data.PKDAY.equals(today);
+        lastKey = Data.PKVER + "|" + Data.PKDAY;
+        booted = false;
         final String dayTxt = Data.PKDAY.length() == 8
                 ? Data.PKDAY.substring(4, 6) + "-" + Data.PKDAY.substring(6, 8) : "—";
 
@@ -192,7 +196,9 @@ public class StPickActivity extends Activity {
 
             String cd = o.optString("code");
             TextView l2b = new TextView(this);
-            l2b.setText(Data.isTradingSession() ? "现 — 取价中" : "现 — 非交易时段");
+            // 11.6.1：非交易时段也拉一次——盘后/周末接口照样返回最近一次快照，
+            // 只要标明「收 x.xx（12-04 16:14）」，就比什么都不给、或拿名单价冒充今天强
+            l2b.setText((Data.isTradingSession() ? "现" : "收") + " — 取价中");
             l2b.setTextSize(10.8f);
             l2b.setTextColor(Palette.TXT3);
             l2b.setPadding(0, dp(2), 0, 0);
@@ -231,7 +237,7 @@ public class StPickActivity extends Activity {
         }
 
         liveNote = new TextView(this);
-        liveNote.setText(Data.isTradingSession() ? "现价 取价中 · 每 10 秒一轮" : "非交易时段 · 下面是名单价");
+        liveNote.setText("取最新报价中…");
         liveNote.setTextSize(9.5f);
         liveNote.setTextColor(Palette.TXT3);
         liveNote.setPadding(0, dp(6), 0, 0);
@@ -279,7 +285,13 @@ public class StPickActivity extends Activity {
 
     @Override protected void onResume() {
         super.onResume();
-        startTick();
+        // 名单可能在别处被刷新（首页那次「拉表」会把 PKP 换掉），版本串变了就整页重建，
+        // 免得页面还挂着上一份名单的 8 张卡
+        String k = Data.PKVER + "|" + Data.PKDAY;
+        if (lastKey != null && !lastKey.equals(k)) render();
+        boolean force = !booted;
+        booted = true;
+        startTick(force);
     }
 
     @Override protected void onPause() {
@@ -287,19 +299,21 @@ public class StPickActivity extends Activity {
         ph.removeCallbacksAndMessages(null);
     }
 
-    /** 现价 10 秒一轮。非交易时段根本不发请求，免得把昨收当成「现价」 */
-    void startTick() {
+    /** 拉一次报价；交易时段每 10 秒续一轮。
+     *  非交易时段只拉这一次——盘后看名单同样需要「今天收在多少」，但绝不说成实时。 */
+    void startTick(boolean force) {
         if (rows.isEmpty()) return;
+        if (!force && !Data.isTradingSession()) return;
         if (ptick == null) {
             ptick = new Runnable() { @Override public void run() {
                 if (isFinishing()) return;
-                if (!Data.isTradingSession()) return;
+                final boolean ts = Data.isTradingSession();
                 final ArrayList<String> cs = new ArrayList<String>(rows.keySet());
                 new Thread(new Runnable() { @Override public void run() {
                     final HashMap<String, double[]> m = PickTrack.quoteBatch(cs);
                     runOnUiThread(new Runnable() { @Override public void run() {
                         apply(m);
-                        if (!isFinishing()) ph.postDelayed(ptick, 10000);
+                        if (ts && !isFinishing()) ph.postDelayed(ptick, 10000);
                     } });
                 } }).start();
             } };
@@ -308,13 +322,25 @@ public class StPickActivity extends Activity {
         ph.post(ptick);
     }
 
+    /** yyyyMMddHHmmss → 「12-04 16:14」；解析不出就返回空串，不猜 */
+    static String qtTxt(double qt) {
+        long v = (long) qt;
+        String s = String.valueOf(v);
+        if (s.length() < 12) return "";
+        return s.substring(4, 6) + "-" + s.substring(6, 8) + " "
+                + s.substring(8, 10) + ":" + s.substring(10, 12);
+    }
+
     /** 只改现价那一行的文本：取不到的票保持「取不到」，绝不写 0、也绝不把名单价当今天 */
     void apply(HashMap<String, double[]> m) {
         if (m == null || m.isEmpty()) {
-            if (liveNote != null) liveNote.setText("现价取不到 · 下面是名单价，不是今天的价");
+            if (liveNote != null) liveNote.setText("取不到报价 · 下面是名单价，不是今天的价");
             return;
         }
+        final boolean ts = Data.isTradingSession();
+        final String today = Fmt.now().substring(0, 10).replace("-", "");
         int got = 0;
+        long qtMax = 0;
         for (java.util.Map.Entry<String, double[]> en : m.entrySet()) {
             TextView tv = rows.get(en.getKey());
             double[] v = en.getValue();
@@ -323,7 +349,8 @@ public class StPickActivity extends Activity {
             double chg = v[1] > 0 ? (px / v[1] - 1) * 100 : 0;
             Double cp = cost.get(en.getKey());
             StringBuilder b = new StringBuilder();
-            b.append("现 ").append(Fmt.fmt(px, 2)).append(" · ")
+            // 交易时段写「现」，其余写「收」——盘后说「现」是把收盘价冒充实时
+            b.append(ts ? "现 " : "收 ").append(Fmt.fmt(px, 2)).append(" · ")
              .append(chg >= 0 ? "+" : "").append(Fmt.fmt(chg, 2)).append("%");
             int col = chg >= 0 ? Palette.UP : Palette.DOWN;
             if (cp != null && cp > 0) {
@@ -333,12 +360,22 @@ public class StPickActivity extends Activity {
             }
             tv.setText(b.toString());
             tv.setTextColor(col);
+            if (v.length > 5 && v[5] > qtMax) qtMax = (long) v[5];
             got++;
         }
         if (liveNote != null) {
-            liveNote.setText(got > 0
-                    ? ("现价 " + Fmt.now().substring(11, 19) + " · 10 秒一轮")
-                    : "现价取不到 · 下面是名单价，不是今天的价");
+            if (got == 0) {
+                liveNote.setText("取不到报价 · 下面是名单价，不是今天的价");
+            } else if (ts) {
+                liveNote.setText("现价 " + Fmt.now().substring(11, 19) + " · 10 秒一轮");
+            } else {
+                String t = qtTxt(qtMax);
+                String d = String.valueOf(qtMax);
+                boolean isToday = d.length() >= 8 && d.substring(0, 8).equals(today);
+                liveNote.setText(t.isEmpty() ? "非交易时段 · 最近一次报价，非实时"
+                        : (isToday ? ("今天 " + t.substring(6) + " 收盘价 · 非实时")
+                                   : (t + " 的价（最近一次报价）· 非实时")));
+            }
         }
     }
 }

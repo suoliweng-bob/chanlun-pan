@@ -331,7 +331,11 @@ public class PickTrack {
                     if (vw < px * 0.7 || vw > px * 1.3) { vol = 0; amt = 0; }
                 }
                 if (amt > 0) amt = amt / 1e8;
-                m.put(p[2], new double[]{Fmt.num(p[5]), Fmt.num(p[4]), px, vol, amt});
+                // 11.6.1：带上报价时刻（腾讯 qt 第 30 位，yyyyMMddHHmmss，14 位数字 double 存得下）。
+                // 盘后/周末接口照样返回最近一次快照，但那是哪一天的价必须说清——否则又把昨收
+                // 当「今天」写在页面上（11.5.17 已经栽过一次）。
+                double qt = p.length > 30 ? Fmt.num(p[30]) : 0;
+                m.put(p[2], new double[]{Fmt.num(p[5]), Fmt.num(p[4]), px, vol, amt, qt});
             }
         } catch (Throwable e) { }
         if (!m.isEmpty()) {
