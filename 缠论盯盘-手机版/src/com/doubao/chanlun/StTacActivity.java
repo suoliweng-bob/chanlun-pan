@@ -741,21 +741,15 @@ public class StTacActivity extends Activity {
         return b.toString();
     }
 
-    /** 11.5.3：成交「量」——今/昨同刻两个真实量 + 倍率。昨同刻＝昨日 5 分钟 K 前 N 根整根累加，不估算 */
+    /**
+     * 11.5.3：成交「量」——今/昨同刻两个真实量 + 倍率。昨同刻＝昨日 1 分钟 K 按时刻整根累加，不估算。
+     * 11.5.7：拼装收口到 Diagnose.volLine，与首页池行同一写法（倍数在前）；
+     * 昨量根数不全时 volLine 自动退化，不再出现分母偏小导致的虚高倍率。
+     */
     String tacVolTxt(double[] lv, String code) {
         if (lv == null || lv.length < 4 || lv[3] <= 0) return "";
         double prev = Data.prevSameVol(code, Data.hmOf(Fmt.now()));
-        String now = wan1(lv[3]);
-        if (prev > 0) {
-            return "量 " + now + "/" + wan1(prev) + "万手 · " + Fmt.fmt(lv[3] / prev, 2) + "\u00d7";
-        }
-        return "量 " + now + "万手";
-    }
-
-    /** 股 -> 不带单位的万手数字 */
-    static String wan1(double sh) {
-        double wan = sh / 100.0 / 10000.0;
-        return wan >= 100 ? Fmt.fmt(wan, 0) : Fmt.fmt(wan, 1);
+        return "量 " + Diagnose.volLine(lv[3], prev);
     }
 
     /** 破位＝战法前提消失（缺口回补），用琥珀提示，不用跌绿——这是规则失效，不是单纯下跌 */

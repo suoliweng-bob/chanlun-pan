@@ -407,6 +407,25 @@ def main():
        "nlim < 5" in _dl and "盘前补算失败" in _dl)
     ok("结算门槛与 pm 槽一致（1512）", "if (hm() < 1512) return;" in _dl)
 
+    # ---------------- W8 量比唯一出口（11.5.7） ----------------
+    # D-01：昨同刻量的分母必须完整。半日市/长停复牌只有几十上百根，
+    # 分母偏小会把倍率算虚高——宁可不出倍率，也不能给错数。
+    d = rd("Data.java")
+    ok("W8-1 昨量根数门槛存在",
+       "P5_MIN_ROWS" in d and "p.v.length < P5_MIN_ROWS" in d,
+       "prevSameVol 必须挡住根数不足的昨日")
+    ok("W8-2 昨量不全可被页面识别", "prevVolIncomplete" in d)
+    dg = rd("Diagnose.java")
+    ok("W8-3 量比拼装只有一份",
+       all(k in dg for k in ("mulTxt(", "volMul(", "volPair(", "volLine(", "numWan(")))
+    pages = ("StMainActivity.java", "StTacActivity.java", "DiagListActivity.java")
+    # 注意：按钮文字与 Toast 里的 «×» 是关闭符号，不算倍率；这里只抓「倍率拼串」
+    hand = [f for f in pages if re.search(r'append\("×"\)|Fmt\.fmt\([^)]*\)\s*\+\s*"×"', rd(f))]
+    ok("W8-4 页面不许手工拼倍率", not hand, "手工拼串：%s" % ",".join(hand))
+    mis = [f for f in pages if ("volLine(" not in rd(f) and "volMul(" not in rd(f) and "mulTxt(" not in rd(f))]
+    ok("W8-5 三处都走统一出口", not mis, "未走出口：%s" % ",".join(mis))
+    ok("W8-6 池行旧私有实现已删", "String num1(double sh)" not in rd("StMainActivity.java"))
+
     # ---------------- 附加发现（不判失败） ----------------
     zz = sum(len(re.findall(r"0xFF[0-9A-Fa-f]{6}", rd(f))) for f in files if f.startswith(("Zz", "St")))
     if zz > 100:

@@ -300,6 +300,40 @@ public class Diagnose {
         return Fmt.fmt(sh / 100.0, 0) + "手";
     }
 
+    // ══ 11.5.7：量比的唯一拼装出口 ══
+    // 三条规矩：① 倍数与「今/昨」只有一份拼法，页面不许各写各的；
+    // ② 昨量不可用时一律不给倍率（分母不完整＝没有倍率，不是倍率小）；
+    // ③ 单位后缀只写一次。
+    /** 股 -> 不带单位的万手数字 */
+    public static String numWan(double sh) {
+        double wan = sh / 100.0 / 10000.0;
+        return wan >= 100 ? Fmt.fmt(wan, 0) : Fmt.fmt(wan, 1);
+    }
+
+    /** 纯倍数原子（已算好的比值）：<=0 返回空串。页面所有「×」都从这里出 */
+    public static String mulTxt(double k) {
+        return k > 0 ? Fmt.fmt(k, 2) + "×" : "";
+    }
+
+    /** 倍率原子（由量算）：不可用时返回空串，调用方据此换文案 */
+    public static String volMul(double vol, double prev) {
+        if (vol <= 0 || prev <= 0) return "";
+        return mulTxt(vol / prev);
+    }
+
+    /** 今/昨同刻量原子：「1287/1054万手」；昨量缺失时退化为「今1287万手」 */
+    public static String volPair(double vol, double prev) {
+        if (vol <= 0) return "--";
+        if (prev <= 0) return "今" + volTxt(vol);
+        return numWan(vol) + "/" + numWan(prev) + "万手";
+    }
+
+    /** 行内量文案（倍数在前）：首页池行、战法候选卡统一用它 */
+    public static String volLine(double vol, double prev) {
+        String m = volMul(vol, prev);
+        return m.isEmpty() ? volPair(vol, prev) : m + " · " + volPair(vol, prev);
+    }
+
     /** 10.5.0：资金日期 20261202 -> 12-02；不是交易日格式就原样返回 */
     public static String mdTxt(String d) {
         if (d == null || d.length() != 8) return d == null ? "" : d;

@@ -3468,6 +3468,9 @@ public class Data {
             new java.util.concurrent.ConcurrentHashMap<String, String>();
     // 11.5.6：同一只票同一时刻只允许一个线程去拉，避免轮询与即补撞车重复请求
     static final java.util.Set<String> P5BUSY = java.util.concurrent.ConcurrentHashMap.newKeySet();
+    // 11.5.7：昨日 1 分钟根的完整性下限。正常交易日约 238 根，半日市约 120 根，
+    // 长停复牌/取数不全时更少。低于这个数说明分母不完整——宁可不出倍率，也不能让倍率虚高。
+    static final int P5_MIN_ROWS = 180;
 
     /** "yyyy-MM-dd HH:mm:ss" -> HHmm */
     static int hmOf(String now) {
@@ -3487,10 +3490,25 @@ public class Data {
             String d = P5DAY.get(code);
             if (p == null || d == null || p.v.length == 0) return 0;
             if (!d.equals(Fmt.now().substring(0, 10))) return 0;
+            // 11.5.7：昨日根数不足＝昨日不是完整交易日（半日市/长停复牌/取数不全），
+            // 分母偏小会把倍率算虚高，这里直接不给倍率，页面退化为「只显示今日量」。
+            if (p.v.length < P5_MIN_ROWS) return 0;
             double s = 0;
             for (int i = 0; i < p.v.length; i++) if (p.t[i] <= nowHm) s += Math.max(0, p.v[i]);
             return s > 0 ? s : 0;
         } catch (Throwable t) { return 0; }
+    }
+
+    /** 11.5.7：昨日量拿到了但根数不全——页面据此标注「昨量不全」，与「没取到」区分开 */
+    static boolean prevVolIncomplete(String code) {
+        try {
+            if (code == null) return false;
+            P5 p = P5C.get(code);
+            String d = P5DAY.get(code);
+            if (p == null || d == null) return false;
+            if (!d.equals(Fmt.now().substring(0, 10))) return false;
+            return p.v.length > 0 && p.v.length < P5_MIN_ROWS;
+        } catch (Throwable t) { return false; }
     }
 
     /** 取昨日 1 分钟 K（量 + 时刻）。同一天内只真正请求一次，其余直接命中 */

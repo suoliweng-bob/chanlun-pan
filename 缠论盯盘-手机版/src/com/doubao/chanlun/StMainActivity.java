@@ -1032,12 +1032,6 @@ public class StMainActivity extends Activity {
         return "";
     }
 
-    /** 10.6.0：股 -> 万手数字，不带单位（池行「1287/1054万手」只写一次后缀） */
-    String num1(double sh) {
-        double wan = sh / 100.0 / 10000.0;
-        return wan >= 100 ? Fmt.fmt(wan, 0) : Fmt.fmt(wan, 1);
-    }
-
     void biOptRow(LinearLayout box, String head, String sub, int color, final int which, final android.app.Dialog dlg) {
         TextView opt = new TextView(this);
         opt.setText(head + "\n" + sub);
@@ -1145,14 +1139,8 @@ public class StMainActivity extends Activity {
             // 11.4.1：成交量本身（诊断摘要行右端「1.62× · 1287/1054万手」）也要跟着走，
             // 否则金额动了、量还停在扫描那一刻，两个数互相打脸
             if (ref.length > 4 && ref[4] != null && vol > 0) {
-                StringBuilder vb = new StringBuilder();
-                if (prevVol > 0) {
-                    vb.append(Fmt.fmt(vol / prevVol, 2)).append("× · ")
-                      .append(num1(vol)).append("/").append(num1(prevVol)).append("万手");
-                } else {
-                    vb.append("今").append(Diagnose.volTxt(vol));
-                }
-                ref[4].setText(vb.toString());
+                // 11.5.7：拼装收口到 Diagnose.volLine，页面不再自己拼「×」和「万手」
+                ref[4].setText(Diagnose.volLine(vol, prevVol));
             }
         }
     }
@@ -1207,7 +1195,7 @@ public class StMainActivity extends Activity {
             final String code = pr[0];
             // 11.4.1：这两个引用要留到行尾交给 poolPx，实时刷新才能改到金额和均价
             TextView _amtTv = null, _vwapTv = null, _volTv = null;
-            String status = pr[1];
+            // 11.5.7：pr[1] 原读入 status 但从未渲染（状态已并入摘要行与右侧竖条），删掉死变量
             final boolean pinV = "1".equals(pr[2]);
             String name = nm == null ? "" : nm.optString(code, "").trim();
             boolean hasName = !name.isEmpty() && !name.equals(code);
@@ -1380,15 +1368,11 @@ public class StMainActivity extends Activity {
                     StringBuilder vb = new StringBuilder();
                     if (_vr > 0) {
                         // 10.6.0：同刻口径。倍数在前，今日量在后——池行只给一眼能比的数
-                        vb.append(Fmt.fmt(_vr, 2)).append("×");
-                        // 池行宽度有限：写成「1287/1054万手」＝今/昨同刻，一个单位后缀只写一次
-                        if (_vt > 0 && _vp > 0) {
-                            vb.append(" · ").append(num1(_vt)).append("/").append(num1(_vp)).append("万手");
-                        } else if (_vt > 0) {
-                            vb.append(" · 今").append(Diagnose.volTxt(_vt));
-                        }
+                        vb.append(Diagnose.mulTxt(_vr));
+                        // 11.5.7：今/昨那一段收口到 volPair，单位后缀只写一次
+                        if (_vt > 0) vb.append(" · ").append(Diagnose.volPair(_vt, _vp));
                     } else if (_hv1) {
-                        vb.append(Fmt.fmt(_dj.optDouble("volr1", 0), 2)).append("× · 全天");
+                        vb.append(Diagnose.mulTxt(_dj.optDouble("volr1", 0))).append(" · 全天");
                         if (_amt > 0) vb.append(" · ").append(Diagnose.amtTxt(_amt));
                     } else {
                         vb.append("—");

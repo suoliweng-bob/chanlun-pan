@@ -214,12 +214,19 @@ public class DiagListActivity extends Activity {
             TextView[] ref = en.getValue();
             if (v == null || ref == null || ref.length < 3 || v.length < 4 || v[3] <= 0) continue;
             double prev = Data.prevSameVol(en.getKey(), nowHm);   // 11.5.4：按时刻对齐的整根累加
+            // 11.5.7：昨量根数不全与「没取到」分开标——不全时宁可显示「昨量不全」，也不能给倍率
+            boolean inc = Data.prevVolIncomplete(en.getKey());
             if (ref[0] != null) ref[0].setText(Diagnose.volTxt(v[3]));
-            if (ref[1] != null && prev > 0) ref[1].setText(Diagnose.volTxt(prev));
-            if (ref[2] != null && prev > 0) {
-                double k = v[3] / prev;
-                ref[2].setText(Fmt.fmt(k, 2) + "×");
-                ref[2].setTextColor(volColor(k));
+            if (ref[1] != null) ref[1].setText(prev > 0 ? Diagnose.volTxt(prev) : (inc ? "昨量不全" : "--"));
+            if (ref[2] != null) {
+                String m = Diagnose.volMul(v[3], prev);       // 倍率原子，与首页/战法同一份拼法
+                if (!m.isEmpty()) {
+                    ref[2].setText(m);
+                    ref[2].setTextColor(volColor(v[3] / prev));
+                } else {
+                    ref[2].setText(inc ? "—" : "--");
+                    ref[2].setTextColor(Palette.TXT5);
+                }
             }
         }
     }
@@ -483,7 +490,7 @@ public class DiagListActivity extends Activity {
             TextView tvP = seg(Diagnose.volTxt(g.vPrev), Palette.TXT3, 11f, true);
             r3.addView(tvP);
             r3.addView(seg("　", Palette.TXT5, 10f, false));
-            TextView tvX = seg(Fmt.fmt(g.vr1p, 2) + "×", volColor(g.vr1p), 11f, true);
+            TextView tvX = seg(Diagnose.mulTxt(g.vr1p), volColor(g.vr1p), 11f, true);
             r3.addView(tvX);
             dxVolTv.put(_code, new TextView[]{tvT, tvP, tvX});
             dxPrevVol.put(_code, g.vPrev);
@@ -492,12 +499,13 @@ public class DiagListActivity extends Activity {
             r3.addView(seg("成交 ", Palette.TXT5, 10f, false));
             r3.addView(seg(Diagnose.amtTxt(g.amt), Palette.TXT3, 11f, true));
             r3.addView(seg("　较昨全天 ", Palette.TXT5, 10f, false));
-            r3.addView(seg(Fmt.fmt(g.volr1, 2) + "×", volColor(g.volr1), 11f, true));
+            r3.addView(seg(Diagnose.mulTxt(g.volr1), volColor(g.volr1), 11f, true));
             any3 = true;
         } else if (g.amt > 0) {
             r3.addView(seg("成交 ", Palette.TXT5, 10f, false));
             r3.addView(seg(Diagnose.amtTxt(g.amt), Palette.TXT3, 11f, true));
-            r3.addView(seg("　较昨同刻 —", Palette.TXT5, 10f, false));   // 10.6.0：算不出就写「—」，不拿 1.00× 冒充
+            // 11.5.7：昨量根数不全与「压根没取到」分开说，不拿 1.00× 或「—」搪塞
+            r3.addView(seg("　" + (Data.prevVolIncomplete(_code) ? "昨量不全" : "较昨同刻 —"), Palette.TXT5, 10f, false));
             any3 = true;
         }
         if (g.hasFlow) {
