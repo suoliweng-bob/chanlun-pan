@@ -656,6 +656,16 @@ def main():
        and "_chgLead = cs.isEmpty()" in bk_ and "_amtLead" in bk_)
     ok("W33-2 龙一徽标与名次同处、色不同", 'lv.setTextColor(code.equals(_chgLead) ? Palette.KEY : Palette.ACCENT)' in bk_)
 
+    # ---------------- 11.8.4 板块页四列展示 + 板块热度 ----------------
+    ok("W34-1 列表立列头四列", 'hcell("名次", dp(24)' in bk_ and 'hcell("流通市值", dp(62)' in bk_
+       and 'hcell("现价 · 涨跌", dp(66)' in bk_)
+    ok("W34-2 市值独立成列（不再缩在名字下）", "cpv.setText(capShort(code))" in bk_
+       and "String capShort(String code)" in bk_ and "流通 —" in bk_)
+    ok("W34-3 热度零新增请求（额÷流通市值）", "void fillHeat()" in bk_
+       and "turns.add(amt / mc * 100)" in bk_ and 'secCard("板块热度")' in bk_)
+    ok("W34-4 热度分档规则写在页面上", "热＝换手中位≥5% 且 涨占≥60%" in bk_)
+    ok("W34-5 缺市值的票不进换手统计", "只缺市值未计" in bk_)
+
     # ---------------- 附加发现（不判失败） ----------------
     zz = sum(len(re.findall(r"0xFF[0-9A-Fa-f]{6}", rd(f))) for f in files if f.startswith(("Zz", "St")))
     if zz > 100:

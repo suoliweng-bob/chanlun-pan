@@ -54,6 +54,7 @@ public class BlockActivity extends Activity {
     final HashMap<String, double[]> _bq = new HashMap<String, double[]>();
     final HashMap<String, TextView> _bqCell = new HashMap<String, TextView>();
     TextView _qLine = null;
+    LinearLayout _heatBox = null;   // 11.8.4：板块热度卡的内部容器，报价到位后重填
 
     /** 缓存行（code → 完整 JSON）：状态、量、额都从这里取，口径与池行同源 */
     java.util.HashMap<String, JSONObject> rowsMap() {
@@ -408,6 +409,93 @@ public class BlockActivity extends Activity {
         } }).start();
     }
 
+    /** 11.8.4：板块热度卡。骨架先建好，报价到了由 fillHeat 填——不依赖本机缓存，也不额外发请求：
+     *  每只票的成交额与流通市值都在同一次 qt 响应里，两者一除就是换手，合计就是板块成交额。 */
+    void addHeatCard() {
+        LinearLayout box = secCard("板块热度");
+        _heatBox = new LinearLayout(this);
+        _heatBox.setOrientation(LinearLayout.VERTICAL);
+        box.addView(_heatBox);
+        TextView ph = new TextView(this);
+        ph.setText("取行情后给：成交额 · 换手 · 参与度 · 集中度");
+        ph.setTextSize(10.5f);
+        ph.setTextColor(Palette.TXT5);
+        _heatBox.addView(ph);
+    }
+
+    /** 11.8.4：算热度。口径全部可复算：额来自 qt，换手＝额÷流通市值，分档规则写在页面上。 */
+    void fillHeat() {
+        if (_heatBox == null) return;
+        _heatBox.removeAllViews();
+        java.util.ArrayList<Double> turns = new java.util.ArrayList<Double>();
+        java.util.ArrayList<Double> amts = new java.util.ArrayList<Double>();
+        double sum = 0;
+        int up = 0, dn = 0, limUp = 0, limDn = 0, noCap = 0;
+        java.util.Iterator<String> it = _bq.keySet().iterator();
+        while (it.hasNext()) {
+            String c = it.next();
+            double[] v = _bq.get(c);
+            if (v == null || v.length < 7) continue;
+            double px = v[2], pc = v[1], amt = v[4], mc = v[6];
+            if (px <= 0 || pc <= 0) continue;
+            double chg = (px / pc - 1) * 100;
+            if (chg > 0) up++; else if (chg < 0) dn++;
+            boolean wide = c.startsWith("30") || c.startsWith("68");
+            if (chg >= (wide ? 19.8 : 9.8)) limUp++;
+            if (chg <= -(wide ? 19.8 : 9.8)) limDn++;
+            if (amt > 0) { sum += amt; amts.add(amt); }
+            if (amt > 0 && mc > 0) turns.add(amt / mc * 100);
+            else if (mc <= 0) noCap++;
+        }
+        if (amts.isEmpty()) {
+            kv(_heatBox, "热度", "行情没取到，这一步算不了（点右上「↻」重试）", Palette.WARN);
+            return;
+        }
+        java.util.Collections.sort(amts);
+        java.util.Collections.reverse(amts);
+        double medAmt = median(amts);
+        double medTurn = turns.isEmpty() ? 0 : median(turns);
+        int n = up + dn;
+        double upPct = n > 0 ? up * 100.0 / n : 0;
+        double top5 = 0;
+        for (int i = 0; i < Math.min(5, amts.size()); i++) top5 += amts.get(i);
+        double top5Pct = sum > 0 ? top5 / sum * 100 : 0;
+
+        kv(_heatBox, "成交额", "合计 " + Fmt.fmt(sum, 1) + " 亿 ｜ 每只中位 " + Fmt.fmt(medAmt, 2) + " 亿", Palette.TXT1);
+        kv(_heatBox, "换手", turns.isEmpty() ? "缺（流通市值没取到）"
+                : "中位 " + Fmt.fmt(medTurn, 2) + "%（额÷流通市值）"
+                  + (noCap > 0 ? " ｜ " + noCap + " 只缺市值未计" : ""),
+                turns.isEmpty() ? Palette.TXT5 : Palette.TXT1);
+        kv(_heatBox, "参与度", up + " 涨 " + dn + " 跌（涨占 " + Fmt.fmt(upPct, 0) + "%）"
+                + " ｜ 涨停 " + limUp + " 跌停 " + limDn, Palette.TXT2);
+        kv(_heatBox, "集中度", "前 5 只占额 " + Fmt.fmt(top5Pct, 0) + "%"
+                + (top5Pct >= 50 ? "（钱堆在少数几只，其余是跟风）" : top5Pct <= 25 ? "（额分散，没有绝对主力）" : ""),
+                Palette.TXT2);
+        // 分档规则明写：换手看筹码活不活，涨占比看方向；两条都硬才算热/冷，避免单指标误判
+        String heat;
+        int hc;
+        if (medTurn >= 5 && upPct >= 60) { heat = "热"; hc = Palette.WARN; }
+        else if (medTurn <= 1.5 || upPct <= 30) { heat = "冷"; hc = Palette.TXT4; }
+        else { heat = "温"; hc = Palette.ACCENT; }
+        kv(_heatBox, "结论", "热度「" + heat + "」（热＝换手中位≥5% 且 涨占≥60%；冷＝换手≤1.5% 或 涨占≤30%）", hc);
+
+        // 11.8.0 的 qt 第 30 位时间戳：热度是哪个时点的，写清楚
+        double qtv = 0;
+        java.util.Iterator<String> it2 = _bq.keySet().iterator();
+        while (it2.hasNext()) {
+            double[] v = _bq.get(it2.next());
+            if (v != null && v.length > 5 && v[5] > qtv) qtv = v[5];
+        }
+        String when = qtWord(qtv);
+        if (!when.isEmpty()) kv(_heatBox, "时点", when, Palette.TXT5);
+    }
+
+    static double median(java.util.ArrayList<Double> a) {
+        if (a.isEmpty()) return 0;
+        int n = a.size();
+        return n % 2 == 1 ? a.get(n / 2) : (a.get(n / 2 - 1) + a.get(n / 2)) / 2;
+    }
+
     /** 用全成分报价算板块整体强度：中位、涨跌家数、涨跌停、领涨。数据时点写清楚，不冒充今日 */
     void applyBlockQuotes(int totalCodes) {
         if (_qLine == null) return;
@@ -459,6 +547,7 @@ public class BlockActivity extends Activity {
         // 11.8.2：报价到位后重算名次并整表重绘——名次、市值、价格三者必须同一次到达，
         // 只补价格格会让「#3」和它旁边的价格对不上（筛选/排序一变就错行）。
         calcRank();
+        fillHeat();       // 11.8.4：热度与名次同一次报价算出来
         if (_body != null) renderBody();
     }
 
@@ -517,7 +606,14 @@ public class BlockActivity extends Activity {
     String capTxt(String code) {
         double mc = capOf(code);
         if (mc <= 0) return "流通 —";
-        return "流通 " + (mc >= 1000 ? Fmt.fmt(mc / 100, 1) + "千亿" : Fmt.fmt(mc, 0) + "亿");
+        return "流通 " + capShort(code);
+    }
+
+    /** 11.8.3：列内短市值（列头已写「流通市值」，行里不再重复「流通」二字） */
+    String capShort(String code) {
+        double mc = capOf(code);
+        if (mc <= 0) return "—";
+        return mc >= 1000 ? Fmt.fmt(mc / 100, 1) + "千亿" : Fmt.fmt(mc, 0) + "亿";
     }
 
     /** 报价时刻 → 「12-04 收盘」这种能看懂的词；取不到就空串 */
@@ -992,6 +1088,7 @@ public class BlockActivity extends Activity {
         _qLine.setLineSpacing(dp(2), 1f);
         _qLine.setPadding(0, dp(2), 0, dp(4));
         _head.addView(_qLine);
+        addHeatCard();          // 11.8.4：板块热度（成交额 / 换手 / 参与度 / 集中度）
         addProLines(ps, rm);
         // 11.7.6：这两个不依赖样本数——公告与横向排队在小板块同样成立。
         // 原先挂在 addProLines 末尾，被「样本 <5 只早退」挡住，本机 0 只行情的板块完全看不到。
@@ -1101,6 +1198,18 @@ public class BlockActivity extends Activity {
                 android.widget.FrameLayout.LayoutParams.WRAP_CONTENT));
         root.addView(bar2S);
 
+        // 11.8.3：列头——名次 / 板块成分 / 流通市值 / 现价·涨跌。
+        // 11.8.2 把名次和市值塞在行内，字小又不对齐，看着像没有；这里先立列头，再让每行对齐到列。
+        LinearLayout hd = new LinearLayout(this);
+        hd.setOrientation(LinearLayout.HORIZONTAL);
+        hd.setGravity(Gravity.CENTER_VERTICAL);
+        hd.setPadding(dp(11), dp(1), dp(11), dp(4));
+        hd.addView(hcell("名次", dp(24), Gravity.LEFT));
+        hd.addView(hcell("板块成分", 0, Gravity.LEFT));
+        hd.addView(hcell("流通市值", dp(62), Gravity.RIGHT));
+        hd.addView(hcell("现价 · 涨跌", dp(66), Gravity.RIGHT));
+        root.addView(hd);
+
         _body = new LinearLayout(this);
         _body.setOrientation(LinearLayout.VERTICAL);
         root.addView(_body);
@@ -1186,6 +1295,19 @@ public class BlockActivity extends Activity {
             t.setTextColor(on ? Palette.ACCENT : Palette.TXT4);
             t.setBackground(Ui.bg(Palette.CARD, on ? Palette.ACCENT_40 : Palette.LINE, Ui.R_BTN, this));
         }
+    }
+
+    /** 11.8.3：列头单元格。w<=0 表示吃剩余宽度（板块成分那一列） */
+    TextView hcell(String txt, int w, int gravity) {
+        TextView t = new TextView(this);
+        t.setText(txt);
+        t.setTextSize(10f);
+        t.setTextColor(Palette.TXT5);
+        t.setGravity(gravity);
+        t.setSingleLine(true);
+        if (w > 0) t.setLayoutParams(new LinearLayout.LayoutParams(w, LinearLayout.LayoutParams.WRAP_CONTENT));
+        else t.setLayoutParams(new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+        return t;
     }
 
     TextView glabel(String txt, int color) {
@@ -1410,6 +1532,7 @@ public class BlockActivity extends Activity {
         rkv.setTextSize(10f);
         rkv.setTextColor(rk == 0 ? Palette.TXT5 : rk <= 3 ? Palette.KEY : rk <= 10 ? Palette.ACCENT : Palette.TXT5);
         rkv.setMinWidth(dp(24));
+        rkv.setLayoutParams(new LinearLayout.LayoutParams(dp(24), LinearLayout.LayoutParams.WRAP_CONTENT));
         nameRow.addView(rkv);
         String ld = leadTxt(code);
         if (!ld.isEmpty()) {
@@ -1453,14 +1576,6 @@ public class BlockActivity extends Activity {
         sub.setPadding(0, dp(2), 0, 0);
         left.addView(sub);
 
-        // 11.8.2：市值（流通）——短线看能不能进出，用可流通那部分；缺了写「流通 —」
-        TextView cpv = new TextView(this);
-        cpv.setText(capTxt(code));
-        cpv.setTextSize(10f);
-        cpv.setTextColor(Palette.TXT5);
-        cpv.setPadding(dp(24), dp(1), 0, 0);
-        left.addView(cpv);
-
         // 量格：与池行同口径（非交易日走日线两日量对，单位只写一次）
         if (rj != null) {
             String vt = volCell(rj, dg);
@@ -1476,6 +1591,17 @@ public class BlockActivity extends Activity {
             }
         }
         c.addView(left);
+
+        // 11.8.3：市值独立成列（右对齐、固定宽）——原来缩在名字下面一行，扫不到、也对不齐
+        TextView cpv = new TextView(this);
+        cpv.setText(capShort(code));
+        cpv.setTextSize(11);
+        cpv.setTextColor(capOf(code) > 0 ? Palette.TXT3 : Palette.TXT5);
+        cpv.setGravity(Gravity.RIGHT);
+        cpv.setSingleLine(true);
+        cpv.setPadding(0, 0, dp(6), 0);
+        cpv.setLayoutParams(new LinearLayout.LayoutParams(dp(62), LinearLayout.LayoutParams.WRAP_CONTENT));
+        c.addView(cpv);
 
         double px = o.optDouble("price", Double.NaN);
         double chg = o.optDouble("chg", Double.NaN);
@@ -1500,6 +1626,7 @@ public class BlockActivity extends Activity {
         cv.setGravity(Gravity.RIGHT);
         cv.setPadding(0, dp(2), 0, 0);
         right.addView(cv);
+        right.setLayoutParams(new LinearLayout.LayoutParams(dp(66), LinearLayout.LayoutParams.WRAP_CONTENT));
         c.addView(right);
 
         c.setOnClickListener(new View.OnClickListener() {
@@ -1546,6 +1673,8 @@ public class BlockActivity extends Activity {
         px.setTextSize(11.5f);
         px.setSingleLine(true);
         px.setPadding(dp(6), 0, 0, 0);
+        px.setLayoutParams(new LinearLayout.LayoutParams(dp(92), LinearLayout.LayoutParams.WRAP_CONTENT));
+        px.setGravity(Gravity.RIGHT);
         r.addView(px);
         _bqCell.put(code, px);
 
