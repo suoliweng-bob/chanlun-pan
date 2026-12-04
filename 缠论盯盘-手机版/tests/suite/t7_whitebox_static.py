@@ -468,6 +468,11 @@ def main():
     dat = rd("Data.java")
     ok("W12-4 Prof.apply 唯一入口", dat.count("Prof.apply(") == 1)
 
+    # 11.5.14：战法页「N 只待办」不许把已破位票当成还活着的机会
+    tac = rd("StTacActivity.java")
+    ok("W13-1 页头待办标已破位数", "只已破位" in tac and "tacHeadBase" in tac)
+    ok("W13-2 破位数来自实时价判定", "boolean broken = stop > 0 && v[2] < stop;" in tac)
+
     # ---------------- 附加发现（不判失败） ----------------
     zz = sum(len(re.findall(r"0xFF[0-9A-Fa-f]{6}", rd(f))) for f in files if f.startswith(("Zz", "St")))
     if zz > 100:

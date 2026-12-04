@@ -55,6 +55,9 @@ public class StTacActivity extends Activity {
     final java.util.HashMap<String, TextView[]> tacTv = new java.util.HashMap<String, TextView[]>();
     final java.util.HashMap<String, android.view.View> tacCard = new java.util.HashMap<String, android.view.View>();
     final java.util.HashMap<String, double[]> tacSig = new java.util.HashMap<String, double[]>();   // {信号价, 失效位}
+    /** 11.5.14：页头「N 只待办」的原文。破位数要等实时价回来才知道，所以先存底再追加 */
+    TextView tacHead = null;
+    String tacHeadBase = "";
     final java.util.HashMap<String, double[]> tacLive = new java.util.HashMap<String, double[]>();
     final Handler tach = new Handler(Looper.getMainLooper());
     Runnable tacTick;
@@ -781,6 +784,7 @@ public class StTacActivity extends Activity {
 
     /** 只改这三行文本与颜色，不重建卡片：重建会让倒计时和展开态复位 */
     void applyTac() {
+        int brokenN = 0;
         for (java.util.Map.Entry<String, TextView[]> en : tacTv.entrySet()) {
             double[] v = tacLive.get(en.getKey());
             if (v == null || v[2] <= 0) continue;
@@ -804,10 +808,14 @@ public class StTacActivity extends Activity {
             }
             // 破位不只写在字上：卡片左侧描一条琥珀，扫一屏也能看见哪只的前提没了
             android.view.View card = tacCard.get(en.getKey());
-            if (card != null) {
-                boolean broken = stop > 0 && v[2] < stop;
-                card.setBackgroundColor(broken ? Palette.TINT_WARN : CARD);
-            }
+            boolean broken = stop > 0 && v[2] < stop;
+            if (card != null) card.setBackgroundColor(broken ? Palette.TINT_WARN : CARD);
+            if (broken) brokenN++;
+        }
+        // 11.5.14：页头那个「N 只待办」以前把破位票也算进去，看着像 N 个机会，实际有几个前提已经没了。
+        // 候选数不动（动了会让人以为换了票），只在后面补一句到底几只已经失效。
+        if (tacHead != null) {
+            tacHead.setText(tacHeadBase + (brokenN > 0 ? "（" + brokenN + " 只已破位）" : ""));
         }
     }
 
@@ -818,7 +826,9 @@ public class StTacActivity extends Activity {
         if (!ts.isEmpty()) list.addView(sellBlock(ts));
         String[] nx = next(hm);
         TextView s1 = new TextView(this);
-        s1.setText("\u25cf  \u76d8\u4e2d " + hmTxt(hm) + " \u00b7 " + (nCand > 0 ? nCand + " 只待办" : "暂无票"));
+        tacHeadBase = "\u25cf  \u76d8\u4e2d " + hmTxt(hm) + " \u00b7 " + (nCand > 0 ? nCand + " 只待办" : "暂无票");
+        s1.setText(tacHeadBase);
+        tacHead = nCand > 0 ? s1 : null;   // 没票就不用追加破位数
         s1.setTextSize(13);
         s1.setTextColor(GY);
         list.addView(s1);
