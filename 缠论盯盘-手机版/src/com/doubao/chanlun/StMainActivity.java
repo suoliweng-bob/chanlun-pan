@@ -1085,7 +1085,7 @@ public class StMainActivity extends Activity {
         // 11.5.6：只给「屏幕上真的画出来的行」补昨量，每轮最多补 6 只
         final java.util.List<String> vis = new java.util.ArrayList<String>(poolPx.keySet());
         new Thread(new Runnable() { @Override public void run() {
-            try { Data.ensureP5Batch(vis, 6); } catch (Throwable ignore) { }
+            try { DataPrev.ensureP5Batch(vis, 6); } catch (Throwable ignore) { }
             java.util.List<String> cs = new java.util.ArrayList<String>();
             for (String[] pr : Data.poolList(StMainActivity.this)) cs.add(pr[0]);
             final java.util.HashMap<String, double[]> m = PickTrack.quoteBatch(cs);
@@ -1105,7 +1105,7 @@ public class StMainActivity extends Activity {
 
     /** 只改价文本，不重建池子：避免每 30 秒滚动位置跳回顶部 */
     void applyLivePx() {
-        int nowHm = Data.hmOf(Fmt.now());   // 11.5.4：一轮只取一次时刻
+        int nowHm = DataPrev.hmOf(Fmt.now());   // 11.5.4：一轮只取一次时刻
         for (java.util.Map.Entry<String, double[]> en : livePx.entrySet()) {
             double[] v = en.getValue();
             if (v == null || v.length < 3 || v[2] <= 0) continue;
@@ -1127,7 +1127,7 @@ public class StMainActivity extends Activity {
             double[] pv = poolPrev.get(en.getKey());
             if (pv != null) { amtP = pv[0]; vwapP = pv[1]; }
             // 11.5.4：昨同刻量 = 昨日 1 分钟 K 中「时刻 ≤ 现在」的整根累加。拿不到就不给倍率
-            double prevVol = Data.prevSameVol(en.getKey(), nowHm);
+            double prevVol = DataPrev.prevSameVol(en.getKey(), nowHm);
             double amt = v.length > 4 ? v[4] : 0;
             double vol = v.length > 3 ? v[3] : 0;
             if (ref.length > 2 && ref[2] != null && amt > 0) {
@@ -1705,7 +1705,7 @@ public class StMainActivity extends Activity {
         if (!fresh.isEmpty()) {
             final java.util.List<String> fl = fresh;
             new Thread(new Runnable() { @Override public void run() {
-                try { Data.ensureP5Batch(fl, 4); } catch (Throwable ignore) { }
+                try { DataPrev.ensureP5Batch(fl, 4); } catch (Throwable ignore) { }
             } }).start();
         }
     }

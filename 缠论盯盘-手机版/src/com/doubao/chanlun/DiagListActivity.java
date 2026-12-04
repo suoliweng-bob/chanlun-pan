@@ -179,7 +179,7 @@ public class DiagListActivity extends Activity {
         // 11.5.3：只给这一屏画出来的卡片补昨日 5 分钟 K
         final java.util.List<String> vis = new java.util.ArrayList<String>(dxVolTv.keySet());
         new Thread(new Runnable() { @Override public void run() {
-            try { Data.ensureP5Batch(vis, 6); } catch (Throwable ignore) { }
+            try { DataPrev.ensureP5Batch(vis, 6); } catch (Throwable ignore) { }
             try {
                 java.util.List<String> cs = new java.util.ArrayList<String>();
                 for (String[] pr : Data.poolList(DiagListActivity.this)) cs.add(pr[0]);
@@ -208,14 +208,14 @@ public class DiagListActivity extends Activity {
             t.setTextColor(cg > 0 ? Palette.UP : cg < 0 ? Palette.DOWN : Palette.TXT3);
         }
         // 11.5.2：量同步走实时。今量用腾讯累计量（股），昨同刻量按分钟本地推进，倍率重算
-        int nowHm = Data.hmOf(Fmt.now());
+        int nowHm = DataPrev.hmOf(Fmt.now());
         for (java.util.Map.Entry<String, TextView[]> en : dxVolTv.entrySet()) {
             double[] v = dxLive.get(en.getKey());
             TextView[] ref = en.getValue();
             if (v == null || ref == null || ref.length < 3 || v.length < 4 || v[3] <= 0) continue;
-            double prev = Data.prevSameVol(en.getKey(), nowHm);   // 11.5.4：按时刻对齐的整根累加
+            double prev = DataPrev.prevSameVol(en.getKey(), nowHm);   // 11.5.4：按时刻对齐的整根累加
             // 11.5.7：昨量根数不全与「没取到」分开标——不全时宁可显示「昨量不全」，也不能给倍率
-            boolean inc = Data.prevVolIncomplete(en.getKey());
+            boolean inc = DataPrev.prevVolIncomplete(en.getKey());
             if (ref[0] != null) ref[0].setText(Diagnose.volTxt(v[3]));
             if (ref[1] != null) ref[1].setText(prev > 0 ? Diagnose.volTxt(prev) : (inc ? "昨量不全" : "--"));
             if (ref[2] != null) {
@@ -505,7 +505,7 @@ public class DiagListActivity extends Activity {
             r3.addView(seg("成交 ", Palette.TXT5, 10f, false));
             r3.addView(seg(Diagnose.amtTxt(g.amt), Palette.TXT3, 11f, true));
             // 11.5.7：昨量根数不全与「压根没取到」分开说，不拿 1.00× 或「—」搪塞
-            r3.addView(seg("　" + (Data.prevVolIncomplete(_code) ? "昨量不全" : "较昨同刻 —"), Palette.TXT5, 10f, false));
+            r3.addView(seg("　" + (DataPrev.prevVolIncomplete(_code) ? "昨量不全" : "较昨同刻 —"), Palette.TXT5, 10f, false));
             any3 = true;
         }
         if (g.hasFlow) {

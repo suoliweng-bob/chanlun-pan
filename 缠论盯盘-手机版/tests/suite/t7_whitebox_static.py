@@ -411,10 +411,11 @@ def main():
     # D-01：昨同刻量的分母必须完整。半日市/长停复牌只有几十上百根，
     # 分母偏小会把倍率算虚高——宁可不出倍率，也不能给错数。
     d = rd("Data.java")
+    dp = rd("DataPrev.java")      # 11.5.9：昨量整套已从 Data 搬出，断言跟着代码走
     ok("W8-1 昨量根数门槛存在",
-       "P5_MIN_ROWS" in d and "p.v.length < P5_MIN_ROWS" in d,
+       "P5_MIN_ROWS" in dp and "p.v.length < P5_MIN_ROWS" in dp,
        "prevSameVol 必须挡住根数不足的昨日")
-    ok("W8-2 昨量不全可被页面识别", "prevVolIncomplete" in d)
+    ok("W8-2 昨量不全可被页面识别", "prevVolIncomplete" in dp)
     dg = rd("Diagnose.java")
     ok("W8-3 量比拼装只有一份",
        all(k in dg for k in ("mulTxt(", "volMul(", "volPair(", "volLine(", "numWan(")))
@@ -431,10 +432,10 @@ def main():
     ok("W9-1 批量实时价有同轮复用", "QT_REUSE" in pt and "QT_LAST" in pt)
     ok("W9-2 服务侧前台让位", "quoteRecent(" in pt and "PickTrack.quoteRecent" in d,
        "tickPrices 必须判断页面是否刚取过")
-    ok("W9-3 昨量先读本地", "p5Load(code)" in d and "p5Save(code, vv, tt)" in d)
-    ok("W9-4 落盘带日期校验", "today.equals(o.optString(\"d\", \"\"))" in d,
+    ok("W9-3 昨量先读本地", "p5Load(code)" in dp and "p5Save(code, vv, tt)" in dp)
+    ok("W9-4 落盘带日期校验", "today.equals(o.optString(\"d\", \"\"))" in dp,
        "隔夜数据不许冒充今天")
-    ok("W9-5 旧日期目录会清掉", "deleteTree(" in d and "P5_CLEAN_DAY" in d)
+    ok("W9-5 旧日期目录会清掉", "deleteTree(" in dp and "P5_CLEAN_DAY" in dp)
     ok("W9-6 昨量落盘不吞异常成灾", d.count("catch (Throwable ignore)") < 200)
 
     # ---------------- 附加发现（不判失败） ----------------
