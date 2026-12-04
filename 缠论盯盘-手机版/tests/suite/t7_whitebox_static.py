@@ -550,6 +550,14 @@ def main():
     ok("W19-7 搜索是本地过滤（不发网络）", "afterTextChanged" in bk_ and ".toLowerCase().contains(q)" in bk_)
     ok("W19-8 相邻板块只给名单覆盖到的", "siblingBlocks(" in bk_ and "同名单板块" in bk_)
 
+    # 11.7.2：专业视角四问。缺数据宁可不写，不许拿别的口径凑
+    ok("W20-1 相对强度对沪深300且取不到不写", "sh000300" in bk_ and "Double.isNaN(hsChg)" in bk_)
+    ok("W20-2 涨跌停按板别区分幅度", 'startsWith("30")' in bk_ and 'startsWith("68")' in bk_ and "19.8" in bk_)
+    ok("W20-3 浮盈只用有成本的票", "Store.holdCost(" in bk_ and "cost > 0 && px > 0" in bk_)
+    ok("W20-4 位置与宽度用落盘分位与 MA20", '"p60"' in ds_ and "r.pos60 = o.optDouble(\"p60\")" in ds_
+       and "above20" in bk_)
+    ok("W20-5 样本不足不硬给中位强度", "chs.size() < 5" in bk_)
+
     # ---------------- 附加发现（不判失败） ----------------
     zz = sum(len(re.findall(r"0xFF[0-9A-Fa-f]{6}", rd(f))) for f in files if f.startswith(("Zz", "St")))
     if zz > 100:

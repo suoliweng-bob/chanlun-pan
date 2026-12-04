@@ -39,6 +39,8 @@ public class BlockActivity extends Activity {
     int _filter = 0;            // 0 全部 / 1 只看有行情 / 2 只看名单+池
     String _q = "";             // 本地搜索串
     TextView[] _pills = new TextView[2];
+    LinearLayout _head;         // 11.7.2：四个专业视角行的容器
+    String _bk = "";
     String _self = "";
     int _rankK = 0, _rankN = 0;
 
@@ -107,6 +109,129 @@ public class BlockActivity extends Activity {
         double m = chs.size() % 2 == 1 ? chs.get(chs.size() / 2)
                 : (chs.get(chs.size() / 2 - 1) + chs.get(chs.size() / 2)) / 2.0;
         return (m >= 0 ? "+" : "") + Fmt.fmt(m, 2) + "%";
+    }
+
+    /**
+     * 11.7.2：投资人的四个问题，全部用本机已有数据算，缺的就不写。
+     * ① 相对强度（对沪深300，当日）；② 内部分化（σ/涨跌停/领涨占比）；
+     * ③ 我的暴露（池与名单里的占比 + 持仓等权浮盈）；④ 位置与宽度（60 日分位 + MA20 上方占比）。
+     * 5 日 / 20 日相对强度需要板块强度时序，本机还没有——不拿别的口径凑。
+     */
+    void addProLines(List<JSONObject> ps, java.util.HashMap<String, JSONObject> rm) {
+        java.util.ArrayList<Double> chs = new java.util.ArrayList<Double>();
+        java.util.ArrayList<String[]> ranked = new java.util.ArrayList<String[]>();
+        int upLimit = 0, dnLimit = 0;
+        double absTop3 = 0, absSum = 0;
+        double posSum = 0; int posN = 0;
+        int above20 = 0, maN = 0;
+        for (int i = 0; i < ps.size(); i++) {
+            JSONObject o = ps.get(i);
+            String tg = o.optString("tag", "");
+            if ("全市场".equals(tg)) continue;
+            String code = o.optString("code", "");
+            double ch = o.optDouble("chg", Double.NaN);
+            if (Double.isNaN(ch) || Double.isInfinite(ch)) continue;
+            chs.add(ch);
+            ranked.add(new String[]{ch + "", o.optString("name", code)});
+            absSum += Math.abs(ch);
+            boolean wide = code.startsWith("30") || code.startsWith("68");
+            double lim = wide ? 19.8 : 9.8;
+            if (ch >= lim) upLimit++;
+            if (ch <= -lim) dnLimit++;
+            JSONObject r = rm.get(code);
+            if (r != null) {
+                double p60 = r.optDouble("p60", -1);
+                if (p60 >= 0) { posSum += p60; posN++; }
+                double ma20 = r.optDouble("ma20", 0), px = r.optDouble("price", 0);
+                if (ma20 > 0 && px > 0) { maN++; if (px > ma20) above20++; }
+            }
+        }
+        if (chs.size() < 5) return;      // 样本不足：上面已说明，不在这里再凑口径
+
+        java.util.Collections.sort(ranked, new java.util.Comparator<String[]>() {
+            @Override public int compare(String[] a, String[] b) {
+                return Double.compare(Double.parseDouble(b[0]), Double.parseDouble(a[0]));
+            }
+        });
+        for (int i = 0; i < Math.min(3, ranked.size()); i++) absTop3 += Math.abs(Double.parseDouble(ranked.get(i)[0]));
+
+        // ① 相对强度：只做当日。大盘取缓存里的沪深300，取不到就不写这一行
+        double med = 0;
+        java.util.ArrayList<Double> s1 = new java.util.ArrayList<Double>(chs);
+        java.util.Collections.sort(s1);
+        med = s1.size() % 2 == 1 ? s1.get(s1.size() / 2) : (s1.get(s1.size() / 2 - 1) + s1.get(s1.size() / 2)) / 2.0;
+        JSONObject hs = Data.idxSnap(this, "sh000300");
+        double hsChg = hs == null ? Double.NaN : hs.optDouble("chgp", Double.NaN);
+        if (!Double.isNaN(hsChg)) {
+            double rs = med - hsChg;
+            double avg = 0;
+            for (int i = 0; i < chs.size(); i++) avg += chs.get(i);
+            avg /= chs.size();
+            addLine("相对强度 中位" + sgn(med) + "% − 沪深300 " + sgn(hsChg) + "% = "
+                    + sgn(rs) + "pct" + (rs > 0 ? "（跑赢）" : rs < 0 ? "（跑输）" : ""),
+                    rs > 0 ? Palette.UP : rs < 0 ? Palette.DOWN : Palette.TXT3);
+        }
+
+        // ② 内部分化：σ + 涨跌停 + 领涨占比（占比 >60% 说明是靠头部撑起来的）
+        double avg = 0;
+        for (int i = 0; i < chs.size(); i++) avg += chs.get(i);
+        avg /= chs.size();
+        double var = 0;
+        for (int i = 0; i < chs.size(); i++) var += (chs.get(i) - avg) * (chs.get(i) - avg);
+        double sd = Math.sqrt(var / chs.size());
+        String dis = sd < 1.5 ? "低" : sd < 3 ? "中" : "高";
+        double topShare = absSum > 0 ? absTop3 / absSum : 0;
+        addLine("分化 " + dis + "（σ" + Fmt.fmt(sd, 1) + "）｜涨停 " + upLimit + " 跌停 " + dnLimit
+                + "｜领涨 " + ranked.get(0)[1] + " " + sgn(Double.parseDouble(ranked.get(0)[0])) + "%",
+                topShare > 0.6 ? Palette.WARN : Palette.TXT3);
+        if (topShare > 0.6 && ranked.size() >= 5) {
+            addLine("前三只占全部涨跌幅 " + Math.round(topShare * 100) + "%——一枝独秀，跟风盘弱，别按板块整体强读",
+                    Palette.WARN);
+        }
+
+        // ③ 我的暴露：池 / 名单占比 + 持仓等权浮盈（成本没记的票不参与，不猜）
+        int inPool = 0, poolAll = 0;
+        List<String[]> pl = Data.poolList(this);
+        poolAll = pl.size();
+        java.util.HashSet<String> pcode = new java.util.HashSet<String>();
+        for (int i = 0; i < pl.size(); i++) pcode.add(pl.get(i)[0]);
+        double flSum = 0; int flN = 0;
+        for (int i = 0; i < ps.size(); i++) {
+            JSONObject o = ps.get(i);
+            if (!"池".equals(o.optString("tag", ""))) continue;
+            inPool++;
+            String code = o.optString("code", "");
+            double cost = Store.holdCost(this, code);
+            JSONObject r = rm.get(code);
+            double px = r == null ? o.optDouble("price", 0) : r.optDouble("price", 0);
+            if (cost > 0 && px > 0) { flSum += (px / cost - 1) * 100; flN++; }
+        }
+        int[] pkx = pkStat(_bk);
+        StringBuilder eb = new StringBuilder("我的暴露 占池 " + inPool + "/" + poolAll);
+        if (pkx[0] > 0) eb.append(" ｜ 占名单 ").append(pkx[1]).append("/").append(pkx[0]);
+        if (flN > 0) eb.append(" ｜ 持仓浮盈 ").append(sgn(flSum / flN)).append("%（").append(flN).append(" 只等权）");
+        addLine(eb.toString(), Palette.TXT3);
+
+        // ④ 位置与宽度：60 日分位中位 + 站上 MA20 的占比
+        if (posN > 0 && maN > 0) {
+            double pm = posSum / posN;
+            String zone = pm >= 0.7 ? "高位" : pm <= 0.3 ? "低位" : "中段";
+            addLine("位置 " + Math.round(pm * 100) + "% 分位（" + zone + "）｜站上 MA20 的 "
+                    + above20 + "/" + maN,
+                    pm >= 0.7 ? Palette.TXT3 : Palette.TXT3);
+        }
+    }
+
+    static String sgn(double v) { return (v >= 0 ? "+" : "") + Fmt.fmt(v, 2); }
+
+    void addLine(String txt, int color) {
+        TextView t = new TextView(this);
+        t.setText(txt);
+        t.setTextSize(10.5f);
+        t.setTextColor(color);
+        t.setLineSpacing(dp(2), 1f);
+        t.setPadding(0, dp(1), 0, dp(2));
+        _head.addView(t);
     }
 
     /** 11.7.1：今日名单覆盖到的其他板块（按只数降序，最多 8 个，排除当前页） */
@@ -329,6 +454,14 @@ public class BlockActivity extends Activity {
             av.setPadding(0, 0, 0, dp(4));
             root.addView(av);
         }
+
+        // ── 11.7.2：专业视角四问——相对强度 / 内部分化 / 我的暴露 / 位置与宽度 ──
+        _bk = bk;
+        _head = new LinearLayout(this);
+        _head.setOrientation(LinearLayout.VERTICAL);
+        _head.setPadding(0, dp(1), 0, dp(4));
+        root.addView(_head);
+        addProLines(ps, rm);
 
         // ── 11.6.8：名单在本板块的集中度（押注单一 = 风险信息，不是推荐） ──
         if (pkx[0] >= 2 && pkx[1] > 0) {

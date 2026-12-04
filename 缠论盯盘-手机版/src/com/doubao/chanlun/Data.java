@@ -3218,6 +3218,7 @@ public class Data {
         if (o.has("vpt")) r.volP = o.optDouble("vpt", 0);
         if (o.has("vrd")) r.volrD = o.optDouble("vrd", 0);
         if (o.has("vq")) r.volT = o.optDouble("vq", 0);
+        if (o.has("p60")) r.pos60 = o.optDouble("p60");
         r.ma20w = o.optDouble("ma20w"); r.wt = o.optString("wt", "周线--");
         r.reso = o.optString("reso", "");
         r.m30 = o.optString("m30", "--"); r.zg30 = o.optDouble("zg30"); r.zd30 = o.optDouble("zd30");
@@ -5974,6 +5975,7 @@ public class Data {
         o.put("ma5", r.ma5);
         o.put("ma10", r.ma10);
         o.put("ma20", r.ma20);
+        if (r.pos60 >= 0) o.put("p60", r.pos60);   // 11.7.2：60 日区间位置，板块页要算分位中位
         o.put("dif", r.dif);
         o.put("hist", r.hist);
         o.put("hist_prev", r.histPrev);
