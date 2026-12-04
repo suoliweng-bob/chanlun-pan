@@ -558,6 +558,13 @@ def main():
        and "above20" in bk_)
     ok("W20-5 样本不足不硬给中位强度", "chs.size() < 5" in bk_)
 
+    # ---------------- 11.7.3 板块强度历史 ----------------
+    bh = rd("BkHist.java")
+    ok("W21-1 样本不足 5 只不记强度", "if (n < 5) return;" in bh)
+    ok("W21-2 同一天只覆盖不追加", 'ymd.equals(o.optString("d", ""))' in bh and "KEEP" in bh)
+    ok("W21-3 只在交易日记账且页面读回", "PickLocal.tradeDay()" in bk_ and "BkHist.note(" in bk_
+       and "BkHist.series(" in bk_)
+
     # ---------------- 附加发现（不判失败） ----------------
     zz = sum(len(re.findall(r"0xFF[0-9A-Fa-f]{6}", rd(f))) for f in files if f.startswith(("Zz", "St")))
     if zz > 100:

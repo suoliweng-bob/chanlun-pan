@@ -9,6 +9,7 @@ import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
 
+import org.json.JSONArray;
 import org.json.JSONObject;
 
 import java.util.ArrayList;
@@ -213,6 +214,40 @@ public class BlockActivity extends Activity {
         addLine(eb.toString(), Palette.TXT3);
 
         // ④ 位置与宽度：60 日分位中位 + 站上 MA20 的占比
+        // 顺带把今天这一刻记进板块强度历史（交易日、样本 ≥5 才记；非交易日不记，避免同一 T 日重复）
+        double amtRatio = 0;
+        for (int i = 0; i < ps.size(); i++) {
+            JSONObject r = rm.get(ps.get(i).optString("code", ""));
+            if (r == null) continue;
+            double a = r.optDouble("amt", 0), p = r.optDouble("amtp", 0);
+            if (a > 0 && p > 0) { amtRatio += a; }
+        }
+        // 用样本合计额比（Σ收/Σ前）作为量能趋势，两日不全就不记
+        double amtT = 0, amtP = 0;
+        for (int i = 0; i < ps.size(); i++) {
+            JSONObject r = rm.get(ps.get(i).optString("code", ""));
+            if (r == null) continue;
+            double a = r.optDouble("amt", 0), p = r.optDouble("amtp", 0);
+            if (a > 0 && p > 0) { amtT += a; amtP += p; }
+        }
+        final double ratio = amtP > 0 ? amtT / amtP : 0;
+        final double fmed = med, fwidth = maN > 0 ? above20 * 1.0 / maN : -1;
+        final int fn = chs.size(), fabove = above20, fmaN = maN;
+        if (PickLocal.tradeDay()) {
+            BkHist.note(this, _bk, Data.todayYmd(), fn, fmed, fabove, fmaN, ratio);
+        }
+        JSONArray hser = BkHist.series(this, _bk);
+        if (hser.length() >= 3) {
+            StringBuilder hb = new StringBuilder("强度历史 ");
+            double c5 = BkHist.cum(hser, 5), c10 = BkHist.cum(hser, 10);
+            if (!Double.isNaN(c5)) hb.append("5 日累计 ").append(sgn(c5)).append("%");
+            if (!Double.isNaN(c10)) hb.append(hb.indexOf("累计") >= 0 ? " ｜ " : "").append("10 日累计 ").append(sgn(c10)).append("%");
+            hb.append("（").append(hser.length()).append(" 个交易日）");
+            int[] rk = BkHist.rank(this, _bk);
+            if (rk != null) hb.append(" ｜ 本机 ").append(rk[1]).append(" 板块第 ").append(rk[0]);
+            addLine(hb.toString(), Palette.TXT4);
+        }
+
         if (posN > 0 && maN > 0) {
             double pm = posSum / posN;
             String zone = pm >= 0.7 ? "高位" : pm <= 0.3 ? "低位" : "中段";
