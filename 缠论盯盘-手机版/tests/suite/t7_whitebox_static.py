@@ -426,6 +426,17 @@ def main():
     ok("W8-5 三处都走统一出口", not mis, "未走出口：%s" % ",".join(mis))
     ok("W8-6 池行旧私有实现已删", "String num1(double sh)" not in rd("StMainActivity.java"))
 
+    # ---------------- W9 取数收敛与昨量落盘（11.5.8） ----------------
+    pt = rd("PickTrack.java")
+    ok("W9-1 批量实时价有同轮复用", "QT_REUSE" in pt and "QT_LAST" in pt)
+    ok("W9-2 服务侧前台让位", "quoteRecent(" in pt and "PickTrack.quoteRecent" in d,
+       "tickPrices 必须判断页面是否刚取过")
+    ok("W9-3 昨量先读本地", "p5Load(code)" in d and "p5Save(code, vv, tt)" in d)
+    ok("W9-4 落盘带日期校验", "today.equals(o.optString(\"d\", \"\"))" in d,
+       "隔夜数据不许冒充今天")
+    ok("W9-5 旧日期目录会清掉", "deleteTree(" in d and "P5_CLEAN_DAY" in d)
+    ok("W9-6 昨量落盘不吞异常成灾", d.count("catch (Throwable ignore)") < 200)
+
     # ---------------- 附加发现（不判失败） ----------------
     zz = sum(len(re.findall(r"0xFF[0-9A-Fa-f]{6}", rd(f))) for f in files if f.startswith(("Zz", "St")))
     if zz > 100:

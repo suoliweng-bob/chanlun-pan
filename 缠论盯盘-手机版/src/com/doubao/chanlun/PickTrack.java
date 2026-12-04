@@ -267,10 +267,46 @@ public class PickTrack {
         } catch (Throwable e) { return null; }
     }
 
+    // ══ 11.5.8：批量实时价的「最近一次」共用 ══
+    // 背景：页面 pxTick 每 10 秒取一次，RefreshService 开市时每 30 秒也取一次，
+    // 同一批票在 30 秒内被打 4 次，既费流量又容易撞腾讯/东财的频控（先后乱序还会让数值回跳）。
+    // 做法：① 3 秒内同一批票直接复用上一次结果（同秒撞车合并）；
+    //       ② 暴露「多久前刚取过」，让服务侧判断前台已接管时不必再取（见 Data.tickPrices）。
+    static volatile long QT_TS = 0;
+    static volatile java.util.HashMap<String, double[]> QT_LAST = null;
+    static final Object QT_LOCK = new Object();
+    static final long QT_REUSE = 3000;
+
+    /** 距离上一次成功取批量实时价过了多久（毫秒）；从没取过返回 MAX */
+    static long quoteAge() {
+        long t = QT_TS;
+        return t <= 0 ? Long.MAX_VALUE : System.currentTimeMillis() - t;
+    }
+
+    /** 最近 ms 毫秒内是否刚取过（服务侧据此让位给前台轮询） */
+    static boolean quoteRecent(long ms) { return quoteAge() < ms; }
+
     /** 批量实时价：一次请求取多只，返回 code -> {今开,昨收,现价,成交量(股),成交额(亿)}；失败返回空表 */
     static java.util.HashMap<String, double[]> quoteBatch(java.util.List<String> codes) {
         java.util.HashMap<String, double[]> m = new java.util.HashMap<String, double[]>();
         if (codes == null || codes.isEmpty()) return m;
+        synchronized (QT_LOCK) {
+            java.util.HashMap<String, double[]> last = QT_LAST;
+            if (last != null && quoteAge() < QT_REUSE) {
+                // 命中同轮：只回这批票的子集，绝不把池外的票带出去
+                for (String c : codes) {
+                    double[] v = last.get(c);
+                    if (v != null) m.put(c, v);
+                }
+                if (!m.isEmpty()) return m;
+            }
+            return fetchQuoteBatch(codes, m);
+        }
+    }
+
+    /** 真正发请求的那一段（调用方已持 QT_LOCK） */
+    static java.util.HashMap<String, double[]> fetchQuoteBatch(java.util.List<String> codes,
+                                                               java.util.HashMap<String, double[]> m) {
         try {
             java.util.ArrayList<String> ids = new java.util.ArrayList<String>();
             for (String c : codes) {
@@ -298,6 +334,10 @@ public class PickTrack {
                 m.put(p[2], new double[]{Fmt.num(p[5]), Fmt.num(p[4]), px, vol, amt});
             }
         } catch (Throwable e) { }
+        if (!m.isEmpty()) {
+            QT_LAST = new java.util.HashMap<String, double[]>(m);
+            QT_TS = System.currentTimeMillis();
+        }
         return m;
     }
 

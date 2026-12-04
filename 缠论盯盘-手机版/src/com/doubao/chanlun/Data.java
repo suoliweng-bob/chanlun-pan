@@ -909,6 +909,12 @@ public class Data {
     /** 最新一条公告（详情页按需调用） */
     /** 8.8.0 C 档：轻量到价。只取池内现价改写缓存，不重算结构（30 秒级轮询专用，1 个请求） */
     public static boolean tickPrices(Context ctx) {
+        if (CTX == null && ctx != null) CTX = ctx.getApplicationContext();   // 11.5.8：昨量落盘要用
+        // 11.5.8（D-03）：页面轮询已接管时让位。页面 pxTick/dxTick 每 10 秒走 PickTrack.quoteBatch，
+        // 服务这边开市时每 30 秒也会取同一批票，两边叠加就是 30 秒内 4 次重复请求
+        // （东财本来就常 502，先后乱序还会让数值回跳）。25 秒 ≈ 2 个页面周期：
+        // 页面在后台停掉轮询后，最多 25 秒服务就自动接回来，不会出现「不动了」。
+        if (PickTrack.quoteRecent(25000)) return false;
         try {
             String cache = Store.cache(ctx);
             if (cache == null || cache.length() < 20) return false;
@@ -3511,6 +3517,83 @@ public class Data {
         } catch (Throwable t) { return false; }
     }
 
+    // ══ 11.5.8（D-04）：昨量落盘 ══
+    // 原来是纯内存，进程一被杀（切后台被回收、手动清理）整池就要重拉，60 只约 3.4MB、首屏要等网络。
+    // 现在一只一个文件、按日期分目录：冷启动直接读本地，跨日自动换目录并清掉旧的。
+    static android.content.Context CTX;
+    static String P5_CLEAN_DAY = "";
+
+    static java.io.File p5Dir() {
+        if (CTX == null) return null;
+        try {
+            String today = Fmt.now().substring(0, 10);
+            java.io.File root = new java.io.File(CTX.getFilesDir(), "p5");
+            java.io.File d = new java.io.File(root, today);
+            if (!d.exists()) d.mkdirs();
+            if (!today.equals(P5_CLEAN_DAY)) {          // 一天只清一次：只留当天
+                P5_CLEAN_DAY = today;
+                java.io.File[] olds = root.listFiles();
+                if (olds != null) for (java.io.File o : olds) {
+                    if (o.isDirectory() && !o.getName().equals(today)) deleteTree(o);
+                }
+            }
+            return d;
+        } catch (Throwable t) { return null; }
+    }
+
+    static void deleteTree(java.io.File f) {
+        try {
+            java.io.File[] kids = f.listFiles();
+            if (kids != null) for (java.io.File k : kids) deleteTree(k);
+            f.delete();
+        } catch (Throwable ignore) { }
+    }
+
+    /** 落一只：{d:写入日, v:[量], t:[结束时刻]}，量取整到股 */
+    static void p5Save(String code, double[] v, int[] t) {
+        java.io.File d = p5Dir();
+        if (d == null) return;
+        java.io.FileOutputStream fo = null;
+        try {
+            org.json.JSONObject o = new org.json.JSONObject();
+            o.put("d", Fmt.now().substring(0, 10));
+            org.json.JSONArray av = new org.json.JSONArray(), at = new org.json.JSONArray();
+            for (int i = 0; i < v.length; i++) { av.put(Math.round(v[i])); at.put(t[i]); }
+            o.put("v", av);
+            o.put("t", at);
+            fo = new java.io.FileOutputStream(new java.io.File(d, code + ".json"));
+            fo.write(o.toString().getBytes("UTF-8"));
+        } catch (Throwable ignore) { }
+        finally { try { if (fo != null) fo.close(); } catch (Throwable ignore) { } }
+    }
+
+    /** 读回一只；日期不是今天、字段不齐一律当没数据（宁可重拉，也不拿隔夜数据冒充） */
+    static boolean p5Load(String code) {
+        java.io.File d = p5Dir();
+        if (d == null) return false;
+        java.io.FileInputStream fi = null;
+        try {
+            java.io.File f = new java.io.File(d, code + ".json");
+            if (!f.exists() || f.length() < 20) return false;
+            byte[] b = new byte[(int) f.length()];
+            fi = new java.io.FileInputStream(f);
+            int n = fi.read(b);
+            if (n <= 0) return false;
+            org.json.JSONObject o = new org.json.JSONObject(new String(b, 0, n, "UTF-8"));
+            String today = Fmt.now().substring(0, 10);
+            if (o == null || !today.equals(o.optString("d", ""))) return false;
+            org.json.JSONArray av = o.optJSONArray("v"), at = o.optJSONArray("t");
+            if (av == null || at == null || av.length() != at.length() || av.length() < 10) return false;
+            double[] v = new double[av.length()];
+            int[] t = new int[at.length()];
+            for (int i = 0; i < av.length(); i++) { v[i] = av.optDouble(i); t[i] = at.optInt(i); }
+            P5C.put(code, new P5(v, t));
+            P5DAY.put(code, today);
+            return true;
+        } catch (Throwable e) { return false; }
+        finally { try { if (fi != null) fi.close(); } catch (Throwable ignore) { } }
+    }
+
     /** 取昨日 1 分钟 K（量 + 时刻）。同一天内只真正请求一次，其余直接命中 */
     static boolean ensureP5(String code) {
         if (code == null || code.length() == 0) return false;
@@ -3518,6 +3601,7 @@ public class Data {
         if (today.equals(P5DAY.get(code)) && P5C.get(code) != null) return true;
         if (!P5BUSY.add(code)) return false;      // 已经有人在拉了，这一轮直接放过
         try {
+            if (P5C.get(code) == null && p5Load(code)) return true;   // 11.5.8：先读本地，命中就不打网络
             String u = "https://quotes.sina.cn/cn/api/json_v2.php/CN_MarketDataService.getKLineData?symbol="
                     + mkt(code) + code + "&scale=1&ma=no&datalen=520";
             String t = http(u, "https://finance.sina.com.cn/", "UTF-8");
@@ -3545,6 +3629,7 @@ public class Data {
             for (int i = 0; i < rows.size(); i++) { vv[i] = rows.get(i)[0]; tt[i] = (int) rows.get(i)[1]; }
             P5C.put(code, new P5(vv, tt));
             P5DAY.put(code, today);
+            p5Save(code, vv, tt);                 // 11.5.8：落盘，下次冷启动直接读
             return true;
         } catch (Throwable e) { return false; }
         finally { P5BUSY.remove(code); }
