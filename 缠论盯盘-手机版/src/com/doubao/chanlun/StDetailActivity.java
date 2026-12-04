@@ -32,6 +32,10 @@ public class StDetailActivity extends Activity {
     String pxCode;
     android.os.Handler pxH;
     TextView kHub;   // 10.7.29：K 线图例下面那行「日线中枢 x ~ y」，单独一行 12sp 主题蓝加粗
+    // 11.8.2：持仓条的三段要能被实时价刷新，到期天数要跟主窗口同源（原来硬编码 T+4）
+    TextView holdGainTv, holdStopTv, holdDueTv;
+    double holdCostV, holdStopV;
+    int holdDayV, holdWinV = 2;
 
     void refreshLive() {
         final String c = pxCode;
@@ -60,6 +64,7 @@ public class StDetailActivity extends Activity {
                                 double ref = prev > 0 ? prev : base;
                                 double live = (n / ref - 1) * 100;
                                 pxShow(pxBig, n, live);
+                                holdRefresh(n);   // 11.8.2：持仓浮盈/距止损跟着实时价走
                                 String hm = Fmt.now();
                                 pxLive.setText((prev > 0 ? "昨收 " + Fmt.fmt(prev, 2) + " " + pct(live)
                                         : "快照 " + Fmt.fmt(base, 2) + " " + pct(live))
@@ -114,6 +119,7 @@ public class StDetailActivity extends Activity {
     }
 
     LinearLayout root;
+    final java.util.HashMap<String, TextView> secTitle = new java.util.HashMap<String, TextView>();
     /** 10.7.36：首屏三行定调（一句话 / 关键位 / 分档读法）。先建后填——结构档与判决要到后段才算出来 */
     TextView ddL1, ddL2, ddL3;
     ScrollView scv;   // 10.7.36：定调卡里的锚点跳转要用
@@ -590,6 +596,9 @@ public class StDetailActivity extends Activity {
             }
             segs.add(hdn0 >= 4 ? "已到 T+4" : "还有 " + (4 - hdn0) + " 天到期");
             cols.add(hdn0 >= 4 ? Palette.WARN : Palette.TXT5);
+            holdCostV = cost0;
+            holdStopV = stop0;
+            holdDayV = hdn0;
 
             Flow hl = new Flow(this);
             hl.setPadding(dp(9), dp(5), dp(9), dp(5));
@@ -604,6 +613,10 @@ public class StDetailActivity extends Activity {
                 t.setTextSize(12);
                 t.setTextColor(cols.get(i).intValue());
                 if (i == 0) t.setTypeface(null, Typeface.BOLD);
+                String sg0 = segs.get(i);
+                if (sg0.startsWith("浮")) holdGainTv = t;
+                else if (sg0.startsWith("距止损") || sg0.startsWith("已破止损")) holdStopTv = t;
+                if (i == segs.size() - 1) holdDueTv = t;
                 // 必须显式给 LinearLayout.LayoutParams：Flow.addView 走 ViewGroup 默认参数，
                 // onMeasure 里强转 LinearLayout.LayoutParams 会 ClassCastException（点进详情页直接崩）
                 t.setLayoutParams(new LinearLayout.LayoutParams(
@@ -889,6 +902,9 @@ public class StDetailActivity extends Activity {
             gross = net + Data.COST;
             ownNet = true;
         }
+        // 11.8.2：持仓条的到期天数在这里按主窗口回填——原来硬编码 T+4，与正文「持到 T+bi」分家
+        holdWinV = bi;
+        holdDue(bi);
         // 8.9.0：持有期只有一个口径——主窗口 bi，服务端 hold 不再单独显示
         rdx.append("（主窗口 ").append(BN[bi - 1]).append("，历史 ")
                 .append(Fmt.fmt(Data.wrPct(wv[bi - 1]), 1)).append("%）");
@@ -1719,15 +1735,15 @@ public class StDetailActivity extends Activity {
         }).start();
 
 
-        // 消息
+        // 消息（11.8.2：与板块页并轨——近 3 个交易日多条、每条可点开读正文）
         cuts[nc++] = root.getChildCount();
-        cardTitle("消息面", Palette.TARGET, "sec_ann", "点开看公告");
-        TextView annView = new TextView(this);
-        annView.setTextSize(12);
-        annView.setTextColor(Palette.TXT2);
-        annView.setLineSpacing(dp(2), 1f);
-        root.addView(annView);
-        loadAnn(annView);
+        cardTitle("消息面", Palette.TARGET, "sec_ann", "近 3 个交易日");
+        View annSubV = root.getChildAt(root.getChildCount() - 1);
+        TextView annSub = annSubV instanceof TextView ? (TextView) annSubV : null;
+        LinearLayout annBox = new LinearLayout(this);
+        annBox.setOrientation(LinearLayout.VERTICAL);
+        root.addView(annBox);
+        loadAnn(annBox, annSub);
 
         // 环境：板块 + 资金 + 避雷（8.9.3 三块合并成一张卡，不再各开一张）
         cuts[nc++] = root.getChildCount();
@@ -1949,6 +1965,8 @@ public class StDetailActivity extends Activity {
 
         if (title != null) {
             final TextView t2 = title;
+            Object tgKey = t2.getTag();
+            if (tgKey != null) secTitle.put(String.valueOf(tgKey), t2);   // 11.8.2：锚点跳转要靠它自动展开
             final String base = t2.getText().toString();
             // 9.7.5：副标题不算正文——收起时它是唯一的说明，必须留着
             View subTmp = null;
@@ -2544,6 +2562,9 @@ public class StDetailActivity extends Activity {
     void scrollToTag(String tag) {
         if (scv == null) return;
         try {
+            TextView tt = secTitle.get(tag);
+            // 11.8.2：目标卡若是收起的，跳过去只看到标题条——先展开再滚
+            if (tt != null && tt.getText().toString().indexOf("\u25b8") >= 0) tt.performClick();
             View v = root.findViewWithTag(tag);
             if (v == null) return;
             int y = 0;
@@ -2602,35 +2623,111 @@ public class StDetailActivity extends Activity {
         return "结构未成形，只观察，不做主动加仓。";
     }
 
-    void loadAnn(final TextView v) {
-        final String key = "ann_" + code;
-        // 9.7.5：折叠标题上的摘要——收起时也能看出「有没有新东西」，不用点开
-        final TextView sub = (TextView) root.findViewWithTag("cardsub:sec_ann");
-        String c = Store.prefs(this).getString(key, "");
-        if (c != null && !c.isEmpty()) {
-            v.setText(c);
-            if (sub != null) sub.setText(c.startsWith("最近无公告") ? "无公告" : "已载入 · 点开看");
-            return;
-        }
-        v.setText("读取中…");
+    /** 11.8.2：详情页消息面与板块页并轨。
+     *  旧实现一次只取最新 1 条、把结果写进 prefs 后永不过期——第二天进来还是昨天那条，而且点不开。
+     *  现在走 Data.annList（近 3 个交易日、带 art_code、进程内缓存），每条可点，在应用内读正文。
+     *  「接口失败」与「真没有公告」必须分开说，别把取数失败说成没有消息。 */
+    void loadAnn(final LinearLayout box, final TextView sub) {
+        final TextView head = new TextView(this);
+        head.setText("读取中…");
+        head.setTextSize(10.5f);
+        head.setTextColor(Palette.TXT4);
+        head.setLineSpacing(dp(2), 1f);
+        box.addView(head);
         new Thread(new Runnable() {
             @Override public void run() {
-                final String[] a = Data.fetchAnn(code);
-                runOnUiThread(new Runnable() {
-                    @Override public void run() {
-                        String t;
-                        if (a == null || a[0].isEmpty()) t = "最近无公告/新闻（接口无数据）";
-                        else t = a[1] + "  " + a[0] + "\n（公告仅作事件提示，需自行看原文判断影响）";
-                        Store.prefs(StDetailActivity.this).edit().putString(key, t).apply();
-                        v.setText(t);
-                        if (sub != null) {
-                            String d = (a == null || a[0].isEmpty()) ? "无公告（接口无数据）" : a[1];
-                            sub.setText(d.length() > 12 ? d.substring(0, 12) : d);
-                        }
+                java.util.List<String[]> l = null;
+                try { l = Data.annList(StDetailActivity.this, code, 3); } catch (Throwable ignore) { }
+                final java.util.List<String[]> fl = l;
+                runOnUiThread(new Runnable() { @Override public void run() {
+                    box.removeAllViews();
+                    if (fl == null) {
+                        head.setText("公告接口没取到（不等于没有公告）：点右上「↻ 刷新」重试");
+                        head.setTextColor(Palette.WARN);
+                        box.addView(head);
+                        if (sub != null) sub.setText("接口失败");
+                        return;
                     }
-                });
+                    if (fl.isEmpty()) {
+                        head.setText("近 3 个交易日无公告");
+                        head.setTextColor(Palette.TXT4);
+                        box.addView(head);
+                        if (sub != null) sub.setText("近 3 个交易日无");
+                        return;
+                    }
+                    int n = Math.min(fl.size(), 5);
+                    head.setText("近 3 个交易日 " + fl.size() + " 条"
+                            + (fl.size() > n ? "（列前 " + n + " 条）" : "")
+                            + " ｜ 点一条读正文");
+                    head.setTextColor(Palette.TXT4);
+                    box.addView(head);
+                    for (int i = 0; i < n; i++) box.addView(annRow(fl.get(i)));
+                    if (sub != null) {
+                        String d0 = fl.get(0)[0];
+                        sub.setText((d0.length() >= 10 ? d0.substring(5) : d0) + " · " + fl.size() + " 条");
+                    }
+                } });
             }
         }).start();
+    }
+
+    View annRow(final String[] it) {
+        final String day = it[0], title = it[1], art = it.length > 2 ? it[2] : "";
+        final boolean risk = Data.annRisk(title);
+        TextView t1 = new TextView(this);
+        t1.setText((risk ? "⚠ " : "· ") + (day.length() >= 10 ? day.substring(5) : day) + "  " + title + "  \u203a");
+        t1.setTextSize(10.5f);
+        t1.setTextColor(risk ? Palette.WARN : Palette.TXT3);
+        t1.setLineSpacing(dp(2), 1f);
+        t1.setPadding(0, dp(2), 0, dp(2));
+        t1.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { showAnn(title, art); }
+        });
+        return t1;
+    }
+
+    static String annUrl(String c, String art) {
+        return "https://data.eastmoney.com/notices/detail/" + c + "/" + art + ".html";
+    }
+
+    /** 应用内读公告正文：手机浏览器打开东财详情页常常只有导航，正文走接口直读，网页只作退路 */
+    void showAnn(final String title, final String art) {
+        final TextView body = new TextView(this);
+        body.setTextSize(12);
+        body.setTextColor(Palette.TXT2);
+        body.setLineSpacing(dp(3), 1f);
+        body.setPadding(dp(14), dp(10), dp(14), dp(10));
+        body.setText("正在取正文…");
+        ScrollView sc = new ScrollView(this);
+        sc.addView(body);
+        new AlertDialog.Builder(this)
+                .setTitle(title)
+                .setView(sc)
+                .setPositiveButton("原文网页", new DialogInterface.OnClickListener() {
+                    @Override public void onClick(DialogInterface d, int w) {
+                        if (art == null || art.length() < 5) return;
+                        try {
+                            startActivity(new android.content.Intent(android.content.Intent.ACTION_VIEW,
+                                    android.net.Uri.parse(annUrl(code, art))));
+                        } catch (Throwable ignore) { }
+                    }
+                })
+                .setNegativeButton("关闭", null)
+                .show();
+        if (art == null || art.length() < 5) {
+            body.setText("这条公告没有正文编号：「原文网页」跳不过去，只能回个股页看最新一条。");
+            return;
+        }
+        new Thread(new Runnable() { @Override public void run() {
+            String t = null;
+            try { t = Data.annBody(StDetailActivity.this, art); } catch (Throwable ignore) { }
+            final String ft = t;
+            runOnUiThread(new Runnable() { @Override public void run() {
+                if (isFinishing()) return;
+                body.setText(ft != null ? ft
+                        : "正文没取到（接口没返回或网络不通）。\n点「原文网页」用浏览器打开。");
+            } });
+        } }).start();
     }
 
     String idxText() {
@@ -2806,6 +2903,32 @@ public class StDetailActivity extends Activity {
     }
 
     /** 8.40.8：现价行按配色规范分层——价格一级白 #FFFFFF，涨跌幅只表方向用红绿、字号降一档 */
+    /** 11.8.2：持仓条到期天数按主窗口写——与正文「持到 T+bi 收盘」同一个 bi */
+    void holdDue(int win) {
+        if (holdDueTv == null) return;
+        boolean due = holdDayV >= win;
+        holdDueTv.setText(due ? "已到 T+" + win + "（到期日，按规则卖）"
+                : "还有 " + (win - holdDayV) + " 天到期（T+" + win + "）");
+        holdDueTv.setTextColor(due ? Palette.WARN : Palette.TXT5);
+    }
+
+    /** 11.8.2：实时价到了，持仓条的浮盈与距止损一起刷新，别只动大字 */
+    void holdRefresh(double p) {
+        if (p <= 0) return;
+        if (holdGainTv != null && holdCostV > 0) {
+            double g = (p / holdCostV - 1) * 100;
+            holdGainTv.setText("· 浮" + (g >= 0 ? "+" : "") + Fmt.fmt(g, 2) + "%");
+            holdGainTv.setTextColor(g >= 0 ? Palette.UP : Palette.DOWN);
+        }
+        if (holdStopTv != null && holdStopV > 0) {
+            double dd = (p - holdStopV) / p * 100;
+            holdStopTv.setText(dd >= 0
+                    ? "· 距止损 " + Fmt.fmt(dd, 1) + "%（" + Fmt.fmt(holdStopV, 2) + "）"
+                    : "· 已破止损 " + Fmt.fmt(-dd, 1) + "%（" + Fmt.fmt(holdStopV, 2) + "）");
+            holdStopTv.setTextColor(dd >= 0 ? Palette.TXT5 : Palette.UP);
+        }
+    }
+
     void pxShow(TextView tv, double price, double pv) {
         SpannableStringBuilder b = new SpannableStringBuilder();
         String p = Fmt.fmt(price, 2);

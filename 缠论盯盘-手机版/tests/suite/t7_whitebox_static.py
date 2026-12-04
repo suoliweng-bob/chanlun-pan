@@ -623,6 +623,27 @@ def main():
        and "Typeface.DEFAULT_BOLD" in bk_)
     ok("W29-4 不再用一行行 addLine 堆头部", "addLine(" not in bk_)
 
+    # ---------------- 11.8.2 详情页四项 + 板块页名次/市值 ----------------
+    dt_ = rd("StDetailActivity.java")
+    ok("W30-1 详情页消息面与板块页并轨", "Data.annList(StDetailActivity.this, code, 3)" in dt_
+       and "void loadAnn(final LinearLayout box" in dt_ and "annRow(fl.get(i))" in dt_
+       and "公告接口没取到" in dt_)
+    ok("W30-2 公告不再写 prefs 永久缓存", '"ann_" + code' not in dt_)
+    ok("W30-3 公告可点开在应用内读正文", "void showAnn(final String title, final String art)" in dt_
+       and "Data.annBody(StDetailActivity.this, art)" in dt_ and "annUrl(code, art)" in dt_)
+    ok("W30-4 持仓条到期天数跟主窗口", "void holdDue(int win)" in dt_ and "holdDue(bi);" in dt_
+       and "已到 T+" in dt_)
+    ok("W30-5 实时价联动持仓条", "holdRefresh(n)" in dt_ and "void holdRefresh(double p)" in dt_)
+    ok("W30-6 锚点跳转自动展开目标卡", "secTitle.put(" in dt_
+       and 'tt.getText().toString().indexOf("\\u25b8") >= 0' in dt_)
+    ok("W31-1 报价带出流通/总市值", "double mcf = p.length > 44" in rd("PickTrack.java")
+       and "mcf, mct}" in rd("PickTrack.java") and "mcf > 200000" in rd("PickTrack.java"))
+    ok("W31-2 名次按涨幅降序、同涨幅按代码", "void calcRank()" in bk_ and "r != 0 ? r : a.compareTo(b)" in bk_)
+    ok("W31-3 排名档/市值档进筛选", "_rank > 0" in bk_ and "capOk(mc)" in bk_
+       and "r.intValue() > _rank" in bk_)
+    ok("W31-4 缺市值不说成 0 亿", "return \"流通 —\";" in bk_)
+    ok("W31-5 四段标题按语义分色", "int[] TAGCOL = {Palette.KEY, Palette.ACCENT, Palette.TXT3, Palette.TXT4}" in bk_)
+
     # ---------------- 附加发现（不判失败） ----------------
     zz = sum(len(re.findall(r"0xFF[0-9A-Fa-f]{6}", rd(f))) for f in files if f.startswith(("Zz", "St")))
     if zz > 100:

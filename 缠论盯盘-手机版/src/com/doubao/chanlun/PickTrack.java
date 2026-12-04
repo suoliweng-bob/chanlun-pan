@@ -335,7 +335,13 @@ public class PickTrack {
                 // 盘后/周末接口照样返回最近一次快照，但那是哪一天的价必须说清——否则又把昨收
                 // 当「今天」写在页面上（11.5.17 已经栽过一次）。
                 double qt = p.length > 30 ? Fmt.num(p[30]) : 0;
-                m.put(p[2], new double[]{Fmt.num(p[5]), Fmt.num(p[4]), px, vol, amt, qt});
+                // 11.8.2：顺带带出市值——腾讯 qt 第 44 位流通市值、第 45 位总市值（单位：亿）。
+                // 实测 000063：流通 1085.44 / 总 1289.16，与行情软件一致。量级不合理就当没有，不硬给。
+                double mcf = p.length > 44 ? Fmt.num(p[44]) : 0;
+                double mct = p.length > 45 ? Fmt.num(p[45]) : 0;
+                if (mcf <= 0 || mcf > 200000) mcf = 0;
+                if (mct <= 0 || mct > 200000) mct = 0;
+                m.put(p[2], new double[]{Fmt.num(p[5]), Fmt.num(p[4]), px, vol, amt, qt, mcf, mct});
             }
         } catch (Throwable e) { }
         if (!m.isEmpty()) {

@@ -38,6 +38,11 @@ public class BlockActivity extends Activity {
     List<JSONObject> _ps = new ArrayList<JSONObject>();
     LinearLayout _body;
     int _filter = 0;            // 0 全部 / 1 只看有行情 / 2 只看名单+池
+    int _rank = 0;              // 11.8.2 排名档：0 全部 / 10 / 20 / 50（本板块当日涨幅名次）
+    int _cap = 0;               // 11.8.2 市值档：0 全部 / 1 <50亿 / 2 50-200亿 / 3 ≥200亿（流通）
+    final HashMap<String, Integer> _rk = new HashMap<String, Integer>();
+    TextView[] _rp = new TextView[4];   // 排名胶囊：全部/前10/前20/前50
+    TextView[] _cp = new TextView[4];   // 市值胶囊：全部/<50/50-200/≥200
     String _q = "";             // 本地搜索串
     TextView[] _pills = new TextView[2];
     LinearLayout _head;         // 11.7.2：四个专业视角行的容器
@@ -450,22 +455,53 @@ public class BlockActivity extends Activity {
         _qLine.setText(b.toString());
         _qLine.setTextColor(med > 0 ? Palette.UP : med < 0 ? Palette.DOWN : Palette.TXT3);
 
-        // 无本机行情的行：补上价格与涨跌
-        java.util.Iterator<String> c2 = _bqCell.keySet().iterator();
-        while (c2.hasNext()) {
-            String code = c2.next();
-            TextView cell = _bqCell.get(code);
-            double[] v = _bq.get(code);
-            if (cell == null) continue;
-            if (v == null || v.length < 3 || v[2] <= 0 || v[1] <= 0) {
-                cell.setText("—");
-                cell.setTextColor(Palette.TXT4);
-                continue;
-            }
-            double chg = (v[2] / v[1] - 1) * 100;
-            cell.setText(Fmt.fmt(v[2], 2) + "  " + sgn(chg) + "%");
-            cell.setTextColor(chg > 0 ? Palette.UP : chg < 0 ? Palette.DOWN : Palette.TXT3);
+        // 11.8.2：报价到位后重算名次并整表重绘——名次、市值、价格三者必须同一次到达，
+        // 只补价格格会让「#3」和它旁边的价格对不上（筛选/排序一变就错行）。
+        calcRank();
+        if (_body != null) renderBody();
+    }
+
+    /** 11.8.2：本板块名次表。只对有报价的票排名：涨幅降序，同涨幅按代码升序（每次打开顺序一致）。
+     *  没有报价的票不进表，行首不显示名次——不拿缺数据的位置编号冒充排名。 */
+    void calcRank() {
+        _rk.clear();
+        java.util.ArrayList<String> cs = new java.util.ArrayList<String>();
+        java.util.Iterator<String> it = _bq.keySet().iterator();
+        while (it.hasNext()) {
+            String c = it.next();
+            double[] v = _bq.get(c);
+            if (v != null && v.length >= 3 && v[2] > 0 && v[1] > 0) cs.add(c);
         }
+        java.util.Collections.sort(cs, new java.util.Comparator<String>() {
+            @Override public int compare(String a, String b) {
+                double[] va = _bq.get(a), vb = _bq.get(b);
+                double ca = va[2] / va[1], cb = vb[2] / vb[1];
+                int r = Double.compare(cb, ca);
+                return r != 0 ? r : a.compareTo(b);
+            }
+        });
+        for (int i = 0; i < cs.size(); i++) _rk.put(cs.get(i), Integer.valueOf(i + 1));
+    }
+
+    /** 11.8.2：流通市值（亿）。没有报价或接口没给 → 0（当缺，不当 0 亿） */
+    double capOf(String code) {
+        double[] v = _bq.get(code);
+        return v != null && v.length >= 7 ? v[6] : 0;
+    }
+
+    /** 11.8.2：市值档判定（用流通市值：短线能不能进出看的是可流通的那部分） */
+    boolean capOk(double mc) {
+        if (_cap == 1) return mc > 0 && mc < 50;
+        if (_cap == 2) return mc >= 50 && mc < 200;
+        if (_cap == 3) return mc >= 200;
+        return true;
+    }
+
+    /** 11.8.2：市值文字。缺了写「—」，不写 0 亿 */
+    String capTxt(String code) {
+        double mc = capOf(code);
+        if (mc <= 0) return "流通 —";
+        return "流通 " + (mc >= 1000 ? Fmt.fmt(mc / 100, 1) + "千亿" : Fmt.fmt(mc, 0) + "亿");
     }
 
     /** 报价时刻 → 「12-04 收盘」这种能看懂的词；取不到就空串 */
@@ -1027,6 +1063,28 @@ public class BlockActivity extends Activity {
         bar.addView(et);
         root.addView(bar);
 
+        // ── 11.8.2：第二行筛选——排名档与市值档。胶囊多，套横向滚动，不缩字号、不换行挤成两排 ──
+        android.widget.HorizontalScrollView bar2S = new android.widget.HorizontalScrollView(this);
+        bar2S.setHorizontalScrollBarEnabled(false);
+        LinearLayout bar2 = new LinearLayout(this);
+        bar2.setOrientation(LinearLayout.HORIZONTAL);
+        bar2.setGravity(Gravity.CENTER_VERTICAL);
+        bar2.setPadding(0, 0, 0, dp(6));
+        bar2.addView(glabel("排名", Palette.M30));
+        bar2.addView(fpill("全部", 1, 0));
+        bar2.addView(fpill("前10", 1, 10));
+        bar2.addView(fpill("前20", 1, 20));
+        bar2.addView(fpill("前50", 1, 50));
+        bar2.addView(glabel("市值", Palette.TARGET));
+        bar2.addView(fpill("全部", 2, 0));
+        bar2.addView(fpill("<50亿", 2, 1));
+        bar2.addView(fpill("50-200亿", 2, 2));
+        bar2.addView(fpill("≥200亿", 2, 3));
+        bar2S.addView(bar2, new android.widget.FrameLayout.LayoutParams(
+                android.widget.FrameLayout.LayoutParams.WRAP_CONTENT,
+                android.widget.FrameLayout.LayoutParams.WRAP_CONTENT));
+        root.addView(bar2S);
+
         _body = new LinearLayout(this);
         _body.setOrientation(LinearLayout.VERTICAL);
         root.addView(_body);
@@ -1034,7 +1092,8 @@ public class BlockActivity extends Activity {
         loadBlockQuotes();
 
         TextView foot = new TextView(this);
-        foot.setText("分类来源：产线 board.json（东财细分行业，397 个；5194 只，零空值）。"
+        foot.setText("名次＝本板块当日涨幅排名（只排有报价的票）；市值＝流通市值，与价格同一次报价请求取回。" +
+                "分类来源：产线 board.json（东财细分行业，397 个；5194 只，零空值）。"
                 + "细分行业当日涨幅本地没有数据源，页面上不显示；一级板块涨幅见详情页「环境」卡。");
         foot.setTextSize(9.5f);
         foot.setTextColor(Palette.CODE);
@@ -1065,6 +1124,67 @@ public class BlockActivity extends Activity {
         return t;
     }
 
+    /** 11.8.2：第二行筛选胶囊（排名档 / 市值档）。同组互斥，再点取消 */
+    TextView fpill(String txt, final int grp, final int val) {
+        TextView t = new TextView(this);
+        boolean on = (grp == 1 ? _rank : _cap) == val;
+        t.setText(txt);
+        t.setTextSize(10.5f);
+        t.setTextColor(on ? Palette.ACCENT : Palette.TXT4);
+        t.setPadding(dp(9), dp(4), dp(9), dp(4));
+        t.setBackground(Ui.bg(Palette.CARD, on ? Palette.ACCENT_40 : Palette.LINE, Ui.R_BTN, this));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        lp.rightMargin = dp(4);
+        t.setLayoutParams(lp);
+        t.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                if (grp == 1) _rank = (_rank == val) ? 0 : val;
+                else _cap = (_cap == val) ? 0 : val;
+                syncF();
+                renderBody();
+            }
+        });
+        if (grp == 1) {
+            int i = val == 0 ? 0 : val == 10 ? 1 : val == 20 ? 2 : 3;
+            _rp[i] = t;
+        } else {
+            _cp[val] = t;
+        }
+        return t;
+    }
+
+    void syncF() {
+        int[] rv = {0, 10, 20, 50};
+        for (int i = 0; i < 4; i++) {
+            TextView t = _rp[i];
+            if (t == null) continue;
+            boolean on = _rank == rv[i];
+            t.setTextColor(on ? Palette.ACCENT : Palette.TXT4);
+            t.setBackground(Ui.bg(Palette.CARD, on ? Palette.ACCENT_40 : Palette.LINE, Ui.R_BTN, this));
+        }
+        for (int i = 0; i < 4; i++) {
+            TextView t = _cp[i];
+            if (t == null) continue;
+            boolean on = _cap == i;
+            t.setTextColor(on ? Palette.ACCENT : Palette.TXT4);
+            t.setBackground(Ui.bg(Palette.CARD, on ? Palette.ACCENT_40 : Palette.LINE, Ui.R_BTN, this));
+        }
+    }
+
+    TextView glabel(String txt, int color) {
+        TextView t = new TextView(this);
+        t.setText(txt);
+        t.setTextSize(10f);
+        t.setTextColor(color);
+        t.setPadding(dp(1), 0, dp(6), 0);
+        return t;
+    }
+
+    static String capName(int v) {
+        return v == 1 ? "<50亿" : v == 2 ? "50-200亿" : v == 3 ? "≥200亿" : "全部";
+    }
+
     /** 11.7.1：只改胶囊选中态，不重开页面（重开会闪一下，且白读一次缓存） */
     void syncPills() {
         for (int i = 0; i < 2; i++) {
@@ -1078,14 +1198,29 @@ public class BlockActivity extends Activity {
 
     /** 11.7.1：列表主体。筛选与搜索都只改这一块的输入，不改统计口径 */
     void renderBody() {
+        calcRank();
         _body.removeAllViews();
         List<JSONObject> view = new ArrayList<JSONObject>();
         String q = _q == null ? "" : _q.toLowerCase();
+        int missCap = 0, missRank = 0;
         for (int i = 0; i < _ps.size(); i++) {
             JSONObject o = _ps.get(i);
             String tg = o.optString("tag", "");
+            String cd0 = o.optString("code", "");
             if (_filter == 1 && "全市场".equals(tg)) continue;
             if (_filter == 2 && !("名单".equals(tg) || "池".equals(tg))) continue;
+            // 11.8.2：排名档——只认有报价的名次；缺报价的票无法定位，直接不算命中，单独计数
+            if (_rank > 0) {
+                Integer r = _rk.get(cd0);
+                if (r == null) { missRank++; continue; }
+                if (r.intValue() > _rank) continue;
+            }
+            // 11.8.2：市值档——缺市值的票不猜，隐藏并计数
+            if (_cap != 0) {
+                double mc = capOf(cd0);
+                if (mc <= 0) { missCap++; continue; }
+                if (!capOk(mc)) continue;
+            }
             if (!q.isEmpty()) {
                 String hit = o.optString("name", "") + " " + o.optString("code", "");
                 if (!hit.toLowerCase().contains(q)) continue;
@@ -1094,7 +1229,11 @@ public class BlockActivity extends Activity {
         }
         if (view.isEmpty()) {
             TextView none = new TextView(this);
-            none.setText(_filter != 0 || !q.isEmpty() ? "当前条件下没有票——不是板块空，是筛选/搜索把它们滤掉了"
+            String why = "";
+            if (_rank > 0) why += " 排名前" + _rank;
+            if (_cap != 0) why += " 市值" + capName(_cap);
+            none.setText(_filter != 0 || !q.isEmpty() || _rank > 0 || _cap != 0
+                    ? "当前条件下没有票（" + why.trim() + "）——取消一个条件再看" + (missCap > 0 ? "；另有 " + missCap + " 只因缺报价判不了市值" : "")
                     : "这个板块本机没有可显示的票");
             none.setTextSize(11.5f);
             none.setTextColor(Palette.TXT4);
@@ -1105,6 +1244,9 @@ public class BlockActivity extends Activity {
 
         String[] TAGN = {"名单", "池", "缓存", "全市场"};
         String[] TAGD = {"今日名单里同板块", "自选池里同板块", "扫过但没进池/名单", "全市场其余（本机无行情）"};
+        // 11.8.2：四段标题按语义分色 + 符号，滑下来一眼知道自己在哪一段（原来四段同色同字号）
+        int[] TAGCOL = {Palette.KEY, Palette.ACCENT, Palette.TXT3, Palette.TXT4};
+        String[] TAGSYM = {"\u25cf ", "\u25cf ", "\u25cb ", "\u00b7 "};
         int[] TAGX = new int[4];
         for (int i = 0; i < view.size(); i++) {
             String tg = view.get(i).optString("tag", "");
@@ -1134,9 +1276,9 @@ public class BlockActivity extends Activity {
             TextView sec = new TextView(this);
             // 11.6.8：段标题带段内中位数，一眼看出这一段整体强弱
             String md = secMedian(view, TAGN[t]);
-            sec.setText(TAGD[t] + " · " + TAGX[t] + " 只" + (md.isEmpty() ? "" : " ｜ 中位 " + md));
+            sec.setText(TAGSYM[t] + TAGD[t] + " · " + TAGX[t] + " 只" + (md.isEmpty() ? "" : " ｜ 中位 " + md));
             sec.setTextSize(11);
-            sec.setTextColor(Palette.TXT4);
+            sec.setTextColor(TAGCOL[t]);
             sec.setPadding(0, dp(t == 0 ? 2 : 12), 0, dp(5));
             _body.addView(sec);
             int shown = 0;
@@ -1167,8 +1309,8 @@ public class BlockActivity extends Activity {
                 _body.addView(more);
             }
         }
-        // 11.8.0：列表重建后把已取到的报价补进新行（筛选/搜索不会让价格消失）
-        if (!_bq.isEmpty()) applyBlockQuotes(_ps.size());
+        // 11.8.2：报价与名次已在 renderBody 开头参与构建（calcRank 在 onResume/applyBlockQuotes 里算），
+        // 这里不再回补——原来「末尾再 applyBlockQuotes」会与「报价到达后重绘」互相调用。
     }
 
     /**
@@ -1241,6 +1383,18 @@ public class BlockActivity extends Activity {
         LinearLayout left = new LinearLayout(this);
         left.setOrientation(LinearLayout.VERTICAL);
         left.setLayoutParams(new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+        // 11.8.2：行首名次——本板块当日涨幅名次，前三金、4~10 蓝、其余灰；无报价不编号
+        LinearLayout nameRow = new LinearLayout(this);
+        nameRow.setOrientation(LinearLayout.HORIZONTAL);
+        nameRow.setGravity(Gravity.CENTER_VERTICAL);
+        Integer rkN = _rk.get(code);
+        int rk = rkN == null ? 0 : rkN.intValue();
+        TextView rkv = new TextView(this);
+        rkv.setText(rk > 0 ? "#" + rk : "");
+        rkv.setTextSize(10f);
+        rkv.setTextColor(rk == 0 ? Palette.TXT5 : rk <= 3 ? Palette.KEY : rk <= 10 ? Palette.ACCENT : Palette.TXT5);
+        rkv.setMinWidth(dp(24));
+        nameRow.addView(rkv);
         TextView nmv = new TextView(this);
         nmv.setText(name + "  " + code);
         nmv.setTextSize(13);
@@ -1248,7 +1402,8 @@ public class BlockActivity extends Activity {
         nmv.setTypeface(null, Typeface.BOLD);
         nmv.setSingleLine(true);
         nmv.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        left.addView(nmv);
+        nameRow.addView(nmv, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+        left.addView(nameRow);
 
         // 11.6.8：状态与量沿用池行同一套出口（Diagnose），这页不再只有价格
         JSONObject rj = _rm.get(code);
@@ -1272,6 +1427,14 @@ public class BlockActivity extends Activity {
         sub.setEllipsize(android.text.TextUtils.TruncateAt.END);
         sub.setPadding(0, dp(2), 0, 0);
         left.addView(sub);
+
+        // 11.8.2：市值（流通）——短线看能不能进出，用可流通那部分；缺了写「流通 —」
+        TextView cpv = new TextView(this);
+        cpv.setText(capTxt(code));
+        cpv.setTextSize(10f);
+        cpv.setTextColor(Palette.TXT5);
+        cpv.setPadding(dp(24), dp(1), 0, 0);
+        left.addView(cpv);
 
         // 量格：与池行同口径（非交易日走日线两日量对，单位只写一次）
         if (rj != null) {
@@ -1335,8 +1498,10 @@ public class BlockActivity extends Activity {
         r.setGravity(Gravity.CENTER_VERTICAL);
         r.setPadding(dp(11), dp(6), dp(11), dp(6));
 
+        Integer rkTn = _rk.get(code);
+        String rkT = rkTn == null ? "" : "#" + rkTn + "  ";
         TextView t = new TextView(this);
-        t.setText(name.isEmpty() ? code + "  · 仅代码" : name + "  " + code);
+        t.setText(rkT + (name.isEmpty() ? code + "  · 仅代码" : name + "  " + code));
         t.setTextSize(11.5f);
         t.setTextColor(Palette.TXT2);
         t.setSingleLine(true);
