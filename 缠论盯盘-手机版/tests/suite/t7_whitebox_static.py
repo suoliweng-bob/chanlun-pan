@@ -457,6 +457,17 @@ def main():
     grade = rd("Grade.java")
     ok("W11-4 四档文案齐全", all(w in grade for w in ('"可做"', '"相对最优"', '"观察"', '"剔除"')))
 
+    # 11.5.12（D-12 复核）：画像不该进冷启动路径——2.8MB JSON 只在详情页第一次画画像时后台解析
+    iAsync = det.find("private void loadProfAsync(")
+    iFirst = det.find("WrSync.loadProf(")
+    ok("W12-1 画像只在 loadProfAsync 里加载", iAsync > 0 and iFirst > iAsync
+       and det.count("WrSync.loadProf(") == 2, (iAsync, iFirst, det.count("WrSync.loadProf(")))
+    ok("W12-2 画像解析在子线程", "new Thread(new Runnable()" in det[iAsync:iAsync + 900] if iAsync > 0 else False)
+    prof = rd("Prof.java")
+    ok("W12-3 Prof 只收文本不自取数", "getAssets" not in prof and "Store.prefs" not in prof and "open(" not in prof)
+    dat = rd("Data.java")
+    ok("W12-4 Prof.apply 唯一入口", dat.count("Prof.apply(") == 1)
+
     # ---------------- 附加发现（不判失败） ----------------
     zz = sum(len(re.findall(r"0xFF[0-9A-Fa-f]{6}", rd(f))) for f in files if f.startswith(("Zz", "St")))
     if zz > 100:
