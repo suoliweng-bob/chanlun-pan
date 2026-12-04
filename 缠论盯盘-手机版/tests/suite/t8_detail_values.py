@@ -350,7 +350,9 @@ def main():
     ok("I28 toJson 写结构基准日", 'o.put("sbase", r.sbase)' in dj)
     for fn in ("StDetailActivity.java",):
         src_ = open(os.path.join(SRC, fn), encoding="utf-8").read()
-        ok("I25 %s 盘中预备态不给「可做」" % fn, "if (Data.PROV == 1 && vd == 2) act = \"预备\";" in src_)
+        # 11.5.11（D-08）：动作词收进 actWord 后，PROV 分支的守卫随之搬家——断言跟着代码走
+        ok("I25 %s 盘中预备态不给「可做」" % fn,
+           'if (vd == 2) return Data.PROV == 1 ? "预备" : "可做";' in src_)
         ok("I26 %s 判定卡标结构基准日" % fn, 'Data.sbaseTxt(o.optString("sbase"))' in src_)
         ok("I18 %s 股性缺失时构成行降级而非显示 --（股性不足）" % fn,
            "本票日线未取到，自身胜率不显示" in src_ and "（股性不足）" not in src_)

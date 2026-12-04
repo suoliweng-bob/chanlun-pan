@@ -446,6 +446,17 @@ def main():
     ok("W10-2 结构表有窄屏两行分支", "screenWidthDp < 380" in det)
     ok("W10-3 中枢格抽成 zsCell", "TextView zsCell(" in det)
 
+    # 11.5.11（D-08）判决唯一出口：靠注释承诺不算数，得让断言盯着
+    ok("W11-1 详情页 actOn 只作判决阈值", det.count("Data.actOn()") == 1,
+       det.count("Data.actOn()"))
+    ok("W11-2 动作词唯一出口 actWord", "static String actWord(int vd)" in det
+       and 'vd == 2 ? "可做"' not in det)
+    scan = rd("ScanLogActivity.java")
+    ok("W11-3 四档文案转发 Grade.lbl", "static String gradeName(int g) { return Grade.lbl(g); }" in scan
+       and '"相对最优"' not in scan)
+    grade = rd("Grade.java")
+    ok("W11-4 四档文案齐全", all(w in grade for w in ('"可做"', '"相对最优"', '"观察"', '"剔除"')))
+
     # ---------------- 附加发现（不判失败） ----------------
     zz = sum(len(re.findall(r"0xFF[0-9A-Fa-f]{6}", rd(f))) for f in files if f.startswith(("Zz", "St")))
     if zz > 100:

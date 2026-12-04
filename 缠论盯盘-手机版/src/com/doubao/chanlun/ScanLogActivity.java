@@ -255,12 +255,8 @@ public class ScanLogActivity extends Activity {
         return box;
     }
 
-    static String gradeName(int g) {
-        if (g == 0) return "可做";
-        if (g == 1) return "相对最优";
-        if (g == 2) return "观察";
-        return "剔除";
-    }
+    /** 11.5.11（D-08）：四档文案只有一份实现，见 Grade.lbl。这里只做转发，不再各写一套 */
+    static String gradeName(int g) { return Grade.lbl(g); }
 
     static int gradeColor(int g) {
         if (g == 0) return Palette.DOWN;

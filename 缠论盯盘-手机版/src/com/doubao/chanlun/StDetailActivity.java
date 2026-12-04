@@ -103,6 +103,16 @@ public class StDetailActivity extends Activity {
         return 0;
     }
 
+    /**
+     * 11.5.11（D-08）：三态 -> 动作词，全工程唯一实现。
+     * 之前「可做/观察/不做」在详情页、ScanLog、Grade 各有一份，语义一旦漂移就会出现
+     * 「名单说可做、详情说观察」这种自相矛盾。现在文案只在这里，t7 有断言盯着。
+     */
+    static String actWord(int vd) {
+        if (vd == 2) return Data.PROV == 1 ? "预备" : "可做";
+        return vd == 1 ? "观察" : "不做";
+    }
+
     LinearLayout root;
     /** 10.7.36：首屏三行定调（一句话 / 关键位 / 分档读法）。先建后填——结构档与判决要到后段才算出来 */
     TextView ddL1, ddL2, ddL3;
@@ -930,8 +940,7 @@ public class StDetailActivity extends Activity {
         String buyv = buy == null ? "" : buy.trim();
         boolean noBuy = buyv.isEmpty() || buyv.startsWith("无");
         // 8.20.0（P0-1）：盘中结构未确认，只给「预备」不给「可做」——别拿半成品 K 下结论
-        String act = vd == 2 ? "可做" : (vd == 1 ? "观察" : "不做");
-        if (Data.PROV == 1 && vd == 2) act = "预备";
+        String act = actWord(vd);      // 11.5.11（D-08）：动作词唯一出口，别处不许再拼「可做/观察/不做」
         // 9.3.5：判决只占动作色。以前「可做=绿、不做=红」，与红涨绿跌正好反着读
         int actc = vd == 2 ? (Data.PROV == 1 ? Palette.WARN : Palette.KEY)
                 : (vd == 1 ? Palette.WARN : Palette.TXT4);
@@ -1052,8 +1061,8 @@ public class StDetailActivity extends Activity {
             hints.add("这份不是当前口径算的，先重扫");
         if (noCatch)
             hints.add(o.optString("ncWhy", "涨停封板") + "，次日大概率买不进");
-        if (net >= 0 && net < Data.actOn())
-            hints.add("观察＝数据不够判，不是判它不行");
+        // 11.5.11（D-08）：不再拿 net 跟阈值二次比——直接看判决结果 vd，服务端覆盖时也不会说反
+        if (vd == 1) hints.add("观察＝数据不够判，不是判它不行");
         if (medEst != Integer.MIN_VALUE) {
             hints.add("中位 " + Fmt.fmt(medEst / 100.0, 2) + "%"
                     + (medTrue ? "（" + Data.medN(bnv, bi) + "例）" : "（粗估）")
