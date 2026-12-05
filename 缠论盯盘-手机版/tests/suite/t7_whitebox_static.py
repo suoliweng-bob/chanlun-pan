@@ -653,8 +653,9 @@ def main():
        and "cutTag(cb.toString())" in dt_ and 'indexOf("\\u3011")' in dt_)
     ok("W32-3 四段按语义分色不靠加粗", 'seg("怎么买", Palette.KEY' in dt_
        and 'seg("怎么卖", Palette.STOP' in dt_ and 'seg("跌破就走", Palette.WARN' in dt_)
-    ok("W33-1 龙一口径仍在（涨龙/额龙各自算）", "_chgLead = cs.isEmpty()" in bk_ and "_amtLead" in bk_
-       and '" ｜ 涨龙 "' in bk_ and '" ｜ 额龙 "' in bk_)
+    # 11.9.9：「涨龙/额龙」不在 Words 规范表里，改为 Words.LEAD/AMT_LEAD（领涨/额最大），口径不变
+    ok("W33-1 领涨/额最大各自算（原叫涨龙/额龙）", "_chgLead = cs.isEmpty()" in bk_ and "_amtLead" in bk_
+       and "Words.LEAD" in bk_ and "Words.AMT_LEAD" in bk_)
     ok("W33-2 龙一以单字徽标挂在票名之前", "TextView leadChip(String ch, String desc, int color)" in bk_
        and 'leadChip("涨", "涨幅第一，点这里按涨幅排", Palette.KEY)' in bk_
        and 'leadChip("额", "成交额第一，点这里按成交额排", Palette.ACCENT)' in bk_)
@@ -716,8 +717,10 @@ def main():
     ok("W38-2 三处折叠默认收起（体检/消息面/口径）", bk_.count("setVisibility(LinearLayout.GONE)") >= 3
        and "TextView foldHead(String title, String sub, final LinearLayout body)" in bk_)
     ok("W38-3 卡片挂到折叠容器而非首屏", "_sink = _exam;" in bk_ and "_sink = _ann;" in bk_)
-    ok("W38-4 定调行一行合成（中位/涨跌/额/热度/涨龙/额龙/时点）", "void sumLine()" in bk_
-       and '" ｜ 涨龙 "' in bk_ and '" ｜ 额龙 "' in bk_ and "String heatWord()" in bk_)
+    # 11.9.9：定调行拆成两行（一行八段在窄屏会从人名中间断开），字段不减
+    ok("W38-4 定调行两行合成（中位/涨跌/额/热度 · 领涨/额最大/主力/时点）", "void sumLine()" in bk_
+       and "Words.LEAD" in bk_ and "Words.AMT_LEAD" in bk_ and "String heatWord()" in bk_
+       and 'b.append("\\n")' in bk_)
     ok("W38-5 我的暴露只在一行、含押注单一警示", "String mineLine(" in bk_
        and "押注单一" in bk_ and "_mineLine.setVisibility(TextView.GONE)" in bk_)
     ok("W38-6 热度阈值单一来源", "static final double HOT_TURN = 5.0, COLD_TURN = 1.5;" in bk_
@@ -728,7 +731,8 @@ def main():
        and '"#" + rkTn + "  "' not in bk_)
     ok("W39-2 名次仍在内部算（前N 筛选不受影响）", "HashMap<String, Integer> rankMap()" in bk_
        and "rankMap().get(cd0)" in bk_)
-    ok("W39-3 定调行两个龙都给全称与量", '" ｜ 额龙 "' in bk_ and "amtTop" in bk_)
+    ok("W39-3 定调行领涨与额最大都给全称与量", "Words.AMT_LEAD" in bk_ and "amtTop" in bk_
+       and "Num.amt(amtTop)" in bk_)
 
     # ---------------- 11.8.10 成交额排序 ----------------
     ok("W40-1 排序状态只有一处写入点，成交额档保留", "void setSort(int key, boolean asc)" in bk_

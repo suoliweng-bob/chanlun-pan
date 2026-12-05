@@ -801,15 +801,28 @@ public class BlockActivity extends Activity {
         if (sum > 0) b.append(" ｜ 额 ").append(Num.amt(sum));
         String hw = heatWord();
         if (!hw.isEmpty()) b.append(" ｜ ").append(hw);
-        if (!lead.isEmpty()) b.append(" ｜ 涨龙 ").append(lead).append(" ").append(sgn(leadChg)).append("%");
-        if (!amtLead.isEmpty()) b.append(" ｜ 额龙 ").append(amtLead).append(" ")
-                .append(Num.amt(amtTop));
+        // 11.9.9：一行八段在窄屏会从人名中间折行（截图里「晶科/能源」被拆开），
+        // 领涨与额最大另起一行；主力净流入也放到这里——它原来是「板块体检」里的第四行，
+        // 而体检卡默认收起，等于藏了两层。
+        if (!lead.isEmpty() || !amtLead.isEmpty()) {
+            b.append("\n");
+            if (!lead.isEmpty()) b.append(Words.LEAD).append(" ").append(lead).append(" ")
+                    .append(Num.pct(leadChg));
+            if (!amtLead.isEmpty()) b.append(lead.isEmpty() ? "" : " ｜ ").append(Words.AMT_LEAD)
+                    .append(" ").append(amtLead).append(" ").append(Num.amt(amtTop));
+        }
+        if (!Double.isNaN(_flowMain)) {
+            b.append(b.indexOf("\n") >= 0 ? " ｜ " : "\n").append(Words.FLOW).append(" ")
+                    .append(Num.amtSigned(_flowMain / 1e8));
+        }
         String when = qtWord(qtv);
         if (!when.isEmpty()) b.append(" ｜ ").append(when);
         // 11.8.12：覆盖数写出来。缺的时候不能只让行里出现「—」——用户会以为是筛选把票筛坏了
         int total = _qTotal > 0 ? _qTotal : _ps.size();
         if (chs.size() < total) b.append(" ｜ 报价 ").append(chs.size()).append("/").append(total);
         _qLine.setText(b.toString());
+        _qLine.setSingleLine(false);
+        _qLine.setMaxLines(3);
         _qLine.setTextColor(med > 0 ? Palette.UP : med < 0 ? Palette.DOWN : Palette.TXT2);
     }
 
@@ -1901,7 +1914,7 @@ public class BlockActivity extends Activity {
         }
 
         String[] TAGN = {"名单", "池", "缓存", "全市场"};
-        String[] TAGD = {"今日名单里同板块", "自选池里同板块", "扫过但没进池/名单", "全市场其余（本机无行情）"};
+        String[] TAGD = {"今日名单里同板块", "自选池里同板块", "扫过但没进池/名单", "全市场其余（无日线缓存）"};
         // 11.8.2：四段标题按语义分色 + 符号，滑下来一眼知道自己在哪一段（原来四段同色同字号）
         int[] TAGCOL = {Palette.KEY, Palette.ACCENT, Palette.TXT3, Palette.TXT4};
         String[] TAGSYM = {"\u25cf ", "\u25cf ", "\u25cb ", "\u00b7 "};
@@ -1952,7 +1965,7 @@ public class BlockActivity extends Activity {
             }
             if (t == 3 && !restAll.isEmpty()) {
                 final TextView more = new TextView(this);
-                more.setText("展开其余 " + restAll.size() + " 只（本机无行情，只能看名字）");
+                more.setText("展开其余 " + restAll.size() + " 只（无日线缓存，只给报价）");
                 more.setTextSize(11.5f);
                 more.setTextColor(Palette.ACCENT);
                 more.setPadding(dp(11), dp(9), dp(11), dp(9));
@@ -2193,6 +2206,18 @@ public class BlockActivity extends Activity {
         t.setSingleLine(true);
         t.setEllipsize(android.text.TextUtils.TruncateAt.END);
         r.addView(t, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+
+        // 11.9.9：列头是三列（成分 / 流通市值 / 现价·涨跌），这行原来只画了两列，
+        // 「流通市值」整列空着，看着像表头写错了。补上短市值，缺就 "--"。
+        TextView mv = new TextView(this);
+        mv.setText(capShort(code));
+        mv.setTextSize(11);
+        mv.setTextColor(Palette.TXT4);
+        mv.setSingleLine(true);
+        mv.setGravity(Gravity.RIGHT);
+        mv.setPadding(0, 0, dp(6), 0);
+        mv.setLayoutParams(new LinearLayout.LayoutParams(dp(62), LinearLayout.LayoutParams.WRAP_CONTENT));
+        r.addView(mv);
 
         TextView px = new TextView(this);
         double[] v = _bq.get(code);

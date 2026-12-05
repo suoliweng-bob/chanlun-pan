@@ -866,8 +866,9 @@ CHECKS = {
         and 'push2.eastmoney.com' not in rd('Data.java').split('public static List<JSONObject> peers(')[1]
             .split('public static List<JSONObject> peersLocal(')[0]
         and has('BlockActivity.java', '全市场口径', 'Data.peers('),
+    # 11.9.9：分��名从「本机无行情」改成「无日线缓存」——每行都有实时报价，原词与画面矛盾
     '板块页逐行可按当前口径进详情': lambda: has(
-        'BlockActivity.java', 'Router.detail(BlockActivity.this, Data.BID', '全市场其余（本机无行情）'),
+        'BlockActivity.java', 'Router.detail(BlockActivity.this, Data.BID', '全市场其余（无日线缓存）'),
     '板块只陈列不进五维与排序': lambda: 'bkChip' not in rd('Diagnose.java')
         and 'bkChip' not in rd('DiagListActivity.java').split('Collections.sort(')[1].split(');')[0],
 

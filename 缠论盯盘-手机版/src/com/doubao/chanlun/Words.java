@@ -35,6 +35,10 @@ final class Words {
     public static final String COMP = "成分";     // 板块总只数
     public static final String RATED = "参评";    // 参与热度计算的只数（<8 只不参评）
 
+    // ---- 板块摘要行（原叫「涨龙/额龙」，两个词不在规范表里，改成语义明确的短称）
+    public static final String LEAD = "领涨";       // 板块内涨幅第一
+    public static final String AMT_LEAD = "额最大";  // 板块内成交额第一
+
     // ---- 闸门
     public static final String GATE_PASS = "结构过线";   // 闸门拦截期的数量称谓
 
