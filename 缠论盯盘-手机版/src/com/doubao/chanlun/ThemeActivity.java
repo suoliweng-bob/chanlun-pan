@@ -315,6 +315,10 @@ public class ThemeActivity extends Activity {
         l2.setTextSize(10.5f);
         l2.setTextColor(Palette.TXT4);
         l2.setPadding(0, dp(3), 0, 0);
+        // 11.9.8：六个数字一行放不下时原来直接省略号截断（「额 266.6亿...」后面的涨停/在榜/热度全看不到）。
+        // 允许折成两行——被截掉的信息等于没有，折行至少读得到。
+        l2.setSingleLine(false);
+        l2.setMaxLines(2);
         r.addView(l2);
 
         r.setOnClickListener(new View.OnClickListener() {
@@ -352,8 +356,9 @@ public class ThemeActivity extends Activity {
                 + " ｜ 热度 " + Num.cnt(b.score));
         m.setTextSize(10.5f);
         m.setTextColor(Palette.TXT5);
-        m.setSingleLine(true);
-        m.setEllipsize(TextUtils.TruncateAt.END);
+        // 11.9.8：同上，板块行也不再省略号截断
+        m.setSingleLine(false);
+        m.setMaxLines(2);
         box.addView(m);
         r.addView(box, new LinearLayout.LayoutParams(0,
                 LinearLayout.LayoutParams.WRAP_CONTENT, 1f));

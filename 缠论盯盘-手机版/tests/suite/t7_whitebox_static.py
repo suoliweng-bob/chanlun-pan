@@ -942,6 +942,13 @@ def main():
        '"最强"' not in rd("BoardHot.java") and '"本环"' not in rd("ThemeActivity.java")
        and '"传导 · "' not in rd("ThemeActivity.java")
        and '"结构分 降序"' not in rd("BlockActivity.java"))
+    # ---------------- 11.9.8 整数字段别再印成 x.0 ----------------
+    fm = rd("Fmt.java")
+    ok("W53-1 d<=0 走整数模板 \"0\"，「涨停 3 家 / 成分 43 / 热度 85」不再变成 3.0 / 43.0 / 85.4",
+       'pattern = "0";' in fm and fm.index('pattern = "0";') < fm.index('pattern = "0.0";'))
+    ta4 = rd("ThemeActivity.java")
+    ok("W53-2 主题行与板块行的六个数字允许折两行，不再省略号截断",
+       ta4.count("setMaxLines(2)") >= 2 and "l2.setSingleLine(true)" not in ta4)
     # ---------------- 11.9.2 主力净流入（唯一可用源 f62，当日累计） ----------------
     d2 = rd("Data.java")
     bk2 = rd("BlockActivity.java")
