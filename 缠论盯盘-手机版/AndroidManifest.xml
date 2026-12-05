@@ -32,6 +32,7 @@
         <activity android:name=".StPickActivity" android:exported="false" />
         <activity android:name=".StTacActivity" android:exported="false" />
         <activity android:name=".StTacTrackActivity" android:exported="false" />
+        <activity android:name=".LhbActivity" android:exported="false" />
         <activity android:name=".StDetailActivity" android:exported="false" />
         <activity android:name=".StTrackActivity" android:exported="false" />
         <activity android:name=".StScanActivity" android:exported="false" />

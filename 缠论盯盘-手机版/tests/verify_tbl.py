@@ -269,6 +269,14 @@ CHECKS = {
         'Num.amtSigned' in rd('StDetailActivity.java')
         and 'void buildLhb(final Lhb.F f)' in rd('StDetailActivity.java')
         and 'Palette.TXT1);' in rd('StDetailActivity.java')),
+    '有独立龙虎榜页且首页有入口': lambda: (
+        'class LhbActivity extends Activity' in rd('LhbActivity.java')
+        and 'LhbActivity.class' in rd('StMainActivity.java')
+        and '.LhbActivity' in io.open(os.path.join(ROOT, 'AndroidManifest.xml'),
+                                     encoding='utf-8').read()),
+    '列表页把「判不出」写在页面上，不只写在详情卡': lambda: (
+        '散户无专用席位' in rd('LhbActivity.java')
+        and '不指认具体主体' in rd('LhbActivity.java')),
     '卡片必须写明散户与私募判不出': lambda: '散户与私募无席位，判不出' in rd('StDetailActivity.java'),
     '净期望表参数指纹与源码一致': lambda: _pfp_same(),
     '质量门真值表与 b 轴一致（t9_gates 全绿）': lambda: _suite_rc('t9_gates.py', 't9g')[0] == 0,

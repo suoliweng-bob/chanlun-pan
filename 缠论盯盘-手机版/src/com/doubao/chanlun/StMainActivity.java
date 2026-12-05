@@ -759,6 +759,9 @@ public class StMainActivity extends Activity {
         LinearLayout rowTools = new LinearLayout(this);
         rowTools.setOrientation(LinearLayout.HORIZONTAL);
         rowTools.setPadding(0, dp(12), 0, dp(2));
+        rowTools.addView(mkLink("龙虎榜", new View.OnClickListener() {
+            @Override public void onClick(View v) { startActivity(new Intent(StMainActivity.this, LhbActivity.class)); }
+        }));
         rowTools.addView(mkLink("复盘", new View.OnClickListener() {
             @Override public void onClick(View v) { startActivity(new Intent(StMainActivity.this, HistoryActivity.class)); }
         }));

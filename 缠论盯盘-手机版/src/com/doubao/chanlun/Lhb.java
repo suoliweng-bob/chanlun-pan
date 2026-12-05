@@ -53,6 +53,13 @@ public final class Lhb {
     public static String date() { return date; }
     public static int n() { return n; }
 
+    /** 11.11.1：列表页要遍历，按代码字典序返回（稳定顺序，页面自己再排） */
+    public static java.util.ArrayList<String> codes() {
+        java.util.ArrayList<String> a = new java.util.ArrayList<String>(M.keySet());
+        java.util.Collections.sort(a);
+        return a;
+    }
+
     public static F of(String code) {
         return code == null ? null : M.get(code);
     }
