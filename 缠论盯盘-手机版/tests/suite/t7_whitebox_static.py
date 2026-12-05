@@ -808,7 +808,7 @@ def main():
        bh["thr"] == 8 and bh["nb"] == len(bh["boards"])
        and all(b["n"] >= 8 for b in bh["boards"]) and len(bh["dropped"]) > 0)
     ok("W45-3 五个榜单同源、热度分可展开四项",
-       '{"最强", "额度", "涨停", "在榜", "热度"}' in rd("BoardHot.java")
+       "Words.MODE_TOP" in rd("BoardHot.java") and "Words.MODE_SCORE" in rd("BoardHot.java")
        and "涨幅中位" in open("tools/gen_boardhot.py", encoding="utf-8").read()
        and bh["themes"][0]["comp"][0][0] == "涨幅中位")
     ok("W45-4 主题页下钻带 bk 进板块页",
@@ -831,8 +831,10 @@ def main():
     ok("W46-3 结构分排序作为独立排序键，缺分沉底不进名次",
        "_skey == 3" in rd("BlockActivity.java") and "scoreOf(" in rd("BlockActivity.java")
        and "Double.NaN : sc" in rd("BlockActivity.java"))
-    ok("W46-4 排序菜单出现「结构分 降序」且不叫推荐",
-       '"结构分 降序"' in rd("BlockActivity.java") and "推荐排序" not in rd("BlockActivity.java"))
+    ok("W46-4 排序菜单出现「结构分 降序」且不叫推荐（词从 Words 取）",
+       "Words.SORT_SCORE" in rd("BlockActivity.java")
+       and "static final String SORT_SCORE = \"结构分 降序\"" in rd("Words.java")
+       and "推荐排序" not in rd("BlockActivity.java"))
 
     # ---------------- 11.9.4 数字口径与语义色统一（Num） ----------------
     nm = rd("Num.java")
@@ -866,8 +868,8 @@ def main():
     ok("W48-3 链上的主题名可点，点了开该主题主题页（新开一层可返回）",
        "openTheme(String id)" in ta3 and 'putExtra("theme", id)' in ta3
        and "cell.setOnClickListener(" in ta3)
-    ok("W48-4 本环高亮并标「本环」，别的环节不给强弱暗示",
-       '" 本环"' in ta3 and "TINT_KEY : Palette.ROW" in ta3)
+    ok("W48-4 本环高亮并标「本环」（词从 Words.THIS_RING 取），别的环节不给强弱暗示",
+       "Words.THIS_RING" in ta3 and "TINT_KEY : Palette.ROW" in ta3)
     ok("W48-5 上下游差值仍只作陈列，不写补涨预期",
        "仅陈列，不作预测" in ta3 and "会补涨" not in ta3 and "轮动到" not in ta3)
 
@@ -914,6 +916,32 @@ def main():
     ok("W51-1 涨跌幅与带符号金额不再手拼 + 号（+0.00 / +NaN 的来源）", not leg)
     ok("W51-2 收口后的调用点都走 Num（pct/pct(…,1)/amtSigned）",
        all("Num." in rd(f) for f in ("StDetailActivity.java", "StMainActivity.java", "Data.java")))
+    # ---------------- 11.9.7 关键词常量收口（Words） ----------------
+    wd = rd("Words.java")
+    # 只扫「代码」，注释与 Words.java 自己的禁用表不算——注释里提到旧词是解释，不是用法
+    def code_only(f):
+        t = re.sub(r"/\*.*?\*/", "", rd(f), flags=re.S)
+        return re.sub(r"//[^\n]*", "", t)
+
+    banned_hit = []
+    for w in ["热榜", "热度分", "人气值", "评分榜", "主力资金", "大单净额", "资金净流入额",
+              "推荐排序", "优选排序", "中上游", "上下游关系图", "产业链传导",
+              "有效板块", "样本股"]:
+        for f in files:
+            if f == "Words.java":
+                continue
+            if w in code_only(f):
+                banned_hit.append(w + "@" + f)
+    ok("W52-1 禁用变体在代码里不出现（注释不算，Words.java 的禁用表不算）", not banned_hit)
+    ok("W52-2 Words 里九个概念各有常量，禁用表同时存在",
+       all(k in wd for k in ("MODE_TOP", "MODE_AMT", "MODE_ZT", "MODE_ONB", "MODE_SCORE",
+                             "CHAIN", "RING_UP", "RING_MID", "RING_DN", "THIS_RING",
+                             "FLOW", "SORT_SCORE", "COMP", "RATED", "GATE_PASS", "MISS"))
+       and "static final String[] BANNED" in wd)
+    ok("W52-3 页面不再自写字面量榜单名 / 传导 / 本环 / 结构分 降序",
+       '"最强"' not in rd("BoardHot.java") and '"本环"' not in rd("ThemeActivity.java")
+       and '"传导 · "' not in rd("ThemeActivity.java")
+       and '"结构分 降序"' not in rd("BlockActivity.java"))
     # ---------------- 11.9.2 主力净流入（唯一可用源 f62，当日累计） ----------------
     d2 = rd("Data.java")
     bk2 = rd("BlockActivity.java")

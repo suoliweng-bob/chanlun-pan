@@ -177,7 +177,7 @@ public class ThemeActivity extends Activity {
         box.setLayoutParams(blp);
 
         TextView hd = new TextView(this);
-        hd.setText("传导 · " + own.chain + "  ·  点主题名直达");
+        hd.setText(Words.CHAIN + " · " + own.chain + "  ·  点主题名直达");
         hd.setTextSize(10.5f);
         hd.setTextColor(Palette.TXT5);
         hd.setPadding(0, dp(4), 0, dp(3));
@@ -220,7 +220,7 @@ public class ThemeActivity extends Activity {
                 cell.addView(pc);
                 if (self) {
                     TextView me = new TextView(this);
-                    me.setText(" 本环");
+                    me.setText(" " + Words.THIS_RING);
                     me.setTextSize(10.5f);
                     me.setTextColor(Palette.KEY);
                     cell.addView(me);
@@ -347,7 +347,7 @@ public class ThemeActivity extends Activity {
         n.setEllipsize(TextUtils.TruncateAt.END);
         box.addView(n);
         TextView m = new TextView(this);
-        m.setText("成分 " + Num.cnt(b.n) + " ｜ 5日 " + Num.pct(b.m5) + " ｜ 上涨 "
+        m.setText(Words.COMP + " " + Num.cnt(b.n) + " ｜ 5日 " + Num.pct(b.m5) + " ｜ 上涨 "
                 + Num.share(b.up) + " ｜ 额 " + Num.amt(b.amt) + " ｜ 涨停 " + Num.cnt(b.zt)
                 + " ｜ 热度 " + Num.cnt(b.score));
         m.setTextSize(10.5f);
@@ -377,18 +377,18 @@ public class ThemeActivity extends Activity {
     }
 
     String valueText(double m1, double amt, int zt, int onb, double score) {
-        if ("额度".equals(mode)) return Num.amt(amt);
+        if (Words.MODE_AMT.equals(mode)) return Num.amt(amt);
         if ("涨停".equals(mode)) return Num.cnt(zt, "家");
-        if ("在榜".equals(mode)) return Num.cnt(onb, "天");
-        if ("热度".equals(mode)) return Num.cnt(score) + " 分";
+        if (Words.MODE_ONB.equals(mode)) return Num.cnt(onb, "天");
+        if (Words.MODE_SCORE.equals(mode)) return Num.cnt(score) + " 分";
         return Num.pct(m1);
     }
 
     int valueColor(double m1, int zt, int onb, double score) {
-        if ("额度".equals(mode)) return Palette.TXT0;
+        if (Words.MODE_AMT.equals(mode)) return Palette.TXT0;
         if ("涨停".equals(mode)) return zt > 0 ? Palette.UP : Palette.TXT3;
-        if ("在榜".equals(mode)) return onb >= 3 ? Palette.KEY : Palette.TXT2;
-        if ("热度".equals(mode)) return score >= 60 ? Palette.KEY : Palette.TXT2;
+        if (Words.MODE_ONB.equals(mode)) return onb >= 3 ? Palette.KEY : Palette.TXT2;
+        if (Words.MODE_SCORE.equals(mode)) return score >= 60 ? Palette.KEY : Palette.TXT2;
         return Num.c(m1);
     }
 }

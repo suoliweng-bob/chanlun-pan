@@ -2400,17 +2400,17 @@ public class StMainActivity extends Activity {
             TextView n2 = new TextView(this);
             n2.setTextSize(13);
             n2.setSingleLine(true);
-            if ("额度".equals(hotMode)) {
+            if (Words.MODE_AMT.equals(hotMode)) {
                 // 11.9.4：额是规模、不是好坏 → 只给亮白，不染涨跌；位数据量级统一给
                 n2.setText(Num.amt(t.amt));
                 n2.setTextColor(Palette.TXT0);
             } else if ("涨停".equals(hotMode)) {
                 n2.setText(Num.cnt(t.zt, "家"));
                 n2.setTextColor(t.zt > 0 ? Palette.UP : Palette.TXT3);
-            } else if ("在榜".equals(hotMode)) {
+            } else if (Words.MODE_ONB.equals(hotMode)) {
                 n2.setText(Num.cnt(t.onb, "天"));
                 n2.setTextColor(t.onb >= 3 ? Palette.KEY : Palette.TXT2);
-            } else if ("热度".equals(hotMode)) {
+            } else if (Words.MODE_SCORE.equals(hotMode)) {
                 n2.setText(Num.cnt(t.score));
                 n2.setTextColor(t.score >= 60 ? Palette.KEY : Palette.TXT2);
             } else {

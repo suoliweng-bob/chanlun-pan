@@ -511,10 +511,10 @@ public class BlockActivity extends Activity {
         // 11.9.2：主力净流入用东财 f62 当日累计（按成分加总）。这是唯一取得到的口径，不冒充 5 日
         if (!Double.isNaN(_flowMain)) {
             double yi = _flowMain / 1e8;
-            kv(_heatBox, "主力净流入", Num.amtSigned(yi) + "（当日累计 ｜ 样本 "
+            kv(_heatBox, Words.FLOW, Num.amtSigned(yi) + "（当日累计 ｜ 样本 "
                     + _flowN + "/" + _flowTot + "）", Num.c(yi));
         } else if (_flowTried) {
-            kv(_heatBox, "主力净流入", _flowN == 0 ? "取不到（接口没给 f62 或网络不通）" : "样本为 0，不显示",
+            kv(_heatBox, Words.FLOW, _flowN == 0 ? "取不到（接口没给 f62 或网络不通）" : "样本为 0，不显示",
                     Palette.TXT5);
         }
         kv(_heatBox, "换手", turns.isEmpty() ? "缺（流通市值没取到）"
@@ -684,7 +684,7 @@ public class BlockActivity extends Activity {
         final android.widget.PopupWindow pw = new android.widget.PopupWindow(box,
                 dp(132), LinearLayout.LayoutParams.WRAP_CONTENT);
         String[] nm = {"分段默认", "涨幅 降序", "涨幅 升序", "市值 降序", "市值 升序",
-                "成交额 降序", "结构分 降序"};
+                "成交额 降序", Words.SORT_SCORE};
         int[] ks = {-1, 0, 0, 1, 1, 2, 3};
         boolean[] as = {false, false, true, false, true, false, false};
         for (int i = 0; i < nm.length; i++) {

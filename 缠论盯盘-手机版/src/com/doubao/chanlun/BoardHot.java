@@ -22,7 +22,9 @@ import java.util.List;
  */
 public final class BoardHot {
 
-    public static final String[] MODES = {"最强", "额度", "涨停", "在榜", "热度"};
+    /** 11.9.7：五个榜单名是界面词，统一从 Words 取（顺序即 tab 顺序，也决定默认榜） */
+    public static final String[] MODES = {Words.MODE_TOP, Words.MODE_AMT, Words.MODE_ZT,
+            Words.MODE_ONB, Words.MODE_SCORE};
 
     public static final class T {
         public String id = "", name = "", comp = "";
@@ -189,20 +191,20 @@ public final class BoardHot {
     }
 
     public static String modeTip(String mode) {
-        if ("额度".equals(mode)) return "按当日成交额排（近似＝Σ收盘×成交量）";
+        if (Words.MODE_AMT.equals(mode)) return "按当日成交额排（近似＝Σ收盘×成交量）";
         if ("涨停".equals(mode)) return "按涨停家数排（30/68 开头 20%，8/4 开头 30%，其余 10%）";
-        if ("在榜".equals(mode)) return "按最近 5 个交易日进前 10 的天数排";
-        if ("热度".equals(mode)) return "四项百分位加权：涨幅 30 / 额环比 30 / 上涨占比 25 / 涨停 15";
+        if (Words.MODE_ONB.equals(mode)) return "按最近 5 个交易日进前 10 的天数排";
+        if (Words.MODE_SCORE.equals(mode)) return "四项百分位加权：涨幅 30 / 额环比 30 / 上涨占比 25 / 涨停 15";
         return "按当日成分涨幅中位数排（不是成交额加权）";
     }
 
     static Comparator<T> cmpT(final String mode) {
         return new Comparator<T>() {
             @Override public int compare(T a, T b) {
-                if ("额度".equals(mode)) return Double.compare(b.amt, a.amt);
+                if (Words.MODE_AMT.equals(mode)) return Double.compare(b.amt, a.amt);
                 if ("涨停".equals(mode)) return b.zt != a.zt ? b.zt - a.zt : Double.compare(b.m1, a.m1);
-                if ("在榜".equals(mode)) return b.onb != a.onb ? b.onb - a.onb : Double.compare(b.m1, a.m1);
-                if ("热度".equals(mode)) return Double.compare(b.score, a.score);
+                if (Words.MODE_ONB.equals(mode)) return b.onb != a.onb ? b.onb - a.onb : Double.compare(b.m1, a.m1);
+                if (Words.MODE_SCORE.equals(mode)) return Double.compare(b.score, a.score);
                 return Double.compare(b.m1, a.m1);
             }
         };
@@ -211,10 +213,10 @@ public final class BoardHot {
     static Comparator<B> cmpB(final String mode) {
         return new Comparator<B>() {
             @Override public int compare(B a, B b) {
-                if ("额度".equals(mode)) return Double.compare(b.amt, a.amt);
+                if (Words.MODE_AMT.equals(mode)) return Double.compare(b.amt, a.amt);
                 if ("涨停".equals(mode)) return b.zt != a.zt ? b.zt - a.zt : Double.compare(b.m1, a.m1);
-                if ("在榜".equals(mode)) return b.onb != a.onb ? b.onb - a.onb : Double.compare(b.m1, a.m1);
-                if ("热度".equals(mode)) return Double.compare(b.score, a.score);
+                if (Words.MODE_ONB.equals(mode)) return b.onb != a.onb ? b.onb - a.onb : Double.compare(b.m1, a.m1);
+                if (Words.MODE_SCORE.equals(mode)) return Double.compare(b.score, a.score);
                 return Double.compare(b.m1, a.m1);
             }
         };
