@@ -290,6 +290,33 @@ public class PickTrack {
         synchronized (QT_NAMES) { String v = QT_NAMES.get(code); return v == null ? "" : v; }
     }
 
+    /**
+     * 11.8.13：停牌票不再每轮重取。
+     * 腾讯对停牌股照样返回一行，但现价是 0、成交是 0，报价时刻停在最后一个交易日——
+     * 原来 10 秒一轮照样打包去问，既费流量，页面又拿这批 0 值判成「没数据」继续显示 --。
+     * 判定条件收敛到「现价 0 且报价时刻不是今天」，才不会把 9:15 集合竞价前的正常 0 值误判；
+     * 连续 3 次才落标记（一次抖动不算），标记后 10 分钟自动重试一次，复牌当天就能自己回来。
+     */
+    static final java.util.HashMap<String, long[]> QT_SUS = new java.util.HashMap<String, long[]>();
+
+    /** 这只票是否处于「停牌冷却」：连续 3 次无价且最近 10 分钟内已经试过 */
+    static boolean isSus(String code) {
+        if (code == null) return false;
+        synchronized (QT_SUS) {
+            long[] st = QT_SUS.get(code);
+            return st != null && st[0] >= 3 && System.currentTimeMillis() - st[1] < 600000L;
+        }
+    }
+
+    /** 停牌标记的「见过几次」——页面据此在价格下面写「停牌」，不是停在 -- */
+    static boolean susMarked(String code) {
+        if (code == null) return false;
+        synchronized (QT_SUS) {
+            long[] st = QT_SUS.get(code);
+            return st != null && st[0] >= 3;
+        }
+    }
+
     /** 距离上一次成功取批量实时价过了多久（毫秒）；从没取过返回 MAX */
     static long quoteAge() {
         long t = QT_TS;
@@ -303,6 +330,12 @@ public class PickTrack {
     static java.util.HashMap<String, double[]> quoteBatch(java.util.List<String> codes) {
         java.util.HashMap<String, double[]> m = new java.util.HashMap<String, double[]>();
         if (codes == null || codes.isEmpty()) return m;
+        // 11.8.13：停牌冷却期内的票直接跳过，不再打包去问——返回表里就没有它们，
+        // 页面照旧用上一次的价（缓存兜底），并在价格下面写「停牌」，到点自动重试
+        java.util.ArrayList<String> live = new java.util.ArrayList<String>();
+        for (String c : codes) if (!isSus(c)) live.add(c);
+        if (live.isEmpty()) return m;
+        codes = live;
         synchronized (QT_LOCK) {
             java.util.HashMap<String, double[]> last = QT_LAST;
             if (last != null && quoteAge() < QT_REUSE) {
@@ -352,6 +385,19 @@ public class PickTrack {
                 // 盘后/周末接口照样返回最近一次快照，但那是哪一天的价必须说清——否则又把昨收
                 // 当「今天」写在页面上（11.5.17 已经栽过一次）。
                 double qt = p.length > 30 ? Fmt.num(p[30]) : 0;
+                // 11.8.13：停牌/长期无成交识别——现价 0 且报价时刻停在往日，说明这只票今天压根没成交过。
+                // 判据必须带「时刻不是今天」：9:15 集合竞价前的 0 值是今天的时间戳，不能被误判成停牌。
+                long qtDay = qt > 1000000 ? (long) (qt / 1000000L) : 0;
+                String td = Data.todayYmd();
+                synchronized (QT_SUS) {
+                    if (px > 0) {
+                        QT_SUS.remove(p[2]);
+                    } else if (qtDay > 0 && !String.valueOf(qtDay).equals(td)) {
+                        long[] st = QT_SUS.get(p[2]);
+                        if (st == null) QT_SUS.put(p[2], new long[]{1, System.currentTimeMillis()});
+                        else { st[0] = Math.min(9, st[0] + 1); st[1] = System.currentTimeMillis(); }
+                    }
+                }
                 // 11.8.2：顺带带出市值——腾讯 qt 第 44 位流通市值、第 45 位总市值（单位：亿）。
                 // 实测 000063：流通 1085.44 / 总 1289.16，与行情软件一致。量级不合理就当没有，不硬给。
                 double mcf = p.length > 44 ? Fmt.num(p[44]) : 0;

@@ -2063,7 +2063,13 @@ public class BlockActivity extends Activity {
         pv.setGravity(Gravity.RIGHT);
         right.addView(pv);
         TextView cv = new TextView(this);
-        if (Double.isNaN(chg) || Double.isInfinite(chg)) {
+        // 11.8.13：停牌票（连续 3 轮无价、报价时刻停在往日）价格保留上一次的，涨跌位写「停牌」，
+        // 不再显示成「—」让人以为数据没取到；冷却 10 分钟自动重试，复牌当天自己回来
+        boolean sus = PickTrack.susMarked(code) && (qv == null || qv.length < 3 || qv[2] <= 0);
+        if (sus) {
+            cv.setText("停牌");
+            cv.setTextColor(Palette.TXT4);
+        } else if (Double.isNaN(chg) || Double.isInfinite(chg)) {
             cv.setText("—");
             cv.setTextColor(Palette.TXT4);
         } else {
@@ -2113,7 +2119,8 @@ public class BlockActivity extends Activity {
             px.setText(Fmt.fmt(v[2], 2) + "  " + sgn(chg) + "%");
             px.setTextColor(chg > 0 ? Palette.UP : chg < 0 ? Palette.DOWN : Palette.TXT3);
         } else {
-            px.setText("—");
+            // 11.8.13：停牌票不再写「—」，明确说停牌（价格位此时为空是正常的：本来就没成交）
+            px.setText(PickTrack.susMarked(code) ? "停牌" : "—");
             px.setTextColor(Palette.TXT4);
         }
         px.setTextSize(11.5f);

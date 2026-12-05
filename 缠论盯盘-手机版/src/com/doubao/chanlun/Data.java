@@ -867,10 +867,13 @@ public class Data {
                 if (ov != null && ov.optDouble("price") > 0 && (!_nk || "kline".equals(ov.optString("src")))) {
                     // 8.40.14：这一格是沿用的旧值，标出来；写缓存时 setCacheKeepIdx 会优先用磁盘上更新的真值
                     try { ov.put("stale", 1); } catch (Throwable ignore) { }
+                    stampLast(ov);
                     o = ov;
                 }
             }
             if (o == null) { try { o = idxObj(t[0], t[1], null); } catch (Exception ignore) { } }
+            // 11.8.13：占位（price=-1）也要带上最后一次真值，页面才不会在断网时退回 "--"
+            try { carryLast(o, oldIdx == null ? null : findIdx(oldIdx, t[0], IDX)); } catch (Throwable ignore) { }
             try { idx.put(o); } catch (Throwable ignore) { }
         }
 
@@ -1005,6 +1008,56 @@ public class Data {
     static final String[] EM_UT = {"bd1d9ddb04089700cf9c27f6f7426281", "fa5fd1943c7b386f172d6893dbfba10b"};
     /** 8.40.13：上一次成功的实时快照域名，下次先打它，别每次都从主域白等一轮 */
     static volatile String emQHost = null;
+
+    /** 11.8.13：东财批量取全球指数（一次拿回全部 em 源），失败返回空表，调用方照旧逐只退 */
+    static java.util.Map<String, String[]> emQuoteBatch(java.util.List<String> codes) {
+        java.util.Map<String, String[]> out = new java.util.HashMap<String, String[]>();
+        if (codes == null || codes.isEmpty()) return out;
+        StringBuilder secs = new StringBuilder();
+        for (String c : codes) {
+            if (secs.length() > 0) secs.append(",");
+            secs.append(idxSecid(c));
+        }
+        for (String h : EM_QHOST) {
+            for (String ut : EM_UT) {
+                try {
+                    String u = "https://" + h + "/api/qt/ulist.np/get?ut=" + ut + "&fltt=2&invt=2"
+                            + "&fields=f2,f3,f4,f12,f13,f14,f124&secids=" + secs
+                            + "&_=" + System.currentTimeMillis();
+                    String t = http(u, "https://quote.eastmoney.com/", "UTF-8", 4000, 6000);
+                    JSONObject j = new JSONObject(t).optJSONObject("data");
+                    JSONArray arr = j == null ? null : j.optJSONArray("diff");
+                    if (arr == null || arr.length() == 0) continue;
+                    for (int i = 0; i < arr.length(); i++) {
+                        JSONObject o = arr.optJSONObject(i);
+                        if (o == null) continue;
+                        String code = "em" + o.optString("f12", "");
+                        double px = Fmt.num(o.optString("f2", "0"));
+                        if (px <= 0) continue;
+                        String[] f = new String[40];
+                        java.util.Arrays.fill(f, "");
+                        f[1] = o.optString("f14", "");
+                        f[3] = String.valueOf(px);
+                        double cz = Fmt.num(o.optString("f4", "0"));   // 涨跌额
+                        f[4] = String.valueOf(px - cz);                 // 昨收自算
+                        f[32] = String.valueOf(Fmt.num(o.optString("f3", "0")));   // 涨跌幅
+                        try {
+                            long ts = Long.parseLong(o.optString("f124", "0").trim());
+                            if (ts > 1000000000L) {
+                                java.text.SimpleDateFormat sf = new java.text.SimpleDateFormat(
+                                        "yyyyMMddHHmmss", java.util.Locale.CHINA);
+                                sf.setTimeZone(java.util.TimeZone.getTimeZone("Asia/Shanghai"));
+                                f[30] = sf.format(new java.util.Date(ts * 1000L));
+                            }
+                        } catch (Exception ignore) { }
+                        out.put(code, f);
+                    }
+                    if (!out.isEmpty()) { emQHost = h; return out; }
+                } catch (Throwable ignore) { }
+            }
+        }
+        return out;
+    }
 
     /**
      * 8.39.9：东财单只（这里只用于中证2000 这类腾讯/新浪都没有的指数）。
@@ -1157,6 +1210,7 @@ public class Data {
             o.put("low", Fmt.num(last[4]));
             if (prev > 0) o.put("prev", prev);
             o.put("src", "kline");
+            stampLast(o);
             return o;
         } catch (Throwable ignore) { return null; }
     }
@@ -1213,6 +1267,13 @@ public class Data {
                 }
             }
         } catch (Throwable ignore) { }
+        // 11.8.13：em 源（中证2000 / 韩指 / 日经）先走一次批量，取不到再逐只——原来逐个 stock/get，
+        // 单只接口对 100.* 段经常给 data:null，一格一格试就表现为「点位全空」
+        java.util.ArrayList<String> ems = new java.util.ArrayList<String>();
+        for (String[] t : IDX) if (isEmIdx(t[0])) ems.add(t[0]);
+        if (!ems.isEmpty()) {
+            try { m.putAll(emQuoteBatch(ems)); } catch (Throwable ignore) { }
+        }
         for (String[] t : IDX) {
             String[] f = m.get(t[0]);
             if (f == null) f = emQuote(t[0]);
@@ -1245,6 +1306,37 @@ public class Data {
     }
 
     /**
+     * 11.8.13：把「最近一次真的取到的点位」固定保存在格子里，永不写成 -1。
+     * 为什么单独存一份：price 取不到时要占位 -1（首页按 IDX 次序逐格取，少一格就串位），
+     * 而这个 -1 一旦进了缓存，下一轮「沿用旧值」就无从谈起——旧值本身就是 -1。
+     * last/lastT 只在真有价时更新，页面读不到 price 就退它，并标出是哪一天的点位。
+     */
+    static void stampLast(JSONObject o) {
+        if (o == null) return;
+        try {
+            double p = o.optDouble("price", -1);
+            if (p > 0) { o.put("last", p); o.put("lastT", o.optString("time", "")); }
+        } catch (Throwable ignore) { }
+    }
+
+    /** 11.8.13：新格没取到价时，把旧格里的 last（或旧 price）承接过来，保证「旧值」不随占位一起丢 */
+    static void carryLast(JSONObject o, JSONObject old) {
+        if (o == null) return;
+        try {
+            if (o.optDouble("last", 0) > 0) return;
+            if (old == null) return;
+            double lp = old.optDouble("last", 0);
+            if (lp > 0) {
+                o.put("last", lp);
+                o.put("lastT", old.optString("lastT", ""));
+                return;
+            }
+            double op = old.optDouble("price", -1);
+            if (op > 0) { o.put("last", op); o.put("lastT", old.optString("time", "")); }
+        } catch (Throwable ignore) { }
+    }
+
+    /**
      * 8.40.2：指数一格的统一出口（首页 / 指数页 / 小组件共用）。
      * 除现价、涨跌幅外补 open/high/low/prev/time 五项——新浪日线盘中不含当日那一根，
      * 指数页大字原来读的是「昨天收盘」，今天多少完全没体现。这五项就是让页面能说清「今天」。
@@ -1255,6 +1347,7 @@ public class Data {
         o.put("code", code);
         o.put("name", name);
         o.put("price", px > 0 ? px : -1);
+        stampLast(o);
         // 11.4.4：涨跌幅不再无条件信 f[32]。港股/国际指数的字段布局与 A 股不同——
         // 实测 hkHSI 的 f[32] 是「涨跌额」(-6.52)、f[33] 才是「涨跌幅」(-0.03)，
         // 旧写法把 -6.52 当 -6.52% 显示，恒指就凭空跌了六个点。这里用「点位÷昨收」自算做裁判：
@@ -1353,14 +1446,16 @@ public class Data {
                         // 拿它覆盖实时值，指数就在「实时↔昨收」之间来回跳；宁可沿用旧值并标 stale
                         boolean good = nw != null && nw.optDouble("price") > 0
                                 && !"kline".equals(nw.optString("src"));
-                        if (good) { nw.remove("stale"); merged.put(nw); continue; }
+                        if (good) { nw.remove("stale"); stampLast(nw); merged.put(nw); continue; }
                         JSONObject ov = nw == null ? null : findIdx(old, nw.optString("code", ""), IDX);
                         if (ov != null && ov.optDouble("price") > 0) {
                             ov.put("stale", 1);  // 8.40.14：沿用旧值要能认出来，页面标「沿用」而不是当实时价
+                            stampLast(ov);
                             merged.put(ov);
                             continue;
                         }
-                        if (nw != null) merged.put(nw);
+                        // 11.8.13：连旧值都没有时仍然要留住 last——占位 -1 可以写，但「最后一次真值」不能跟着丢
+                        if (nw != null) { carryLast(nw, ov); merged.put(nw); }
                     }
                     j.put("idx", merged);
                     j.put("ifail", 0);

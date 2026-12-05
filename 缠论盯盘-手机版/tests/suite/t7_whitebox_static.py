@@ -761,6 +761,27 @@ def main():
     ok("W42-6 板块报价一次交给 quoteBatch，不再 30 只串行", "PickTrack.quoteBatch(codes);" in bk_
        and "int CH = 30;" not in bk_)
 
+    # ---------------- 11.8.13 指数格：断网也不能退回 "--" ----------------
+    sm_ = rd("StMainActivity.java")
+    ok("W43-1 首页缺实时价时退最近一次真值并标日期",
+       'double lp = o.optDouble("last", 0);' in sm_ and "String mmdd(String tm)" in sm_
+       and 'l0.setText(nmTag);' in sm_)
+    ok("W43-2 写占位(-1)时承接旧格的 last，不跟着占位一起丢",
+       "static void carryLast(JSONObject o, JSONObject old)" in rd("Data.java")
+       and "carryLast(nw, ov)" in rd("Data.java"))
+    ok("W43-3 有价即刷新 last/lastT（stampLast 覆盖三处出口）",
+       rd("Data.java").count("stampLast(") >= 4 and 'o.put("last", p); o.put("lastT", o.optString("time", ""));' in rd("Data.java"))
+    ok("W43-4 em 源指数先走一次批量，再逐只兜底",
+       "emQuoteBatch(ems)" in rd("Data.java") and "static java.util.Map<String, String[]> emQuoteBatch" in rd("Data.java"))
+    ok("W43-5 非交易时段也刷指数（只指数，不动池内报价）",
+       "void idxTickIdle()" in sm_ and "if (!Data.isTradingSession()) { idxTickIdle(); return; }" in sm_)
+    pt_ = rd("PickTrack.java")
+    ok("W43-6 停牌票进冷却不再打包请求，且判据不会误伤竞价前的 0 值",
+       "static boolean isSus(String code)" in pt_ and "if (!isSus(c)) live.add(c);" in pt_
+       and '!String.valueOf(qtDay).equals(td)' in pt_)
+    ok("W43-7 停牌在页面写成「停牌」而不是「—」",
+       "PickTrack.susMarked(" in sm_ and "PickTrack.susMarked(code)" in rd("BlockActivity.java"))
+
     # ---------------- 附加发现（不判失败） ----------------
     zz = sum(len(re.findall(r"0xFF[0-9A-Fa-f]{6}", rd(f))) for f in files if f.startswith(("Zz", "St")))
     if zz > 100:

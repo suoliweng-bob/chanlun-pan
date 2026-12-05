@@ -1102,7 +1102,10 @@ public class StMainActivity extends Activity {
 
     /** 池内现价跟随实时：一次批量取，失败就退回快照价（不明说实时） */
     void refreshLivePx() {
-        if (!Data.isTradingSession()) return;
+        // 11.8.13：非交易时段不再整段跳过——原来周末/节假日这里第一行就 return，
+        // 指数一次都不刷，缺口一旦形成就永久留到下一个交易日。非交易时段只刷指数（10 分钟一次），
+        // 不动池内报价，交易逻辑一行没变。
+        if (!Data.isTradingSession()) { idxTickIdle(); return; }
         // 11.5.6：只给「屏幕上真的画出来的行」补昨量，每轮最多补 6 只
         final java.util.List<String> vis = new java.util.ArrayList<String>(poolPx.keySet());
         new Thread(new Runnable() { @Override public void run() {
@@ -1124,12 +1127,40 @@ public class StMainActivity extends Activity {
         } }).start();
     }
 
+    long idxIdleAt = 0L;
+
+    /** 11.8.13：非交易时段的指数保活——60 秒一轮巡检、真正取数按 10 分钟节流。
+     *  只写缓存并重画指数卡，不碰池内报价；周末挂一晚也不会把接口刷爆。 */
+    void idxTickIdle() {
+        pxH.removeCallbacksAndMessages(null);
+        if (pxTick != null) pxH.postDelayed(pxTick, 60000);
+        long now = System.currentTimeMillis();
+        if (now - idxIdleAt < 600000L) return;
+        idxIdleAt = now;
+        new Thread(new Runnable() { @Override public void run() {
+            final boolean ok = Data.tickIdx(StMainActivity.this);
+            if (!ok) return;
+            runOnUiThread(new Runnable() { @Override public void run() {
+                try { renderMarket(); } catch (Throwable ignore) { }
+            } });
+        } }).start();
+    }
+
     /** 只改价文本，不重建池子：避免每 30 秒滚动位置跳回顶部 */
-    void applyLivePx() {
-        int nowHm = DataPrev.hmOf(Fmt.now());   // 11.5.4：一轮只取一次时刻
+    void applyLivePx() {        int nowHm = DataPrev.hmOf(Fmt.now());   // 11.5.4：一轮只取一次时刻
         for (java.util.Map.Entry<String, double[]> en : livePx.entrySet()) {
             double[] v = en.getValue();
-            if (v == null || v.length < 3 || v[2] <= 0) continue;
+            if (v == null || v.length < 3 || v[2] <= 0) {
+                // 11.8.13：停牌票不再每轮去问，价保持上一次的；涨跌位写「停牌」，不装成 -- 也不装成实时
+                if (v != null && PickTrack.susMarked(en.getKey())) {
+                    TextView[] r0 = poolPx.get(en.getKey());
+                    if (r0 != null && r0.length > 1 && r0[1] != null) {
+                        r0[1].setText("停牌");
+                        r0[1].setTextColor(Palette.TXT4);
+                    }
+                }
+                continue;
+            }
             TextView[] ref = poolPx.get(en.getKey());
             if (ref == null) continue;
             double cg = v[1] > 0 ? (v[2] / v[1] - 1) * 100 : 0;
@@ -2235,6 +2266,12 @@ public class StMainActivity extends Activity {
         mkv.setText(b);
     }
 
+    /** 11.8.13：20261204150000 → 12-04，首页指数格标「这是哪天的点位」用；取不到就给空 */
+    String mmdd(String tm) {
+        if (tm == null || tm.length() < 8) return "";
+        return tm.substring(4, 6) + "-" + tm.substring(6, 8);
+    }
+
     /** 9.10.25：指数五格一行等分（原来 3+2 两行，末行断裂）；每格 名称/点位/涨跌 三行 */
     void renderMarket() {
         Data.Mk mm = Data.marketFromCache(this);
@@ -2260,17 +2297,24 @@ public class StMainActivity extends Activity {
             }
             String nm = Data.idxShort(Data.IDX[i][0], Data.IDX[i][1]);
             String px = "--", chg = "--";
-            boolean kfall = false;
+            boolean kfall = false, oldV = false;
             if (i < fall.length && "--".equals(px)) { px = fall[i][1]; chg = fall[i][2]; nm = fall[i][0]; }
             JSONObject o = idx == null ? null : Data.findIdx(idx, Data.IDX[i][0], Data.IDX);
             if (o != null) {
                 double pr = o.optDouble("price");
+                // 11.8.13：实时价缺失时退「最近一次真值」，并在名字旁标出是哪天的点位——
+                // 断网/周末/源被掐时这一格仍然是数字，而不是一片 "--"
+                if (pr <= 0) {
+                    double lp = o.optDouble("last", 0);
+                    if (lp > 0) { pr = lp; oldV = true; }
+                }
                 if (pr > 0) {
                     px = Fmt.fmt(pr, 2);
                     chg = Fmt.fmt(o.optDouble("chgp"), 2);
                     kfall = "kline".equals(o.optString("src"));
                 }
             }
+            final String nmTag = nm + (kfall ? " 日" : (oldV ? " " + mmdd(o.optString("lastT", "")) : ""));
             double cv = 0;
             try { cv = Double.parseDouble(chg); } catch (Exception ignore) { }
             LinearLayout box = new LinearLayout(this);
@@ -2292,7 +2336,7 @@ public class StMainActivity extends Activity {
             });
 
             TextView l0 = new TextView(this);
-            l0.setText(nm + (kfall ? " 日" : ""));
+            l0.setText(nmTag);
             l0.setTextSize(11);
             l0.setTextColor(kfall ? Palette.TXT5 : Palette.TXT3);
             l0.setGravity(Gravity.CENTER);
