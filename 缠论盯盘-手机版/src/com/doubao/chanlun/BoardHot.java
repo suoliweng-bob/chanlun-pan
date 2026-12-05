@@ -40,6 +40,15 @@ public final class BoardHot {
         public double m1, m5, up, amt, amtR, score;
     }
 
+    /** 11.9.1：一条链上的一个环节——上游/中游/下游各自挂若干主题 */
+    public static final class Ring {
+        public String chain = "", label = "";
+        public List<String> ids = new ArrayList<String>();
+    }
+
+    static final List<Ring> RS = new ArrayList<Ring>();
+    static String chainVer = "";
+
     static String date = "";
     static int thr = 8, stocks = 0, nb = 0;
     static boolean ok = false;
@@ -97,11 +106,54 @@ public final class BoardHot {
                 b.comp = compOf(o.optJSONArray("comp"));
                 BS.add(b);
             }
+            loadChain(c);
             ok = !TS.isEmpty();
             return ok;
         } catch (Throwable t) {
             return false;
         }
+    }
+
+    /** 11.9.1：产业链表（assets/chain.json）。显式映射，缺表就整块不显示，不猜上下游 */
+    static void loadChain(Context c) {
+        RS.clear();
+        chainVer = "";
+        String s = null;
+        try { s = WrSync.assetTxt(c, "chain.json"); } catch (Throwable ignore) { }
+        if (s == null || s.length() < 20) return;
+        try {
+            JSONObject j = new JSONObject(s);
+            chainVer = j.optString("ver", "");
+            JSONArray ca = j.optJSONArray("chains");
+            for (int i = 0; ca != null && i < ca.length(); i++) {
+                JSONObject ch = ca.getJSONObject(i);
+                String nm = ch.optString("name", "");
+                JSONArray ra = ch.optJSONArray("rings");
+                for (int k = 0; ra != null && k < ra.length(); k++) {
+                    JSONObject r = ra.getJSONObject(k);
+                    Ring rg = new Ring();
+                    rg.chain = nm;
+                    rg.label = r.optString("k", "");
+                    JSONArray ta = r.optJSONArray("t");
+                    for (int m = 0; ta != null && m < ta.length(); m++) rg.ids.add(ta.optString(m));
+                    RS.add(rg);
+                }
+            }
+        } catch (Throwable ignore) { }
+    }
+
+    /** 这个主题所在的所有链（一个主题可能同时在两条链的不同环节） */
+    public static List<Ring> chainOf(String themeId) {
+        List<Ring> l = new ArrayList<Ring>();
+        for (Ring r : RS) if (r.ids.contains(themeId)) l.add(r);
+        return l;
+    }
+
+    /** 同一条链的全部环节（按表里的顺序＝上游→下游） */
+    public static List<Ring> ringsOf(String chainName) {
+        List<Ring> l = new ArrayList<Ring>();
+        for (Ring r : RS) if (r.chain.equals(chainName)) l.add(r);
+        return l;
     }
 
     static String compOf(JSONArray a) {

@@ -820,6 +820,20 @@ def main():
        bh["date"] == "20261204" and bh["ver"].startswith("BOARDHOT-")
        and "assets/boardhot.json" in rd("BoardHot.java"))
 
+    # ---------------- 11.9.1 产业链传导 + 板块内结构分排序 ----------------
+    ch = _j.load(open("assets/chain.json", encoding="utf-8"))
+    tids = {t["id"] for t in tm["themes"]}
+    ok("W46-1 产业链只认显式表，环节里挂的都是已知主题 id",
+       len(ch["chains"]) >= 5
+       and all(set(r["t"]) <= tids for c in ch["chains"] for r in c["rings"]))
+    ok("W46-2 传导只给同日中位涨幅之差，不写补涨/传导预期",
+       "不作预测" in rd("ThemeActivity.java") and "会补涨" not in rd("ThemeActivity.java"))
+    ok("W46-3 结构分排序作为独立排序键，缺分沉底不进名次",
+       "_skey == 3" in rd("BlockActivity.java") and "scoreOf(" in rd("BlockActivity.java")
+       and "Double.NaN : sc" in rd("BlockActivity.java"))
+    ok("W46-4 排序菜单出现「结构分 降序」且不叫推荐",
+       '"结构分 降序"' in rd("BlockActivity.java") and "推荐排序" not in rd("BlockActivity.java"))
+
     # ---------------- 附加发现（不判失败） ----------------
     zz = sum(len(re.findall(r"0xFF[0-9A-Fa-f]{6}", rd(f))) for f in files if f.startswith(("Zz", "St")))
     if zz > 100:

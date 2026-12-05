@@ -138,6 +138,17 @@ public class ThemeActivity extends Activity {
                 cp.setTextColor(Palette.TXT5);
                 cp.setPadding(dp(10), dp(2), dp(6), dp(6));
                 list.addView(cp);
+                // 11.9.1：产业链上下游（显式链映射，只陈列不推断）
+                List<BoardHot.Ring> chs = BoardHot.chainOf(th.id);
+                for (int c = 0; c < chs.size(); c++) {
+                    TextView cw = new TextView(this);
+                    cw.setText(chainText(chs.get(c), th));
+                    cw.setTextSize(10.5f);
+                    cw.setTextColor(Palette.TXT4);
+                    cw.setPadding(dp(10), 0, dp(6), dp(7));
+                    cw.setLineSpacing(dp(1), 1f);
+                    list.addView(cw);
+                }
                 List<BoardHot.B> bs = BoardHot.boards(th.id, mode);
                 if (bs.isEmpty()) {
                     TextView e = new TextView(this);
@@ -150,6 +161,51 @@ public class ThemeActivity extends Activity {
                 for (BoardHot.B bb : bs) list.addView(boardRow(bb));
             }
         }
+    }
+
+    /** 11.9.1：这条链的上游→本环→下游各自多少，再给一句「下一环节比本环强/弱多少」。
+     *  只做同日同链的中位涨幅对比，不写「下一环节会不会跟上」这类预测。 */
+    String chainText(BoardHot.Ring own, BoardHot.T cur) {
+        List<BoardHot.Ring> rs = BoardHot.ringsOf(own.chain);
+        int idx = rs.indexOf(own);
+        StringBuilder b = new StringBuilder();
+        b.append("传导 ").append(own.chain).append("：");
+        for (int i = 0; i < rs.size(); i++) {
+            BoardHot.Ring r = rs.get(i);
+            if (i > 0) b.append("  →  ");
+            b.append(r.label).append(' ');
+            boolean any = false;
+            for (int k = 0; k < r.ids.size(); k++) {
+                BoardHot.T t = BoardHot.theme(r.ids.get(k));
+                if (t == null) continue;
+                if (any) b.append(" / ");
+                b.append(t.shortName()).append(' ').append(BoardHot.pct(t.m1));
+                if (i == idx && t.id.equals(cur.id)) b.append("（本环）");
+                any = true;
+            }
+        }
+        if (idx >= 0 && idx < rs.size() - 1) {
+            double dn = ringAvg(rs.get(idx + 1));
+            if (!Double.isNaN(dn) && !Double.isNaN(cur.m1)) {
+                double d = dn - cur.m1;
+                b.append("\n下一环节比本环").append(d >= 0 ? "强 " : "弱 ")
+                        .append(Fmt.fmt(Math.abs(d), 2))
+                        .append("pct（同日同链中位涨幅之差，仅陈列，不作预测）");
+            }
+        }
+        return b.toString();
+    }
+
+    double ringAvg(BoardHot.Ring r) {
+        double sum = 0;
+        int n = 0;
+        for (int i = 0; i < r.ids.size(); i++) {
+            BoardHot.T t = BoardHot.theme(r.ids.get(i));
+            if (t == null) continue;
+            sum += t.m1;
+            n++;
+        }
+        return n == 0 ? Double.NaN : sum / n;
     }
 
     LinearLayout themeRow(final BoardHot.T th) {

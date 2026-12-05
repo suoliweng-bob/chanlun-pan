@@ -43,12 +43,14 @@ public class BlockActivity extends Activity {
     final HashMap<String, Integer> _rk = new HashMap<String, Integer>();      // 涨幅名次（默认口径）
     final HashMap<String, Integer> _rkCap = new HashMap<String, Integer>();   // 11.8.5：市值名次
     final HashMap<String, Integer> _rkAmt = new HashMap<String, Integer>();   // 11.8.10：成交额名次（用户要求按额排）
+    // 11.9.1：结构分名次。叫「按结构分排」不叫推荐——同板块里谁的结构最好，是陈列，不是买入排序
+    final HashMap<String, Integer> _rkSc = new HashMap<String, Integer>();
     LinearLayout _sink = null;       // 11.8.8：卡片挂载点（列表上方的 _head 或列表后的折叠容器）
     LinearLayout _exam = null, _ann = null, _note = null;
     TextView _mineLine = null;
     int _qTotal = 0;                  // 11.8.8：本板块成分只数（定调行「x/y 只」用）
     boolean _sortOn = false;   // 11.8.5：排序态——一旦排序就改单列表，四段分组仅在不排序时成立
-    int _skey = 0;             // 0 涨跌幅 / 1 流通市值 / 2 成交额
+    int _skey = 0;             // 0 涨跌幅 / 1 流通市值 / 2 成交额 / 3 结构分
     boolean _sasc = false;     // false 降序 / true 升序
     String _chgLead = "", _amtLead = "";   // 11.8.3：板块龙一（涨幅）/ 资金龙一（成交额）
     String _q = "";             // 本地搜索串
@@ -568,6 +570,20 @@ public class BlockActivity extends Activity {
         for (int i = 0; i < byCap.size(); i++) {
             if (capOf(byCap.get(i)) > 0) _rkCap.put(byCap.get(i), Integer.valueOf(++nCap));
         }
+        // 11.9.1：结构分名次（缓存行里的 score，0-100）。没有这一格的票不进表，不拿 0 分冒充
+        _rkSc.clear();
+        java.util.ArrayList<String> bySc = new java.util.ArrayList<String>(cs);
+        java.util.Collections.sort(bySc, new java.util.Comparator<String>() {
+            @Override public int compare(String a, String b) {
+                int sa = scoreOf(a), sb = scoreOf(b);
+                int r = sb - sa;
+                return r != 0 ? r : a.compareTo(b);
+            }
+        });
+        int nSc = 0;
+        for (int i = 0; i < bySc.size(); i++) {
+            if (scoreOf(bySc.get(i)) >= 0) _rkSc.put(bySc.get(i), Integer.valueOf(++nSc));
+        }
         // 11.8.3：两个「龙一」——涨幅第一是强势龙头，成交额第一是资金龙头，平时不是同一只
         _chgLead = cs.isEmpty() ? "" : cs.get(0);
         _amtLead = "";
@@ -594,7 +610,7 @@ public class BlockActivity extends Activity {
     }
 
     static String sortName(int key) {
-        return key == 1 ? "流通市值" : key == 2 ? "成交额" : "涨跌幅";
+        return key == 1 ? "流通市值" : key == 2 ? "成交额" : key == 3 ? "结构分" : "涨跌幅";
     }
 
     /** 11.8.11：排序入口。当前口径写在按钮上，点开是明确的方向项 */
@@ -621,9 +637,10 @@ public class BlockActivity extends Activity {
         box.setBackground(Ui.bg(Palette.CARD, Palette.LINE, Ui.R_CARD, this));
         final android.widget.PopupWindow pw = new android.widget.PopupWindow(box,
                 dp(132), LinearLayout.LayoutParams.WRAP_CONTENT);
-        String[] nm = {"分段默认", "涨幅 降序", "涨幅 升序", "市值 降序", "市值 升序", "成交额 降序"};
-        int[] ks = {-1, 0, 0, 1, 1, 2};
-        boolean[] as = {false, false, true, false, true, false};
+        String[] nm = {"分段默认", "涨幅 降序", "涨幅 升序", "市值 降序", "市值 升序",
+                "成交额 降序", "结构分 降序"};
+        int[] ks = {-1, 0, 0, 1, 1, 2, 3};
+        boolean[] as = {false, false, true, false, true, false, false};
         for (int i = 0; i < nm.length; i++) {
             final int k = ks[i];
             final boolean a = as[i];
@@ -777,7 +794,7 @@ public class BlockActivity extends Activity {
 
     /** 11.8.5：当前排序键对应的名次表。默认不排序时仍按涨幅名次 */
     HashMap<String, Integer> rankMap() {
-        return _skey == 1 ? _rkCap : _skey == 2 ? _rkAmt : _rk;
+        return _skey == 1 ? _rkCap : _skey == 2 ? _rkAmt : _skey == 3 ? _rkSc : _rk;
     }
 
     /** 11.8.5：排序键取值（比较用），缺数据给 NaN 让它沉底 */
@@ -786,7 +803,23 @@ public class BlockActivity extends Activity {
         if (v == null || v.length < 3 || v[2] <= 0 || v[1] <= 0) return Double.NaN;
         if (_skey == 1) return capOf(code);
         if (_skey == 2) { double[] a = _bq.get(code); return a != null && a.length > 4 ? a[4] : 0; }
+        if (_skey == 3) {                       // 11.9.1：结构分，缺这一格就沉底（NaN）
+            int sc = scoreOf(code);
+            return sc < 0 ? Double.NaN : sc;
+        }
         return (v[2] / v[1] - 1) * 100;
+    }
+
+    /** 11.9.1：结构分（缓存行 score，0-100）。先查整表缓存，再退当前页行；都没有 → -1 当缺 */
+    int scoreOf(String code) {
+        JSONObject o = _rm.get(code);
+        if (o != null && o.has("score")) return o.optInt("score", -1);
+        for (int i = 0; i < _ps.size(); i++) {
+            JSONObject p = _ps.get(i);
+            if (p != null && code.equals(p.optString("code", "")))
+                return p.has("score") ? p.optInt("score", -1) : -1;
+        }
+        return -1;
     }
 
     /** 11.8.2：流通市值（亿）。没有报价或接口没给 → 0（当缺，不当 0 亿） */
@@ -1451,7 +1484,8 @@ public class BlockActivity extends Activity {
                     n > 0 ? Palette.ACCENT_40 : Palette.LINE, Ui.R_BTN, this));
         }
         if (_sortBtn != null) {
-            String k = !_sortOn ? "默认" : _skey == 2 ? "成交额" : _skey == 1 ? "市值" : "涨幅";
+            String k = !_sortOn ? "默认" : _skey == 2 ? "成交额" : _skey == 1 ? "市值"
+                    : _skey == 3 ? "结构分" : "涨幅";
             _sortBtn.setText("排序 " + k + (_sortOn && _sasc ? " ▴" : " ▾"));
             _sortBtn.setTextColor(_sortOn ? Palette.ACCENT : Palette.TXT4);
             _sortBtn.setBackground(Ui.bg(Palette.CARD, _sortOn ? Palette.ACCENT_40 : Palette.LINE, Ui.R_BTN, this));
@@ -1798,7 +1832,8 @@ public class BlockActivity extends Activity {
                     return r != 0 ? r : a.optString("code", "").compareTo(b.optString("code", ""));
                 }
             });
-            String kn = _skey == 1 ? "流通市值" : _skey == 2 ? "成交额" : "涨跌幅";
+            String kn = _skey == 1 ? "流通市值" : _skey == 2 ? "成交额"
+                    : _skey == 3 ? "结构分（0-100，缺分的不参与排序）" : "涨跌幅";
             TextView st = new TextView(this);
             st.setText("按 " + kn + (_sasc ? " 升序" : " 降序") + " · " + hot.size() + " 只（点「排序」换口径，列头再点一次回分段）");
             st.setTextSize(10.5f);
