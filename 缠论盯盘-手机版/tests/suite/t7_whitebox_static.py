@@ -1094,7 +1094,8 @@ def main():
        and "if (seat.contains(\"总部\")) return true;" in _st,
        "五档 + 通道排除")
     ok("W60-4 席位行两词走分段染色，不整行 setTextColor",
-       "Ui.sg(sb, \"    \" + lb, Palette.TXT5);" in rd("StDetailActivity.java")
+       "Ui.sg(sb, lb, Palette.TXT5);" in rd("StDetailActivity.java")
+       and 'Ui.sg(sb, " · " + nx, Num.c(sf.cl));' in rd("StDetailActivity.java")
        and "Seat.next(name)" in rd("StDetailActivity.java"))
     _la = rd("LhbActivity.java")
     ok("W60-5 资金观察页两段可切，且页顶写明「是历史统计，不是预测」",
@@ -1233,6 +1234,21 @@ def main():
        '["gen_seat.py", "90"]' in _pi and "../assets/seats.json" in _pi)
     ok("W67-2 席位画像与四份资金表一起做发布前日期校验，不再静默过期",
        '("seats.json", "席位画像")' in _pi)
+
+    # ===== 11.16.0：资金卡买卖对照与席位说明 =====
+    _sdl = rd("StDetailActivity.java")
+    ok("W68-1 资金卡遍历卖侧，同席位买卖合并成一行对照",
+       "for (int i = 0; i < f.s.size(); i++)" in _sdl
+       and "box.addView(pairRow(" in _sdl
+       and "jm.put(x.n, new double[]{0, x.v});" in _sdl)
+    ok("W68-2 日期写进正文首行，不挂会被折叠隐藏的副标题",
+       'Ui.sg(sday, Lhb.date() + " 盘后"' in _sdl and "box.addView(dayTv);" in _sdl)
+    ok("W68-3 席位三态说明齐备，样本不足与通道席位都不留白",
+       all(k in _sdl for k in ["通道席位 · 同日买卖来自不同客户", "不给画像", "Seat.minN()"]))
+    ok("W68-4 买五混入净卖出席位时给出口径提示",
+       "笔净卖" in _sdl and "int negBuy = 0;" in _sdl)
+    ok("W68-5 详情页自己加载席位画像，不依赖先去过资金观察页",
+       "Seat.load(this);" in _sdl)
 
 
 

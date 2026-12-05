@@ -1740,7 +1740,8 @@ public class StDetailActivity extends Activity {
         Lhb.F lf = Lhb.of(code);
         if (lf != null) {
             cuts[nc++] = root.getChildCount();
-            cardTitle("资金观察 · 席位性质", Palette.KEY, "sec_lhb", Lhb.date() + " 盘后");
+            // 11.16.0：副标题在卡展开时会被 packSection 隐藏，日期不能挂这里——已挪进正文首行
+            cardTitle("资金观察 · 席位性质", Palette.KEY, "sec_lhb", "买卖对照 · 席位历史");
             buildLhb(lf);
         }
 
@@ -2381,6 +2382,25 @@ public class StDetailActivity extends Activity {
     void buildLhb(final Lhb.F f) {
         LinearLayout box = panel();
 
+        // 11.16.0：席位画像原来只有资金观察页会 load，直接进详情页是空的，所有席位都退化成
+        // 「名字 + 净额」。这里补一次（Seat.load 幂等，已加载就直接返回）。
+        Seat.load(this);
+
+        // 11.16.0：日期写进正文。榜单与画像都是 T 日盘后口径，不能让人当实时；
+        // cardTitle 的副标题在展开后会被隐藏，挂那儿等于没写。
+        android.text.SpannableStringBuilder sday = new android.text.SpannableStringBuilder();
+        Ui.sg(sday, Lhb.date() + " 盘后", Palette.TXT4);
+        if (Seat.ok() && !Seat.date().isEmpty()) {
+            boolean lag = !Seat.date().equals(Lhb.date());
+            Ui.sg(sday, "　·　席位画像 " + Seat.date(), lag ? Palette.WARN : Palette.TXT5);
+            if (lag) Ui.sg(sday, "（滞后）", Palette.WARN);
+        }
+        TextView dayTv = new TextView(this);
+        dayTv.setText(sday);
+        dayTv.setTextSize(10.5f);
+        dayTv.setPadding(0, dp(2), 0, dp(1));
+        box.addView(dayTv);
+
         TextView vd = new TextView(this);
         vd.setText(Lhb.verdict(f));
         vd.setTextSize(12f);
@@ -2411,11 +2431,19 @@ public class StDetailActivity extends Activity {
             box.addView(th);
         }
 
+        int negBuy = 0;
+        for (int i = 0; i < f.b.size(); i++) if (f.b.get(i).v < 0) negBuy++;
         android.text.SpannableStringBuilder s1 = new android.text.SpannableStringBuilder();
         Ui.sg(s1, "买五 ", Palette.TXT5);
-        Ui.sg(s1, "机构 " + Num.amtSigned(f.org / 1e4) + "（" + f.orgn + "）", Palette.TXT1);
-        Ui.sg(s1, "  北向 " + Num.amtSigned(f.north / 1e4) + "（" + f.northn + "）", Palette.TXT1);
-        Ui.sg(s1, "  营业部 " + Num.amtSigned(f.brk / 1e4) + "（" + f.brkn + "）", Palette.TXT1);
+        Ui.sg(s1, "机构 " + Num.amtSigned(f.org / 1e4), Palette.TXT1);
+        if (f.orgn > 0) Ui.sg(s1, " " + f.orgn + "家", Palette.TXT5);
+        Ui.sg(s1, "  北向 " + Num.amtSigned(f.north / 1e4), Palette.TXT1);
+        if (f.northn > 0) Ui.sg(s1, " " + f.northn + "家", Palette.TXT5);
+        Ui.sg(s1, "  营业部 " + Num.amtSigned(f.brk / 1e4), Palette.TXT1);
+        if (f.brkn > 0) Ui.sg(s1, " " + f.brkn + "家", Palette.TXT5);
+        // 11.16.0：买五榜是「按买入额排序的前五」，里面可能混着净卖出——不点明的话，
+        // 汇总的营业部净额和下面的明细加不起来，看着像算错。
+        if (negBuy > 0) Ui.sg(s1, "　含 " + negBuy + " 笔净卖", Palette.WARN);
         TextView t1 = new TextView(this);
         t1.setText(s1);
         t1.setTextSize(10.5f);
@@ -2436,18 +2464,80 @@ public class StDetailActivity extends Activity {
         box.addView(t2);
 
         android.text.SpannableStringBuilder s3 = new android.text.SpannableStringBuilder();
-        if (f.top1 >= 0) Ui.sg(s3, "单席占 " + Num.pct(f.top1 * 100, 0) + "  ", Palette.TXT2);
+        // 占比不是涨跌，不带正负号（R5）
+        if (f.top1 >= 0) Ui.sg(s3, "单席占 " + Num.pct(f.top1 * 100, 0).replace("+", "") + "　", Palette.TXT2);
         if (!Double.isNaN(f.prob))
-            Ui.sg(s3, "买五席位 3日胜率 " + Fmt.fmt(f.prob, 1) + "%（席位历史，非本票）", Palette.TXT5);
+            Ui.sg(s3, "买五3日胜率 " + Fmt.fmt(f.prob, 1) + "%", Palette.TXT5);
         TextView t3 = new TextView(this);
         t3.setText(s3);
         t3.setTextSize(10.5f);
         t3.setPadding(0, dp(2), 0, 0);
         box.addView(t3);
 
+        // 11.16.0：买卖对照。原来只遍历 f.b，卖侧明细一条没上屏——而 75/76 只上榜票的卖侧
+        // 都有 4~5 条明细躺在 lhb.json 里。同一席位两边都出现时合并成一行，净额直接可见，
+        // 不必让人自己拿买五减卖五。
+        final java.util.LinkedHashMap<String, double[]> jm = new java.util.LinkedHashMap<String, double[]>();
+        final java.util.LinkedHashMap<String, String> jk = new java.util.LinkedHashMap<String, String>();
         for (int i = 0; i < f.b.size(); i++) {
             Lhb.S x = f.b.get(i);
-            box.addView(seatRow(x.n, x.k, x.v));
+            jm.put(x.n, new double[]{x.v, 0});
+            jk.put(x.n, x.k);
+        }
+        for (int i = 0; i < f.s.size(); i++) {
+            Lhb.S x = f.s.get(i);
+            double[] cur = jm.get(x.n);
+            if (cur != null) cur[1] = x.v;
+            else {
+                jm.put(x.n, new double[]{0, x.v});
+                jk.put(x.n, x.k);
+            }
+        }
+        java.util.ArrayList<String> ks = new java.util.ArrayList<String>(jm.keySet());
+        java.util.Collections.sort(ks, new java.util.Comparator<String>() {
+            @Override public int compare(String a, String b) {
+                double[] pa = jm.get(a), pb = jm.get(b);
+                double wa = Math.max(Math.abs(pa[0]), Math.abs(pa[1]));
+                double wb = Math.max(Math.abs(pb[0]), Math.abs(pb[1]));
+                return Double.compare(wb, wa);
+            }
+        });
+
+        TextView hd = new TextView(this);
+        hd.setText("买卖对照　（同席位两边都出现时合并成一行）");
+        hd.setTextSize(10.5f);
+        hd.setTextColor(Palette.TXT5);
+        hd.setPadding(0, dp(7), 0, dp(1));
+        box.addView(hd);
+
+        LinearLayout hrow = new LinearLayout(this);
+        hrow.setOrientation(LinearLayout.HORIZONTAL);
+        TextView h0 = new TextView(this);
+        h0.setText("席位");
+        h0.setTextSize(10.5f);
+        h0.setTextColor(Palette.TXT5);
+        h0.setLayoutParams(new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1));
+        hrow.addView(h0);
+        TextView h1 = new TextView(this);
+        h1.setText("买");
+        h1.setTextSize(10.5f);
+        h1.setTextColor(Palette.TXT5);
+        h1.setGravity(Gravity.RIGHT);
+        h1.setLayoutParams(new LinearLayout.LayoutParams(dp(64), LinearLayout.LayoutParams.WRAP_CONTENT));
+        hrow.addView(h1);
+        TextView h2 = new TextView(this);
+        h2.setText("卖");
+        h2.setTextSize(10.5f);
+        h2.setTextColor(Palette.TXT5);
+        h2.setGravity(Gravity.RIGHT);
+        h2.setLayoutParams(new LinearLayout.LayoutParams(dp(62), LinearLayout.LayoutParams.WRAP_CONTENT));
+        hrow.addView(h2);
+        box.addView(hrow);
+
+        for (int i = 0; i < ks.size(); i++) {
+            String nmx = ks.get(i);
+            double[] v = jm.get(nmx);
+            box.addView(pairRow(nmx, jk.get(nmx), v[0], v[1]));
         }
 
         // 11.15.0：这只票最近几个交易日被上榜做了几次。单日榜单看不出持续性，10 日才看得出。
@@ -2485,7 +2575,8 @@ public class StDetailActivity extends Activity {
         box.addView(go);
 
         TextView note = new TextView(this);
-        note.setText("席位名来自交易所披露；「游资/大户」是营业部的合并口径，不指认具体主体。散户与私募无席位，判不出。");
+        note.setText("席位名来自交易所披露；「游资/大户」是营业部的合并口径，不指认具体主体。"
+                + "散户与私募无席位，判不出。手法、次日、超额都是该席位的历史统计，不是本票胜率。");
         note.setTextSize(10.5f);
         note.setTextColor(Palette.TXT5);
         note.setPadding(0, dp(5), 0, 0);
@@ -2494,23 +2585,16 @@ public class StDetailActivity extends Activity {
         (sink != null ? sink : root).addView(box);
     }
 
-    /** 席位行：性质 / 短名（可截断）/ 净额；11.12.0 起下面多一行「手法 · 次日」 */
-    LinearLayout seatRow(String name, String kind, double wan) {
+    /** 11.16.0：买卖对照行。买、卖两列固定宽度右对齐，同席位两边合并成一行；
+     *  第二行必须交代这个席位「是什么、靠不靠谱」，三种情况都不许留白。 */
+    LinearLayout pairRow(String name, String kind, double buy, double sell) {
         LinearLayout outer = new LinearLayout(this);
         outer.setOrientation(LinearLayout.VERTICAL);
         outer.setPadding(0, dp(3), 0, 0);
 
         LinearLayout r = new LinearLayout(this);
         r.setOrientation(LinearLayout.HORIZONTAL);
-
-        TextView k = new TextView(this);
-        k.setText(Lhb.kName(kind));
-        k.setTextSize(10.5f);
-        k.setTextColor("机".equals(kind) ? Palette.ACCENT
-                : ("北".equals(kind) ? Palette.CODE : Palette.KEY));
-        k.setSingleLine(true);
-        k.setPadding(0, 0, dp(6), 0);
-        r.addView(k);
+        r.setGravity(Gravity.CENTER_VERTICAL);
 
         TextView n = new TextView(this);
         n.setText(name == null ? "" : name);
@@ -2518,48 +2602,70 @@ public class StDetailActivity extends Activity {
         n.setTextColor(Palette.TXT2);
         n.setSingleLine(true);
         n.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        LinearLayout.LayoutParams nlp = new LinearLayout.LayoutParams(0,
-                LinearLayout.LayoutParams.WRAP_CONTENT, 1);
-        n.setLayoutParams(nlp);
+        n.setLayoutParams(new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1));
         r.addView(n);
 
-        TextView v = new TextView(this);
-        v.setText(Num.amtSigned(wan / 1e4));
-        v.setTextSize(10.5f);
-        v.setTextColor(Palette.TXT1);
-        v.setSingleLine(true);
-        v.setPadding(dp(6), 0, 0, 0);
-        r.addView(v);
+        TextView b = new TextView(this);
+        b.setText(buy == 0 ? "--" : Num.amtSigned(buy / 1e4));
+        b.setTextSize(10.5f);
+        b.setTextColor(buy == 0 ? Palette.TXT5 : Palette.TXT1);
+        b.setGravity(Gravity.RIGHT);
+        b.setSingleLine(true);
+        b.setFontFeatureSettings("tnum");
+        b.setLayoutParams(new LinearLayout.LayoutParams(dp(64), LinearLayout.LayoutParams.WRAP_CONTENT));
+        r.addView(b);
+
+        TextView s = new TextView(this);
+        s.setText(sell == 0 ? "--" : Num.amtSigned(sell / 1e4));
+        s.setTextSize(10.5f);
+        s.setTextColor(sell == 0 ? Palette.TXT5 : Palette.TXT4);
+        s.setGravity(Gravity.RIGHT);
+        s.setSingleLine(true);
+        s.setFontFeatureSettings("tnum");
+        s.setLayoutParams(new LinearLayout.LayoutParams(dp(62), LinearLayout.LayoutParams.WRAP_CONTENT));
+        r.addView(s);
+
         outer.addView(r);
 
-        // 11.12.0：手法标签 + 次日中位。通道类席位（机构/股通/总部）不贴标签，
-        // 因为它们同日买卖来自不同客户，贴了就是把一堆人的仓位当成一个人的操作。
-        String lb = Seat.label(name);
-        Seat.F sf = Seat.get(name);
-        double[] s10 = Money.seat(name);
-        if (sf != null && !"--".equals(lb)) {
-            android.text.SpannableStringBuilder sb = new android.text.SpannableStringBuilder();
-            Ui.sg(sb, "    " + lb, Palette.TXT5);
-            Ui.sg(sb, "  " + Seat.next(name), Num.c(sf.cl));
-            if (s10 != null && s10[0] >= 2) {
-                Ui.sg(sb, "  ·  10日 " + (int) s10[0] + " 次 " + Num.amtSigned(s10[1] / 1e4), Palette.TXT4);
-            }
+        CharSequence nt = seatNote(name, kind, buy, sell);
+        if (nt.length() > 0) {
             TextView t2 = new TextView(this);
-            t2.setText(sb);
+            t2.setText(nt);
             t2.setTextSize(10.5f);
-            t2.setPadding(0, 0, 0, 0);
-            outer.addView(t2);
-        } else if (s10 != null && s10[0] >= 2) {
-            // 通道类席位没有手法标签，但「最近几天来了几次」照样看得见
-            android.text.SpannableStringBuilder sb = new android.text.SpannableStringBuilder();
-            Ui.sg(sb, "    10日 " + (int) s10[0] + " 次 " + Num.amtSigned(s10[1] / 1e4), Palette.TXT4);
-            TextView t2 = new TextView(this);
-            t2.setText(sb);
-            t2.setTextSize(10.5f);
-            t2.setPadding(0, 0, 0, 0);
+            t2.setTextColor(Palette.TXT5);
             outer.addView(t2);
         }
         return outer;
+    }
+
+    /** 席位说明。三种情况都要说清楚：有画像 / 没画像 / 通道席位。
+     *  分段染色：手法与次数中性色，次日才用涨跌色，不整行一个色。 */
+    CharSequence seatNote(String name, String kind, double buy, double sell) {
+        android.text.SpannableStringBuilder sb = new android.text.SpannableStringBuilder();
+        if (buy != 0 && sell != 0) {
+            Ui.sg(sb, "净 " + Num.amtSigned((buy + sell) / 1e4) + "　", Palette.TXT5);
+        }
+        if (Seat.channel(name)) {
+            Ui.sg(sb, "通道席位 · 同日买卖来自不同客户，不贴手法", Palette.TXT5);
+            return sb;
+        }
+        Seat.F sf = Seat.get(name);
+        if (sf == null) {
+            Ui.sg(sb, "上榜不足 " + Seat.minN() + " 次，不给画像", Palette.TXT5);
+            return sb;
+        }
+        String lb = Seat.label(name);
+        Ui.sg(sb, lb, Palette.TXT5);
+        String nx = Seat.next(name);
+        if (!"--".equals(nx)) Ui.sg(sb, " · " + nx, Num.c(sf.cl));
+        if (!Double.isNaN(sf.ex)) Ui.sg(sb, " · 超额 " + Num.sig(sf.ex, 1) + "pp", Palette.TXT4);
+        Ui.sg(sb, " · 上榜 " + sf.n + " 次", Palette.TXT5);
+        // 该席位近 10 日在这只票上来了几次：单日榜单看不出持续性
+        double[] s10 = Money.seat(name);
+        if (s10 != null && s10[0] >= 2) {
+            Ui.sg(sb, " · 10日 " + (int) s10[0] + " 次 " + Num.amtSigned(s10[1] / 1e4), Palette.TXT4);
+        }
+        return sb;
     }
 
     LinearLayout panel() {

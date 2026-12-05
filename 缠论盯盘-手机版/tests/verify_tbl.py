@@ -473,8 +473,8 @@ CHECKS = {
         and 'if (seat.contains("机构专用")) return true;' in rd('Seat.java')
         and 'if (channel(seat)) return "--";' in rd('Seat.java')),
     '席位两词走分段染色，不整行染色': lambda: (
-        'Ui.sg(sb, "    " + lb, Palette.TXT5);' in rd('StDetailActivity.java')
-        and 'Seat.next(name)' in rd('StDetailActivity.java')
+        'Ui.sg(sb, lb, Palette.TXT5);' in rd('StDetailActivity.java')
+        and 'Ui.sg(sb, " · " + nx, Num.c(sf.cl));' in rd('StDetailActivity.java')
         and 'Seat.label(name)' in rd('StDetailActivity.java')),
     '资金观察页两段可切且写明历史统计非预测': lambda: (
         all(k in rd('LhbActivity.java') for k in ['"今日榜"', '"席位画像"', '是历史统计，不是预测'])
@@ -508,6 +508,18 @@ CHECKS = {
         '散户无专用席位' in rd('LhbActivity.java')
         and '不指认具体主体' in rd('LhbActivity.java')),
     '卡片必须写明散户与私募判不出': lambda: '散户与私募无席位，判不出' in rd('StDetailActivity.java'),
+    # 11.16.0 资金卡补卖侧、日期进正文、席位三态说明（F-223）
+    '资金卡日期进正文，不靠折叠副标题': lambda: (
+        'Ui.sg(sday, Lhb.date() + " 盘后"' in rd('StDetailActivity.java')
+        and 'box.addView(dayTv);' in rd('StDetailActivity.java')),
+    '资金卡遍历卖侧并做买卖对照': lambda: (
+        'for (int i = 0; i < f.s.size(); i++)' in rd('StDetailActivity.java')
+        and 'box.addView(pairRow(' in rd('StDetailActivity.java')),
+    '席位三种情况都有交代（有画像/不足/通道）': lambda: all(
+        k in rd('StDetailActivity.java') for k in
+        ['通道席位 · 同日买卖来自不同客户', '不给画像', 'Seat.minN()']),
+    '详情页主动加载席位画像，不依赖资金观察页': lambda: (
+        'Seat.load(this);' in rd('StDetailActivity.java')),
     '净期望表参数指纹与源码一致': lambda: _pfp_same(),
     '质量门真值表与 b 轴一致（t9_gates 全绿）': lambda: _suite_rc('t9_gates.py', 't9g')[0] == 0,
     '定时任务快照 11 条在册（t11_cron 全绿）': lambda: _suite_rc('t11_cron.py', 't11c')[0] == 0,

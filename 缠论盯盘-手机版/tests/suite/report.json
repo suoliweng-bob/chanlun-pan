@@ -1,5 +1,5 @@
 {
- "generated_at": "2026-12-03 12:20:21",
+ "generated_at": "2026-12-06 01:01:49",
  "version": "8.19.1",
  "layers": [
   {
@@ -8,24 +8,24 @@
    "cases": 18,
    "fail": 0,
    "warn": 0,
-   "sec": 5.4,
+   "sec": 6.2,
    "rc": 0,
    "cmd": "/opt/python3.12/bin/python3 tests/test_all.py"
   },
   {
    "level": "L0",
    "name": "功能表断言（全量功能）",
-   "cases": 623,
+   "cases": 760,
    "fail": 0,
    "warn": 0,
-   "sec": 12.1,
+   "sec": 12.8,
    "rc": 0,
    "cmd": "/opt/python3.12/bin/python3 tests/verify_tbl.py"
   },
   {
    "level": "L1",
    "name": "单元测试 JVM（纯逻辑类）",
-   "cases": 97,
+   "cases": 139,
    "fail": 0,
    "warn": 0,
    "sec": 0.9,
@@ -38,74 +38,74 @@
    "cases": 29,
    "fail": 0,
    "warn": 0,
-   "sec": 0.2,
+   "sec": 0.3,
    "rc": 0,
    "cmd": "/opt/python3.12/bin/python3 tests/suite/t2_unit_py.py"
   },
   {
    "level": "L3",
    "name": "契约测试（分发文件）",
-   "cases": 103,
+   "cases": 104,
    "fail": 0,
    "warn": 0,
-   "sec": 0.3,
+   "sec": 0.4,
    "rc": 0,
    "cmd": "/opt/python3.12/bin/python3 tests/suite/t3_contract.py"
   },
   {
    "level": "L4",
    "name": "集成测试（解析器×真产物）",
-   "cases": 39,
-   "fail": 2,
+   "cases": 41,
+   "fail": 0,
    "warn": 0,
-   "sec": 0.4,
-   "rc": 1,
+   "sec": 0.5,
+   "rc": 0,
    "cmd": "/opt/python3.12/bin/python3 tests/suite/t4_integration.py"
   },
   {
    "level": "L5",
    "name": "系统测试（真跑产线）",
-   "cases": 32,
-   "fail": 1,
+   "cases": 33,
+   "fail": 0,
    "warn": 0,
-   "sec": 8.3,
-   "rc": 1,
+   "sec": 6.0,
+   "rc": 0,
    "cmd": "/opt/python3.12/bin/python3 tests/suite/t5_system.py"
   },
   {
    "level": "L6",
    "name": "黑盒测试（APK）",
-   "cases": 28,
+   "cases": 34,
    "fail": 0,
    "warn": 0,
-   "sec": 0.3,
+   "sec": 0.7,
    "rc": 0,
    "cmd": "/opt/python3.12/bin/python3 tests/suite/t6_blackbox_apk.py"
   },
   {
    "level": "L7",
    "name": "白盒测试（源码不变量）",
-   "cases": 81,
+   "cases": 378,
    "fail": 0,
    "warn": 2,
-   "sec": 0.8,
+   "sec": 3.0,
    "rc": 0,
    "cmd": "/opt/python3.12/bin/python3 tests/suite/t7_whitebox_static.py"
   },
   {
    "level": "L7",
    "name": "配色规范（色值全在 Palette 白名单内）",
-   "cases": 0,
-   "fail": 1,
+   "cases": 1,
+   "fail": 0,
    "warn": 0,
    "sec": 0.1,
-   "rc": 1,
+   "rc": 0,
    "cmd": "/opt/python3.12/bin/python3 tests/verify_palette.py"
   },
   {
    "level": "L8",
    "name": "数值复刻（详情页逐项对账）",
-   "cases": 142,
+   "cases": 97,
    "fail": 0,
    "warn": 0,
    "sec": 1.0,
@@ -118,7 +118,7 @@
    "cases": 293,
    "fail": 0,
    "warn": 0,
-   "sec": 3.3,
+   "sec": 3.1,
    "rc": 0,
    "cmd": "/opt/python3.12/bin/python3 tests/suite/t8_prof.py"
   },
@@ -128,7 +128,7 @@
    "cases": 43,
    "fail": 0,
    "warn": 0,
-   "sec": 1.0,
+   "sec": 1.1,
    "rc": 0,
    "cmd": "/opt/python3.12/bin/python3 tests/suite/t9_gates.py"
   },
@@ -148,15 +148,15 @@
    "cases": 37,
    "fail": 0,
    "warn": 0,
-   "sec": 0.6,
+   "sec": 0.2,
    "rc": 0,
    "cmd": "/opt/python3.12/bin/python3 tests/suite/t12_datasource.py"
   }
  ],
- "total_pass": 1591,
- "total_fail": 4,
+ "total_pass": 2033,
+ "total_fail": 0,
  "total_warn": 2,
- "total_sec": 34.8,
+ "total_sec": 36.4,
  "defects": [
   {
    "id": "D-01",
