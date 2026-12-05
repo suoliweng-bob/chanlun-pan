@@ -962,9 +962,32 @@ def main():
     ok("W47-2 只写当日累计，不冒充 5 日主力",
        "当日累计" in bk2 and "5 日主力" not in bk2)
     ok("W47-3 取不到写取不到、不补 0 造零流入",
-       "接口没给 f62 或网络不通" in bk2 and "_flowMain = n > 0 ? sum : Double.NaN" in bk2)
+       "新浪与东财都没回数" in bk2 and "_flowMain = n > 0 ? sum : Double.NaN" in bk2)
     ok("W47-4 样本数与成分数同时给，且每板块只取一次",
        "_flowN + \"/\" + _flowTot" in bk2 and "if (_flowTried) return;" in bk2)
+
+    # ---------------- 11.9.10 主力净额换源 + 板块页按资金排序 ----------------
+    ok("W54-1 主力资金改新浪单票接口（东财 push2 在云主机实测全不可达），整批失败才回退东财",
+       "static java.util.Map<String, double[]> sinaFlowBatch" in d2
+       and "MoneyFlow.ssi_ssfx_flzjtj" in d2 and "newFixedThreadPool(6)" in d2
+       and 'if (m.isEmpty()) { m = Data.emFlowBatch(codes); src = "\u4e1c\u8d22"; }' in bk2)
+    ok("W54-2 同榜单一源：新浪整批成功即用，不与东财 f62 混排",
+       '_flowSrc = n > 0 ? ssrc : "";' in bk2 and bk2.count("_flowMap.putAll(") == 1)
+    ok("W54-3 无资金数据的票给 NaN 沉底，不拿 0 当「资金持平」参与排名",
+       "double flowOf(String code) {" in bk2 and "Double.isNaN(v[0])) return Double.NaN" in bk2)
+    ok("W54-4 资金排序先于报价判定（报价缺一格不妨碍按资金排），回数后重算名次并整表重绘",
+       "if (_skey == 4) return flowOf(code);" in bk2
+       and "if (n > 0) _flowMap.putAll(mm);" in bk2 and "calcRank();" in bk2)
+    ok("W54-5 资金未回时不把整表打成「无数据」：pending 照常显示并跳过排序",
+       "boolean pending = (_skey == 4 && _flowMap.isEmpty());" in bk2
+       and "if (!pending) java.util.Collections.sort(hot" in bk2)
+    ok("W54-6 加总会互相抵消，摘要行与体检卡同时给「流入 n/m 家」",
+       'b.append(" \uff5c \u6d41\u5165 ")' in bk2 and '" \uff5c \u6d41\u5165 " + _flowIn + " \u5bb6"' in bk2)
+    ok("W54-7 资金口径下行内显示每只净额，其余排序不占位（列头三列结构不变）",
+       "if (_skey == 4) {" in bk2 and "double fv = flowOf(code);" in bk2)
+    hseg = bk2[bk2.find("String heat;"):bk2.find("String heat;") + 420]
+    ok("W54-8 热度结论只看换手与涨占比，主力净额不混进热度分（当日值不凑日产榜单）",
+       "String heat;" in bk2 and "_flowMain" not in hseg and "_flowIn" not in hseg)
 
     # ---------------- 附加发现（不判失败） ----------------
     zz = sum(len(re.findall(r"0xFF[0-9A-Fa-f]{6}", rd(f))) for f in files if f.startswith(("Zz", "St")))

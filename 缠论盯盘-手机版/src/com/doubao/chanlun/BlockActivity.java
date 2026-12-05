@@ -65,10 +65,15 @@ public class BlockActivity extends Activity {
     final HashMap<String, double[]> _bq = new HashMap<String, double[]>();
     final HashMap<String, TextView> _bqCell = new HashMap<String, TextView>();
     TextView _qLine = null;
-    // 11.9.2：板块主力净流入（东财 f62 当日累计，按成分加总）。NaN＝还没取/取不到，不补 0
+    // 11.9.2：板块主力净流入（当日累计，按成分加总）。NaN＝还没取/取不到，不补 0
     double _flowMain = Double.NaN;
     int _flowN = 0, _flowTot = 0;
     boolean _flowTried = false;
+    // 11.9.10：逐只净额，供「按主力净额排序」用；同一张榜只允许一个源（新浪优先，东财兜底）
+    final HashMap<String, double[]> _flowMap = new HashMap<String, double[]>();
+    int _flowIn = 0;            // 净流入家数（净额>0）。加总为 0 的板块靠它区分「分歧」与「冷清」
+    String _flowSrc = "";       // "新浪" / "东财" / "" —— 写进界面，别让用户以为两个数是同一口径
+    final HashMap<String, Integer> _rkFlow = new HashMap<String, Integer>();  // 11.9.10：净额名次
     LinearLayout _heatBox = null;   // 11.8.4：板块热度卡的内部容器，报价到位后重填
 
     /** 缓存行（code → 完整 JSON）：状态、量、额都从这里取，口径与池行同源 */
@@ -438,7 +443,9 @@ public class BlockActivity extends Activity {
     }
 
     /** 11.8.4：算热度。口径全部可复算：额来自 qt，换手＝额÷流通市值，分档规则写在页面上。 */
-    /** 11.9.2：一个板块只取一次主力净流入（成分 80 只一批，最多两三批） */
+    /** 11.9.2：一个板块只取一次主力净流入（成分 80 只一批，最多两三批）
+     *  11.9.10：源改成新浪优先——东财 push2 实测在云主机/SIM 环境全不可达；新浪整批失败才回退东财。
+     *  回来后不只补一行：重算名次并整表重绘，否则「按主力净额排序」在数据到达后不生效。 */
     void fetchFlowOnce() {
         if (_flowTried) return;
         _flowTried = true;
@@ -447,23 +454,34 @@ public class BlockActivity extends Activity {
         _flowTot = codes.size();
         new Thread(new Runnable() {
             @Override public void run() {
-                final java.util.Map<String, double[]> m = Data.emFlowBatch(codes);
+                java.util.Map<String, double[]> m = Data.sinaFlowBatch(codes);
+                String src = "新浪";
+                if (m.isEmpty()) { m = Data.emFlowBatch(codes); src = "东财"; }
+                final java.util.Map<String, double[]> mm = m;
+                final String ssrc = src;
                 runOnUiThread(new Runnable() {
                     @Override public void run() {
                         if (isFinishing()) return;
+                        _flowMap.clear();
                         double sum = 0;
-                        int n = 0;
-                        java.util.Iterator<String> it = m.keySet().iterator();
+                        int n = 0, in = 0;
+                        java.util.Iterator<String> it = mm.keySet().iterator();
                         while (it.hasNext()) {
-                            double[] v = m.get(it.next());
+                            double[] v = mm.get(it.next());
                             if (v == null || v.length < 1) continue;
                             sum += v[0];
                             n++;
+                            if (v[0] > 0) in++;
                         }
                         _flowN = n;
+                        _flowIn = in;
                         _flowMain = n > 0 ? sum : Double.NaN;
+                        _flowSrc = n > 0 ? ssrc : "";
+                        if (n > 0) _flowMap.putAll(mm);
+                        calcRank();
                         fillHeat();
                         sumLine();
+                        if (_body != null) renderBody();
                     }
                 });
             }
@@ -511,10 +529,12 @@ public class BlockActivity extends Activity {
         // 11.9.2：主力净流入用东财 f62 当日累计（按成分加总）。这是唯一取得到的口径，不冒充 5 日
         if (!Double.isNaN(_flowMain)) {
             double yi = _flowMain / 1e8;
-            kv(_heatBox, Words.FLOW, Num.amtSigned(yi) + "（当日累计 ｜ 样本 "
-                    + _flowN + "/" + _flowTot + "）", Num.c(yi));
+            kv(_heatBox, Words.FLOW, Num.amtSigned(yi) + "（当日累计"
+                    + (_flowSrc.isEmpty() ? "" : " ｜ 源 " + _flowSrc)
+                    + " ｜ 样本 " + _flowN + "/" + _flowTot
+                    + (_flowN > 0 ? " ｜ 流入 " + _flowIn + " 家" : "") + "）", Num.c(yi));
         } else if (_flowTried) {
-            kv(_heatBox, Words.FLOW, _flowN == 0 ? "取不到（接口没给 f62 或网络不通）" : "样本为 0，不显示",
+            kv(_heatBox, Words.FLOW, _flowN == 0 ? "取不到（新浪与东财都没回数，或网络不通）" : "样本为 0，不显示",
                     Palette.TXT5);
         }
         kv(_heatBox, "换手", turns.isEmpty() ? "缺（流通市值没取到）"
@@ -630,6 +650,21 @@ public class BlockActivity extends Activity {
         for (int i = 0; i < bySc.size(); i++) {
             if (scoreOf(bySc.get(i)) >= 0) _rkSc.put(bySc.get(i), Integer.valueOf(++nSc));
         }
+        // 11.9.10：主力净额名次。只对有资金数据的票排名——缺的不编号，也不拿 0 当「持平」混进榜
+        _rkFlow.clear();
+        if (!_flowMap.isEmpty()) {
+            java.util.ArrayList<String> byFlow = new java.util.ArrayList<String>(_flowMap.keySet());
+            java.util.Collections.sort(byFlow, new java.util.Comparator<String>() {
+                @Override public int compare(String a, String b) {
+                    int r = Double.compare(flowOf(b), flowOf(a));
+                    return r != 0 ? r : a.compareTo(b);
+                }
+            });
+            int nf = 0;
+            for (int i = 0; i < byFlow.size(); i++) {
+                if (!Double.isNaN(flowOf(byFlow.get(i)))) _rkFlow.put(byFlow.get(i), Integer.valueOf(++nf));
+            }
+        }
         // 11.8.3：两个「龙一」——涨幅第一是强势龙头，成交额第一是资金龙头，平时不是同一只
         _chgLead = cs.isEmpty() ? "" : cs.get(0);
         _amtLead = "";
@@ -656,7 +691,8 @@ public class BlockActivity extends Activity {
     }
 
     static String sortName(int key) {
-        return key == 1 ? "流通市值" : key == 2 ? "成交额" : key == 3 ? "结构分" : "涨跌幅";
+        return key == 1 ? "流通市值" : key == 2 ? "成交额" : key == 3 ? "结构分"
+                : key == 4 ? "主力净额" : "涨跌幅";
     }
 
     /** 11.8.11：排序入口。当前口径写在按钮上，点开是明确的方向项 */
@@ -684,9 +720,9 @@ public class BlockActivity extends Activity {
         final android.widget.PopupWindow pw = new android.widget.PopupWindow(box,
                 dp(132), LinearLayout.LayoutParams.WRAP_CONTENT);
         String[] nm = {"分段默认", "涨幅 降序", "涨幅 升序", "市值 降序", "市值 升序",
-                "成交额 降序", Words.SORT_SCORE};
-        int[] ks = {-1, 0, 0, 1, 1, 2, 3};
-        boolean[] as = {false, false, true, false, true, false, false};
+                "成交额 降序", Words.SORT_SCORE, "主力净额 降序", "主力净额 升序"};
+        int[] ks = {-1, 0, 0, 1, 1, 2, 3, 4, 4};
+        boolean[] as = {false, false, true, false, true, false, false, false, true};
         for (int i = 0; i < nm.length; i++) {
             final int k = ks[i];
             final boolean a = as[i];
@@ -814,6 +850,9 @@ public class BlockActivity extends Activity {
         if (!Double.isNaN(_flowMain)) {
             b.append(b.indexOf("\n") >= 0 ? " ｜ " : "\n").append(Words.FLOW).append(" ")
                     .append(Num.amtSigned(_flowMain / 1e8));
+            // 11.9.10：加总会互相抵消——10 只票 5 进 5 出加总可能是 0，看着「没资金」其实是分歧。
+            // 流入家数就是这个抵消的解释项，省得用户把「加总 0」读成「没人买」。
+            if (_flowN > 0) b.append(" ｜ 流入 ").append(_flowIn).append("/").append(_flowN);
         }
         String when = qtWord(qtv);
         if (!when.isEmpty()) b.append(" ｜ ").append(when);
@@ -854,11 +893,22 @@ public class BlockActivity extends Activity {
 
     /** 11.8.5：当前排序键对应的名次表。默认不排序时仍按涨幅名次 */
     HashMap<String, Integer> rankMap() {
+        // 11.9.10：资金名次没算出来（还没回数）时退回涨幅名次——否则「排名前N」会把整表滤空
+        if (_skey == 4) return _rkFlow.isEmpty() ? _rk : _rkFlow;
         return _skey == 1 ? _rkCap : _skey == 2 ? _rkAmt : _skey == 3 ? _rkSc : _rk;
+    }
+
+    /** 11.9.10：主力净额（元）。没取到 → NaN 沉底——补 0 会让「没数据」排到正中间冒充「资金持平」 */
+    double flowOf(String code) {
+        double[] v = _flowMap.get(code);
+        if (v == null || v.length < 1 || Double.isNaN(v[0])) return Double.NaN;
+        return v[0];
     }
 
     /** 11.8.5：排序键取值（比较用），缺数据给 NaN 让它沉底 */
     double sortVal(String code) {
+        // 11.9.10：主力净额不依赖报价——有资金数据就能排，别因为报价缺一格把整列踢出去
+        if (_skey == 4) return flowOf(code);
         double[] v = _bq.get(code);
         if (v == null || v.length < 3 || v[2] <= 0 || v[1] <= 0) return Double.NaN;
         if (_skey == 1) return capOf(code);
@@ -1545,7 +1595,7 @@ public class BlockActivity extends Activity {
         }
         if (_sortBtn != null) {
             String k = !_sortOn ? "默认" : _skey == 2 ? "成交额" : _skey == 1 ? "市值"
-                    : _skey == 3 ? "结构分" : "涨幅";
+                    : _skey == 3 ? "结构分" : _skey == 4 ? "主力" : "涨幅";
             _sortBtn.setText("排序 " + k + (_sortOn && _sasc ? " ▴" : " ▾"));
             _sortBtn.setTextColor(_sortOn ? Palette.ACCENT : Palette.TXT4);
             _sortBtn.setBackground(Ui.bg(Palette.CARD, _sortOn ? Palette.ACCENT_40 : Palette.LINE, Ui.R_BTN, this));
@@ -1880,11 +1930,18 @@ public class BlockActivity extends Activity {
         if (_sortOn) {
             final java.util.ArrayList<JSONObject> hot = new java.util.ArrayList<JSONObject>();
             final java.util.ArrayList<JSONObject> cold = new java.util.ArrayList<JSONObject>();
-            for (int i = 0; i < view.size(); i++) {
-                JSONObject o = view.get(i);
-                if (Double.isNaN(sortVal(o.optString("code", "")))) cold.add(o); else hot.add(o);
+            // 11.9.10：资金还没回数时不能把所有票打成「无数据」沉底——那会让点完排序的页面看起来像坏了。
+            // 先按原顺序照常显示，取到数后 renderBody 会重绘成真排名。
+            boolean pending = (_skey == 4 && _flowMap.isEmpty());
+            if (pending) {
+                hot.addAll(view);
+            } else {
+                for (int i = 0; i < view.size(); i++) {
+                    JSONObject o = view.get(i);
+                    if (Double.isNaN(sortVal(o.optString("code", "")))) cold.add(o); else hot.add(o);
+                }
             }
-            java.util.Collections.sort(hot, new java.util.Comparator<JSONObject>() {
+            if (!pending) java.util.Collections.sort(hot, new java.util.Comparator<JSONObject>() {
                 @Override public int compare(JSONObject a, JSONObject b) {
                     double va = sortVal(a.optString("code", "")), vb = sortVal(b.optString("code", ""));
                     int r = Double.compare(va, vb);
@@ -1893,9 +1950,17 @@ public class BlockActivity extends Activity {
                 }
             });
             String kn = _skey == 1 ? "流通市值" : _skey == 2 ? "成交额"
-                    : _skey == 3 ? "结构分（0-100，缺分的不参与排序）" : "涨跌幅";
+                    : _skey == 3 ? "结构分（0-100，缺分的不参与排序）"
+                    : _skey == 4 ? ("主力净额（当日累计" + (_flowSrc.isEmpty() ? "，取数中" : "，" + _flowSrc) + "）")
+                    : "涨跌幅";
             TextView st = new TextView(this);
-            st.setText("按 " + kn + (_sasc ? " 升序" : " 降序") + " · " + hot.size() + " 只（点「排序」换口径，列头再点一次回分段）");
+            String tail;
+            if (_skey == 4 && _flowMap.isEmpty())
+                tail = " · 资金取数中，回来自动重排";
+            else if (_skey == 4)
+                tail = " · " + hot.size() + " 只有数" + (cold.isEmpty() ? "" : "，另 " + cold.size() + " 只无资金数据排在末位");
+            else tail = " · " + hot.size() + " 只";
+            st.setText("按 " + kn + (_sasc ? " 升序" : " 降序") + tail + "（点「排序」换口径，列头再点一次回分段）");
             st.setTextSize(10.5f);
             st.setTextColor(Palette.ACCENT);
             st.setPadding(0, dp(2), 0, dp(5));
@@ -1903,7 +1968,7 @@ public class BlockActivity extends Activity {
             for (int i = 0; i < hot.size(); i++) _body.addView(row(hot.get(i)));
             if (!cold.isEmpty()) {
                 TextView ct2 = new TextView(this);
-                ct2.setText("无报价 " + cold.size() + " 只（不参与排序）");
+                ct2.setText((_skey == 4 ? "无资金数据 " : "无报价 ") + cold.size() + " 只（不参与排序）");
                 ct2.setTextSize(11);
                 ct2.setTextColor(Palette.TXT4);
                 ct2.setPadding(0, dp(12), 0, dp(4));
@@ -2083,6 +2148,18 @@ public class BlockActivity extends Activity {
         nmv.setSingleLine(true);
         nmv.setEllipsize(android.text.TextUtils.TruncateAt.END);
         nameRow.addView(nmv, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+        // 11.9.10：按主力净额排序时行内必须看得见这只票的净额——只给顺序不给数是「排名」，
+        // 看得见数才叫「按资金排」。只在资金口径下出现，别的排序不占位，列头三列结构不变。
+        if (_skey == 4) {
+            double fv = flowOf(code);
+            TextView ft = new TextView(this);
+            boolean fm = Double.isNaN(fv);
+            ft.setText(fm ? Words.MISS : Num.amtSigned(fv / 1e8));
+            ft.setTextSize(11);
+            ft.setTextColor(fm ? Palette.TXT5 : Num.c(fv / 1e8));
+            ft.setPadding(dp(4), 0, dp(2), 0);
+            nameRow.addView(ft);
+        }
         left.addView(nameRow);
 
         // 11.6.8：状态与量沿用池行同一套出口（Diagnose），这页不再只有价格

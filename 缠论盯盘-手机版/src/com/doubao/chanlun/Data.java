@@ -1060,6 +1060,54 @@ public class Data {
         return out;
     }
 
+    /**
+     * 11.9.10：主力净额（新浪 MoneyFlow 单票接口）→ {净额(元), 超大单流入(元), 超大单流出(元)}
+     *
+     * 为什么换源：东财 push2 这一族域名在云主机/构建机 100% 不可达（连根路径都 000，
+     * 换 1./48./push2delay 子域同样不通），11.9.2 起 f62 就没在真机上取到过。
+     * 新浪这个接口实测 20 只并发 0.61 秒、单只一次请求、直接给元为单位的当日净额。
+     *
+     * 口径纪律：新浪 netamount 与东财 f62 算法不同，**同一张榜单只能一个源**。
+     * 所以整批成功才采用，整批一只都没拿到才回退 emFlowBatch——绝不半新半东拼一张榜。
+     */
+    static java.util.Map<String, double[]> sinaFlowBatch(java.util.List<String> codes) {
+        final java.util.Map<String, double[]> got =
+                new java.util.concurrent.ConcurrentHashMap<String, double[]>();
+        if (codes == null || codes.isEmpty()) return got;
+        java.util.concurrent.ExecutorService ex = java.util.concurrent.Executors.newFixedThreadPool(6);
+        java.util.ArrayList<java.util.concurrent.Future<?>> fs = new java.util.ArrayList<java.util.concurrent.Future<?>>();
+        for (final String c : codes) {
+            fs.add(ex.submit(new Runnable() {
+                @Override public void run() {
+                    try {
+                        String u = "https://vip.stock.finance.sina.com.cn/quotes_service/api/json_v2.php"
+                                + "/MoneyFlow.ssi_ssfx_flzjtj?daima=" + sinaSym(c);
+                        String t = http(u, "https://vip.stock.finance.sina.com.cn/moneyflow/", "UTF-8", 4000, 6000);
+                        JSONObject o = new JSONObject(t);
+                        if (!o.has("netamount")) return;
+                        double na = o.optDouble("netamount", Double.NaN);
+                        if (Double.isNaN(na) || Double.isInfinite(na)) return;
+                        got.put(c, new double[]{na,
+                                o.optDouble("r0_in", Double.NaN), o.optDouble("r0_out", Double.NaN)});
+                    } catch (Throwable ignore) { }
+                }
+            }));
+        }
+        ex.shutdown();
+        try { ex.awaitTermination(12, java.util.concurrent.TimeUnit.SECONDS); } catch (Throwable ignore) { }
+        return got;
+    }
+
+    /** 新浪代码前缀：沪 5/6/9，北 4/8，其余深。已带前缀的原样返回 */
+    static String sinaSym(String code) {
+        if (code == null || code.length() < 6) return code;
+        if (code.startsWith("sh") || code.startsWith("sz") || code.startsWith("bj")) return code;
+        char c0 = code.charAt(0);
+        if (c0 == '6' || c0 == '9' || c0 == '5') return "sh" + code;
+        if (c0 == '4' || c0 == '8') return "bj" + code;
+        return "sz" + code;
+    }
+
     static java.util.Map<String, String[]> emQuoteBatch(java.util.List<String> codes) {
         java.util.Map<String, String[]> out = new java.util.HashMap<String, String[]>();
         if (codes == null || codes.isEmpty()) return out;
