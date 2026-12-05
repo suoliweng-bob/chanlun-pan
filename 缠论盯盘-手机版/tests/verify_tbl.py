@@ -312,7 +312,61 @@ def _lhb_three_seg():
     return 'SEG_BOARD' in t and '"按板块"' in t and 'buildBoardList()' in t
 
 
+def _lhb5():
+    p = os.path.join(ROOT, 'assets', 'lhb5.json')
+    try:
+        return json.loads(io.open(p, encoding='utf-8').read())
+    except Exception:
+        return {}
+
+
+def _lhb5_sum_ok():
+    """11.14.0：三分项之和必须等于累计净额（产线把差额并进 y 就是为了这条成立）"""
+    d = _lhb5()
+    st = d.get('st') or {}
+    if not st:
+        return False
+    for v in st.values():
+        net = v.get('net') or 0
+        s3 = (v.get('o') or 0) + (v.get('y') or 0) + (v.get('b') or 0)
+        if abs(s3 - net) > 2.0:
+            return False
+    return True
+
+
+def _lhb5_days_ok():
+    """只收工作日；跳过的日期不进 days，不补 0"""
+    import datetime
+    d = _lhb5()
+    days = d.get('days') or []
+    if not days:
+        return False
+    for x in days:
+        t = datetime.date(int(x[:4]), int(x[4:6]), int(x[6:8]))
+        if t.weekday() >= 5:
+            return False
+    return len(days) <= 12
+
+
+def _money_win():
+    """三/五窗口在端上重算：Money.win 按日序过滤，LhbActivity 传 wdays"""
+    t = rd('Money.java')
+    la = rd('LhbActivity.java')
+    return ('public static F win(F f, int lastN)' in t and 'a[0] < from - 0.5' in t
+            and 'Money.list(wdays, 2)' in la)
+
+
+def _money_page():
+    la = rd('LhbActivity.java')
+    return ('"近5日"' in la and '上榜口径' in la and '净买不等于建仓' in la
+            and 'wdays = 3' in la and 'wdays = 5' in la)
+
+
 CHECKS = {
+    '多日表每只票机构加游资加股通等于累计净额': lambda: _lhb5_sum_ok(),
+    '多日表只收工作日、无数据日不补 0': lambda: _lhb5_days_ok(),
+    '三/五窗口在端上按日序过滤重算，不打第三份表': lambda: _money_win(),
+    '页面写明上榜口径与净买非建仓': lambda: _money_page(),
     '龙虎榜包内每只票带连板字段': lambda: _lhb_lb_ok(),
     '板块聚合走本地 board.json 不用联网 boardOf': lambda: _lhb_board_local(),
     '连板数不用涨跌色': lambda: _lhb_lb_color(),

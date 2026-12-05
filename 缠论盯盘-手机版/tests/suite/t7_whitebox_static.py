@@ -16,6 +16,7 @@
 import io
 import json
 import os
+import datetime as dt
 import re
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -1126,6 +1127,34 @@ def main():
        and "kids.setVisibility(View.GONE);" in _la2)
     ok("W61-6 排序新增「连板」档，且债券式空值不冒充 0 板",
        'BY_LB = 3' in _la2 and '"连板"' in _la2 and "Integer.compare(y.lb, x.lb)" in _la2)
+
+
+    # ===== 11.14.0：龙虎榜多日资金 =====
+    _g5 = io.open(os.path.join(ROOT, "tools", "gen_lhb5.py"), encoding="utf-8").read()
+    ok("W62-1 多日产线把三分项差额并进 y，保证机构+游资+股通 = 累计净额",
+       "if abs(diff) > max(2.0" in _g5 and 'v["y"] = round(v["y"] + diff, 2)' in _g5,
+       "差额并入营业部")
+    _f5 = json.load(io.open(os.path.join(ROOT, "assets", "lhb5.json"), encoding="utf-8"))
+    _d5 = _f5.get("days") or []
+    _s5 = _f5.get("st") or {}
+    ok("W62-2 多日表只收工作日；无数据日整天跳过、不补 0",
+       bool(_d5) and len(_d5) <= 12
+       and all(dt.datetime(int(x[:4]), int(x[4:6]), int(x[6:8])).weekday() < 5 for x in _d5)
+       and bool(_f5.get("skipped") is not None),
+       "%d 个交易日 / %d 只票" % (len(_d5), len(_s5)))
+    ok("W62-3 每只票三分项之和等于累计净额（容差 2 万）",
+       bool(_s5) and all(abs((v.get("o", 0) + v.get("y", 0) + v.get("b", 0)) - v.get("net", 0)) <= 2.0
+                         for v in _s5.values()), "逐票核对")
+    _mo = rd("Money.java")
+    ok("W62-4 3/5 日窗口在端上按日序过滤重算，不打第三份表",
+       "public static F win(F f, int lastN)" in _mo and "a[0] < from - 0.5" in _mo
+       and "lhb5.json" in _mo and "lhb3" not in _mo)
+    _la3 = rd("LhbActivity.java")
+    ok("W62-5 第四段只列上榜 >= 2 次，并把「上榜口径/净买非建仓」常驻页顶",
+       "Money.list(wdays, 2)" in _la3 and "上榜口径" in _la3 and "净买不等于建仓" in _la3
+       and "近3日" in _la3 and "近5日" in _la3)
+    ok("W62-6 多日表缺失时给明确空态，不渲染空白段",
+       "多日表未取到" in _la3 and "if (!Money.load(this))" in _la3)
 
 
 

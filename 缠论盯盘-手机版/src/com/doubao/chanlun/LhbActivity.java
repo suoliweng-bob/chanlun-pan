@@ -28,15 +28,18 @@ import java.util.Comparator;
 public class LhbActivity extends Activity {
 
     static final int BY_NET = 0, BY_TOP = 1, BY_KIND = 2, BY_LB = 3;
-    static final int SEG_TODAY = 0, SEG_SEAT = 1, SEG_BOARD = 2;
+    static final int SEG_TODAY = 0, SEG_SEAT = 1, SEG_BOARD = 2, SEG_5D = 3;
     int sort = BY_NET;
     int seg = SEG_TODAY;
     LinearLayout list;
     LinearLayout listSeat;
     LinearLayout listBoard;
+    LinearLayout listMoney;
+    int wdays = 5;                 // 多日资金窗口：3 或 5 个交易日
+    TextView lb3, lb5;
     LinearLayout sortBar;
     final TextView[] chips = new TextView[4];
-    final TextView[] segs = new TextView[3];
+    final TextView[] segs = new TextView[4];
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
@@ -85,8 +88,8 @@ public class LhbActivity extends Activity {
         LinearLayout sr = new LinearLayout(this);
         sr.setOrientation(LinearLayout.HORIZONTAL);
         sr.setPadding(0, 0, 0, dp(6));
-        String[] sn = {"今日榜", "席位画像", "按板块"};
-        for (int i = 0; i < 3; i++) {
+        String[] sn = {"今日榜", "席位画像", "按板块", "近5日"};
+        for (int i = 0; i < 4; i++) {
             final int k = i;
             TextView c = new TextView(this);
             c.setText(sn[i]);
@@ -157,6 +160,10 @@ public class LhbActivity extends Activity {
         listBoard.setOrientation(LinearLayout.VERTICAL);
         root.addView(listBoard);
 
+        listMoney = new LinearLayout(this);
+        listMoney.setOrientation(LinearLayout.VERTICAL);
+        root.addView(listMoney);
+
         setContentView(sc);
         paintSegs();
         paintChips();
@@ -179,9 +186,11 @@ public class LhbActivity extends Activity {
         list.setVisibility(seg == SEG_TODAY ? View.VISIBLE : View.GONE);
         listSeat.setVisibility(seg == SEG_SEAT ? View.VISIBLE : View.GONE);
         listBoard.setVisibility(seg == SEG_BOARD ? View.VISIBLE : View.GONE);
+        listMoney.setVisibility(seg == SEG_5D ? View.VISIBLE : View.GONE);
         if (seg == SEG_TODAY) buildList();
         else if (seg == SEG_SEAT) buildSeatList();
-        else buildBoardList();
+        else if (seg == SEG_BOARD) buildBoardList();
+        else buildMoneyList();
     }
 
     void paintChips() {
@@ -296,6 +305,182 @@ public class LhbActivity extends Activity {
             }
         });
         return box;
+    }
+
+    /** 11.14.0：第四段「近 N 日」——同一批上榜票按多日重算，看谁在被反复做。
+     *  口径三句话常驻页顶，不只写文档：上榜口径（进前五才看得见）、净买不是建仓、席位不是人。 */
+    void buildMoneyList() {
+        if (listMoney == null) return;
+        listMoney.removeAllViews();
+        if (!Money.load(this)) {
+            listMoney.addView(note("多日表未取到：包内 lhb5.json 缺失或解析失败"));
+            return;
+        }
+
+        LinearLayout bar = new LinearLayout(this);
+        bar.setOrientation(LinearLayout.HORIZONTAL);
+        bar.setGravity(Gravity.CENTER_VERTICAL);
+        bar.setPadding(0, 0, 0, dp(6));
+        lb3 = chip("近3日", wdays == 3);
+        lb5 = chip("近5日", wdays == 5);
+        lb3.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { wdays = 3; buildMoneyList(); }
+        });
+        lb5.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { wdays = 5; buildMoneyList(); }
+        });
+        bar.addView(lb3);
+        bar.addView(lb5);
+        TextView dt = new TextView(this);
+        dt.setText("  截至 " + Money.mmdd(Money.date()) + "（" + Money.dayCount() + " 个交易日明细）");
+        dt.setTextSize(11);
+        dt.setTextColor(Palette.TXT4);
+        bar.addView(dt);
+        listMoney.addView(bar);
+
+        listMoney.addView(note("上榜口径：只有进买卖前五的席位才看得见，净额是下限，不是全市场主力净额；净买不等于建仓"));
+
+        ArrayList<Money.F> ls = Money.list(wdays, 2);
+        if (ls.isEmpty()) {
+            listMoney.addView(note("近 " + wdays + " 日没有重复上榜的票（只上过一次的不算「在做」）"));
+            return;
+        }
+        int cap = Math.min(ls.size(), 60);
+        for (int i = 0; i < cap; i++) listMoney.addView(row5(ls.get(i)));
+        if (ls.size() > cap) {
+            listMoney.addView(note("另有 " + (ls.size() - cap) + " 只上榜 2 次及以上的票未显示，可缩短到近 3 日看更集中的"));
+        }
+    }
+
+    TextView chip(String txt, boolean on) {
+        TextView t = new TextView(this);
+        t.setText(txt);
+        t.setTextSize(11.5f);
+        t.setPadding(dp(9), dp(4), dp(9), dp(4));
+        t.setTextColor(on ? Palette.NOTE_ON : Palette.TXT3);
+        t.setBackground(Ui.bg(on ? Palette.ACCENT : Palette.CARD2,
+                on ? Palette.ACCENT : Palette.LINE, Ui.R_CHIP, this));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        lp.rightMargin = dp(6);
+        t.setLayoutParams(lp);
+        return t;
+    }
+
+    TextView note(String txt) {
+        TextView t = new TextView(this);
+        t.setText(txt);
+        t.setTextSize(11);
+        t.setTextColor(Palette.TXT4);
+        t.setPadding(0, dp(4), 0, dp(4));
+        return t;
+    }
+
+    View row5(final Money.F f) {
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setPadding(dp(10), dp(8), dp(10), dp(8));
+        box.setBackground(Ui.bg(Palette.CARD2, Palette.LINE, Ui.R_CARD, this));
+        LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        blp.bottomMargin = dp(5);
+        box.setLayoutParams(blp);
+
+        LinearLayout r1 = new LinearLayout(this);
+        r1.setOrientation(LinearLayout.HORIZONTAL);
+        r1.setGravity(Gravity.CENTER_VERTICAL);
+        TextView nm = new TextView(this);
+        nm.setText(f.nm.isEmpty() ? f.code : f.nm);
+        nm.setTextSize(13);
+        nm.setTypeface(null, Typeface.BOLD);
+        nm.setTextColor(Palette.TXT0);
+        nm.setSingleLine(true);
+        nm.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        nm.setLayoutParams(new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1));
+        r1.addView(nm);
+
+        TextView cd = new TextView(this);
+        cd.setText(f.code);
+        cd.setTextSize(10.5f);
+        cd.setTextColor(Palette.TXT5);
+        cd.setPadding(0, 0, dp(8), 0);
+        r1.addView(cd);
+
+        if (f.lb > 0) {
+            TextView lbt = new TextView(this);
+            lbt.setText(f.lb + "板");
+            lbt.setTextSize(11);
+            lbt.setTypeface(null, Typeface.BOLD);
+            lbt.setTextColor(Palette.KEY);
+            lbt.setPadding(dp(6), 0, dp(2), 0);
+            r1.addView(lbt);
+        }
+        TextView ch = new TextView(this);
+        ch.setText(Num.pct(f.chg));
+        ch.setTextSize(13);
+        ch.setTypeface(null, Typeface.BOLD);
+        ch.setTextColor(Num.c(f.chg));
+        r1.addView(ch);
+        box.addView(r1);
+
+        android.text.SpannableStringBuilder b2 = new android.text.SpannableStringBuilder();
+        if (!f.bk.isEmpty()) Ui.sg(b2, f.bk + " · ", Palette.TXT4);
+        Ui.sg(b2, "上榜 " + f.n + " 次 · ", Palette.TXT3);
+        Ui.sg(b2, "净 " + Num.amtSigned(f.net / 1e4), Num.c(f.net));
+        TextView t2 = new TextView(this);
+        t2.setText(b2);
+        t2.setTextSize(11);
+        t2.setSingleLine(true);
+        t2.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        t2.setPadding(0, dp(2), 0, 0);
+        box.addView(t2);
+
+        android.text.SpannableStringBuilder b3 = new android.text.SpannableStringBuilder();
+        Ui.sg(b3, "机构 ", Palette.TXT4);
+        Ui.sg(b3, Num.amtSigned(f.o / 1e4), Num.c(f.o));
+        Ui.sg(b3, "  游资 ", Palette.TXT4);
+        Ui.sg(b3, Num.amtSigned(f.y / 1e4), Num.c(f.y));
+        Ui.sg(b3, "  股通 ", Palette.TXT4);
+        Ui.sg(b3, Num.amtSigned(f.b / 1e4), Num.c(f.b));
+        Ui.sg(b3, "  ｜ 买 " + f.din + " 天卖 " + f.dout + " 天", Palette.TXT4);
+        TextView t3 = new TextView(this);
+        t3.setText(b3);
+        t3.setTextSize(11);
+        t3.setSingleLine(true);
+        t3.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        box.addView(t3);
+
+        StringBuilder sb = new StringBuilder();
+        for (double[] a : f.d) {
+            int di = (int) a[0];
+            if (sb.length() > 0) sb.append(" · ");
+            sb.append(Money.mmdd(Money.day(di))).append(" ")
+              .append(a[1] >= 0 ? "+" : "").append(fmt1(a[1] / 1e4));
+        }
+        TextView t4 = new TextView(this);
+        t4.setText(sb.toString());
+        t4.setTextSize(11);
+        t4.setTextColor(Palette.TXT4);
+        t4.setSingleLine(true);
+        t4.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        box.addView(t4);
+
+        box.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                try {
+                    android.content.Intent it = new android.content.Intent(LhbActivity.this, StDetailActivity.class);
+                    it.putExtra("code", f.code);
+                    startActivity(it);
+                } catch (Throwable e) { }
+            }
+        });
+        return box;
+    }
+
+    static String fmt1(double v) {
+        long x = Math.round(v * 10);
+        if (x < 0) return "-" + (Math.abs(x) / 10) + "." + (Math.abs(x) % 10);
+        return (x / 10) + "." + (x % 10);
     }
 
     void buildList() {
