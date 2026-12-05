@@ -65,8 +65,8 @@ public class ScanLogActivity extends Activity {
         body.setOrientation(LinearLayout.VERTICAL);
         body.setPadding(dp(12), dp(8), dp(12), dp(16));
 
-        caps = Ui.caps(this, new String[][]{{"—", "记录天数", ""}, {"—", "可做", ""},
-                {"—", "达线", ""}, {"—", "超额", ""}});
+        caps = Ui.caps(this, new String[][]{{"--", "记录天数", ""}, {"--", "可做", ""},
+                {"--", "达线", ""}, {"--", "超额", ""}});
         body.addView(caps);
 
         TextView note = mk(10, GY, false);
@@ -104,18 +104,18 @@ public class ScanLogActivity extends Activity {
             list.addView(States.blank(this, "还没有扫描台账",
                     "当天第一次扫描跑完就会记一条（自动 15:05 或手动扫都算）。"));
             Ui.capSet(caps, 0, "0", 0);
-            Ui.capSet(caps, 1, "—", 0);
-            Ui.capSet(caps, 2, "—", 0);
-            Ui.capSet(caps, 3, "—", 0);
+            Ui.capSet(caps, 1, "--", 0);
+            Ui.capSet(caps, 2, "--", 0);
+            Ui.capSet(caps, 3, "--", 0);
             return;
         }
         JSONObject last = a.optJSONObject(a.length() - 1);
         boolean lastOk = last != null && last.optString("fail", "").isEmpty();
         Ui.capSet(caps, 0, String.valueOf(a.length()), Palette.TXT2);
         Ui.capSet(caps, 1, lastOk ? String.valueOf(last.optInt("nOk", 0)) : "失败", Palette.DOWN);
-        Ui.capSet(caps, 2, lastOk ? String.valueOf(last.optInt("nRow", 0)) : "—", Palette.KEY);
+        Ui.capSet(caps, 2, lastOk ? String.valueOf(last.optInt("nRow", 0)) : "--", Palette.KEY);
         String lastNet = lastOk ? ScanLog.net(this, last.optString("day", "")) : "";
-        Ui.capSet(caps, 3, lastNet.isEmpty() ? "—" : lastNet,
+        Ui.capSet(caps, 3, lastNet.isEmpty() ? "--" : lastNet,
                 lastNet.startsWith("-") ? Palette.UP : Palette.DOWN);
         status.setText("共 " + a.length() + " 天 · 最近 "
                 + (last == null ? "" : last.optString("day", "") + " " + last.optString("t", "")));
@@ -170,11 +170,11 @@ public class ScanLogActivity extends Activity {
             sb.append(" · 失败：").append(fail);
         } else {
             // 8.4.1 每日块口径：大盘 / 合格池 / 可做 / 超额
-            sb.append(" · 大盘 ").append(d.optString("mkt", "—"));
+            sb.append(" · 大盘 ").append(d.optString("mkt", "--"));
             sb.append(" · 合格池 ").append(d.optInt("nPass", 0));
             sb.append(" · 可做 ").append(d.optInt("nOk", 0));
             String net = ScanLog.net(ScanLogActivity.this, day);
-            sb.append(" · 超额 ").append(net.isEmpty() ? "—" : net);
+            sb.append(" · 超额 ").append(net.isEmpty() ? "--" : net);
         }
         sb.append(fail.isEmpty() ? (isClosed ? "    ▸ 展开" : "    ▾ 收起") : "");
         h.setText(sb.toString());

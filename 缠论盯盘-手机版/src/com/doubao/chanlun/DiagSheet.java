@@ -166,7 +166,7 @@ public class DiagSheet {
             if (stop > 0 && px > 0) {
                 double dd = (px - stop) / px * 100;
                 segs.add(dd >= 0 ? ("距止损 " + Fmt.fmt(dd, 1) + "%") : ("已破止损 " + Fmt.fmt(-dd, 1) + "%"));
-                cols.add(Integer.valueOf(dd >= 0 ? Palette.TXT5 : Palette.UP));
+                cols.add(Integer.valueOf(dd >= 0 ? Palette.TXT5 : Palette.STOP));
             }
             Flow hf = new Flow(a);
             GradientDrawable hbg = new GradientDrawable();

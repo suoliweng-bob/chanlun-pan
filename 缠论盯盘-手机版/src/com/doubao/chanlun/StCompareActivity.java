@@ -77,7 +77,7 @@ public class StCompareActivity extends Activity {
             return (r.amt > 0 ? Fmt.fmt(r.amt / 1e8, 2) + "亿" : "--") + "\n"
                     + (r.turn > 0 ? Fmt.fmt(r.turn, 1) + "%" : "--"); }}), false);
         addRow(table, "限级原因", values(new Field() { public String get(Data.Row r) {
-            return r.gwhy == null || r.gwhy.isEmpty() ? "—" : r.gwhy; }}), false);
+            return r.gwhy == null || r.gwhy.isEmpty() ? "--" : r.gwhy; }}), false);
         root.addView(hs);
         TextView risk = new TextView(this); risk.setText("对比仅整理同一时点的规则与历史数据，不构成投资建议。");
         risk.setTextSize(Ui.TS_NOTE); risk.setTextColor(Palette.TXT5); risk.setPadding(0, dp(10), 0, 0); root.addView(risk);

@@ -69,7 +69,7 @@ public class StPickActivity extends Activity {
         lastKey = Data.PKVER + "|" + Data.PKDAY;
         booted = false;
         final String dayTxt = Data.PKDAY.length() == 8
-                ? Data.PKDAY.substring(4, 6) + "-" + Data.PKDAY.substring(6, 8) : "—";
+                ? Data.PKDAY.substring(4, 6) + "-" + Data.PKDAY.substring(6, 8) : "--";
 
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
@@ -126,7 +126,7 @@ public class StPickActivity extends Activity {
         int hold = ps.get(0).optInt("hold", 0);
         TextView sub = new TextView(this);
         sub.setText(fresh
-                ? ("同格 " + (cell.isEmpty() ? "—" : cell) + "，行业各一只；当日收盘买、T+" + hold
+                ? ("同格 " + (cell.isEmpty() ? "--" : cell) + "，行业各一只；当日收盘买、T+" + hold
                     + " 收盘卖；收盘破止损次日开盘清，盘中插针不动。点一行看详情。")
                 : ("名单定稿于 " + dayTxt + " 收盘，今天已过建仓日——这 " + ps.size()
                     + " 只现在是持仓，不再是「可做」。按 T+" + hold
@@ -189,7 +189,7 @@ public class StPickActivity extends Activity {
             double ch = o.optDouble("ch", 0);
             TextView l2 = new TextView(this);
             // 盘中预判名单的 price 是那一刻的价，不是收盘价，写「现」才对得上
-            l2.setText(o.optString("bname", "—") + " · " + (Data.PKPROV == 1 ? "现 " : "收 ")
+            l2.setText(o.optString("bname", "--") + " · " + (Data.PKPROV == 1 ? "现 " : "收 ")
                     + Fmt.fmt(o.optDouble("price"), 2)
                     + " · " + (ch >= 0 ? "+" : "") + Fmt.fmt(ch, 2) + "%"
                     + (fresh ? "" : "（" + dayTxt + "）"));
@@ -218,7 +218,7 @@ public class StPickActivity extends Activity {
             double balp = o.optDouble("balp", 0);
             boolean bsig = o.optInt("balp_sig", 0) < 0;
             StringBuilder b3 = new StringBuilder();
-            b3.append("止损 ").append(stop > 0 ? Fmt.fmt(stop, 2) : "—")
+            b3.append("止损 ").append(stop > 0 ? Fmt.fmt(stop, 2) : "--")
                     .append(" · 结构A 加").append(o.optInt("b", 0)).append("/5")
                     .append(" · T+").append(o.optInt("hold", 0));
             if (bsig) b3.append(" · 分桶 ").append(Fmt.fmt(balp, 2)).append("% 显著更差");

@@ -209,9 +209,9 @@ public class ScanLog {
     public static String mktName() {
         try {
             int b = MktEnv.mktBucket();
-            if (b < 0 || b > 2) return "—";
+            if (b < 0 || b > 2) return "--";
             return Data.MKT2LB[b];
-        } catch (Throwable e) { return "—"; }
+        } catch (Throwable e) { return "--"; }
     }
 
     /**

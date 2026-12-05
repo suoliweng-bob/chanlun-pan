@@ -896,6 +896,17 @@ def main():
     ok("W49-6 缺失统一「--」，且 Num 的四个格式函数都不写 0 兜底",
        'return "--"' in nm and "static String pct(double v, int d)" in nm
        and "static String share(double v)" in nm and "static String amtSigned(double yi)" in nm)
+    # ---------------- 11.9.5 缺失符号统一 + 详情页口径收尾 ----------------
+    dash = [f for f in files if '"—"' in rd(f)]
+    ok("W50-1 缺失占位全站只用 --，不再与中文破折号混用",
+       not dash)
+    ok("W50-2 破止损走警示色 STOP，不借涨跌色（详情页/判定卡两处）",
+       "Palette.TXT5 : Palette.STOP" in rd("StDetailActivity.java")
+       and "Palette.TXT5 : Palette.STOP" in rd("DiagSheet.java")
+       and not [f for f in files if "Palette.TXT5 : Palette.UP" in rd(f)])
+    ok("W50-3 六档卡净期望走 Num.pct（零不带 +、带 % 单位）",
+       "Num.pct(v / 1000.0)" in rd("WinTable.java")
+       and '(v >= 0 ? "+" : "") + Fmt.fmt(v / 1000.0, 2)' not in rd("WinTable.java"))
     # ---------------- 11.9.2 主力净流入（唯一可用源 f62，当日累计） ----------------
     d2 = rd("Data.java")
     bk2 = rd("BlockActivity.java")

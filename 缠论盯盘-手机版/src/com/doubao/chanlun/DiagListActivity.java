@@ -224,7 +224,7 @@ public class DiagListActivity extends Activity {
                     ref[2].setText(m);
                     ref[2].setTextColor(volColor(v[3] / prev));
                 } else {
-                    ref[2].setText(inc ? "—" : "--");
+                    ref[2].setText(inc ? "--" : "--");
                     ref[2].setTextColor(Palette.TXT5);
                 }
             }

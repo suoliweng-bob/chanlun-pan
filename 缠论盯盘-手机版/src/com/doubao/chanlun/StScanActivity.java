@@ -175,8 +175,8 @@ public class StScanActivity extends Activity {
         status.setTextColor(Palette.TXT2);
         status.setPadding(0, dp(8), 0, dp(6));
         outer.addView(status);
-        caps = Ui.caps(this, new String[][]{{"—", "候选", ""}, {"—", "过筛", ""},
-                {"—", "π中位", ""}, {"—", "剔除", ""}});
+        caps = Ui.caps(this, new String[][]{{"--", "候选", ""}, {"--", "过筛", ""},
+                {"--", "π中位", ""}, {"--", "剔除", ""}});
         LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
         clp.topMargin = dp(4);
@@ -324,10 +324,10 @@ public class StScanActivity extends Activity {
                 if (sortBar != null) sortBar.setVisibility(v);
                 if (fBar != null) fBar.setVisibility(v);
                 if (!hasResults) {
-                    Ui.capSet(caps, 0, "—", 0);
-                    Ui.capSet(caps, 1, "—", 0);
-                    Ui.capSet(caps, 2, "—", 0);
-                    Ui.capSet(caps, 3, "—", 0);
+                    Ui.capSet(caps, 0, "--", 0);
+                    Ui.capSet(caps, 1, "--", 0);
+                    Ui.capSet(caps, 2, "--", 0);
+                    Ui.capSet(caps, 3, "--", 0);
                 }
             }
         });
@@ -443,7 +443,7 @@ public class StScanActivity extends Activity {
                         updateDiff();
                         Ui.capSet(caps, 0, String.valueOf(r.nCand), Palette.TXT2);
                         Ui.capSet(caps, 1, String.valueOf(r.nPass), Palette.DOWN);
-                        Ui.capSet(caps, 2, r.piMed > 0 ? Fmt.fmt(r.piMed, 1) + "%" : "—", Palette.ACCENT);
+                        Ui.capSet(caps, 2, r.piMed > 0 ? Fmt.fmt(r.piMed, 1) + "%" : "--", Palette.ACCENT);
                         Ui.capSet(caps, 3, String.valueOf(r.nKill), Palette.WARN);
                         render(new ArrayList<Integer>(r.order));
                         setResultUi(!kept.isEmpty());

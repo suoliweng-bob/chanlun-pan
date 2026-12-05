@@ -123,8 +123,8 @@ public class StScanPoolActivity extends Activity {
         status.setTextColor(Palette.TXT2);
         status.setPadding(0, dp(2), 0, dp(8));
         outer.addView(status);
-        caps = Ui.caps(this, new String[][]{{"—", "在池", ""}, {"—", "今日上破", ""},
-                {"—", "今日下破", ""}, {"—", "最危险距ZD", ""}});
+        caps = Ui.caps(this, new String[][]{{"--", "在池", ""}, {"--", "今日上破", ""},
+                {"--", "今日下破", ""}, {"--", "最危险距ZD", ""}});
         LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
         clp.topMargin = dp(2);
@@ -856,7 +856,7 @@ public class StScanPoolActivity extends Activity {
         Ui.capSet(caps, 0, String.valueOf(items.length), Palette.TXT2);
         Ui.capSet(caps, 1, String.valueOf(cUp), Palette.DOWN);
         Ui.capSet(caps, 2, String.valueOf(cDn), Palette.UP);
-        Ui.capSet(caps, 3, cWorst >= 999 ? "—" : Fmt.fmt(cWorst, 1) + "%",
+        Ui.capSet(caps, 3, cWorst >= 999 ? "--" : Fmt.fmt(cWorst, 1) + "%",
                 cWorst < 3 ? Palette.WARN : (cWorst >= 999 ? Palette.TXT5 : Palette.TXT2));
         List<Integer> order = new ArrayList<Integer>();
         for (int t = 0; t < items.length; t++) order.add(Integer.valueOf(t));

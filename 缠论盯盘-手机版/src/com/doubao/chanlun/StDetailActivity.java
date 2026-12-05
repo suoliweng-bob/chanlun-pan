@@ -592,7 +592,7 @@ public class StDetailActivity extends Activity {
                 segs.add(dd0 >= 0
                         ? ("距止损 " + Fmt.fmt(dd0, 1) + "%（" + Fmt.fmt(stop0, 2) + "）")
                         : ("已破止损 " + Fmt.fmt(-dd0, 1) + "%（" + Fmt.fmt(stop0, 2) + "）"));
-                cols.add(dd0 >= 0 ? Palette.TXT5 : Palette.UP);
+                cols.add(dd0 >= 0 ? Palette.TXT5 : Palette.STOP);
             }
             segs.add(hdn0 >= 4 ? "已到 T+4" : "还有 " + (4 - hdn0) + " 天到期");
             cols.add(hdn0 >= 4 ? Palette.WARN : Palette.TXT5);
@@ -1067,7 +1067,7 @@ public class StDetailActivity extends Activity {
             rdx.append("\n本股口径（").append(Data.biShort()).append("）：该股在").append(Data.winName())
                     .append("内的实测均值，T+").append(bi).append(" 取本股值")
                     .append(StockNet.asofTxt().isEmpty() ? "" : "（样本至 " + StockNet.asofTxt() + "）")
-                    .append("；同格 ").append(Data.cellOf(o).isEmpty() ? "—" : Data.cellOf(o))
+                    .append("；同格 ").append(Data.cellOf(o).isEmpty() ? "--" : Data.cellOf(o))
                     .append(" 为格子历史值 ").append(cellNet >= 0 ? "+" : "")
                     .append(Fmt.fmt(cellNet / 100.0, 2)).append("%");
         }
@@ -2965,7 +2965,8 @@ public class StDetailActivity extends Activity {
             holdStopTv.setText(dd >= 0
                     ? "· 距止损 " + Fmt.fmt(dd, 1) + "%（" + Fmt.fmt(holdStopV, 2) + "）"
                     : "· 已破止损 " + Fmt.fmt(-dd, 1) + "%（" + Fmt.fmt(holdStopV, 2) + "）");
-            holdStopTv.setTextColor(dd >= 0 ? Palette.TXT5 : Palette.UP);
+            // 11.9.5：破止损是「警示」，不是「今天跌」——借涨跌色会跟跌幅撞色，改用 STOP
+            holdStopTv.setTextColor(dd >= 0 ? Palette.TXT5 : Palette.STOP);
         }
     }
 

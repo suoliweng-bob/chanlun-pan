@@ -1511,7 +1511,7 @@ public class StMainActivity extends Activity {
                         vb.append(Diagnose.mulTxt(_dj.optDouble("volr1", 0))).append(" · 全天");
                         if (_amt > 0) vb.append(" · ").append(Diagnose.amtTxt(_amt));
                     } else {
-                        vb.append("—");
+                        vb.append("--");
                         if (_amt > 0) vb.append(" · ").append(Diagnose.amtTxt(_amt));
                     }
                     TextView vtv = new TextView(this);
@@ -1575,7 +1575,7 @@ public class StMainActivity extends Activity {
                     pf.setPadding(0, dp(1), 0, 0);
                     if (_shV) {
                         pf.addView(pcell("均 ", Palette.TXT5, false));
-                        TextView vtv = pcell(_gd.vwapT > 0 ? Fmt.fmt(_gd.vwapT, 2) : "—", Palette.TXT3, true);
+                        TextView vtv = pcell(_gd.vwapT > 0 ? Fmt.fmt(_gd.vwapT, 2) : "--", Palette.TXT3, true);
                         pf.addView(vtv);
                         _vwapTv = vtv;
                         if (_gd.vwapP > 0) {

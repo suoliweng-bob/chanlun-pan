@@ -33,8 +33,10 @@ class WinTable {
     }
 
     /** 9.1.2：表内单位改 0.001%（千分之一百分点），显示三位小数；两位会把每票差异压成 0.00 */
+    /** 11.9.5：净期望原来是「手工加 + 号 + 两位小数」且不带单位，与全站口径不一致；
+     *  走 Num.pct 后零值不再带 +、并且明确标 %（表内单位本来就是百分数）。 */
     static String num(double v) {
-        return (v >= 0 ? "+" : "") + Fmt.fmt(v / 1000.0, 2);
+        return Num.pct(v / 1000.0);
     }
 
     /** 同格 wr 表 e 单位是 %，这里统一 ×1000 换成 0.001%（毫分），与本股表同单位 */
@@ -314,7 +316,7 @@ class WinTable {
             box.addView(hl);
             TextView vv = new TextView(a);
             double x = e == null ? 0 : e.optDouble(h, 0);
-            vv.setText(empty ? "—" : num(x));
+            vv.setText(empty ? "--" : num(x));
             vv.setTextSize(13);
             vv.setGravity(Gravity.CENTER);
             vv.setTextColor(empty ? Palette.TXT5 : col(x));
@@ -378,7 +380,7 @@ class WinTable {
             TextView hv = new TextView(a);
             hv.setTypeface(Typeface.MONOSPACE);
             hv.setTextSize(10f);
-            hv.setText(empty ? "—" : HOLD[hld - 1] + " " + num(net));
+            hv.setText(empty ? "--" : HOLD[hld - 1] + " " + num(net));
             hv.setTextColor(empty ? Palette.TXT5 : col(net));
             LinearLayout.LayoutParams hlp = new LinearLayout.LayoutParams(0,
                     LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
@@ -412,7 +414,7 @@ class WinTable {
             StringBuilder sb = new StringBuilder();
             for (int h = 0; h < 4; h++) {
                 double x = e == null ? 0 : e.optDouble(h, 0);
-                sb.append(String.format("%9s", empty ? "—" : num(x)));
+                sb.append(String.format("%9s", empty ? "--" : num(x)));
             }
             four.setText(sb.toString());
             box.addView(four);

@@ -893,7 +893,7 @@ public class BlockActivity extends Activity {
     /** 11.8.3：列内短市值（列头已写「流通市值」，行里不再重复「流通」二字） */
     String capShort(String code) {
         double mc = capOf(code);
-        if (mc <= 0) return "—";
+        if (mc <= 0) return "--";
         return mc >= 1000 ? Fmt.fmt(mc / 100, 1) + "千亿" : Fmt.fmt(mc, 0) + "亿";
     }
 
@@ -2139,7 +2139,7 @@ public class BlockActivity extends Activity {
         right.setOrientation(LinearLayout.VERTICAL);
         right.setGravity(Gravity.RIGHT);
         TextView pv = new TextView(this);
-        pv.setText(Double.isNaN(px) || Double.isInfinite(px) ? "—" : Fmt.fmt(px, 2));
+        pv.setText(Double.isNaN(px) || Double.isInfinite(px) ? "--" : Fmt.fmt(px, 2));
         pv.setTextSize(13);
         pv.setTextColor(Palette.TXT1);
         pv.setGravity(Gravity.RIGHT);
@@ -2152,7 +2152,7 @@ public class BlockActivity extends Activity {
             cv.setText("停牌");
             cv.setTextColor(Palette.TXT4);
         } else if (Double.isNaN(chg) || Double.isInfinite(chg)) {
-            cv.setText("—");
+            cv.setText("--");
             cv.setTextColor(Palette.TXT4);
         } else {
             cv.setText(Num.pct(chg));
@@ -2202,7 +2202,7 @@ public class BlockActivity extends Activity {
             px.setTextColor(chg > 0 ? Palette.UP : chg < 0 ? Palette.DOWN : Palette.TXT3);
         } else {
             // 11.8.13：停牌票不再写「—」，明确说停牌（价格位此时为空是正常的：本来就没成交）
-            px.setText(PickTrack.susMarked(code) ? "停牌" : "—");
+            px.setText(PickTrack.susMarked(code) ? "停牌" : "--");
             px.setTextColor(Palette.TXT4);
         }
         px.setTextSize(11.5f);

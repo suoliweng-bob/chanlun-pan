@@ -82,8 +82,8 @@ public class StTrackActivity extends Activity {
         body.setOrientation(LinearLayout.VERTICAL);
         body.setPadding(dp(12), dp(8), dp(12), dp(16));
 
-        caps = Ui.caps(this, new String[][]{{"—", "名单日", ""}, {"—", "达线票", ""},
-                {"—", "已结算", ""}, {"—", "笔均净", ""}});
+        caps = Ui.caps(this, new String[][]{{"--", "名单日", ""}, {"--", "达线票", ""},
+                {"--", "已结算", ""}, {"--", "笔均净", ""}});
         LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
         clp.topMargin = 2;
@@ -169,7 +169,7 @@ public class StTrackActivity extends Activity {
             Ui.capSet(caps, 0, "0", 0);
             Ui.capSet(caps, 1, "0", 0);
             Ui.capSet(caps, 2, "0", 0);
-            Ui.capSet(caps, 3, "—", 0);
+            Ui.capSet(caps, 3, "--", 0);
             return;
         }
 
@@ -210,7 +210,7 @@ public class StTrackActivity extends Activity {
         Ui.capSet(caps, 0, String.valueOf(nDays), Palette.TXT2);
         Ui.capSet(caps, 1, String.valueOf(nAll), Palette.ACCENT);
         Ui.capSet(caps, 2, String.valueOf(nDone), Palette.DOWN);
-        Ui.capSet(caps, 3, nDone > 0 ? signed(sumRet / nDone) + "%" : "—",
+        Ui.capSet(caps, 3, nDone > 0 ? signed(sumRet / nDone) + "%" : "--",
                 nDone > 0 ? (sumRet >= 0 ? DN : UP) : GY);
 
         StringBuilder sb = new StringBuilder();

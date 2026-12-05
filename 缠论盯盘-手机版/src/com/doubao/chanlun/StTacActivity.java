@@ -1240,7 +1240,7 @@ public class StTacActivity extends Activity {
             w0 = o.optString("day", "");
             wc++;
         }
-        String l1 = "最近 20 笔 " + (r20[0] > 0 ? signed(r20[1]) + "%" : "—")
+        String l1 = "最近 20 笔 " + (r20[0] > 0 ? signed(r20[1]) + "%" : "--")
                 + " ｜ 停用线 0 ｜ " + (r20[0] >= 20
                 ? (r20[1] < 0 ? "已触发" : "未触发")
                 : "还差 " + (int) (20 - r20[0]) + " 笔判定");
@@ -1340,8 +1340,8 @@ public class StTacActivity extends Activity {
         s.setTypeface(null, Typeface.BOLD);
         list.addView(s);
         if (doneN > 0) {
-            list.addView(kv("均赢 / 均亏", (winN == 0 ? "—" : signed(winSum / winN) + "%")
-                    + " / " + (lossN == 0 ? "—" : signed(lossSum / lossN) + "%")
+            list.addView(kv("均赢 / 均亏", (winN == 0 ? "--" : signed(winSum / winN) + "%")
+                    + " / " + (lossN == 0 ? "--" : signed(lossSum / lossN) + "%")
                     + (lossN == 0 ? "" : "（赢亏比 "
                     + String.format(java.util.Locale.US, "%.2f",
                     Math.abs((winSum / Math.max(1, winN)) / (lossSum / Math.max(1, lossN)))) + "）")));
