@@ -1228,6 +1228,12 @@ def main():
     ok("W66-3 这一段异常整体降级，不许把弹层拖崩",
        "catch (Throwable ignore) { }   // 这三项是纯陈列" in _ds)
 
+    # ===== 11.15.4：席位画像进夜间链 =====
+    ok("W67-1 L6 跑 gen_seat.py 90，产物落 assets/seats.json",
+       '["gen_seat.py", "90"]' in _pi and "../assets/seats.json" in _pi)
+    ok("W67-2 席位画像与四份资金表一起做发布前日期校验，不再静默过期",
+       '("seats.json", "席位画像")' in _pi)
+
 
 
     # ---------------- 附加发现（不判失败） ----------------

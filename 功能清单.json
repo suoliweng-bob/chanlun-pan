@@ -4,7 +4,7 @@
   "version": "1.0",
   "updated": "2026-12-05",
   "policy": "只停用不删行；合并条目留 off 行并写 merged_to；变更写 功能变更记录.jsonl；校验结果回写 last_check；改动后必须跑校验、related 一并回归，FAIL 不升版本；每版必须写《版本日志.jsonl》（verlog.py end），pending 或未登记改动 → 校验 FAIL",
-  "n_features": 202
+  "n_features": 203
  },
  "features": [
   {
@@ -1013,7 +1013,7 @@
    "related": [
     "F-060"
    ],
-   "last_ver": "11.15.3"
+   "last_ver": "11.15.4"
   },
   {
    "id": "F-052",
@@ -1035,7 +1035,7 @@
    },
    "risk": "",
    "related": [],
-   "last_ver": "11.15.3"
+   "last_ver": "11.15.4"
   },
   {
    "id": "F-053",
@@ -1136,7 +1136,7 @@
    },
    "risk": "",
    "related": [],
-   "last_ver": "11.15.3"
+   "last_ver": "11.15.4"
   },
   {
    "id": "F-061",
@@ -4119,7 +4119,7 @@
     "F-076",
     "F-172"
    ],
-   "last_ver": "11.15.0",
+   "last_ver": "11.15.4",
    "since": "8.34.0",
    "status": "active"
   },
@@ -4206,7 +4206,7 @@
     "F-176",
     "F-160"
    ],
-   "last_ver": "11.15.2",
+   "last_ver": "11.15.4",
    "desc": "每只票各自的六档净期望与笔数"
   },
   {
@@ -5275,7 +5275,7 @@
     "F-214",
     "F-216"
    ],
-   "last_ver": "11.15.0"
+   "last_ver": "11.15.4"
   },
   {
    "id": "F-218",
@@ -5387,6 +5387,31 @@
     "result": "manual"
    },
    "last_ver": "11.15.3"
+  },
+  {
+   "id": "F-222",
+   "name": "席位画像纳入夜间链 L6，并与资金表一起做发布前日期校验",
+   "side": "server",
+   "cat": "fix",
+   "code": "tools/pipeline.py（L6 加 gen_seat.py 90；FUND_TABLES 加 seats.json）",
+   "spec": "11.15.4。seats.json（142 个席位的次日/两日/连板统计）原来只在发版时手跑，不进夜间链，日期停在 12-04 之后就不再更新——页面「买五席位次日 x%」会静默用旧统计，既不报错也不显示日期，比资金表那种能被日期校验拦下的更危险。改为：L6 增加 gen_seat.py 90（90 个交易日回溯），产物直写 assets/seats.json；同时把 seats.json 加进 FUND_TABLES，发布前与 lhb / lhb5 / boardhot / boardflow 一起校验 date 是否等于 snapshot_date，对不上即发布失败。代价是 L6 单轮从 49 秒涨到约 2 分 20 秒，夜间链本来就是无人值守，可接受。",
+   "deps": "tools/gen_seat.py；tools/pipeline.py；F-217",
+   "since": "11.15.4",
+   "status": "active",
+   "checks": [
+    "席位画像纳入夜间链，发布前与资金表一起校验日期",
+    "L6 单轮耗时含席位回溯，仍能在夜间窗口内跑完",
+    "seats.json 日期与 snapshot 不一致时发布失败"
+   ],
+   "risk": "gen_seat.py 要打 90×3 个东财接口，网络抖动会让 L6 变长；失败时整层回滚，不产出半套数据",
+   "related": [
+    "F-217"
+   ],
+   "last_check": {
+    "date": "2026-12-05",
+    "result": "manual"
+   },
+   "last_ver": "11.15.4"
   }
  ]
 }

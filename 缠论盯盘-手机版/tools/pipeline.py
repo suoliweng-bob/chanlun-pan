@@ -231,12 +231,14 @@ LAYERS = [
     # 为什么产物直接写 assets/ 而不走 tools/ → assets/：它们本来就是「随包快照」，
     # 页面用 WrSync.assetTxt 直接读包内文件，不经过分发清单，也不上 CDN。
     # L5 的发布校验会核对这些表的 date 与 snapshot_date 是否一致，对不上就不许发。
-    L("L6", "资金面（龙虎榜 / 多日资金 / 板块热度）", ["L4"], "fact",
+    L("L6", "资金面（龙虎榜 / 多日资金 / 板块热度 / 席位画像）", ["L4"], "fact",
       [["gen_lhb.py"],
        ["gen_lhb5.py", "--days", "10"],
-       ["gen_boardhot.py"]],
-      ["../assets/lhb.json", "../assets/lhb5.json", "../assets/boardhot.json"],
-      note="东财榜单 18:00 后才齐；本层只算不发，日期一致性由 L5 的发布校验把关"),
+       ["gen_boardhot.py"],
+       ["gen_seat.py", "90"]],
+      ["../assets/lhb.json", "../assets/lhb5.json", "../assets/boardhot.json", "../assets/seats.json"],
+      note="东财榜单 18:00 后才齐；本层只算不发，日期一致性由 L5 的发布校验把关。"
+           "11.15.4 起席位画像也进来——它原来只在发版时手跑，页面上的「次日中位」会静默过期"),
 
     L("L5", "发布（清单 + APK 内置兜底表）", ["L4", "L6"], "meta",
       [["__publish__"]],
@@ -375,7 +377,8 @@ def run_cmd(cmd, timeout=None):
 
 
 FUND_TABLES = [("lhb.json", "龙虎榜当日"), ("lhb5.json", "多日资金"),
-               ("boardhot.json", "板块热度"), ("boardflow.json", "板块主力净额")]
+               ("boardhot.json", "板块热度"), ("boardflow.json", "板块主力净额"),
+               ("seats.json", "席位画像")]
 
 
 def fund_date_check(snap):

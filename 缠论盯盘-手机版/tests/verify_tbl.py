@@ -438,11 +438,20 @@ def _diag_sheet():
     return ('static void addSeg(' in t and 'g.vwapT > 0' in t and 'g.amp()' in t
             and 'addSeg(pf, "均 —"' in t and 'setFontFeatureSettings("tnum")' in t)
 
+
+def _pipe_seat():
+    t = io.open(os.path.join(ROOT, 'tools', 'pipeline.py'), encoding='utf-8').read()
+    i6 = t.find('L("L6"')
+    seg = t[i6:i6 + 900]
+    return ('gen_seat.py' in seg and '"90"' in seg and 'seats.json' in seg
+            and '("seats.json", "席位画像")' in t)
+
 CHECKS = {
     '详情页跳转行含资金观察且顺序同页面、带上榜才给入口': lambda: _dd_jumps(),
     '池行逐项显示开关可开关六项且默认藏均价与高低幅': lambda: _pool_toggle(),
     '池行数字走等宽，刷新不横向抖': lambda: _tnum(),
     '诊断弹层补均价与高低振幅，池行关掉也查得到': lambda: _diag_sheet(),
+    '席位画像纳入夜间链，发布前与资金表一起校验日期': lambda: _pipe_seat(),
     'L6 依赖 L4 且排在 L5 之前，L5 依赖 L4 与 L6': lambda: _pipe_l6(),
     '发布时校验资金表日期，不一致即失败': lambda: _pipe_l5_gate(),
     '详情页资金卡补入 10 日频次与近 5 日汇总': lambda: _detail_card(),
