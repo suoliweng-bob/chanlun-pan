@@ -2738,27 +2738,10 @@ public class StDetailActivity extends Activity {
         jumps.addView(ddJump("→ 怎么做", "sec_how"));
         jumps.addView(ddJump("→ 诊断", "sec_diag"));
         jumps.addView(ddJump("→ 结构位", "sec_struct"));
-        // 11.15.1：资金观察是另一个页面，不能靠 scrollToTag，走独立跳转。
-        // 只有这只票确实上过榜（当日或近 10 日）才给入口，点过去是一片空的链接不做。
-        if (Lhb.ok() && (Lhb.of(code) != null || Money.byCode(code) != null)) {
-            TextView g = new TextView(this);
-            g.setText("→ 资金观察");
-            g.setTextSize(10.5f);
-            g.setTextColor(Palette.ACCENT);
-            g.setPadding(0, dp(2), dp(12), dp(2));
-            g.setLayoutParams(new LinearLayout.LayoutParams(
-                    LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT));
-            g.setOnClickListener(new View.OnClickListener() {
-                @Override public void onClick(View v) {
-                    try {
-                        android.content.Intent it = new android.content.Intent(StDetailActivity.this, LhbActivity.class);
-                        it.putExtra("focus", code);
-                        startActivity(it);
-                    } catch (Throwable e) { }
-                }
-            });
-            jumps.addView(g);
-        }
+        // 11.15.2：改成页内锚点，直接滚到下面的「资金观察 · 席位性质」卡。
+        // 11.15.1 跳的是独立的资金观察页，等于把人从这只票上带走；这张卡本来就在本页。
+        // 只有今天确实上了榜（卡才会渲染）才给入口，没上榜不留死链。
+        if (Lhb.ok() && Lhb.of(code) != null) jumps.addView(ddJump("→ 资金观察", "sec_lhb"));
         jumps.addView(ddJump("→ 消息", "sec_ann"));
         c.addView(jumps);
         root.addView(c);

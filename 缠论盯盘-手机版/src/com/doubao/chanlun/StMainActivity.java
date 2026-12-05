@@ -716,20 +716,8 @@ public class StMainActivity extends Activity {
                 startActivity(new android.content.Intent(StMainActivity.this, DiagListActivity.class));
             }
         });
-        // 10.7.19：明细开关。关掉后池行不再画均价/高低/振幅那一行，状态和量能照旧
-        pxTg = new TextView(this);
-        pxTg.setText(poolX ? "T+4·开" : "T+4·关");   // 10.7.22：只管池卡最后一行（T+4 中位/不赚/上限）
-        pxTg.setTextSize(10.5f);
-        pxTg.setTextColor(poolX ? Palette.KEY : Palette.TXT5);
-        pxTg.setPadding(dp(8), dp(10), 0, dp(4));
-        pxTg.setOnClickListener(new View.OnClickListener() {
-            @Override public void onClick(View v) {
-                poolX = !poolX;
-                Store.prefs(StMainActivity.this).edit().putBoolean("poolx", poolX).apply();
-                applyShow();
-            }
-        });
-        hdRow.addView(pxTg);
+        // 11.15.2：原来这里还有一个独立的「T+4·开」键，和「显示 N/6」里的 T+4 重复。
+        // 一个开关管一件事，T+4 只留在「显示」里，标题行不再摆第二个键。
         // 11.15.1：逐项显示。一个入口 + 「N/6」，关掉几项一眼可见，不会出现"以为没有其实被藏了"
         dTg = new TextView(this);
         dTg.setTextSize(10.5f);
@@ -1284,7 +1272,7 @@ public class StMainActivity extends Activity {
     // 11.15.1：池行逐项显示开关。原来 POOL_AMT / POOL_VWAP / POOL_HL 是写死的常量，
     // 想少看两行只能等我发版；现在接到池标题行的「显示 N/6」里，用户自己开关，立刻重画。
     boolean pAmt = true, pVr = true, pSum = true, pVwap = false, pHl = false;
-    TextView pxTg, dTg;   // 池标题行两个开关：T+4 / 显示 N/6
+    TextView dTg;   // 池标题行唯一的显示入口「显示 N/6」（11.15.2 起 T+4 也并入这里）
     // 10.7.19：池行最后一行（均价/高低/振幅）可以整行收起——平时看状态和量能就够，要细看再展开
     boolean poolX = true;
     // 10.7.19：首屏只画这么多行，剩下的点"再看"追加。原先把整池一次性 addView，
@@ -1307,10 +1295,6 @@ public class StMainActivity extends Activity {
         if (dTg != null) {
             dTg.setText("显示 " + showN() + "/6");
             dTg.setTextColor(showN() >= 6 ? Palette.ACCENT : Palette.TXT4);
-        }
-        if (pxTg != null) {
-            pxTg.setText(poolX ? "T+4·开" : "T+4·关");
-            pxTg.setTextColor(poolX ? Palette.KEY : Palette.TXT5);
         }
         if (poolBox != null) rebuildPool();   // onCreate 阶段 poolBox 还没建，跳过，后面的首画照常
     }

@@ -1196,21 +1196,21 @@ def main():
        and "LhbActivity.class" in _sd)
 
 
-    # ===== 11.15.1：详情页跳转行 + 池行显示开关 =====
+    # ===== 11.15.2：详情页跳转行（页内锚点）+ 池行显示开关 =====
     _i_how = _sd.find('ddJump("→ 怎么做", "sec_how")')
     _i_diag = _sd.find('ddJump("→ 诊断", "sec_diag")')
     _i_struct = _sd.find('ddJump("→ 结构位", "sec_struct")')
-    _i_money = _sd.find('g.setText("→ 资金观察")')
+    _i_money = _sd.find('ddJump("→ 资金观察", "sec_lhb")')
     _i_ann = _sd.find('ddJump("→ 消息", "sec_ann")')
     ok("W65-1 详情页跳转行按页面次序：怎么做→诊断→结构位→资金观察→消息",
        _i_how > 0 and _i_how < _i_diag < _i_struct < _i_money < _i_ann)
-    ok("W65-2 资金观察入口只在真上过榜时给，且带 focus 代码过去",
-       "Lhb.of(code) != null || Money.byCode(code) != null" in _sd
-       and 'it.putExtra("focus", code)' in _sd)
-    _lh = rd("LhbActivity.java")
-    ok("W65-3 目标页收到 focus：当日无榜但近5日有则切 SEG_5D 并滚过去",
-       'getStringExtra("focus")' in _lh and "seg = SEG_5D" in _lh and "scrollToFocus()" in _lh)
+    ok("W65-2 资金观察是页内锚点（sec_lhb），不再跳独立页面；没上榜不留死链",
+       _i_money > 0 and 'ddJump("→ 资金观察", "sec_lhb")' in _sd
+       and 'it.putExtra("focus", code)' not in _sd
+       and 'if (Lhb.ok() && Lhb.of(code) != null) jumps.addView' in _sd)
     _sm = rd("StMainActivity.java")
+    ok("W65-3 池标题行只剩一个显示入口，T+4 并入其中不再单摆一个键",
+       'pxTg' not in _sm and '"T+4·开"' not in _sm and 'dTg.setText("显示 " + showN() + "/6")' in _sm)
     ok("W65-4 池行六项开关落 prefs，均价与高低幅默认关",
        '"poolamt"' in _sm and '"poolvr"' in _sm and '"poolsum"' in _sm
        and '"poolvwap", false' in _sm and '"poolhl", false' in _sm)

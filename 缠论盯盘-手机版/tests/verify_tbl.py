@@ -401,15 +401,14 @@ def _dd_jumps():
     i_how = t.find('ddJump("→ 怎么做", "sec_how")')
     i_diag = t.find('ddJump("→ 诊断", "sec_diag")')
     i_struct = t.find('ddJump("→ 结构位", "sec_struct")')
+    i_money = t.find('ddJump("→ 资金观察", "sec_lhb")')
     i_ann = t.find('ddJump("→ 消息", "sec_ann")')
-    i_money = t.find('g.setText("→ 资金观察")')
     ok_order = 0 < i_how < i_diag < i_struct < i_money < i_ann
-    l = rd('LhbActivity.java')
-    ok_focus = ('getIntent().getStringExtra("focus")' in l
-                and 'seg = SEG_5D' in l and 'scrollToFocus()' in l)
-    # 只在真上过榜时给入口，避免跳过去一片空
-    ok_gate = 'Lhb.of(code) != null || Money.byCode(code) != null' in t
-    return ok_order and ok_focus and ok_gate
+    # 11.15.2：资金观察是页内锚点，不再把用户带去独立页面
+    seg = t[t.find('Flow jumps = new Flow(this);'):t.find('c.addView(jumps);')]
+    ok_inline = i_money > 0 and 'LhbActivity.class' not in seg and 'it.putExtra("focus", code)' not in t
+    ok_gate = 'if (Lhb.ok() && Lhb.of(code) != null) jumps.addView' in t
+    return ok_order and ok_inline and ok_gate
 
 
 def _pool_toggle():
