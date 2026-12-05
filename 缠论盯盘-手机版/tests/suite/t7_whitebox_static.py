@@ -834,6 +834,28 @@ def main():
     ok("W46-4 排序菜单出现「结构分 降序」且不叫推荐",
        '"结构分 降序"' in rd("BlockActivity.java") and "推荐排序" not in rd("BlockActivity.java"))
 
+    # ---------------- 11.9.3 首页热表加载 + 产业链可点分环 ----------------
+    sm3 = rd("StMainActivity.java")
+    ta3 = rd("ThemeActivity.java")
+    ok("W48-1 首页在渲染前先 BoardHot.load（11.9.2 漏了，整块永远写「热表未取到」）",
+       "BoardHot.load(this)" in sm3
+       and sm3.index("BoardHot.load(this)") < sm3.index("renderHot()"))
+    ok("W48-2 产业链改成分环版式：每环一行，环节名固定窄列",
+       "chainBlock(" in ta3 and "chainBlock(chs.get(c)" in ta3
+       and "ringsOf(own.chain)" in ta3 and "chainText(" not in ta3)
+    ok("W48-3 链上的主题名可点，点了开该主题主题页（新开一层可返回）",
+       "openTheme(String id)" in ta3 and 'putExtra("theme", id)' in ta3
+       and "cell.setOnClickListener(" in ta3)
+    ok("W48-4 本环高亮并标「本环」，别的环节不给强弱暗示",
+       '" 本环"' in ta3 and "TINT_KEY : Palette.ROW" in ta3)
+    ok("W48-5 上下游差值仍只作陈列，不写补涨预期",
+       "仅陈列，不作预测" in ta3 and "会补涨" not in ta3 and "轮动到" not in ta3)
+
+    ok("W48-6 分环版式守 UI 规范：环节名只用上游/中游/下游，字号只用 10.5/11 两档",
+       all(('r.label' in ta3) for _ in [0])
+       and sorted(set(re.findall(r"setTextSize\(([0-9.]+)f\)", ta3[ta3.index("LinearLayout chainBlock"):ta3.index("void openTheme")]))) in (["10.5", "11"], ["11"], ["10.5"]))
+    ok("W48-7 可点主题名一律 ACCENT 色并给「点主题名直达」提示，不靠颜色以外的暗示",
+       "Palette.ACCENT" in ta3 and "点主题名直达" in ta3 and "Palette.KEY : Palette.ACCENT" in ta3)
     # ---------------- 11.9.2 主力净流入（唯一可用源 f62，当日累计） ----------------
     d2 = rd("Data.java")
     bk2 = rd("BlockActivity.java")

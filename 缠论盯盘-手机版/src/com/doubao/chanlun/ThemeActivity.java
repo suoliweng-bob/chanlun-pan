@@ -142,13 +142,7 @@ public class ThemeActivity extends Activity {
                 // 11.9.1：产业链上下游（显式链映射，只陈列不推断）
                 List<BoardHot.Ring> chs = BoardHot.chainOf(th.id);
                 for (int c = 0; c < chs.size(); c++) {
-                    TextView cw = new TextView(this);
-                    cw.setText(chainText(chs.get(c), th));
-                    cw.setTextSize(10.5f);
-                    cw.setTextColor(Palette.TXT4);
-                    cw.setPadding(dp(10), 0, dp(6), dp(7));
-                    cw.setLineSpacing(dp(1), 1f);
-                    list.addView(cw);
+                    list.addView(chainBlock(chs.get(c), th));
                 }
                 List<BoardHot.B> bs = BoardHot.boards(th.id, mode);
                 if (bs.isEmpty()) {
@@ -164,37 +158,111 @@ public class ThemeActivity extends Activity {
         }
     }
 
-    /** 11.9.1：这条链的上游→本环→下游各自多少，再给一句「下一环节比本环强/弱多少」。
-     *  只做同日同链的中位涨幅对比，不写「下一环节会不会跟上」这类预测。 */
-    String chainText(BoardHot.Ring own, BoardHot.T cur) {
+    /**
+     * 11.9.1 / 11.9.3：产业链分环版式。一行内塞「上游 A → 中游 B → 下游 C」读起来要横着数，
+     * 改成每个环节一行（环节名固定窄列），环节里的主题名做成可点的小胶囊——点一下直接跳过去看，
+     * 不用退回去再翻。当前主题所在环节标「本环」并高亮，别的环节一律冷色，不做强弱暗示。
+     */
+    LinearLayout chainBlock(BoardHot.Ring own, BoardHot.T cur) {
         List<BoardHot.Ring> rs = BoardHot.ringsOf(own.chain);
         int idx = rs.indexOf(own);
-        StringBuilder b = new StringBuilder();
-        b.append("传导 ").append(own.chain).append("：");
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setPadding(dp(10), dp(2), dp(8), dp(8));
+        box.setBackground(Ui.bg(Palette.CARD2, Palette.LINE, Ui.R_BTN, this));
+        LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        blp.leftMargin = dp(6);
+        blp.bottomMargin = dp(6);
+        box.setLayoutParams(blp);
+
+        TextView hd = new TextView(this);
+        hd.setText("传导 · " + own.chain + "  ·  点主题名直达");
+        hd.setTextSize(10.5f);
+        hd.setTextColor(Palette.TXT5);
+        hd.setPadding(0, dp(4), 0, dp(3));
+        box.addView(hd);
+
         for (int i = 0; i < rs.size(); i++) {
-            BoardHot.Ring r = rs.get(i);
-            if (i > 0) b.append("  →  ");
-            b.append(r.label).append(' ');
-            boolean any = false;
+            final BoardHot.Ring r = rs.get(i);
+            boolean here = i == idx;
+            LinearLayout row = new LinearLayout(this);
+            row.setOrientation(LinearLayout.HORIZONTAL);
+            row.setGravity(Gravity.CENTER_VERTICAL);
+            row.setPadding(0, dp(2), 0, dp(2));
+
+            TextView lb = new TextView(this);
+            lb.setText(r.label);
+            lb.setTextSize(10.5f);
+            lb.setTextColor(here ? Palette.KEY : Palette.TXT5);
+            lb.setWidth(dp(30));
+            row.addView(lb);
+
             for (int k = 0; k < r.ids.size(); k++) {
-                BoardHot.T t = BoardHot.theme(r.ids.get(k));
+                final BoardHot.T t = BoardHot.theme(r.ids.get(k));
                 if (t == null) continue;
-                if (any) b.append(" / ");
-                b.append(t.shortName()).append(' ').append(BoardHot.pct(t.m1));
-                if (i == idx && t.id.equals(cur.id)) b.append("（本环）");
-                any = true;
+                boolean self = here && t.id.equals(cur.id);
+                LinearLayout cell = new LinearLayout(this);
+                cell.setOrientation(LinearLayout.HORIZONTAL);
+                cell.setGravity(Gravity.CENTER_VERTICAL);
+                cell.setPadding(dp(6), dp(3), dp(6), dp(3));
+                cell.setBackground(Ui.bg(self ? Palette.TINT_KEY : Palette.ROW,
+                        self ? Palette.KEY_40 : Palette.FLAT_LINE, Ui.R_CHIP, this));
+                TextView nm = new TextView(this);
+                nm.setText(t.shortName());
+                nm.setTextSize(11);
+                nm.setTextColor(self ? Palette.KEY : Palette.ACCENT);
+                cell.addView(nm);
+                TextView pc = new TextView(this);
+                pc.setText(" " + BoardHot.pct(t.m1));
+                pc.setTextSize(11);
+                pc.setTextColor(t.m1 >= 0 ? Palette.UP : Palette.DOWN);
+                cell.addView(pc);
+                if (self) {
+                    TextView me = new TextView(this);
+                    me.setText(" 本环");
+                    me.setTextSize(10.5f);
+                    me.setTextColor(Palette.KEY);
+                    cell.addView(me);
+                }
+                LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(
+                        LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+                clp.rightMargin = dp(5);
+                cell.setLayoutParams(clp);
+                if (!self) {
+                    cell.setOnClickListener(new View.OnClickListener() {
+                        @Override public void onClick(View v) { openTheme(t.id); }
+                    });
+                }
+                row.addView(cell);
             }
+            box.addView(row);
         }
+
         if (idx >= 0 && idx < rs.size() - 1) {
             double dn = ringAvg(rs.get(idx + 1));
             if (!Double.isNaN(dn) && !Double.isNaN(cur.m1)) {
                 double d = dn - cur.m1;
-                b.append("\n下一环节比本环").append(d >= 0 ? "强 " : "弱 ")
-                        .append(Fmt.fmt(Math.abs(d), 2))
-                        .append("pct（同日同链中位涨幅之差，仅陈列，不作预测）");
+                TextView ft = new TextView(this);
+                ft.setText("下一环节比本环" + (d >= 0 ? "强 " : "弱 ") + Fmt.fmt(Math.abs(d), 2)
+                        + "pct（同日同链中位涨幅之差，仅陈列，不作预测）");
+                ft.setTextSize(10.5f);
+                ft.setTextColor(Palette.TXT5);
+                ft.setPadding(0, dp(2), 0, 0);
+                box.addView(ft);
             }
         }
-        return b.toString();
+        return box;
+    }
+
+    /** 点链上的主题名 → 开这个主题的主题页（新开一层，返回还是原来那条链） */
+    void openTheme(String id) {
+        try {
+            Intent it = new Intent(this, ThemeActivity.class);
+            it.putExtra("theme", id);
+            it.putExtra("mode", mode);
+            startActivity(it);
+        } catch (Throwable ignore) { }
     }
 
     double ringAvg(BoardHot.Ring r) {

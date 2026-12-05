@@ -345,6 +345,8 @@ public class StMainActivity extends Activity {
         root.addView(idxRow);
 
         // —— 11.9.0 板块热度：5 个榜单 × 前 5 个大主题，点格子进主题页 ——
+        // 11.9.3：这里原来没 load，renderHot 一进来就判 ok()==false，首页永远写「热表未取到」
+        try { BoardHot.load(this); } catch (Throwable ignore) { }
         hotBox = new LinearLayout(this);
         hotBox.setOrientation(LinearLayout.VERTICAL);
         hotBox.setPadding(dp(10), dp(9), dp(10), dp(10));
