@@ -782,6 +782,21 @@ def main():
     ok("W43-7 停牌在页面写成「停牌」而不是「—」",
        "PickTrack.susMarked(" in sm_ and "PickTrack.susMarked(code)" in rd("BlockActivity.java"))
 
+    # ---------------- 11.8.14 口径自相矛盾 / 兜底缺失 ----------------
+    dj = rd("Data.java")
+    ok("W44-1 闸门拦截时不再说「可做 N 只」，改称结构过线并注明非买入信号",
+       'case gate ? "结构过线 " : "可做 "' in sm_ or 'gate ? "结构过线 " : "可做 "' in dj)
+    ok("W44-2 闸门次行写明宽度的口径（站上20日线占比）",
+       "（站上20日线占比）" in dj)
+    ok("W44-3 池有效数不再把停牌算成「价格正常」",
+       "sus > 0 ? (\" 只（其中停牌 \"" in sm_ and "PickTrack.susMarked(o.optString(\"code\"))" in sm_)
+    ok("W44-4 指数页取不到实时价时退 last，并标出点位日期",
+       'double lp = s.optDouble("last", 0);' in rd("IndexActivity.java")
+       and "缓存点位" in rd("IndexActivity.java"))
+    ok("W44-5 深成进市场模块，首页不再写死 \"--\"",
+       "public double sz, szc;" in dj and '{"深成", "--", "--"}' not in sm_
+       and "m.sz <= 0" in dj)
+
     # ---------------- 附加发现（不判失败） ----------------
     zz = sum(len(re.findall(r"0xFF[0-9A-Fa-f]{6}", rd(f))) for f in files if f.startswith(("Zz", "St")))
     if zz > 100:

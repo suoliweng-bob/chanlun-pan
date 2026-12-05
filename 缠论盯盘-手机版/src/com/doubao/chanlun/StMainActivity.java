@@ -2279,7 +2279,8 @@ public class StMainActivity extends Activity {
         JSONArray idx = null;
         try { idx = new JSONObject(Store.cache(this)).optJSONArray("idx"); } catch (Exception ignore) { }
         String[][] fall = {{"上证", mm.sh > 0 ? Fmt.fmt(mm.sh, 2) : "--", Fmt.fmt(mm.shc, 2)},
-                {"深成", "--", "--"},
+                // 11.8.14：深成原来写死 "--"，而同批行情里 sz399001 一直有取——白白空一格
+                {"深成", mm.sz > 0 ? Fmt.fmt(mm.sz, 2) : "--", Fmt.fmt(mm.szc, 2)},
                 {"创业板", mm.cyb > 0 ? Fmt.fmt(mm.cyb, 2) : "--", Fmt.fmt(mm.cybc, 2)}};
         final int total = Data.IDX.length;
         // 10.7.26：①上证/深成原来 10sp 名字 + 11sp 点位，在卡里跟注脚一个量级，等于看不出来；
@@ -2614,12 +2615,15 @@ public class StMainActivity extends Activity {
         try {
             JSONObject j = new JSONObject(Store.cache(this));
             JSONArray ra = j.optJSONArray("rows");
-            int ok = 0, bad = 0;
+            int ok = 0, bad = 0, sus = 0;
             for (int k = 0; k < ra.length(); k++) {
                 JSONObject o = ra.getJSONObject(k);
                 if (o.has("err")) continue;
                 ok++;
                 double price = o.optDouble("price"), zd = o.optDouble("zd");
+                // 11.8.14：现价 0 / 已判停牌的票不能算「价格正常」。原来只判 err，
+                // 停牌票照样计进「有效 N 只（价格正常）」，跟事实不符。
+                if (price <= 0 || PickTrack.susMarked(o.optString("code"))) { sus++; continue; }
                 if (zd > 0 && price < zd) bad++;
             }
             // 8.19.6：明确是「股票池」的只数，别和下面口径条的「候选 N 只」混读
@@ -2630,7 +2634,7 @@ public class StMainActivity extends Activity {
             b.append(String.valueOf(ok));
             mark(b, r1, Palette.TXT3);
             int r2 = b.length();
-            b.append(" 只（价格正常） ｜ 跌破清位 ");
+            b.append(sus > 0 ? (" 只（其中停牌 " + sus + " 只） ｜ 跌破清位 ") : " 只（价格正常） ｜ 跌破清位 ");
             mark(b, r2, Palette.TXT5);
             int r3 = b.length();
             b.append(String.valueOf(bad));

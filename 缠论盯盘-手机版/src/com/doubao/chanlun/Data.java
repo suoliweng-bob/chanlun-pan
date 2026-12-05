@@ -786,8 +786,10 @@ public class Data {
         // 实时指数涨跌 → 市场模块（缓存命中时也保持最新）
         try {
             String[] si = quotes.get("sh000001"), ci = quotes.get("sz399006"), ki = quotes.get("sh000688");
+            String[] zi = quotes.get("sz399001");
             if (si != null && si.length > 32) { mk.sh = Fmt.s2d(si[3]); mk.shc = Fmt.s2d(si[32]); }
             if (ci != null && ci.length > 32) { mk.cyb = Fmt.s2d(ci[3]); mk.cybc = Fmt.s2d(ci[32]); }
+            if (zi != null && zi.length > 32) { mk.sz = Fmt.s2d(zi[3]); mk.szc = Fmt.s2d(zi[32]); }
             if (ki != null && ki.length > 32) { mk.kc = Fmt.s2d(ki[3]); mk.kcc = Fmt.s2d(ki[32]); }
             mk.market = marketScore(mk); mk.det = mkDet(mk);
         } catch (Exception ignore) { }
@@ -4081,6 +4083,9 @@ public class Data {
         public String date = "", det = "";
         public int up, down, flat, zt, dt, maxlb, up5, dn5;
         public double sh, shc, cyb, cybc, kc, kcc, mom5, nas, dji, spx, hsi, a50;
+        // 11.8.14：深成指也进市场模块。原来首页深成格只能靠缓存 idx 兜，兜里没有就写死 "--"，
+        // 而同批行情里 sz399001 本来就有——白白空一格。
+        public double sz, szc;
         public int market = 50;
         public boolean ok = false;
         public long ts = 0;
@@ -4190,6 +4195,7 @@ public class Data {
         for (Thread t : ths) { try { t.join(12000); } catch (Exception ignore) { } }
         // 保留实时指数涨跌（由 analyze 填）
         m.sh = mk.sh; m.shc = mk.shc; m.cyb = mk.cyb; m.cybc = mk.cybc; m.kc = mk.kc; m.kcc = mk.kcc;
+        m.sz = mk.sz; m.szc = mk.szc;
         // 9.2.4：取不到就沿用磁盘上还有效的旧值，绝不用 0 覆盖——否则一次网络抖动就把指数
         // 写成 0，而下次又从这个 0 继承，失败结果被固化，页面从此永远 "--"。
         try {
@@ -4197,6 +4203,7 @@ public class Data {
             if (m.sh <= 0) { m.sh = old.optDouble("sh", 0); m.shc = old.optDouble("shc", 0); }
             if (m.cyb <= 0) { m.cyb = old.optDouble("cyb", 0); m.cybc = old.optDouble("cybc", 0); }
             if (m.kc <= 0) { m.kc = old.optDouble("kc", 0); m.kcc = old.optDouble("kcc", 0); }
+            if (m.sz <= 0) { m.sz = old.optDouble("sz", 0); m.szc = old.optDouble("szc", 0); }
             if (m.up + m.down == 0) {
                 m.up = old.optInt("up", 0); m.down = old.optInt("down", 0); m.flat = old.optInt("flat", 0);
             }
@@ -4354,6 +4361,7 @@ public class Data {
         o.put("zt", m.zt); o.put("dt", m.dt); o.put("maxlb", m.maxlb);
         o.put("up5", m.up5); o.put("dn5", m.dn5);
         o.put("sh", m.sh); o.put("shc", m.shc); o.put("cyb", m.cyb); o.put("cybc", m.cybc);
+        o.put("sz", m.sz); o.put("szc", m.szc);
         o.put("kc", m.kc); o.put("kcc", m.kcc);
         o.put("mom5", m.mom5); o.put("nas", m.nas); o.put("dji", m.dji); o.put("spx", m.spx);
         o.put("hsi", m.hsi); o.put("a50", m.a50);
@@ -4466,6 +4474,7 @@ public class Data {
         m.zt = o.optInt("zt"); m.dt = o.optInt("dt"); m.maxlb = o.optInt("maxlb");
         m.up5 = o.optInt("up5"); m.dn5 = o.optInt("dn5");
         m.sh = o.optDouble("sh"); m.shc = o.optDouble("shc"); m.cyb = o.optDouble("cyb"); m.cybc = o.optDouble("cybc");
+        m.sz = o.optDouble("sz"); m.szc = o.optDouble("szc");
         m.kc = o.optDouble("kc"); m.kcc = o.optDouble("kcc");
         m.mom5 = o.optDouble("mom5"); m.nas = o.optDouble("nas"); m.dji = o.optDouble("dji");
         m.spx = o.optDouble("spx"); m.hsi = o.optDouble("hsi"); m.a50 = o.optDouble("a50");
@@ -5653,7 +5662,9 @@ public class Data {
         b.append(REGIME_WEAK ? "闸门拦截中" : "闸门已解除");
         double br = REGIME_BREADTH * 100, th = REGIME_THRESHOLD * 100;
         if (REGIME_BREADTH == REGIME_BREADTH) {   // NaN 检查：表里没给宽度就不写这段
-            b.append(" · 宽度 ").append(Fmt.fmt(br, 1)).append("%")
+            // 11.8.14：宽度是什么口径以前一个字都没写。gen_regime.py:53 的 breadth = 收盘价站上
+            // 20 日均线的只数 / 有日线的只数——写进去，用户才知道这个 26.7% 跟「涨 439 跌 4926」不是一回事
+            b.append(" · 宽度 ").append(Fmt.fmt(br, 1)).append("%（站上20日线占比）")
                     .append(REGIME_WEAK ? "＜阈值 " : " ≥ 阈值 ").append(Fmt.fmt(th, 1)).append("%");
         }
         String tail = "（";
@@ -7103,8 +7114,12 @@ public class Data {
         b.append("\n");
         // 9.10.28：三段式。原口径只有「可做 / 空仓」两态，相对最优会被当成空仓，
         // 而它其实是「今天结构最好的几只、只是绝对期望为负」，两者信息量完全不同。
+        // 11.8.14：闸门在拦人时，这句「可做 N 只」跟上面「只观察不下手」直接顶牛。
+        // 名单并不清空（8.44.0 起就不清空），所以保留数量，但把「可做」限定成结构口径
+        boolean gate = regimeWeak();
         if (!PKROW_OK.isEmpty()) {
-            b.append("可做 ").append(PKROW_OK.size()).append(" 只");
+            b.append(gate ? "结构过线 " : "可做 ").append(PKROW_OK.size()).append(" 只");
+            if (gate) b.append("（闸门拦截中，仅结构达标，非买入信号）");
         } else {
             b.append("今日无可做");
         }

@@ -445,7 +445,8 @@ public class IndexActivity extends Activity {
         ohTxt.setText("");
         if (kLastTxt != null) kLastTxt.setText("");
         // 缓存里已有这一格就先把顶部点亮（秒开），日线回来再补图与结构
-        if (snapObj != null && snapObj.optDouble("price", 0) > 0) applySnap();
+        // 11.8.14：这里原来要求 price>0 才画，cache 里只有 last 时整页空着；applySnap 内部已做退让
+        if (snapObj != null && (snapObj.optDouble("price", 0) > 0 || snapObj.optDouble("last", 0) > 0)) applySnap();
         rangeTxt.setText("");
         posBox.setText("");
         if (indBox != null) indBox.setText("");
@@ -533,6 +534,13 @@ public class IndexActivity extends Activity {
         JSONObject s = snapObj;
         if (s == null) return;
         double px = s.optDouble("price", -1);
+        // 11.8.14：只修了首页没修这页——断网/接口没通时这里取不到价就直接 return，大字永远空。
+        // 缓存里既然存着 last（最近一次真取到的点位），就退它，并标清是哪一天的点位。
+        boolean fromLast = false;
+        if (px <= 0) {
+            double lp = s.optDouble("last", 0);
+            if (lp > 0) { px = lp; fromLast = true; }
+        }
         if (px <= 0) return;
         snapOn = true;
         double pv = s.optDouble("prev", 0), op = s.optDouble("open", 0),
@@ -558,9 +566,13 @@ public class IndexActivity extends Activity {
             // 8.40.14：本轮没取到、沿用上一次成功点位时也标出来，别让人当实时价
             if (s.optInt("stale", 0) == 1 && tm.length() >= 12)
                 b.append(" ｜ 沿用 ").append(tm.substring(8, 10)).append(":").append(tm.substring(10, 12));
+            // 11.8.14：退的是 last 而不是本轮快照时，写清点位日期（mmdd），别当成今天的价
+            String lt = s.optString("lastT", "");
+            if (fromLast) b.append(" ｜ 缓存点位").append(lt.length() >= 8
+                    ? " " + lt.substring(4, 6) + "-" + lt.substring(6, 8) : "");
             // 8.40.14：口径行——把「忽有忽无」变成能看懂的三种状态 + 最近失败次数
             String cal = "kline".equals(s.optString("src")) ? "日线"
-                    : (s.optInt("stale", 0) == 1 ? "缓存" : "实时");
+                    : (fromLast || s.optInt("stale", 0) == 1 ? "缓存" : "实时");
             b.append("\n指数 ").append(cal).append(" ｜ 最近失败 ")
                     .append(Data.idxFail(IndexActivity.this)).append(" 次");
             ohTxt.setText(b.toString());
