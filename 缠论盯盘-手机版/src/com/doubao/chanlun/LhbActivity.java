@@ -31,6 +31,9 @@ public class LhbActivity extends Activity {
     static final int SEG_TODAY = 0, SEG_SEAT = 1, SEG_BOARD = 2, SEG_5D = 3;
     int sort = BY_NET;
     int seg = SEG_TODAY;
+    String focus = "";              // 11.15.1：从详情页「→ 资金观察」带过来的代码，落到它所在的那一段并滚过去
+    ScrollView scv;
+    View focusView;
     LinearLayout list;
     LinearLayout listSeat;
     LinearLayout listBoard;
@@ -46,8 +49,17 @@ public class LhbActivity extends Activity {
         super.onCreate(b);
         Lhb.load(this);
         Seat.load(this);
+        // 11.15.1：这只票在今日榜就去今日榜，只在多日榜里就去近5日，都没有就留在今日榜（由页面提示）
+        if (!focus.isEmpty()) {
+            if (Lhb.of(focus) == null) {
+                Money.load(this);
+                if (Money.byCode(focus) != null) seg = SEG_5D;
+            }
+        }
 
+        focus = getIntent().getStringExtra("focus") == null ? "" : getIntent().getStringExtra("focus");
         ScrollView sc = new ScrollView(this);
+        scv = sc;
         sc.setBackgroundColor(Palette.BG);
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
@@ -192,6 +204,18 @@ public class LhbActivity extends Activity {
         else if (seg == SEG_SEAT) buildSeatList();
         else if (seg == SEG_BOARD) buildBoardList();
         else buildMoneyList();
+        scrollToFocus();
+    }
+
+    /** 11.15.1：滚到被指定的那只票。视图可能还没完成布局，所以 post 一次。 */
+    void scrollToFocus() {
+        if (focusView == null || scv == null) return;
+        final View v = focusView;
+        scv.post(new Runnable() {
+            @Override public void run() {
+                try { scv.smoothScrollTo(0, Math.max(0, v.getTop() - dp(8))); } catch (Throwable ignore) { }
+            }
+        });
     }
 
     void paintChips() {
@@ -381,7 +405,9 @@ public class LhbActivity extends Activity {
         LinearLayout box = new LinearLayout(this);
         box.setOrientation(LinearLayout.VERTICAL);
         box.setPadding(dp(10), dp(8), dp(10), dp(8));
-        box.setBackground(Ui.bg(Palette.CARD2, Palette.LINE, Ui.R_CARD, this));
+        boolean hit5 = focus.length() > 0 && focus.equals(f.code);
+        box.setBackground(Ui.bg(Palette.CARD2, hit5 ? Palette.ACCENT : Palette.LINE, Ui.R_CARD, this));
+        if (hit5) focusView = box;
         LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
         blp.bottomMargin = dp(5);
@@ -642,7 +668,9 @@ public class LhbActivity extends Activity {
         LinearLayout box = new LinearLayout(this);
         box.setOrientation(LinearLayout.VERTICAL);
         box.setPadding(dp(10), dp(8), dp(10), dp(8));
-        box.setBackground(Ui.bg(Palette.CARD2, Palette.LINE, Ui.R_CARD, this));
+        boolean hit = focus.length() > 0 && focus.equals(code);
+        box.setBackground(Ui.bg(Palette.CARD2, hit ? Palette.ACCENT : Palette.LINE, Ui.R_CARD, this));
+        if (hit) focusView = box;
         LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
         blp.bottomMargin = dp(5);

@@ -1196,6 +1196,30 @@ def main():
        and "LhbActivity.class" in _sd)
 
 
+    # ===== 11.15.1：详情页跳转行 + 池行显示开关 =====
+    _i_how = _sd.find('ddJump("→ 怎么做", "sec_how")')
+    _i_diag = _sd.find('ddJump("→ 诊断", "sec_diag")')
+    _i_struct = _sd.find('ddJump("→ 结构位", "sec_struct")')
+    _i_money = _sd.find('g.setText("→ 资金观察")')
+    _i_ann = _sd.find('ddJump("→ 消息", "sec_ann")')
+    ok("W65-1 详情页跳转行按页面次序：怎么做→诊断→结构位→资金观察→消息",
+       _i_how > 0 and _i_how < _i_diag < _i_struct < _i_money < _i_ann)
+    ok("W65-2 资金观察入口只在真上过榜时给，且带 focus 代码过去",
+       "Lhb.of(code) != null || Money.byCode(code) != null" in _sd
+       and 'it.putExtra("focus", code)' in _sd)
+    _lh = rd("LhbActivity.java")
+    ok("W65-3 目标页收到 focus：当日无榜但近5日有则切 SEG_5D 并滚过去",
+       'getStringExtra("focus")' in _lh and "seg = SEG_5D" in _lh and "scrollToFocus()" in _lh)
+    _sm = rd("StMainActivity.java")
+    ok("W65-4 池行六项开关落 prefs，均价与高低幅默认关",
+       '"poolamt"' in _sm and '"poolvr"' in _sm and '"poolsum"' in _sm
+       and '"poolvwap", false' in _sm and '"poolhl", false' in _sm)
+    ok("W65-5 关掉的不再渲染；摘要与量都关时那一行不占位",
+       "if (pAmt && (_aT > 0 || _aP > 0))" in _sm and "if (pVr && (_amt > 0" in _sm
+       and "if (pSum) {" in _sm and "if (_anyD) {" in _sm)
+    ok("W65-6 池行数字走 tnum 等宽", 'setFontFeatureSettings("tnum")' in _sm and "tnum(npill)" in _sm)
+
+
 
     # ---------------- 附加发现（不判失败） ----------------
     zz = sum(len(re.findall(r"0xFF[0-9A-Fa-f]{6}", rd(f))) for f in files if f.startswith(("Zz", "St")))

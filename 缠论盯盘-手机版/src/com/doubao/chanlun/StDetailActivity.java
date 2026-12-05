@@ -1446,7 +1446,7 @@ public class StDetailActivity extends Activity {
         // 逐票剧本：这只票自己的点位 + 板块 + 资金 + 大盘格，不用统一话术
         sink = null;
         cuts[nc++] = root.getChildCount();   // 8.40.2：这一块从哪开始（整段包成卡、标题可单独折叠）
-        cardTitle("这只票怎么做（" + o.optString("name") + " · 现价 " + Fmt.fmt(price, 2) + "）", Palette.KEY);
+        cardTitle("这只票怎么做（" + o.optString("name") + " · 现价 " + Fmt.fmt(price, 2) + "）", Palette.KEY, "sec_how");
         // 8.9.3：结论先行。原来这句话在页尾单独开一张「结论」卡，用户要滑到最后才知道怎么做
         // 9.7.5（P0）：全页最该被看见的一句，原来 13pt 和旁边说明只差一档，滑过去就没了
         line(verdict(o, buy, wt, reso), Palette.KEY, 16);
@@ -2733,8 +2733,32 @@ public class StDetailActivity extends Activity {
         // 锚点行：只跳转不新增内容，跳不过去也不报错（标签找不到就什么都不做）
         Flow jumps = new Flow(this);
         jumps.setPadding(0, dp(4), 0, 0);
-        jumps.addView(ddJump("→ 结构位", "sec_struct"));
+        // 11.15.1：顺序改成跟页面往下滚的顺序一致（怎么做 → 诊断 → 结构位 → 资金观察 → 消息），
+        // 原来是「结构位 诊断 消息」，和实际卡片次序对不上，第一个链接反而不是最上面那张卡。
+        jumps.addView(ddJump("→ 怎么做", "sec_how"));
         jumps.addView(ddJump("→ 诊断", "sec_diag"));
+        jumps.addView(ddJump("→ 结构位", "sec_struct"));
+        // 11.15.1：资金观察是另一个页面，不能靠 scrollToTag，走独立跳转。
+        // 只有这只票确实上过榜（当日或近 10 日）才给入口，点过去是一片空的链接不做。
+        if (Lhb.ok() && (Lhb.of(code) != null || Money.byCode(code) != null)) {
+            TextView g = new TextView(this);
+            g.setText("→ 资金观察");
+            g.setTextSize(10.5f);
+            g.setTextColor(Palette.ACCENT);
+            g.setPadding(0, dp(2), dp(12), dp(2));
+            g.setLayoutParams(new LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT));
+            g.setOnClickListener(new View.OnClickListener() {
+                @Override public void onClick(View v) {
+                    try {
+                        android.content.Intent it = new android.content.Intent(StDetailActivity.this, LhbActivity.class);
+                        it.putExtra("focus", code);
+                        startActivity(it);
+                    } catch (Throwable e) { }
+                }
+            });
+            jumps.addView(g);
+        }
         jumps.addView(ddJump("→ 消息", "sec_ann"));
         c.addView(jumps);
         root.addView(c);

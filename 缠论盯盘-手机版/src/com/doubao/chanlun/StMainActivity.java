@@ -74,6 +74,11 @@ public class StMainActivity extends Activity {
     protected void onCreate(Bundle b) {
         Crash.note("主池");
         poolX = Store.prefs(this).getBoolean("poolx", true);
+        pAmt = Store.prefs(this).getBoolean("poolamt", true);
+        pVr = Store.prefs(this).getBoolean("poolvr", true);
+        pSum = Store.prefs(this).getBoolean("poolsum", true);
+        pVwap = Store.prefs(this).getBoolean("poolvwap", false);
+        pHl = Store.prefs(this).getBoolean("poolhl", false);
         super.onCreate(b);
         // 8.11.0：先把口径定下来，applyCache 才会把对应那份名单灌进主容器。
         // 整个 App 一次只跑一套，不是页内对照。
@@ -712,7 +717,7 @@ public class StMainActivity extends Activity {
             }
         });
         // 10.7.19：明细开关。关掉后池行不再画均价/高低/振幅那一行，状态和量能照旧
-        final TextView pxTg = new TextView(this);
+        pxTg = new TextView(this);
         pxTg.setText(poolX ? "T+4·开" : "T+4·关");   // 10.7.22：只管池卡最后一行（T+4 中位/不赚/上限）
         pxTg.setTextSize(10.5f);
         pxTg.setTextColor(poolX ? Palette.KEY : Palette.TXT5);
@@ -721,12 +726,19 @@ public class StMainActivity extends Activity {
             @Override public void onClick(View v) {
                 poolX = !poolX;
                 Store.prefs(StMainActivity.this).edit().putBoolean("poolx", poolX).apply();
-                pxTg.setText(poolX ? "T+4·开" : "T+4·关");   // 10.7.22：只管池卡最后一行（T+4 中位/不赚/上限）
-                pxTg.setTextColor(poolX ? Palette.KEY : Palette.TXT5);
-                rebuildPool();
+                applyShow();
             }
         });
         hdRow.addView(pxTg);
+        // 11.15.1：逐项显示。一个入口 + 「N/6」，关掉几项一眼可见，不会出现"以为没有其实被藏了"
+        dTg = new TextView(this);
+        dTg.setTextSize(10.5f);
+        dTg.setPadding(dp(8), dp(10), 0, dp(4));
+        dTg.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { showMenu(); }
+        });
+        hdRow.addView(dTg);
+        applyShow();
         hdRow.addView(allDiag);
         root.addView(hdRow);
 
@@ -1083,11 +1095,14 @@ public class StMainActivity extends Activity {
     /** 10.7.5：池行新增陈列总开关。闪退排查期间先关掉，退回 10.6.0 的池行；
      *  确认稳定后再一档一档打开，不要一次全开——一次全开再崩就不知道是哪个。 */
     // 10.7.6：拆三档放行，一次只开一档——整块一起开崩了也不知道是哪句
-    static final boolean POOL_AMT = true;    // 档1：代码行后的成交额（今/昨亿）
-    static final boolean POOL_HL = true;    // 档2：高/低 + 振幅
-    static final boolean POOL_VWAP = true;   // 档3：均价（唯一新增 Flow 容器，最可疑）
+    // 11.15.1：三个写死的档位常量已改成实例开关（pAmt / pHl / pVwap），接到池标题行「显示 N/6」
 
     /** 10.7.2：池行小字片段——亮度分档靠这里统一，页面里不再各写 setTextColor */
+    /** 11.15.1：等宽数字。不等宽时 30 秒一刷，12.34 → 9.87 宽度变化会把整行往左带一下 */
+    void tnum(TextView v) {
+        try { v.setFontFeatureSettings("tnum"); } catch (Throwable ignore) { }
+    }
+
     TextView pcell(String t, int color, boolean bold) {
         TextView v = new TextView(this);
         v.setText(t);
@@ -1096,6 +1111,7 @@ public class StMainActivity extends Activity {
         v.setIncludeFontPadding(false);
         v.setTextColor(color);
         if (bold) v.setTypeface(null, android.graphics.Typeface.BOLD);
+        tnum(v);
         // 10.7.9：显式给布局参数。父容器可能是 Flow，也可能是 LinearLayout，两边都吃得下这型
         v.setLayoutParams(new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT));
@@ -1265,11 +1281,81 @@ public class StMainActivity extends Activity {
         }
     }
 
+    // 11.15.1：池行逐项显示开关。原来 POOL_AMT / POOL_VWAP / POOL_HL 是写死的常量，
+    // 想少看两行只能等我发版；现在接到池标题行的「显示 N/6」里，用户自己开关，立刻重画。
+    boolean pAmt = true, pVr = true, pSum = true, pVwap = false, pHl = false;
+    TextView pxTg, dTg;   // 池标题行两个开关：T+4 / 显示 N/6
     // 10.7.19：池行最后一行（均价/高低/振幅）可以整行收起——平时看状态和量能就够，要细看再展开
     boolean poolX = true;
     // 10.7.19：首屏只画这么多行，剩下的点"再看"追加。原先把整池一次性 addView，
     // 600 只时布局耗时和内存都在主线程上堆着，低端机容易卡死
     int poolLimit = 60;
+
+    /** 当前开着几项（含 T+4）。标题上常驻这个数，藏了东西不至于看不见 */
+    int showN() {
+        int n = 0;
+        if (pAmt) n++;
+        if (pVr) n++;
+        if (pSum) n++;
+        if (pVwap) n++;
+        if (pHl) n++;
+        if (poolX) n++;
+        return n;
+    }
+
+    void applyShow() {
+        if (dTg != null) {
+            dTg.setText("显示 " + showN() + "/6");
+            dTg.setTextColor(showN() >= 6 ? Palette.ACCENT : Palette.TXT4);
+        }
+        if (pxTg != null) {
+            pxTg.setText(poolX ? "T+4·开" : "T+4·关");
+            pxTg.setTextColor(poolX ? Palette.KEY : Palette.TXT5);
+        }
+        if (poolBox != null) rebuildPool();   // onCreate 阶段 poolBox 还没建，跳过，后面的首画照常
+    }
+
+    void saveShow() {
+        Store.prefs(this).edit()
+                .putBoolean("poolamt", pAmt).putBoolean("poolvr", pVr).putBoolean("poolsum", pSum)
+                .putBoolean("poolvwap", pVwap).putBoolean("poolhl", pHl).putBoolean("poolx", poolX)
+                .apply();
+    }
+
+    void showMenu() {
+        final String[] it = {"极简：只剩名字 + 代码", "标准：额 · 量比 · 摘要 · T+4",
+                "详尽：六项全开", "逐项勾选…"};
+        new AlertDialog.Builder(this).setTitle("股票池显示")
+                .setItems(it, new DialogInterface.OnClickListener() {
+                    @Override public void onClick(DialogInterface d, int w) {
+                        if (w == 3) { pickEach(); return; }
+                        if (w == 0) { pAmt = false; pVr = false; pSum = false; pVwap = false; pHl = false; poolX = false; }
+                        if (w == 1) { pAmt = true; pVr = true; pSum = true; pVwap = false; pHl = false; poolX = true; }
+                        if (w == 2) { pAmt = true; pVr = true; pSum = true; pVwap = true; pHl = true; poolX = true; }
+                        saveShow();
+                        applyShow();
+                    }
+                }).show();
+    }
+
+    void pickEach() {
+        final String[] nm = {"成交额（今 / 昨）", "量比 · 量", "诊断摘要一句话",
+                "均价（今 / 昨）", "最高 · 最低 · 振幅", "T+4 中位 · 上限"};
+        final boolean[] sel = {pAmt, pVr, pSum, pVwap, pHl, poolX};
+        new AlertDialog.Builder(this).setTitle("逐项显示")
+                .setMultiChoiceItems(nm, sel, new DialogInterface.OnMultiChoiceClickListener() {
+                    @Override public void onClick(DialogInterface d, int w, boolean c) { sel[w] = c; }
+                })
+                .setPositiveButton("应用", new DialogInterface.OnClickListener() {
+                    @Override public void onClick(DialogInterface d, int w) {
+                        pAmt = sel[0]; pVr = sel[1]; pSum = sel[2];
+                        pVwap = sel[3]; pHl = sel[4]; poolX = sel[5];
+                        saveShow();
+                        applyShow();
+                    }
+                })
+                .setNegativeButton("取消", null).show();
+    }
 
     void rebuildPool() {
         poolBox.removeAllViews();
@@ -1427,13 +1513,14 @@ public class StMainActivity extends Activity {
             try {
                 if (_dg0 != null) { _aT = _dg0.amt; _aP = _dg0.amtP; }
             } catch (Throwable ignore) { }   // 10.7.3：新增的陈列字段一律不许把首页拖死
-            if (POOL_AMT && (_aT > 0 || _aP > 0)) {
+            if (pAmt && (_aT > 0 || _aP > 0)) {
                 TextView atv = new TextView(this);
                 atv.setText(amtPair(_aT, _aP, _dg0 != null && _dg0.offDay()));
                 atv.setTextSize(10f);
                 atv.setSingleLine(true);
                 atv.setTextColor(Palette.TXT5);
                 atv.setPadding(dp(6), 0, 0, 0);
+                tnum(atv);
                 hrow.addView(atv);
                 _amtTv = atv;
             }
@@ -1453,6 +1540,7 @@ public class StMainActivity extends Activity {
                 npill.setGravity(Gravity.CENTER);
                 npill.setBackground(Ui.bg(Palette.BTN, pos ? Palette.TINT_UP : Palette.TINT_DOWN, Ui.R_BTN, this));
                 npill.setPadding(dp(5), dp(1), dp(5), dp(1));
+                tnum(npill);
                 LinearLayout.LayoutParams nlp = new LinearLayout.LayoutParams(
                         LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
                 nlp.leftMargin = dp(6);
@@ -1476,7 +1564,16 @@ public class StMainActivity extends Activity {
                 dtv.setSingleLine(false);
                 dtv.setMaxLines(2);
                 dtv.setLayoutParams(new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1));
-                drow.addView(dtv);
+                // 11.15.1：摘要可关。关掉不等于把入口也关掉——留 weight 占位，右边的「诊断 ›」仍在原地
+                boolean _anyD = false;
+                if (pSum) {
+                    drow.addView(dtv);
+                    _anyD = true;
+                } else {
+                    View _sp = new View(this);
+                    _sp.setLayoutParams(new LinearLayout.LayoutParams(0, dp(1), 1));
+                    drow.addView(_sp);
+                }
                 // 10.5.0：量信息上池行——摘要右端「1.62× · 8.4亿」，右对齐、暗色，不抢名字和结论。
                 // 口径：倍数 = 今日成交额 / 昨日成交额（volr 是「较20日中位」，不是较昨，别混）。
                 double _amt = _dj.optDouble("amt", 0);
@@ -1490,7 +1587,7 @@ public class StMainActivity extends Activity {
                 // 11.6.5：非交易日/盘前，「今天」不存在——量能格只给倍数（收 T ÷ 前 T-1），
                 // 不再并列「今x/昨y万手」；额那一段已经在代码行按「收/前」交代过了。
                 boolean _off = _dg0 != null && _dg0.offDay();
-                if (_amt > 0 || _hv1 || _vr > 0 || _vrd > 0) {
+                if (pVr && (_amt > 0 || _hv1 || _vr > 0 || _vrd > 0)) {
                     StringBuilder vb = new StringBuilder();
                     if (_off) {
                         // 11.6.6：非交易日只有一条口径——T 与 T-1 都是全天量，两个绝对量一起上屏，
@@ -1526,8 +1623,10 @@ public class StMainActivity extends Activity {
                     double _rv = _off ? _vrd : (_vr > 0 ? _vr : _dj.optDouble("volr1", 0));
                     vtv.setTextColor(_rv >= 1.30 ? Palette.KEY : Palette.TXT5);
                     vtv.setPadding(dp(6), 0, 0, 0);
+                    tnum(vtv);
                     drow.addView(vtv);
                     _volTv = vtv;          // 11.4.1：留引用，30 秒线直接改这一格
+                    _anyD = true;
                 }
                 // 9.10.14：变了就标一个「变」，不用进全池页才知道今天哪只换了状态
                 String _sub = _dg0.sub;
@@ -1547,6 +1646,7 @@ public class StMainActivity extends Activity {
                     clp.leftMargin = dp(4);
                     chg.setLayoutParams(clp);
                     drow.addView(chg);
+                    _anyD = true;
                 }
                 // 9.8.2：诊断入口。点它只开弹层，不进详情页——这是「扫」和「读」两条路
                 TextView dbtn = new TextView(this);
@@ -1560,15 +1660,18 @@ public class StMainActivity extends Activity {
                         DiagSheet.show(StMainActivity.this, _dj);
                     }
                 });
-                drow.addView(dbtn);
-                left.addView(drow);
+                // 11.15.1：摘要和量都关了、也没有「变」时，这一行只剩一个链接，不再单独占一行
+                if (_anyD) {
+                    drow.addView(dbtn);
+                    left.addView(drow);
+                }
 
                 // 10.7.0：均价与当日振幅。均价是「今天买的人平均成本」，最高最低给当天波动范围。
                 // 只放池行，诊断页不加（那边已经很长）。
                 Diagnose _gd = _dg0;
                 try {
-                boolean _shV = POOL_VWAP;    // 11.4.1：缺值不再整段消失，写「—」，至少能看出是没取到而不是没这项
-                boolean _shH = POOL_HL && _gd.hi > 0;
+                boolean _shV = pVwap;    // 11.4.1：缺值不再整段消失，写「—」，至少能看出是没取到而不是没这项
+                boolean _shH = pHl && _gd.hi > 0;
                 if (_shV || _shH) {
                     // 10.7.2：按《配色规范》分亮度——标签五级灰（注脚）、数字三级灰并加粗（要读的数），
                     // 昨日均价再暗一档（是参照不是内容）。原来整行一个 TXT5，均价和名称分不开，等于没显示
@@ -1731,12 +1834,14 @@ public class StMainActivity extends Activity {
                 pv.setTextColor(up ? Palette.UP : Palette.DOWN);
                 pv.setTypeface(null, Typeface.BOLD);
                 pv.setGravity(Gravity.CENTER);
+                tnum(pv);
                 pxCol.addView(pv);
                 TextView pcv = new TextView(this);
                 pcv.setText(Num.pct(pq[1]));
                 pcv.setTextSize(10.5f);
                 pcv.setTextColor(up ? Palette.UP : Palette.DOWN);
                 pcv.setGravity(Gravity.CENTER);
+                tnum(pcv);
                 pxCol.addView(pcv);
                 poolPx.put(code, new TextView[]{pv, pcv, _amtTv, _vwapTv, _volTv});
                 row.addView(pxCol);

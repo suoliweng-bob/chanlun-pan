@@ -395,7 +395,48 @@ def _detail_card():
             and 'LhbActivity.class' in t and 'f.lb + "板"' in t)
 
 
+
+def _dd_jumps():
+    t = rd('StDetailActivity.java')
+    i_how = t.find('ddJump("→ 怎么做", "sec_how")')
+    i_diag = t.find('ddJump("→ 诊断", "sec_diag")')
+    i_struct = t.find('ddJump("→ 结构位", "sec_struct")')
+    i_ann = t.find('ddJump("→ 消息", "sec_ann")')
+    i_money = t.find('g.setText("→ 资金观察")')
+    ok_order = 0 < i_how < i_diag < i_struct < i_money < i_ann
+    l = rd('LhbActivity.java')
+    ok_focus = ('getIntent().getStringExtra("focus")' in l
+                and 'seg = SEG_5D' in l and 'scrollToFocus()' in l)
+    # 只在真上过榜时给入口，避免跳过去一片空
+    ok_gate = 'Lhb.of(code) != null || Money.byCode(code) != null' in t
+    return ok_order and ok_focus and ok_gate
+
+
+def _pool_toggle():
+    t = rd('StMainActivity.java')
+    keys = ['"poolamt"', '"poolvr"', '"poolsum"', '"poolvwap"', '"poolhl"']
+    ok_keys = all(k in t for k in keys)
+    ok_n = 'dTg.setText("显示 " + showN() + "/6")' in t and 'int showN()' in t
+    ok_use = ('if (pAmt && (_aT > 0 || _aP > 0))' in t
+              and 'if (pVr && (_amt > 0 || _hv1' in t
+              and 'boolean _shV = pVwap;' in t and 'boolean _shH = pHl &&' in t)
+    ok_sum = 'if (pSum) {' in t and 'if (_anyD) {' in t
+    ok_pre = '"极简：只剩名字 + 代码"' in t and '"详尽：六项全开"' in t
+    # 均价与高低幅默认关：改了对老用户是"东西突然没了"
+    ok_def = ('getBoolean("poolvwap", false)' in t and 'getBoolean("poolhl", false)' in t)
+    return ok_keys and ok_n and ok_use and ok_sum and ok_pre and ok_def
+
+
+def _tnum():
+    t = rd('StMainActivity.java')
+    return ('void tnum(TextView v)' in t and 'setFontFeatureSettings("tnum")' in t
+            and 'tnum(pv)' in t and 'tnum(pcv)' in t and 'tnum(npill)' in t
+            and 'tnum(atv)' in t and 'tnum(vtv)' in t)
+
 CHECKS = {
+    '详情页跳转行含资金观察且顺序同页面、带上榜才给入口': lambda: _dd_jumps(),
+    '池行逐项显示开关可开关六项且默认藏均价与高低幅': lambda: _pool_toggle(),
+    '池行数字走等宽，刷新不横向抖': lambda: _tnum(),
     'L6 依赖 L4 且排在 L5 之前，L5 依赖 L4 与 L6': lambda: _pipe_l6(),
     '发布时校验资金表日期，不一致即失败': lambda: _pipe_l5_gate(),
     '详情页资金卡补入 10 日频次与近 5 日汇总': lambda: _detail_card(),
