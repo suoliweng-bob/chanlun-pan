@@ -14,24 +14,33 @@ import java.util.Collections;
 import java.util.Comparator;
 
 /**
- * 11.11.1：龙虎榜页（独立入口）。
+ * 11.11.1：龙虎榜页（独立入口）。11.12.0 升为两段：今日榜 / 席位画像。
  *
  * 为什么单开一页：详情页卡片只有 1.5% 的票能看到（76/5194），用户点十只九只半是空的，
  * 等于「有功能但看不见」。这一页把当日上榜的票全列出来，从「碰运气」变成「主动看」。
  *
  * 判的仍是席位不是人：机构专用 / 股通专用 是交易所给的名字，其余营业部是合并口径，
  * 页面顶部必须常驻这句，不能只写在详情页卡片里。
+ *
+ * 11.12.0 加的两件：席位的手法标签（打板/快出/高频）和它买过的票「次日怎么走」（中位）。
+ * 数字全部来自 assets/seats.json 的 90 日回溯，是历史统计不是预测，页面上必须写这句。
  */
 public class LhbActivity extends Activity {
 
     static final int BY_NET = 0, BY_TOP = 1, BY_KIND = 2;
+    static final int SEG_TODAY = 0, SEG_SEAT = 1;
     int sort = BY_NET;
+    int seg = SEG_TODAY;
     LinearLayout list;
+    LinearLayout listSeat;
+    LinearLayout sortBar;
     final TextView[] chips = new TextView[3];
+    final TextView[] segs = new TextView[2];
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
         Lhb.load(this);
+        Seat.load(this);
 
         ScrollView sc = new ScrollView(this);
         sc.setBackgroundColor(Palette.BG);
@@ -53,7 +62,7 @@ public class LhbActivity extends Activity {
         });
         hd.addView(back);
         TextView ti = new TextView(this);
-        ti.setText("龙虎榜 · 席位性质");
+        ti.setText("资金观察 · 席位性质");
         ti.setTextSize(15);
         ti.setTypeface(null, Typeface.BOLD);
         ti.setTextColor(Palette.TXT0);
@@ -71,9 +80,37 @@ public class LhbActivity extends Activity {
         sub.setPadding(0, dp(2), 0, dp(6));
         root.addView(sub);
 
-        LinearLayout cr = new LinearLayout(this);
-        cr.setOrientation(LinearLayout.HORIZONTAL);
-        cr.setPadding(0, dp(2), 0, dp(6));
+        // 段切换：今日榜 / 席位画像
+        LinearLayout sr = new LinearLayout(this);
+        sr.setOrientation(LinearLayout.HORIZONTAL);
+        sr.setPadding(0, 0, 0, dp(6));
+        String[] sn = {"今日榜", "席位画像"};
+        for (int i = 0; i < 2; i++) {
+            final int k = i;
+            TextView c = new TextView(this);
+            c.setText(sn[i]);
+            c.setTextSize(12);
+            c.setPadding(dp(14), dp(6), dp(14), dp(6));
+            c.setOnClickListener(new View.OnClickListener() {
+                @Override public void onClick(View v) {
+                    seg = k;
+                    paintSegs();
+                    showSeg();
+                }
+            });
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+            lp.rightMargin = dp(8);
+            c.setLayoutParams(lp);
+            segs[i] = c;
+            sr.addView(c);
+        }
+        root.addView(sr);
+
+        // 今日榜的排序档
+        sortBar = new LinearLayout(this);
+        sortBar.setOrientation(LinearLayout.HORIZONTAL);
+        sortBar.setPadding(0, dp(2), 0, dp(6));
         String[] cn = {"净额", "单席占比", "性质"};
         for (int i = 0; i < 3; i++) {
             final int k = i;
@@ -93,12 +130,14 @@ public class LhbActivity extends Activity {
             lp.rightMargin = dp(6);
             c.setLayoutParams(lp);
             chips[i] = c;
-            cr.addView(c);
+            sortBar.addView(c);
         }
-        root.addView(cr);
+        root.addView(sortBar);
 
         TextView note = new TextView(this);
-        note.setText("「游资/大户」是营业部合并口径，不指认具体主体；散户无专用席位、私募走机构专用，两者判不出。金额为买侧/卖侧净额，席位表是当日口径。");
+        note.setText("「游资/大户」是营业部合并口径，不指认具体主体；散户无专用席位、私募走机构专用，两者判不出。"
+                + "手法与次日数字来自 " + (Seat.ok() ? Seat.date() : "--") + " 的 90 日回溯，是历史统计，不是预测；"
+                + "卖出只有进卖五才看得见，所以「现身率」是下限，只能说明跑得快，不能说明会持有。");
         note.setTextSize(10.5f);
         note.setTextColor(Palette.TXT5);
         note.setLineSpacing(dp(2), 1f);
@@ -109,9 +148,34 @@ public class LhbActivity extends Activity {
         list.setOrientation(LinearLayout.VERTICAL);
         root.addView(list);
 
+        listSeat = new LinearLayout(this);
+        listSeat.setOrientation(LinearLayout.VERTICAL);
+        root.addView(listSeat);
+
         setContentView(sc);
+        paintSegs();
         paintChips();
-        buildList();
+        showSeg();
+    }
+
+    void paintSegs() {
+        for (int i = 0; i < segs.length; i++) {
+            TextView c = segs[i];
+            if (c == null) continue;
+            boolean on = i == seg;
+            c.setTextColor(on ? Palette.ACCENT : Palette.TXT3);
+            c.setBackground(Ui.bg(on ? Palette.ACCENT_20 : Palette.CARD,
+                    on ? Palette.ACCENT_53 : Palette.LINE, Ui.R_CHIP, this));
+        }
+    }
+
+    void showSeg() {
+        boolean today = seg == SEG_TODAY;
+        sortBar.setVisibility(today ? View.VISIBLE : View.GONE);
+        list.setVisibility(today ? View.VISIBLE : View.GONE);
+        listSeat.setVisibility(today ? View.GONE : View.VISIBLE);
+        if (today) buildList();
+        else buildSeatList();
     }
 
     void paintChips() {
@@ -148,9 +212,107 @@ public class LhbActivity extends Activity {
         for (int i = 0; i < cs.size(); i++) list.addView(row(cs.get(i), Lhb.of(cs.get(i))));
     }
 
+    /** 席位画像段：按样本量降序，点一行展开三行明细 */
+    void buildSeatList() {
+        if (listSeat == null) return;
+        listSeat.removeAllViews();
+        if (!Seat.ok()) {
+            TextView t = new TextView(this);
+            t.setText("包内没有 seats.json（产线未跑），本段无数据");
+            t.setTextSize(11);
+            t.setTextColor(Palette.TXT5);
+            listSeat.addView(t);
+            return;
+        }
+        for (final String nm : Seat.names()) {
+            final Seat.F f = Seat.get(nm);
+            if (f == null) continue;
+            LinearLayout box = new LinearLayout(this);
+            box.setOrientation(LinearLayout.VERTICAL);
+            box.setPadding(dp(10), dp(7), dp(10), dp(7));
+            box.setBackground(Ui.bg(Palette.CARD2, Palette.LINE, Ui.R_CARD, this));
+            LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+            blp.bottomMargin = dp(5);
+            box.setLayoutParams(blp);
+
+            LinearLayout r1 = new LinearLayout(this);
+            r1.setOrientation(LinearLayout.HORIZONTAL);
+            r1.setGravity(Gravity.CENTER_VERTICAL);
+            TextView n = new TextView(this);
+            n.setText(nm);
+            n.setTextSize(12);
+            n.setTextColor(Palette.TXT0);
+            n.setSingleLine(true);
+            n.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            n.setLayoutParams(new LinearLayout.LayoutParams(0,
+                    LinearLayout.LayoutParams.WRAP_CONTENT, 1));
+            r1.addView(n);
+            TextView lb = new TextView(this);
+            lb.setText(Seat.label(nm));
+            lb.setTextSize(10.5f);
+            lb.setTextColor(Palette.KEY);
+            lb.setPadding(0, 0, dp(8), 0);
+            r1.addView(lb);
+            TextView nx = new TextView(this);
+            nx.setText(Seat.next(nm));
+            nx.setTextSize(11);
+            nx.setTextColor(Seat.channel(nm) ? Palette.TXT5 : Num.c(f.cl));
+            r1.addView(nx);
+            box.addView(r1);
+
+            TextView l1 = new TextView(this);
+            l1.setText(Seat.line1(nm));
+            l1.setTextSize(10.5f);
+            l1.setTextColor(Palette.TXT3);
+            l1.setPadding(0, dp(2), 0, 0);
+            box.addView(l1);
+
+            final LinearLayout more = new LinearLayout(this);
+            more.setOrientation(LinearLayout.VERTICAL);
+            more.setVisibility(View.GONE);
+            TextView l2 = new TextView(this);
+            l2.setText(Seat.line2(nm));
+            l2.setTextSize(10.5f);
+            l2.setTextColor(Palette.TXT3);
+            l2.setPadding(0, dp(2), 0, 0);
+            more.addView(l2);
+            TextView l3 = new TextView(this);
+            l3.setText(Seat.line3(nm));
+            l3.setTextSize(10.5f);
+            l3.setTextColor(Palette.TXT5);
+            l3.setPadding(0, dp(2), 0, 0);
+            more.addView(l3);
+            box.addView(more);
+
+            box.setOnClickListener(new View.OnClickListener() {
+                @Override public void onClick(View v) {
+                    more.setVisibility(more.getVisibility() == View.GONE ? View.VISIBLE : View.GONE);
+                }
+            });
+            listSeat.addView(box);
+        }
+    }
+
     /** 主导方净额：谁最大谁主导，排序时用它把「游资主导」的排前面 */
     static double lead(Lhb.F f) {
         return Math.max(f.brk, Math.max(f.org, f.north));
+    }
+
+    /** 买五里能画出画像的席位的次收盘中位；没有就 NaN */
+    static double nextMed(Lhb.F f) {
+        if (f == null || f.b == null) return Double.NaN;
+        ArrayList<Double> v = new ArrayList<Double>();
+        for (int i = 0; i < f.b.size(); i++) {
+            Lhb.S s = f.b.get(i);
+            if (Seat.channel(s.n)) continue;
+            Seat.F sf = Seat.get(s.n);
+            if (sf != null) v.add(sf.cl);
+        }
+        if (v.isEmpty()) return Double.NaN;
+        Collections.sort(v);
+        int m = v.size() / 2;
+        return v.size() % 2 == 1 ? v.get(m) : (v.get(m - 1) + v.get(m)) / 2;
     }
 
     View row(final String code, final Lhb.F f) {
@@ -203,6 +365,11 @@ public class LhbActivity extends Activity {
         Ui.sg(sb, "机 " + Num.amtSigned(f.org / 1e4) + "  ", Palette.TXT1);
         Ui.sg(sb, "北 " + Num.amtSigned(f.north / 1e4) + "  ", Palette.TXT1);
         Ui.sg(sb, "游 " + Num.amtSigned(f.brk / 1e4), Palette.TXT1);
+        double nm2 = nextMed(f);
+        if (!Double.isNaN(nm2)) {
+            Ui.sg(sb, "  ·  买五席位次日 ", Palette.TXT5);
+            Ui.sg(sb, Num.pct(nm2), Num.c(nm2));
+        }
         TextView t = new TextView(this);
         t.setText(sb);
         t.setTextSize(10.5f);

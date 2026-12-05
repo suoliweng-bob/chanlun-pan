@@ -1740,7 +1740,7 @@ public class StDetailActivity extends Activity {
         Lhb.F lf = Lhb.of(code);
         if (lf != null) {
             cuts[nc++] = root.getChildCount();
-            cardTitle("龙虎榜 · 席位性质", Palette.KEY, "sec_lhb", Lhb.date() + " 盘后");
+            cardTitle("资金观察 · 席位性质", Palette.KEY, "sec_lhb", Lhb.date() + " 盘后");
             buildLhb(lf);
         }
 
@@ -2437,11 +2437,14 @@ public class StDetailActivity extends Activity {
         (sink != null ? sink : root).addView(box);
     }
 
-    /** 一行席位：性质 / 短名（可截断）/ 净额 */
+    /** 席位行：性质 / 短名（可截断）/ 净额；11.12.0 起下面多一行「手法 · 次日」 */
     LinearLayout seatRow(String name, String kind, double wan) {
+        LinearLayout outer = new LinearLayout(this);
+        outer.setOrientation(LinearLayout.VERTICAL);
+        outer.setPadding(0, dp(3), 0, 0);
+
         LinearLayout r = new LinearLayout(this);
         r.setOrientation(LinearLayout.HORIZONTAL);
-        r.setPadding(0, dp(3), 0, 0);
 
         TextView k = new TextView(this);
         k.setText(Lhb.kName(kind));
@@ -2470,7 +2473,23 @@ public class StDetailActivity extends Activity {
         v.setSingleLine(true);
         v.setPadding(dp(6), 0, 0, 0);
         r.addView(v);
-        return r;
+        outer.addView(r);
+
+        // 11.12.0：手法标签 + 次日中位。通道类席位（机构/股通/总部）不贴标签，
+        // 因为它们同日买卖来自不同客户，贴了就是把一堆人的仓位当成一个人的操作。
+        String lb = Seat.label(name);
+        Seat.F sf = Seat.get(name);
+        if (sf != null && !"--".equals(lb)) {
+            android.text.SpannableStringBuilder sb = new android.text.SpannableStringBuilder();
+            Ui.sg(sb, "    " + lb, Palette.TXT5);
+            Ui.sg(sb, "  " + Seat.next(name), Num.c(sf.cl));
+            TextView t2 = new TextView(this);
+            t2.setText(sb);
+            t2.setTextSize(10.5f);
+            t2.setPadding(0, 0, 0, 0);
+            outer.addView(t2);
+        }
+        return outer;
     }
 
     LinearLayout panel() {

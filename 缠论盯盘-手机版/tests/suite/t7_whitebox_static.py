@@ -1069,6 +1069,41 @@ def main():
        "public static void sg(" in rd("Ui.java") and len(uis) >= 2,
        "、".join(sorted(uis)))
 
+    # ---------------- W60 席位画像与次日统计（11.12.0） ----------------
+    import json as _j60
+    import os as _o60
+    _sp = _o60.path.join(_o60.path.dirname(_o60.path.abspath(__file__)), "..", "..", "assets", "seats.json")
+    try:
+        _sd = _j60.load(open(_sp, encoding="utf-8"))
+    except Exception:
+        _sd = {}
+    _b = (_sd.get("base") or {}).get("med")
+    _ss = _sd.get("s") or {}
+    ok("W60-1 席位表带基准，且每条超额都等于「收盘 - 基准」",
+       _b is not None and bool(_ss) and all(
+           v.get("ex") is not None and abs(v["ex"] - (v["cl"] - _b)) <= 0.011 for v in _ss.values()),
+       "基准 %s / %d 席位" % (_b, len(_ss)))
+    _mn = _sd.get("min_n") or 0
+    ok("W60-2 样本门槛生效：低于 min_n 的席位不入库，不给估算值",
+       _mn >= 10 and bool(_ss) and all(v.get("n", 0) >= _mn for v in _ss.values()), _mn)
+    _st = rd("Seat.java")
+    ok("W60-3 手法只五档，且通道类席位返回 -- 而不是「混合」",
+       all(k in _st for k in ["打板·快出", "高频·小额", "短线·快出", "混合"])
+       and 'if (channel(seat)) return "--";' in _st
+       and "if (seat.contains(\"总部\")) return true;" in _st,
+       "五档 + 通道排除")
+    ok("W60-4 席位行两词走分段染色，不整行 setTextColor",
+       "Ui.sg(sb, \"    \" + lb, Palette.TXT5);" in rd("StDetailActivity.java")
+       and "Seat.next(name)" in rd("StDetailActivity.java"))
+    _la = rd("LhbActivity.java")
+    ok("W60-5 资金观察页两段可切，且页顶写明「是历史统计，不是预测」",
+       all(k in _la for k in ["\"今日榜\"", "\"席位画像\"", "是历史统计，不是预测"])
+       and "Seat.load(this)" in _la)
+    ok("W60-6 席位明细折叠展开，六个数不堆一行；且不出现「格局」这种没有证据的断言",
+       "Seat.line2(nm)" in _la and "more.setVisibility" in _la
+       and "格局" not in _la and "格局" not in _st,
+       "无「格局」表述")
+
     # ---------------- 附加发现（不判失败） ----------------
     zz = sum(len(re.findall(r"0xFF[0-9A-Fa-f]{6}", rd(f))) for f in files if f.startswith(("Zz", "St")))
     if zz > 100:

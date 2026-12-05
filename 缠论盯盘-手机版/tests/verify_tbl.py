@@ -252,7 +252,50 @@ def _pfp_same():
         return False
 
 
+def _seats():
+    try:
+        return json.load(io.open(os.path.join(ROOT, 'assets', 'seats.json'), encoding='utf-8'))
+    except Exception:
+        return {}
+
+
+def _seat_base_ok():
+    """超额必须真是「收盘 - 基准」，不许两套数各算各的"""
+    d = _seats()
+    b = (d.get('base') or {}).get('med')
+    s = d.get('s') or {}
+    if b is None or not s:
+        return False
+    return all(v.get('ex') is not None and abs(v['ex'] - (v['cl'] - b)) <= 0.011
+               for v in s.values())
+
+
+def _seat_min_n():
+    d = _seats()
+    mn = d.get('min_n') or 0
+    s = d.get('s') or {}
+    return bool(s) and mn >= 10 and all(v.get('n', 0) >= mn for v in s.values())
+
+
 CHECKS = {
+    # 11.12.0 席位画像与次日统计（F-212）
+    '席位表带基准且超额等于收盘减基准': lambda: _seat_base_ok(),
+    '席位表只收达到样本门槛的席位': lambda: _seat_min_n(),
+    '手法只五档且通道不贴标签': lambda: (
+        all(k in rd('Seat.java') for k in ['打板·快出', '打板', '高频·小额', '短线·快出', '混合'])
+        and 'if (seat.contains("机构专用")) return true;' in rd('Seat.java')
+        and 'if (channel(seat)) return "--";' in rd('Seat.java')),
+    '席位两词走分段染色，不整行染色': lambda: (
+        'Ui.sg(sb, "    " + lb, Palette.TXT5);' in rd('StDetailActivity.java')
+        and 'Seat.next(name)' in rd('StDetailActivity.java')
+        and 'Seat.label(name)' in rd('StDetailActivity.java')),
+    '资金观察页两段可切且写明历史统计非预测': lambda: (
+        all(k in rd('LhbActivity.java') for k in ['"今日榜"', '"席位画像"', '是历史统计，不是预测'])
+        and 'Seat.load(this)' in rd('LhbActivity.java')),
+    '席位页点行展开明细，不把六个数堆一行': lambda: (
+        'Seat.line1(nm)' in rd('LhbActivity.java')
+        and 'Seat.line2(nm)' in rd('LhbActivity.java')
+        and 'more.setVisibility' in rd('LhbActivity.java')),
     # 11.11.0 龙虎榜（F-211）：判席位不判人，判不出就明说
     '龙虎榜卡只在有数据时出现，标题带日期': lambda: (
         'Lhb.F lf = Lhb.of(code);' in rd('StDetailActivity.java')
