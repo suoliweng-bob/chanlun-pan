@@ -13,6 +13,8 @@
   W7  卫生：无空异常吞噬成片、无调试输出、键名不冲突
 附加：把「能过但不理想」的现状记成发现（不算失败）。
 """
+import io
+import json
 import os
 import re
 
@@ -988,6 +990,39 @@ def main():
     hseg = bk2[bk2.find("String heat;"):bk2.find("String heat;") + 420]
     ok("W54-8 热度结论只看换手与涨占比，主力净额不混进热度分（当日值不凑日产榜单）",
        "String heat;" in bk2 and "_flowMain" not in hseg and "_flowIn" not in hseg)
+
+    # ---------------- 11.10.0 板块当日净额日产表 + 全市场资金名次 ----------------
+    bf = rd("BoardFlow.java")
+    gf_p = os.path.join(ROOT, "tools", "gen_flow.py")
+    bfj_p = os.path.join(ROOT, "assets", "boardflow.json")
+    gf = io.open(gf_p, encoding="utf-8").read() if os.path.isfile(gf_p) else ""
+    bfj = json.load(io.open(bfj_p, encoding="utf-8")) if os.path.isfile(bfj_p) else None
+    snap_p = os.path.join(ROOT, "assets", "snapshot_date.txt")
+    snap = io.open(snap_p, encoding="utf-8").read().strip() if os.path.isfile(snap_p) else ""
+    ok("W55-1 板块净额日产表存在且跟得上交易日：date == snapshot_date，板块数 > 50",
+       bfj is not None and str(bfj.get("date", "")) == snap and len(bfj.get("boards", {})) > 50,
+       "date=%s snap=%s n=%s" % ((bfj or {}).get("date"), snap, len((bfj or {}).get("boards", {}))))
+    sample = None
+    for _k, _v in (bfj or {}).get("boards", {}).items():
+        sample = _v
+        break
+    ok("W55-2 每个板块同时给净额/流入家数/有数据家数，并带参评门槛 min_n>=5",
+       sample is not None and all(kk in sample for kk in ("mf", "in", "n", "tot"))
+       and int((bfj or {}).get("min_n", 0)) >= 5)
+    ok("W55-3 参评门槛产线与 App 同源（都是 5 只），不各写一套",
+       "MIN_N = 5" in gf and 'j.optInt("min_n", 5)' in bf)
+    ok("W55-4 不参评的板块不给名次（返回 0），界面不印「第 0 名」",
+       "return r == null ? 0 : r.intValue();" in bf and "r <= 0" in bk2)
+    ok("W55-5 单票主导写在名次旁边：top1>=0.6 判定 + 界面出现「单票占」「一只票撑的」",
+       "top1 >= 0.6" in bf and "单票占" in bk2 and "一只票撑的" in bk2)
+    ok("W55-6 收盘快照与实时净额分开写，不冒充同一时点",
+       "收盘口径，盘中会与上一行有差" in bk2)
+    gh_p = os.path.join(ROOT, "tools", "gen_boardhot.py")
+    gh = io.open(gh_p, encoding="utf-8").read() if os.path.isfile(gh_p) else ""
+    ok("W55-7 当日资金口径不进热度：热度产线不读 boardflow，BoardHot 也不读",
+       "boardflow" not in gh and "boardflow.json" not in rd("BoardHot.java"))
+    ok("W55-8 产线只写「有数据的票」，取不到的票不计入也不补 0",
+       "取不到的票不计入、不补 0" in gf and "if v is None:" in gf and "continue" in gf)
 
     # ---------------- 附加发现（不判失败） ----------------
     zz = sum(len(re.findall(r"0xFF[0-9A-Fa-f]{6}", rd(f))) for f in files if f.startswith(("Zz", "St")))

@@ -537,6 +537,25 @@ public class BlockActivity extends Activity {
             kv(_heatBox, Words.FLOW, _flowN == 0 ? "取不到（新浪与东财都没回数，或网络不通）" : "样本为 0，不显示",
                     Palette.TXT5);
         }
+        // 11.10.0：全市场名次来自日产快照（收盘口径），上面那行是刚取的实时净额——两个时点，
+        // 分开写、谁也不冒充谁。同额并列按板块名排，名次每次打开都一样。
+        if (BoardFlow.ok() && _bk != null && !_bk.isEmpty()) {
+            BoardFlow.F bf = BoardFlow.of(_bk);
+            int r = BoardFlow.rankOf(_bk);
+            if (bf == null || r <= 0) {
+                kv(_heatBox, "全市场资金", "未参评（有数据的成分不足 " + 5 + " 只，风险太大不给名次）", Palette.TXT5);
+            } else {
+                StringBuilder fb = new StringBuilder();
+                fb.append("第 ").append(r).append("/").append(BoardFlow.ranked()).append("（收盘口径，盘中会与上一行有差）");
+                fb.append(" ｜ 当日 ").append(Num.amtSigned(bf.mf));
+                fb.append(" ｜ 流入 ").append(bf.in).append("/").append(bf.n);
+                // 加总会抵消、也会被单只带偏：这个板块的钱如果基本是一只票的，必须写在名次旁边
+                if (bf.dominance()) fb.append(" ｜ 单票占 ").append(Fmt.fmt(bf.top1 * 100, 0))
+                        .append("%（名次基本是一只票撑的）");
+                if (!Double.isNaN(bf.mfr)) fb.append(" ｜ 占成交额 ").append(Fmt.fmt(bf.mfr * 100, 1)).append("%");
+                kv(_heatBox, "全市场资金", fb.toString(), Num.c(bf.mf));
+            }
+        }
         kv(_heatBox, "换手", turns.isEmpty() ? "缺（流通市值没取到）"
                 : "中位 " + Fmt.fmt(medTurn, 2) + "%（额÷流通市值）"
                   + (noCap > 0 ? " ｜ " + noCap + " 只缺市值未计" : ""),
@@ -837,6 +856,11 @@ public class BlockActivity extends Activity {
         if (sum > 0) b.append(" ｜ 额 ").append(Num.amt(sum));
         String hw = heatWord();
         if (!hw.isEmpty()) b.append(" ｜ ").append(hw);
+        // 11.10.0：板块在全市场资金榜的位置。写「收盘」是为了跟下一行的实时净额分开
+        if (BoardFlow.ok() && _bk != null) {
+            int fr = BoardFlow.rankOf(_bk);
+            if (fr > 0) b.append(" ｜ 资金第 ").append(fr).append("/").append(BoardFlow.ranked()).append("（收盘）");
+        }
         // 11.9.9：一行八段在窄屏会从人名中间折行（截图里「晶科/能源」被拆开），
         // 领涨与额最大另起一行；主力净流入也放到这里——它原来是「板块体检」里的第四行，
         // 而体检卡默认收起，等于藏了两层。
@@ -1273,6 +1297,7 @@ public class BlockActivity extends Activity {
         if (nm == null || nm.trim().isEmpty()) nm = bk;
 
         Data.ensureBk(this);
+        BoardFlow.load(this);   // 11.10.0：全市场资金名次（收盘快照，只读包内文件）
         final boolean ready = Data.bkReady();
         final int total = Data.bkCount(this, bk);
         List<JSONObject> ps = ready ? Data.peers(this, bk, self) : new ArrayList<JSONObject>();

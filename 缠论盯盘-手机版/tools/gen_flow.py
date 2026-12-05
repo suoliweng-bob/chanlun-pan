@@ -1,0 +1,187 @@
+# -*- coding: utf-8 -*-
+"""板块主力净额产线 → assets/boardflow.json（11.10.0）。
+
+为什么单开一个文件而不塞进 boardhot.json：
+  boardhot 是「热度」口径（涨幅/额/占比/涨停四项百分位），跨天可比；
+  主力净额是「当日资金」口径，**不能进热度分**（用户明确否过：只有当日值的指标不凑日产榜单）。
+  两套口径放两个文件，谁的字段谁能用一目了然，产线也互不拖累。
+
+口径（全部可复算）：
+  个股净额 = 新浪 MoneyFlow.ssi_ssfx_flzjtj 的 netamount（当日净额，元；收盘后即全日）
+  板块净额 = Σ 成分净额，单位亿元。**会互相抵消**——5 只流入 2 亿、5 只流出 2 亿，加总为 0。
+             所以同时给 in（净流入家数）与 n（有数据家数），页面上必须两个一起出现。
+  参评门槛 = 板块有数据的成分 >= 5 只（少于 5 只，一个数就能定全局，没有意义）
+  主题净额 = 按 board.json 的「个股→板块」唯一归属再映射到主题，不会重复计数
+  取不到的票不计入、不补 0（补 0 会把「没数据」算成「资金持平」）
+
+用法：python3 gen_flow.py [YYYYMMDD]
+产物：assets/boardflow.json
+"""
+import concurrent.futures as cf
+import io
+import json
+import os
+import sys
+import time
+import urllib.request
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.dirname(HERE)
+ASSETS = os.path.join(ROOT, "assets")
+
+MIN_N = 5            # 板块参评门槛（有数据成分数）
+WORKERS = 8
+UA = ("Mozilla/5.0 (Linux; Android 12) AppleWebKit/537.36 (KHTML, like Gecko) "
+      "Chrome/120.0 Mobile Safari/537.36")
+URL = ("https://vip.stock.finance.sina.com.cn/quotes_service/api/json_v2.php"
+       "/MoneyFlow.ssi_ssfx_flzjtj?daima=%s")
+
+
+def sym(code):
+    c0 = code[:1]
+    if c0 in ("6", "9", "5"):
+        return "sh" + code
+    if c0 in ("4", "8"):
+        return "bj" + code
+    return "sz" + code
+
+
+def one(code):
+    """→ (code, netamount 元) 或 (code, None)。最多试 2 次，失败就是没有，不猜。"""
+    for _ in range(2):
+        try:
+            req = urllib.request.Request(URL % sym(code), headers={
+                "User-Agent": UA,
+                "Referer": "https://vip.stock.finance.sina.com.cn/moneyflow/"})
+            raw = urllib.request.urlopen(req, timeout=8).read().decode("utf-8", "ignore")
+            d = json.loads(raw)
+            v = d.get("netamount")
+            if v is None:
+                return code, None
+            return code, float(v)
+        except Exception:
+            time.sleep(0.05)
+    return code, None
+
+
+def b2c_n(bname, board, got):
+    """该板块有资金数据的成分数"""
+    return sum(1 for c, b in board.items() if b == bname and c in got)
+
+
+def main():
+    date = sys.argv[1] if len(sys.argv) > 1 else None
+    board = json.load(io.open(os.path.join(ASSETS, "board.json"), encoding="utf-8"))
+    tmap = json.load(io.open(os.path.join(HERE, "theme_map.json"), encoding="utf-8"))
+    b2t = tmap.get("map", {}) if isinstance(tmap, dict) else {}
+    if date is None:
+        try:
+            date = io.open(os.path.join(ASSETS, "snapshot_date.txt"), encoding="utf-8").read().strip()
+        except Exception:
+            date = time.strftime("%Y%m%d")
+
+    codes = sorted(board.keys())
+    cdir = os.path.join(HERE, "cache")
+    if not os.path.isdir(cdir):
+        os.makedirs(cdir)
+    cf_ = os.path.join(cdir, "flow_%s.json" % date)
+    got = {}
+    if os.path.isfile(cf_):
+        try:
+            got = {k: float(v) for k, v in json.load(io.open(cf_, encoding="utf-8")).items()}
+            print("复用当日明细缓存 %s（%d 只）" % (cf_, len(got)))
+        except Exception:
+            got = {}
+    print("成分 %d 只，开始取净额（%d 线程）…" % (len(codes), WORKERS))
+    t0 = time.time()
+    done = 0
+    with cf.ThreadPoolExecutor(WORKERS) as ex:
+        for c, v in ex.map(one, codes if len(got) < len(codes) * 0.9 else []):
+            done += 1
+            if v is not None:
+                got[c] = v
+            if done % 500 == 0:
+                print("  %d/%d 命中 %d  %.0fs" % (done, len(codes), len(got), time.time() - t0))
+        pass
+    if got:
+        io.open(cf_, "w", encoding="utf-8").write(json.dumps(got, ensure_ascii=False))
+    print("取数完成：%d/%d 命中，%.1fs（明细已缓存 %s）"
+          % (len(got), len(codes), time.time() - t0, os.path.basename(cf_)))
+
+    # 板块聚合（个股→板块唯一归属）。按板块预先分组，避免逐板块扫全表
+    b2c = {}
+    for c, bname in board.items():
+        b2c.setdefault(bname, []).append(c)
+
+    bsum, bin_, btop, btot = {}, {}, {}, {}
+    for bname, cs in b2c.items():
+        btot[bname] = len(cs)
+        s = 0.0
+        n = 0
+        pos = 0
+        topx = 0.0
+        for c in cs:
+            v = got.get(c)
+            if v is None:
+                continue
+            n += 1
+            s += v
+            if v > 0:
+                pos += 1
+            if abs(v) > topx:
+                topx = abs(v)
+        if n < MIN_N:
+            continue
+        bsum[bname] = s
+        bin_[bname] = pos
+        btop[bname] = topx
+
+    # 额（亿）来自 boardhot，用于算「净额 / 成交额」这个可比口径——小板块按绝对额永远排不上
+    amt = {}
+    try:
+        bh = json.load(io.open(os.path.join(ASSETS, "boardhot.json"), encoding="utf-8"))
+        for o in bh.get("boards", []):
+            if o.get("name") and o.get("amt"):
+                amt[o["name"]] = float(o["amt"])
+    except Exception as e:
+        print("boardhot 读取失败（mfr 将缺席）：%s" % e)
+
+    boards = {}
+    for bname, s in bsum.items():
+        mf = round(s / 1e8, 4)
+        d = {"mf": mf, "in": bin_[bname], "n": b2c_n(bname, board, got), "tot": btot[bname]}
+        # top1：单只最大净额的绝对值 / 板块净额绝对值。>=0.6 说明这板块的钱基本是一只票的，
+        # 加总排名会被这一只带偏——页面上必须标出来，否则「板块资金第一」其实是「一只票资金第一」。
+        if abs(s) > 1e-6:
+            d["top1"] = round(min(1.0, btop[bname] / abs(s)), 3)
+        if bname in amt and amt[bname] > 0:
+            d["mfr"] = round(mf / amt[bname], 2)
+        boards[bname] = d
+
+    # 主题聚合：板块 → 主题（theme_map 的 map），不会重复计数
+    tsum, tin, tn = {}, {}, {}
+    for bname, s in bsum.items():
+        t = b2t.get(bname)
+        if not t:
+            continue
+        tsum[t] = tsum.get(t, 0.0) + s
+        tin[t] = tin.get(t, 0) + bin_[bname]
+        tn[t] = tn.get(t, 0) + boards.get(bname, {}).get("n", 0)
+    themes = {t: {"mf": round(tsum[t] / 1e8, 4), "in": tin.get(t, 0), "n": tn.get(t, 0)}
+              for t in tsum}
+
+    out = {"ver": "11.10.0", "date": date, "src": "sina", "stocks": len(codes),
+           "got": len(got), "min_n": MIN_N, "boards": boards, "themes": themes}
+    p = os.path.join(ASSETS, "boardflow.json")
+    io.open(p, "w", encoding="utf-8").write(json.dumps(out, ensure_ascii=False, separators=(",", ":")))
+    print("写出 %s：板块 %d / 主题 %d / %d 字节"
+          % (p, len(boards), len(themes), os.path.getsize(p)))
+
+    top = sorted(boards.items(), key=lambda kv: -kv[1]["mf"])[:5]
+    bot = sorted(boards.items(), key=lambda kv: kv[1]["mf"])[:5]
+    print("净流入前 5：", "、".join("%s %+.2f亿(%d/%d)" % (k, v["mf"], v["in"], v["n"]) for k, v in top))
+    print("净流出前 5：", "、".join("%s %+.2f亿(%d/%d)" % (k, v["mf"], v["in"], v["n"]) for k, v in bot))
+
+
+if __name__ == "__main__":
+    main()
