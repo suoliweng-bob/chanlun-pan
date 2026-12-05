@@ -43,6 +43,10 @@ public class BlockActivity extends Activity {
     final HashMap<String, Integer> _rk = new HashMap<String, Integer>();      // 涨幅名次（默认口径）
     final HashMap<String, Integer> _rkCap = new HashMap<String, Integer>();   // 11.8.5：市值名次
     final HashMap<String, Integer> _rkAmt = new HashMap<String, Integer>();   // 11.8.5：成交额名次
+    LinearLayout _sink = null;       // 11.8.8：卡片挂载点（列表上方的 _head 或列表后的折叠容器）
+    LinearLayout _exam = null, _ann = null, _note = null;
+    TextView _mineLine = null;
+    int _qTotal = 0;                  // 11.8.8：本板块成分只数（定调行「x/y 只」用）
     boolean _sortOn = false;   // 11.8.5：排序态——一旦排序就改单列表，四段分组仅在不排序时成立
     int _skey = 0;             // 0 涨跌幅 / 1 流通市值 / 2 成交额
     boolean _sasc = false;     // false 降序 / true 升序
@@ -504,55 +508,14 @@ public class BlockActivity extends Activity {
     /** 用全成分报价算板块整体强度：中位、涨跌家数、涨跌停、领涨。数据时点写清楚，不冒充今日 */
     void applyBlockQuotes(int totalCodes) {
         if (_qLine == null) return;
-        java.util.ArrayList<Double> chs = new java.util.ArrayList<Double>();
-        java.util.ArrayList<String[]> rank = new java.util.ArrayList<String[]>();
-        int up = 0, dn = 0, limUp = 0, limDn = 0, zero = 0;
-        double qtv = 0;
-        java.util.Iterator<String> it = _bq.keySet().iterator();
-        while (it.hasNext()) {
-            String code = it.next();
-            double[] v = _bq.get(code);
-            if (v == null || v.length < 6) continue;
-            double px = v[2], pc = v[1];
-            if (px <= 0 || pc <= 0) continue;
-            double chg = (px / pc - 1) * 100;
-            chs.add(chg);
-            if (chg > 0) up++; else if (chg < 0) dn++; else zero++;
-            boolean wide = code.startsWith("30") || code.startsWith("68");
-            if (chg >= (wide ? 19.8 : 9.8)) limUp++;
-            if (chg <= -(wide ? 19.8 : 9.8)) limDn++;
-            rank.add(new String[]{chg + "", _nameOf(code)});
-            if (v[5] > qtv) qtv = v[5];
-        }
-        if (chs.isEmpty()) {
-            _qLine.setText("全板块 " + totalCodes + " 只 行情无效（接口没给收盘价）");
-            return;
-        }
-        java.util.Collections.sort(chs);
-        int n = chs.size();
-        double med = n % 2 == 1 ? chs.get(n / 2) : (chs.get(n / 2 - 1) + chs.get(n / 2)) / 2;
-        java.util.Collections.sort(rank, new java.util.Comparator<String[]>() {
-            @Override public int compare(String[] a, String[] b) {
-                return Double.compare(Double.parseDouble(b[0]), Double.parseDouble(a[0]));
-            }
-        });
-        String when = qtWord(qtv);
-        StringBuilder b = new StringBuilder();
-        b.append("全板块 ").append(n).append("/").append(totalCodes).append(" 只");
-        if (!when.isEmpty()) b.append(" · ").append(when);
-        b.append(" ｜ 中位 ").append(sgn(med)).append("% ｜ ").append(up).append(" 涨 ")
-                .append(dn).append(" 跌");
-        if (zero > 0) b.append(" ").append(zero).append(" 平");
-        if (limUp + limDn > 0) b.append(" ｜ 涨停 ").append(limUp).append(" 跌停 ").append(limDn);
-        if (!rank.isEmpty()) b.append(" ｜ 领涨 ").append(rank.get(0)[1]).append(" ")
-                .append(sgn(Double.parseDouble(rank.get(0)[0]))).append("%");
-        _qLine.setText(b.toString());
-        _qLine.setTextColor(med > 0 ? Palette.UP : med < 0 ? Palette.DOWN : Palette.TXT3);
-
+        // 11.8.8：这段不再自己拼一行长文案——定调行统一由 sumLine() 出，
+        // 涨停跌停这类细节留给「板块体检」的热度卡，避免同一个数在两处各写一遍。
+        _qTotal = totalCodes;
         // 11.8.2：报价到位后重算名次并整表重绘——名次、市值、价格三者必须同一次到达，
         // 只补价格格会让「#3」和它旁边的价格对不上（筛选/排序一变就错行）。
         calcRank();
         fillHeat();       // 11.8.4：热度与名次同一次报价算出来
+        sumLine();        // 11.8.8：定调行（一行说完）
         if (_body != null) renderBody();
     }
 
@@ -615,6 +578,107 @@ public class BlockActivity extends Activity {
         }
     }
 
+    /** 11.8.8：可折叠段标题。默认收起——解释与体检不占首屏 */
+    TextView foldHead(String title, String sub, final LinearLayout body) {
+        TextView t = new TextView(this);
+        t.setText("▸ " + title + "    " + sub);
+        t.setTextSize(11);
+        t.setTextColor(Palette.ACCENT);
+        t.setPadding(dp(2), dp(14), dp(2), dp(4));
+        t.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                boolean open = body.getVisibility() == LinearLayout.VISIBLE;
+                body.setVisibility(open ? LinearLayout.GONE : LinearLayout.VISIBLE);
+                TextView tv = (TextView) v;
+                String s0 = tv.getText().toString();
+                tv.setText((open ? "▸ " : "▾ ") + s0.substring(1).trim());
+            }
+        });
+        return t;
+    }
+
+    /** 11.8.8：我的暴露一行。没有名单/池落在本板块就不出现，不占位、不写「无」 */
+    String mineLine(String bk, int[] pkx, int local) {
+        if (pkx == null || pkx[0] <= 0) return "";
+        int inBk = pkx[1];
+        if (inBk <= 0) return "";
+        double share = inBk * 1.0 / pkx[0];
+        StringBuilder b = new StringBuilder();
+        if (share > 0.5) b.append("⚠ 名单 ").append(inBk).append("/").append(pkx[0]).append(" 只压在本板块——押注单一");
+        else b.append("我的：名单 ").append(inBk).append("/").append(pkx[0]).append(" 只在本板块");
+        if (local > 0) b.append(" ｜ 本机有行情 ").append(local).append(" 只");
+        return b.toString();
+    }
+
+    /** 11.8.8：定调行——一句话说完这个板块今天怎么样。卡片里的数字不再重复出现在这里 */
+    void sumLine() {
+        if (_qLine == null) return;
+        java.util.ArrayList<Double> chs = new java.util.ArrayList<Double>();
+        double sum = 0, qtv = 0, leadChg = -1e9;
+        int up = 0, dn = 0, zero = 0;
+        String lead = "";
+        java.util.Iterator<String> it = _bq.keySet().iterator();
+        while (it.hasNext()) {
+            String c = it.next();
+            double[] v = _bq.get(c);
+            if (v == null || v.length < 6) continue;
+            double px = v[2], pc = v[1];
+            if (px <= 0 || pc <= 0) continue;
+            double chg = (px / pc - 1) * 100;
+            chs.add(chg);
+            if (chg > 0) up++; else if (chg < 0) dn++; else zero++;
+            if (v.length > 4 && v[4] > 0) sum += v[4];
+            if (v[5] > qtv) qtv = v[5];
+            if (chg > leadChg) { leadChg = chg; lead = _nameOf(c); }
+        }
+        if (chs.isEmpty()) {
+            _qLine.setText("全板块 " + (_qTotal > 0 ? _qTotal : _ps.size()) + " 只 行情没取到（网络或接口问题，稍后重进）");
+            _qLine.setTextColor(Palette.TXT4);
+            return;
+        }
+        java.util.Collections.sort(chs);
+        int n = chs.size();
+        double med = n % 2 == 1 ? chs.get(n / 2) : (chs.get(n / 2 - 1) + chs.get(n / 2)) / 2;
+        StringBuilder b = new StringBuilder();
+        b.append("中位 ").append(sgn(med)).append("%");
+        b.append(" ｜ ").append(up).append("涨").append(dn).append("跌");
+        if (zero > 0) b.append(" ").append(zero).append("平");
+        if (sum > 0) b.append(" ｜ 额 ").append(Fmt.fmt(sum, sum >= 100 ? 0 : 1)).append("亿");
+        String hw = heatWord();
+        if (!hw.isEmpty()) b.append(" ｜ ").append(hw);
+        if (!lead.isEmpty()) b.append(" ｜ 领涨 ").append(lead).append(" ").append(sgn(leadChg)).append("%");
+        String when = qtWord(qtv);
+        if (!when.isEmpty()) b.append(" ｜ ").append(when);
+        _qLine.setText(b.toString());
+        _qLine.setTextColor(med > 0 ? Palette.UP : med < 0 ? Palette.DOWN : Palette.TXT2);
+    }
+
+    /** 11.8.8：热度三档。与「板块体检」里的规则同源，改阈值只改这里 */
+    static final double HOT_TURN = 5.0, COLD_TURN = 1.5;
+
+    String heatWord() {
+        java.util.ArrayList<Double> turns = new java.util.ArrayList<Double>();
+        int up = 0, dn = 0;
+        java.util.Iterator<String> it = _bq.keySet().iterator();
+        while (it.hasNext()) {
+            double[] v = _bq.get(it.next());
+            if (v == null || v.length < 7) continue;
+            double px = v[2], pc = v[1], amt = v[4], mc = v[6];
+            if (px <= 0 || pc <= 0) continue;
+            if (px > pc) up++; else if (px < pc) dn++;
+            if (amt > 0 && mc > 0) turns.add(amt / mc * 100);
+        }
+        int n = up + dn;
+        if (n == 0) return "";
+        double upPct = up * 100.0 / n;
+        double mt = turns.isEmpty() ? -1 : median(turns);
+        boolean hot = mt >= HOT_TURN && upPct >= 60;
+        boolean cold = (mt >= 0 && mt <= COLD_TURN) || upPct <= 30;
+        if (hot) return "热度 热";
+        if (cold) return "热度 冷";
+        return "热度 温";
+    }
+
     /** 11.8.5：当前排序键对应的名次表。默认不排序时仍按涨幅名次 */
     HashMap<String, Integer> rankMap() {
         return _skey == 1 ? _rkCap : _skey == 2 ? _rkAmt : _rk;
@@ -627,13 +691,6 @@ public class BlockActivity extends Activity {
         if (_skey == 1) return capOf(code);
         if (_skey == 2) return v.length > 4 ? v[4] : 0;
         return (v[2] / v[1] - 1) * 100;
-    }
-
-    /** 11.8.3：龙一徽标——「涨龙」金（最强）、「额龙」蓝（钱最多），同一只两个都挂 */
-    String leadTxt(String code) {
-        boolean c = code.equals(_chgLead), a = code.equals(_amtLead);
-        if (c && a) return "涨龙·额龙";
-        return c ? "涨龙" : a ? "额龙" : "";
     }
 
     /** 11.8.2：流通市值（亿）。没有报价或接口没给 → 0（当缺，不当 0 亿） */
@@ -847,7 +904,8 @@ public class BlockActivity extends Activity {
         t.setTextColor(Palette.TXT4);
         t.setPadding(0, 0, 0, dp(3));
         box.addView(t);
-        _head.addView(outer);
+        LinearLayout host = _sink != null ? _sink : _head;
+        host.addView(outer);
         return box;
     }
 
@@ -1076,105 +1134,35 @@ public class BlockActivity extends Activity {
         h.addView(cnt);
         root.addView(h);
 
-        // ── 口径：一句话说清覆盖面和"不显示板块涨幅"的原因 ──
-        TextView note = new TextView(this);
-        note.setText("全市场口径：" + (ready ? ("产线板块表 " + Data.bkTotal() + " 只，本板块 " + total + " 只")
-                : "板块表（board.json）没读到，页面为空") +
-                "；本机有行情的 " + local + " 只，其余只列名称。点一行看详情。");
-        note.setTextSize(10.3f);
-        note.setTextColor(Palette.TXT4);
-        note.setLineSpacing(dp(2), 1f);
-        note.setPadding(0, dp(3), 0, dp(7));
-        root.addView(note);
-        if (ready && local == 0) {
-            TextView why = new TextView(this);
-            why.setText("本机对这 " + total + " 只都没有日线缓存——不是没消息，是没在盯；消息面下面照常查。");
-            why.setTextSize(10.5f);
-            why.setTextColor(Palette.TXT4);
-            why.setLineSpacing(dp(2), 1f);
-            why.setPadding(0, 0, 0, dp(6));
-            root.addView(why);
-        }
-
-        // ── 11.6.8：本板块强度（本机样本口径） ──
-        if (st.n >= 5) {
-            TextView sv = new TextView(this);
-            sv.setText("本机 " + st.n + " 只样本：中位 " + (st.med >= 0 ? "+" : "") + Fmt.fmt(st.med, 2)
-                    + "% ｜ " + st.up + " 涨 " + st.dn + " 跌");
-            sv.setTextSize(11);
-            sv.setTextColor(st.med > 0 ? Palette.UP : st.med < 0 ? Palette.DOWN : Palette.TXT3);
-            sv.setPadding(0, dp(2), 0, dp(3));
-            root.addView(sv);
-        } else if (st.n > 0) {
-            TextView sv = new TextView(this);
-            sv.setText("本机只有 " + st.n + " 只样本，不够给中位数（至少 5 只）——" + st.up + " 涨 " + st.dn + " 跌");
-            sv.setTextSize(10.5f);
-            sv.setTextColor(Palette.TXT4);
-            sv.setPadding(0, dp(2), 0, dp(3));
-            root.addView(sv);
-        }
-        if (st.amtN > 0) {
-            TextView av = new TextView(this);
-            av.setText("样本成交额 收 " + Fmt.fmt(st.amtT, 2) + " / 前 " + Fmt.fmt(st.amtP, 2)
-                    + " 亿（" + st.amtN + " 只，两日都有才算）");
-            av.setTextSize(10.5f);
-            av.setTextColor(Palette.TXT4);
-            av.setPadding(0, 0, 0, dp(4));
-            root.addView(av);
-        }
-
-        // ── 11.7.2：专业视角四问——相对强度 / 内部分化 / 我的暴露 / 位置与宽度 ──
+        // ── 11.8.8：页面骨架改成「一行定调 + 我的暴露 + 列表」，体检卡全部下移到列表之后并默认折叠。
+        // 原来列表上方有 2 行口径说明 + 2 行样本统计 + 6 张卡 + 集中度警示，约 24 行才看到第一只股票。
         _bk = bk;
         _head = new LinearLayout(this);
         _head.setOrientation(LinearLayout.VERTICAL);
         _head.setPadding(0, dp(1), 0, dp(4));
         root.addView(_head);
-        // 11.8.0：先给一行「全板块」口径——用板块全部成分的实时报价，不要求本机有缓存。
-        // 本机 0 只样本的板块（如只有代码没有日线的）也能看出这个板块今天是强是弱。
+        // 定调行：全板块中位 + 涨跌家数 + 成交额 + 热度档 + 领涨，一行说完「这个板块今天怎么样」
         _qLine = new TextView(this);
         _qLine.setText("全板块 " + total + " 只 取行情中…");
-        _qLine.setTextSize(11);
+        _qLine.setTextSize(12);
         _qLine.setTextColor(Palette.TXT4);
         _qLine.setLineSpacing(dp(2), 1f);
-        _qLine.setPadding(0, dp(2), 0, dp(4));
+        _qLine.setPadding(0, dp(2), 0, dp(3));
         _head.addView(_qLine);
-        addHeatCard();          // 11.8.4：板块热度（成交额 / 换手 / 参与度 / 集中度）
-        addProLines(ps, rm);
-        // 11.7.6：这两个不依赖样本数——公告与横向排队在小板块同样成立。
-        // 原先挂在 addProLines 末尾，被「样本 <5 只早退」挡住，本机 0 只行情的板块完全看不到。
-        addRankLines(rm);
-        addAnnCard(ps);
 
-        // ── 11.6.8：名单在本板块的集中度（押注单一 = 风险信息，不是推荐） ──
-        if (pkx[0] >= 2 && pkx[1] > 0) {
-            double share = pkx[1] * 1.0 / pkx[0];
-            boolean heavy = share > 0.5;
-            TextView cv = new TextView(this);
-            cv.setText(heavy
-                    ? "⚠ 名单 " + pkx[1] + "/" + pkx[0] + " 只压在本板块——押注单一，一只走坏就全受影响"
-                    : "名单 " + pkx[1] + "/" + pkx[0] + " 只在本板块（占比 " + Math.round(share * 100) + "%）");
-            cv.setTextSize(10.5f);
-            cv.setTextColor(heavy ? Palette.WARN : Palette.TXT4);
-            cv.setLineSpacing(dp(2), 1f);
-            cv.setPadding(0, 0, 0, dp(6));
-            root.addView(cv);
-        }
-
-        // ── 今日名单分布（F）：这一张名单压在几个板块上 ──
-        String dist = distLine(bk);
-        if (!dist.isEmpty()) {
-            TextView dv = new TextView(this);
-            dv.setText(dist);
-            dv.setTextSize(10.6f);
-            dv.setTextColor(Palette.TXT3);
-            dv.setLineSpacing(dp(2), 1f);
-            dv.setBackground(Ui.bg(Palette.CARD, Palette.LINE, Ui.R_CARD, this));
-            dv.setPadding(dp(10), dp(8), dp(10), dp(8));
-            root.addView(dv);
-            TextView gap = new TextView(this);
-            gap.setText("");
-            gap.setHeight(dp(7));
-            root.addView(gap);
+        // 我的暴露行：只在确实有名单/池落在本板块时出现，一行说完，含「押注单一」风险提示
+        _mineLine = new TextView(this);
+        _mineLine.setVisibility(TextView.GONE);
+        _mineLine.setTextSize(11);
+        _mineLine.setTextColor(Palette.TXT3);
+        _mineLine.setLineSpacing(dp(2), 1f);
+        _mineLine.setPadding(0, 0, 0, dp(3));
+        _head.addView(_mineLine);
+        String mine = mineLine(bk, pkx, local);
+        if (!mine.isEmpty()) {
+            _mineLine.setText(mine);
+            _mineLine.setTextColor(mine.startsWith("⚠") ? Palette.WARN : Palette.TXT3);
+            _mineLine.setVisibility(TextView.VISIBLE);
         }
 
         if (!ready || ps.isEmpty()) {
@@ -1263,17 +1251,83 @@ public class BlockActivity extends Activity {
         _body = new LinearLayout(this);
         _body.setOrientation(LinearLayout.VERTICAL);
         root.addView(_body);
+
+        // ── 列表之后：板块体检（默认收起）。强度/结构/热度/横向对比都是「体检」，不是「今天买什么」──
+        _exam = new LinearLayout(this);
+        _exam.setOrientation(LinearLayout.VERTICAL);
+        _exam.setVisibility(LinearLayout.GONE);
+        root.addView(foldHead("板块体检", "强度 · 结构 · 热度 · 横向对比", _exam));
+        root.addView(_exam);
+
+        _ann = new LinearLayout(this);
+        _ann.setOrientation(LinearLayout.VERTICAL);
+        _ann.setVisibility(LinearLayout.GONE);
+        root.addView(foldHead("消息面", "本板块公司公告", _ann));
+        root.addView(_ann);
+
+        // ── 页尾：口径说明默认收起。解释性文字不再占首屏 ──
+        _note = new LinearLayout(this);
+        _note.setOrientation(LinearLayout.VERTICAL);
+        _note.setVisibility(LinearLayout.GONE);
+        root.addView(foldHead("口径说明", "覆盖范围 · 名次与龙一 · 分类来源", _note));
+        root.addView(_note);
+
+        TextView noteTv = new TextView(this);
+        noteTv.setText("全市场口径：" + (ready ? ("产线板块表 " + Data.bkTotal() + " 只，本板块 " + total + " 只")
+                : "板块表（board.json）没读到，页面为空") +
+                "；本机有行情的 " + local + " 只，其余只列名称。点一行看详情。");
+        noteTv.setTextSize(10.5f);
+        noteTv.setTextColor(Palette.TXT4);
+        noteTv.setLineSpacing(dp(2), 1f);
+        noteTv.setPadding(0, dp(2), 0, dp(4));
+        _note.addView(noteTv);
+        if (ready && local == 0) {
+            TextView why = new TextView(this);
+            why.setText("本机对这 " + total + " 只都没有日线缓存——不是没消息，是没在盯；消息面照常查。");
+            why.setTextSize(10.5f);
+            why.setTextColor(Palette.TXT4);
+            why.setLineSpacing(dp(2), 1f);
+            why.setPadding(0, 0, 0, dp(4));
+            _note.addView(why);
+        }
+        TextView foot = new TextView(this);
+        foot.setText("名次＝当前排序口径的排名（默认涨跌幅，只排有报价的票）；点列头可换按涨跌幅/市值/成交额排，排序时不分段；"
+                + "涨龙＝涨幅第一、额龙＝成交额第一（只挂在列表顶那一行）；市值＝流通市值，与价格同一次报价请求取回。"
+                + "分类来源：产线 board.json（东财细分行业，397 个；5194 只，零空值）。"
+                + "细分行业当日涨幅本地没有数据源，页面上不显示；一级板块涨幅见详情页「环境」卡。");
+        foot.setTextSize(10.5f);
+        foot.setTextColor(Palette.TXT4);
+        foot.setLineSpacing(dp(2), 1f);
+        foot.setPadding(0, dp(2), 0, 0);
+        _note.addView(foot);
+
+        // 卡片本体建好后再挂到折叠容器里（顺序：热度 → 强度/结构/我的 → 横向对比，最后是名单分布）
+        _sink = _exam;
+        addHeatCard();
+        addProLines(ps, rm);
+        addRankLines(rm);
+        _sink = null;
+        String dist = distLine(bk);
+        if (!dist.isEmpty()) {
+            TextView dv = new TextView(this);
+            dv.setText(dist);
+            dv.setTextSize(10.5f);
+            dv.setTextColor(Palette.TXT3);
+            dv.setLineSpacing(dp(2), 1f);
+            dv.setBackground(Ui.bg(Palette.CARD, Palette.LINE, Ui.R_CARD, this));
+            dv.setPadding(dp(10), dp(8), dp(10), dp(8));
+            LinearLayout.LayoutParams dlp = new LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+            dlp.topMargin = dp(6);
+            dv.setLayoutParams(dlp);
+            _exam.addView(dv);
+        }
+        _sink = _ann;
+        addAnnCard(ps);
+        _sink = null;
+
         renderBody();
         loadBlockQuotes();
-
-        TextView foot = new TextView(this);
-        foot.setText("名次＝当前排序口径的排名（默认涨跌幅，只排有报价的票）；点列头可换按涨跌幅/市值/成交额排，排序时不分段；涨龙＝涨幅第一、额龙＝成交额第一；市值＝流通市值，与价格同一次报价请求取回。" +
-                "分类来源：产线 board.json（东财细分行业，397 个；5194 只，零空值）。"
-                + "细分行业当日涨幅本地没有数据源，页面上不显示；一级板块涨幅见详情页「环境」卡。");
-        foot.setTextSize(9.5f);
-        foot.setTextColor(Palette.CODE);
-        foot.setPadding(0, dp(12), 0, 0);
-        root.addView(foot);
 
         ScrollView sc = new ScrollView(this);
         sc.addView(root);
@@ -1668,15 +1722,6 @@ public class BlockActivity extends Activity {
         rkv.setMinWidth(dp(24));
         rkv.setLayoutParams(new LinearLayout.LayoutParams(dp(24), LinearLayout.LayoutParams.WRAP_CONTENT));
         nameRow.addView(rkv);
-        String ld = leadTxt(code);
-        if (!ld.isEmpty()) {
-            TextView lv = new TextView(this);
-            lv.setText(ld);
-            lv.setTextSize(9.5f);
-            lv.setTextColor(code.equals(_chgLead) ? Palette.KEY : Palette.ACCENT);
-            lv.setPadding(0, 0, dp(4), 0);
-            nameRow.addView(lv);
-        }
         TextView nmv = new TextView(this);
         nmv.setText(name + "  " + code);
         nmv.setTextSize(13);

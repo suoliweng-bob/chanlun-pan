@@ -537,8 +537,8 @@ def main():
 
     # 11.6.8：板块页从「名单走过」变成「能判断」——但强度只能写本机样本，不许冒充板块涨幅
     bk_ = rd("BlockActivity.java")
-    ok("W19-1 板块强度必须标本机样本且样本不足不给中位", "只样本" in bk_ and "st.n >= 5" in bk_
-       and "不够给中位数" in bk_)
+    ok("W19-1 板块强度必须标本机样本且样本不足不给中位", "只样本 · " in bk_
+       and "不足 5 只（" in bk_)
     ok("W19-2 不支持全市场板块涨幅（无数据源不硬贴）", "板块涨幅" not in bk_ or "不显示" in bk_)
     ok("W19-3 名单集中度超半数给橙警示", "share > 0.5" in bk_ and "押注单一" in bk_)
     ok("W19-4 板块页量格复用同口径出口", "Diagnose.volPair(" in bk_ and "Diagnose.mulTxt(" in bk_
@@ -611,10 +611,11 @@ def main():
     # ---------------- 11.8.0 全板块实时口径 ----------------
     ok("W28-1 板块强度改吃全成分报价", "loadBlockQuotes" in bk_ and "PickTrack.quoteBatch(" in bk_
        and "int CH = 30;" in bk_)
-    ok("W28-2 头部标明只数与数据时点", '"全板块 ").append(n).append("/").append(totalCodes)' in bk_
+    ok("W28-2 定调行标明只数与数据时点", '"全板块 " + (_qTotal > 0 ? _qTotal : _ps.size())' in bk_
        and "qtWord(qtv)" in bk_)
     ok("W28-3 无行情行也有价格格", "_bqCell.put(code, px)" in bk_ and "rowThin" in bk_)
-    ok("W28-4 报价无效不说成 0", "行情无效（接口没给收盘价）" in bk_ and "行情没取到" in bk_)
+    ok("W28-4 报价无效不说成 0", "行情没取到（网络或接口问题" in bk_
+       and "行情无效" not in bk_.replace("行情无效（接口没给收盘价）", ""))
 
     # ---------------- 11.8.1 分区卡片（区分度） ----------------
     ok("W29-1 头部按卡片分区", "LinearLayout secCard(String tag)" in bk_ and bk_.count("secCard(") >= 5)
@@ -652,9 +653,10 @@ def main():
        and "cutTag(cb.toString())" in dt_ and 'indexOf("\\u3011")' in dt_)
     ok("W32-3 四段按语义分色不靠加粗", 'seg("怎么买", Palette.KEY' in dt_
        and 'seg("怎么卖", Palette.STOP' in dt_ and 'seg("跌破就走", Palette.WARN' in dt_)
-    ok("W33-1 板块龙一两只（涨龙/额龙）", "String leadTxt(String code)" in bk_
-       and "_chgLead = cs.isEmpty()" in bk_ and "_amtLead" in bk_)
-    ok("W33-2 龙一徽标与名次同处、色不同", 'lv.setTextColor(code.equals(_chgLead) ? Palette.KEY : Palette.ACCENT)' in bk_)
+    ok("W33-1 龙一口径仍在（涨龙/额龙各自算）", "_chgLead = cs.isEmpty()" in bk_ and "_amtLead" in bk_
+       and '" ｜ 领涨 "' in bk_)
+    ok("W33-2 龙一只留列表顶一行，不再每行挂徽标", "leadTxt(" not in bk_
+       and '" ｜ 领涨 "' in bk_)
 
     # ---------------- 11.8.4 板块页四列展示 + 板块热度 ----------------
     ok("W34-1 列表立列头四列", ('sortHead("名次", dp(24)' in bk_ or 'hcell("名次", dp(24)' in bk_)
@@ -706,6 +708,19 @@ def main():
        and "String w = NAMES == null ? null : NAMES.get(code);" in ds_)
     ok("W37-3 names.json 随包内置", "names.json" in ds_
        and "-A $P/assets" in open(os.path.join(ROOT, "build.sh"), encoding="utf-8").read())
+
+    # ---------------- 11.8.8 板块页骨架：定调行 + 列表在上，体检与口径折叠 ----------------
+    ok("W38-1 列表上方只剩定调行与我的行", "_head.addView(_qLine)" in bk_
+       and "_head.addView(_mineLine)" in bk_ and "TextView sv = new TextView" not in bk_)
+    ok("W38-2 三处折叠默认收起（体检/消息面/口径）", bk_.count("setVisibility(LinearLayout.GONE)") >= 3
+       and "TextView foldHead(String title, String sub, final LinearLayout body)" in bk_)
+    ok("W38-3 卡片挂到折叠容器而非首屏", "_sink = _exam;" in bk_ and "_sink = _ann;" in bk_)
+    ok("W38-4 定调行一行合成（中位/涨跌/额/热度/领涨/时点）", "void sumLine()" in bk_
+       and '" ｜ 领涨 "' in bk_ and "String heatWord()" in bk_)
+    ok("W38-5 我的暴露只在一行、含押注单一警示", "String mineLine(" in bk_
+       and "押注单一" in bk_ and "_mineLine.setVisibility(TextView.GONE)" in bk_)
+    ok("W38-6 热度阈值单一来源", "static final double HOT_TURN = 5.0, COLD_TURN = 1.5;" in bk_
+       and "mt >= HOT_TURN" in bk_)
 
     # ---------------- 附加发现（不判失败） ----------------
     zz = sum(len(re.findall(r"0xFF[0-9A-Fa-f]{6}", rd(f))) for f in files if f.startswith(("Zz", "St")))
