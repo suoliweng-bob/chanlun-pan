@@ -138,6 +138,39 @@ public class DiagSheet {
         verdict.setPadding(dp(a, 16), dp(a, 2), dp(a, 16), dp(a, 8));
         panel.addView(verdict);
 
+        // 11.15.3：池行把均价 / 高低 / 振幅默认藏起来了，这里补一份。
+        // 「关掉」不等于「看不到」——只是不在列表里占一行，要查的时候点「诊断 ›」还在。
+        // 数字与池行同一口径（Diagnose 同一对象取的，不另算），缺值写「—」不整段消失。
+        try {
+            if (g.vwapT > 0 || g.vwapP > 0 || g.hi > 0) {
+                Flow pf = new Flow(a);
+                pf.setPadding(dp(a, 16), 0, dp(a, 16), dp(a, 6));
+                if (g.vwapT > 0) {
+                    addSeg(pf, "均 ", Palette.TXT5, false);
+                    addSeg(pf, Fmt.fmt(g.vwapT, 2), Palette.TXT3, true);
+                    if (g.vwapP > 0) {
+                        addSeg(pf, (g.offDay() ? " · 前 " : " · 昨 ") + Fmt.fmt(g.vwapP, 2), Palette.TXT5, false);
+                    }
+                } else {
+                    addSeg(pf, "均 —", Palette.TXT5, false);
+                }
+                if (g.hi > 0) {
+                    addSeg(pf, "　高 ", Palette.TXT5, false);
+                    addSeg(pf, Fmt.fmt(g.hi, 2), Palette.TXT3, true);
+                    if (g.lo > 0) {
+                        addSeg(pf, " 低 ", Palette.TXT5, false);
+                        addSeg(pf, Fmt.fmt(g.lo, 2), Palette.TXT3, true);
+                    }
+                    double amp = g.amp();
+                    if (amp > 0) {
+                        addSeg(pf, "　幅 ", Palette.TXT5, false);
+                        addSeg(pf, Fmt.fmt(amp, 1) + "%", amp >= 7 ? Palette.WARN : Palette.TXT4, amp >= 7);
+                    }
+                }
+                panel.addView(pf);
+            }
+        } catch (Throwable ignore) { }   // 这三项是纯陈列，出错宁可少一行，不许弹层崩
+
         // 9.10.15：弹层也放持仓条——「扫」与「读」必须是同一套数，否则弹层里想清楚的事，回详情页对不上
         String hs = Store.holdSince(a, o.optString("code", ""));
         if (!hs.isEmpty()) {
@@ -221,6 +254,20 @@ public class DiagSheet {
         }
         d.setCanceledOnTouchOutside(true);
         d.show();
+    }
+
+    static void addSeg(Flow f, String t, int color, boolean bold) {
+        TextView v = new TextView(f.getContext());
+        v.setText(t);
+        v.setTextSize(12);
+        v.setTextColor(color);
+        if (bold) v.setTypeface(null, android.graphics.Typeface.BOLD);
+        try { v.setFontFeatureSettings("tnum"); } catch (Throwable ignore) { }
+        // Flow 内部强转 LinearLayout.LayoutParams，不显式给会崩（9.10.9 踩过）
+        v.setLayoutParams(new android.widget.LinearLayout.LayoutParams(
+                android.widget.LinearLayout.LayoutParams.WRAP_CONTENT,
+                android.widget.LinearLayout.LayoutParams.WRAP_CONTENT));
+        f.addView(v);
     }
 
     static int dp(Activity a, int v) {

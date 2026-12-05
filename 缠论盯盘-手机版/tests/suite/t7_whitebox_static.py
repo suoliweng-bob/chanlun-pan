@@ -1219,6 +1219,15 @@ def main():
        and "if (pSum) {" in _sm and "if (_anyD) {" in _sm)
     ok("W65-6 池行数字走 tnum 等宽", 'setFontFeatureSettings("tnum")' in _sm and "tnum(npill)" in _sm)
 
+    # ===== 11.15.3：诊断弹层补盘口 =====
+    _ds = rd("DiagSheet.java")
+    ok("W66-1 弹层有一行均价/高低/振幅，与池行同口径取自同一个 Diagnose",
+       "g.vwapT > 0" in _ds and "g.amp()" in _ds and "static void addSeg(" in _ds)
+    ok("W66-2 缺值写「均 —」不整段消失，数字走等宽",
+       'addSeg(pf, "均 —"' in _ds and 'setFontFeatureSettings("tnum")' in _ds)
+    ok("W66-3 这一段异常整体降级，不许把弹层拖崩",
+       "catch (Throwable ignore) { }   // 这三项是纯陈列" in _ds)
+
 
 
     # ---------------- 附加发现（不判失败） ----------------
