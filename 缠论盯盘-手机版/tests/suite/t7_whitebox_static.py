@@ -656,7 +656,8 @@ def main():
     ok("W33-1 龙一口径仍在（涨龙/额龙各自算）", "_chgLead = cs.isEmpty()" in bk_ and "_amtLead" in bk_
        and '" ｜ 涨龙 "' in bk_ and '" ｜ 额龙 "' in bk_)
     ok("W33-2 龙一以单字徽标挂在票名之前", "TextView leadChip(String ch, String desc, int color)" in bk_
-       and 'leadChip("涨", "涨幅第一", Palette.KEY)' in bk_ and 'leadChip("额", "成交额第一", Palette.ACCENT)' in bk_)
+       and 'leadChip("涨", "涨幅第一，点这里按涨幅排", Palette.KEY)' in bk_
+       and 'leadChip("额", "成交额第一，点这里按成交额排", Palette.ACCENT)' in bk_)
 
     # ---------------- 11.8.4 板块页四列展示 + 板块热度 ----------------
     ok("W34-1 列表有列头（11.8.9 起三列，无「名次」）", 'hcell("板块成分", 0, Gravity.LEFT)' in bk_
@@ -673,11 +674,11 @@ def main():
     ok("W35-1 排序三件套与名次键函数", "boolean _sortOn = false;" in bk_
        and "int _skey = 0;" in bk_ and "boolean _sasc = false;" in bk_
        and "HashMap<String, Integer> rankMap()" in bk_)
-    ok("W35-2 涨跌幅/市值两套名次（11.8.9 撤成交额排序）", "_rkCap" in bk_ and "_rkAmt" not in bk_
+    ok("W35-2 三套名次（涨幅/市值/成交额）", "_rkCap" in bk_ and "_rkAmt" in bk_
        and "if (capOf(byCap.get(i)) > 0)" in bk_)
     ok("W35-3 列头可点、点满三次回默认", "TextView sortHead(" in bk_
-       and "else { _sortOn = false; _sasc = false; _skey = 0; }" in bk_
-       and "refreshHeads();" in bk_)
+       and "void sortBy(int key, boolean asc)" in bk_
+       and "_sortOn = false; _sasc = false; _skey = 0;" in bk_ and "refreshHeads();" in bk_)
     ok("W35-4 排序态走单列表而不是四段", "if (_sortOn) {" in bk_
        and "不参与排序" in bk_ and "再点一次回分段" in bk_)
     ok("W35-5 挑前N 自动进入排序态", "if (_rank > 0) _sortOn = true;" in bk_)
@@ -685,7 +686,7 @@ def main():
        and "if (ps.size() >= 50)" in bk_)
     ok("W35-7 筛选与排序共用同一名次口径", "rankMap().get(cd0)" in bk_
        and "HashMap<String, Integer> rankMap()" in bk_)
-    ok("W35-8 两个可点列头都是降序→升序→回默认", "else if (!_sasc) { _sasc = true; }" in bk_)
+    ok("W35-8 列头降序→升序→回默认的三段循环", "boolean asc = _sortOn && _skey == key && !_sasc;" in bk_)
 
     # ---------------- 11.8.6 科创板只有代码 + 报价取数性能 ----------------
     ok("W36-1 报价带出名称", "QT_NAMES.put(p[2], nm)" in rd("PickTrack.java")
@@ -728,6 +729,14 @@ def main():
     ok("W39-2 名次仍在内部算（前N 筛选不受影响）", "HashMap<String, Integer> rankMap()" in bk_
        and "rankMap().get(cd0)" in bk_)
     ok("W39-3 定调行两个龙都给全称与量", '" ｜ 额龙 "' in bk_ and "amtTop" in bk_)
+
+    # ---------------- 11.8.10 成交额排序 ----------------
+    ok("W40-1 排序胶囊三档且与列头同源", "TextView spill(String txt, final int key)" in bk_
+       and 'bar2.addView(spill("成交额", 2));' in bk_ and "void syncSortPills()" in bk_)
+    ok("W40-2 列头与胶囊都走 sortBy，不再各自改字段", "void sortBy(int key, boolean asc)" in bk_
+       and bk_.count("sortBy(") >= 5)
+    ok("W40-3 成交额排序口径可复算", "_rkAmt" in bk_ and "aa / bb" not in bk_
+       and "if (_skey == 2) { double[] a = _bq.get(code);" in bk_)
 
     # ---------------- 附加发现（不判失败） ----------------
     zz = sum(len(re.findall(r"0xFF[0-9A-Fa-f]{6}", rd(f))) for f in files if f.startswith(("Zz", "St")))
