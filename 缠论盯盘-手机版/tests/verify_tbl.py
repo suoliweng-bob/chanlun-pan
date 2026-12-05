@@ -277,7 +277,46 @@ def _seat_min_n():
     return bool(s) and mn >= 10 and all(v.get('n', 0) >= mn for v in s.values())
 
 
+def _lhb():
+    p = os.path.join(ROOT, 'assets', 'lhb.json')
+    try:
+        return json.loads(io.open(p, encoding='utf-8').read())
+    except Exception:
+        return {}
+
+
+def _lhb_lb_ok():
+    """11.13.0：每只上榜票都要带 lb（连板高度）；-1 表示无日线，允许存在但不能缺字段"""
+    d = _lhb()
+    st = d.get('stocks') or {}
+    if not st:
+        return False
+    return all('lb' in v and isinstance(v['lb'], int) for v in st.values())
+
+
+def _lhb_board_local():
+    """板块归属必须走本地 board.json（Data.bkName），不许用联网的 Data.boardOf"""
+    t = rd('LhbActivity.java')
+    return 'Data.bkName(' in t and 'Data.boardOf(' not in t
+
+
+def _lhb_lb_color():
+    """连板数是量不是涨跌，R5：不得用红绿。页面里 lb 文本必须用 Palette.KEY/TXT2 一类"""
+    t = rd('LhbActivity.java')
+    return 'f.lb + "板"' in t and 'Palette.KEY' in t
+
+
+def _lhb_three_seg():
+    """资金观察页三段：今日榜 / 席位画像 / 按板块"""
+    t = rd('LhbActivity.java')
+    return 'SEG_BOARD' in t and '"按板块"' in t and 'buildBoardList()' in t
+
+
 CHECKS = {
+    '龙虎榜包内每只票带连板字段': lambda: _lhb_lb_ok(),
+    '板块聚合走本地 board.json 不用联网 boardOf': lambda: _lhb_board_local(),
+    '连板数不用涨跌色': lambda: _lhb_lb_color(),
+    '资金观察页三段且第三段按板块': lambda: _lhb_three_seg(),
     # 11.12.0 席位画像与次日统计（F-212）
     '席位表带基准且超额等于收盘减基准': lambda: _seat_base_ok(),
     '席位表只收达到样本门槛的席位': lambda: _seat_min_n(),

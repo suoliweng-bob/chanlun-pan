@@ -41,6 +41,7 @@ public final class Lhb {
         public int orgn, northn, brkn;          // 买侧席位数
         public double top1 = -1;                // 买侧单席占比，-1 = 不可算
         public double prob = Double.NaN;        // 买侧加权 3 日胜率（%）
+        public int lb = -1;                     // 11.13.0 连板高度（含当日连续涨停天数），-1 = 无日线
         public ArrayList<S> b = new ArrayList<S>(), s = new ArrayList<S>();
     }
 
@@ -97,6 +98,7 @@ public final class Lhb {
                 f.brkn = o.optInt("brkn", 0);
                 f.top1 = o.has("top1") ? o.optDouble("top1", -1) : -1;
                 if (o.has("prob") && !o.isNull("prob")) f.prob = o.optDouble("prob", Double.NaN);
+                f.lb = o.optInt("lb", -1);
                 seat(o.optJSONArray("b"), f.b);
                 seat(o.optJSONArray("s"), f.s);
                 M.put(code, f);

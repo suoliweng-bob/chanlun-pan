@@ -94,6 +94,80 @@ def w(x):
     return round((x or 0) / 1e4, 2)
 
 
+
+# ===== 11.13.0：连板高度（用日线算，与 gen_seat.py 共用 tools/cache/_kl）=====
+# 口径：含当日，从 T 日往前数连续涨停天数；不复权（涨停按当日真实价）。
+# 阈值按板块：科创/创业 19.5%、北交所 29.5%、ST 4.8%、其余 9.8%；再留 0.3 个点容差（四舍五入误差）。
+KLCACHE = os.path.join(HERE, "cache", "_kl")
+IDX = {"000300": "sh000300", "000001": "sh000001", "399001": "sz399001"}
+KLINE = "https://web.ifzq.gtimg.cn/appstock/app/kline/kline?param=%s,day,,,340"
+
+
+def sym(c):
+    if c in IDX:
+        return IDX[c]
+    if c[:1] in "695":
+        return "sh" + c
+    if c[:1] in "48":
+        return "bj" + c
+    return "sz" + c
+
+
+def kline(code):
+    p = os.path.join(KLCACHE, code + ".json")
+    if os.path.exists(p):
+        try:
+            return json.load(io.open(p, encoding="utf-8"))
+        except Exception:
+            pass
+    out = {}
+    try:
+        r = urllib.request.Request(KLINE % sym(code), headers={"User-Agent": UA})
+        j = json.loads(urllib.request.urlopen(r, timeout=15).read().decode("utf-8", "ignore"))
+        dd = (j.get("data") or {}).get(sym(code)) or {}
+        for x in (dd.get("day") or []):
+            if len(x) >= 5:
+                out[x[0]] = [float(x[1]), float(x[2]), float(x[3]), float(x[4])]
+    except Exception:
+        out = {}
+    if out:
+        if not os.path.isdir(KLCACHE):
+            os.makedirs(KLCACHE)
+        io.open(p, "w", encoding="utf-8").write(json.dumps(out))
+    return out
+
+
+def limit_pct(code, name):
+    if "ST" in (name or ""):
+        return 4.8
+    if code[:2] == "30" or code[:3] == "688":
+        return 19.5
+    if code[:1] in "48" or code[:2] == "92":
+        return 29.5
+    return 9.8
+
+
+def lianban(code, name, d):
+    """连板数；无日线或当日不在序列里 → -1（页面显示 --，不写 0）"""
+    k = kline(code)
+    ds = sorted(k.keys())
+    if d not in k or len(ds) < 2:
+        return -1
+    i = ds.index(d)
+    L = limit_pct(code, name)
+    n = 0
+    j = i
+    while j > 0:
+        pc = k[ds[j - 1]][1]
+        cc = k[ds[j]][1]
+        if pc > 0 and (cc / pc - 1) * 100 >= L - 0.3:
+            n += 1
+            j -= 1
+        else:
+            break
+    return n
+
+
 def main():
     date = sys.argv[1] if len(sys.argv) > 1 else ""
     if not date:
@@ -195,6 +269,7 @@ def main():
             "orgn": ba["机"][1], "northn": ba["北"][1], "brkn": ba["游"][1],
             "top1": top1,
             "prob": round(probs / pos, 1) if pos > 0 else None,
+            "lb": lianban(c, m["nm"], d),
             "b": bseats[:5], "s": sseats[:5],
         }
     if bad:

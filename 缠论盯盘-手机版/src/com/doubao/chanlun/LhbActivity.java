@@ -27,15 +27,16 @@ import java.util.Comparator;
  */
 public class LhbActivity extends Activity {
 
-    static final int BY_NET = 0, BY_TOP = 1, BY_KIND = 2;
-    static final int SEG_TODAY = 0, SEG_SEAT = 1;
+    static final int BY_NET = 0, BY_TOP = 1, BY_KIND = 2, BY_LB = 3;
+    static final int SEG_TODAY = 0, SEG_SEAT = 1, SEG_BOARD = 2;
     int sort = BY_NET;
     int seg = SEG_TODAY;
     LinearLayout list;
     LinearLayout listSeat;
+    LinearLayout listBoard;
     LinearLayout sortBar;
-    final TextView[] chips = new TextView[3];
-    final TextView[] segs = new TextView[2];
+    final TextView[] chips = new TextView[4];
+    final TextView[] segs = new TextView[3];
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
@@ -84,8 +85,8 @@ public class LhbActivity extends Activity {
         LinearLayout sr = new LinearLayout(this);
         sr.setOrientation(LinearLayout.HORIZONTAL);
         sr.setPadding(0, 0, 0, dp(6));
-        String[] sn = {"今日榜", "席位画像"};
-        for (int i = 0; i < 2; i++) {
+        String[] sn = {"今日榜", "席位画像", "按板块"};
+        for (int i = 0; i < 3; i++) {
             final int k = i;
             TextView c = new TextView(this);
             c.setText(sn[i]);
@@ -111,8 +112,8 @@ public class LhbActivity extends Activity {
         sortBar = new LinearLayout(this);
         sortBar.setOrientation(LinearLayout.HORIZONTAL);
         sortBar.setPadding(0, dp(2), 0, dp(6));
-        String[] cn = {"净额", "单席占比", "性质"};
-        for (int i = 0; i < 3; i++) {
+        String[] cn = {"净额", "单席占比", "性质", "连板"};
+        for (int i = 0; i < 4; i++) {
             final int k = i;
             TextView c = new TextView(this);
             c.setText(cn[i]);
@@ -152,6 +153,10 @@ public class LhbActivity extends Activity {
         listSeat.setOrientation(LinearLayout.VERTICAL);
         root.addView(listSeat);
 
+        listBoard = new LinearLayout(this);
+        listBoard.setOrientation(LinearLayout.VERTICAL);
+        root.addView(listBoard);
+
         setContentView(sc);
         paintSegs();
         paintChips();
@@ -170,12 +175,13 @@ public class LhbActivity extends Activity {
     }
 
     void showSeg() {
-        boolean today = seg == SEG_TODAY;
-        sortBar.setVisibility(today ? View.VISIBLE : View.GONE);
-        list.setVisibility(today ? View.VISIBLE : View.GONE);
-        listSeat.setVisibility(today ? View.GONE : View.VISIBLE);
-        if (today) buildList();
-        else buildSeatList();
+        sortBar.setVisibility(seg == SEG_TODAY ? View.VISIBLE : View.GONE);
+        list.setVisibility(seg == SEG_TODAY ? View.VISIBLE : View.GONE);
+        listSeat.setVisibility(seg == SEG_SEAT ? View.VISIBLE : View.GONE);
+        listBoard.setVisibility(seg == SEG_BOARD ? View.VISIBLE : View.GONE);
+        if (seg == SEG_TODAY) buildList();
+        else if (seg == SEG_SEAT) buildSeatList();
+        else buildBoardList();
     }
 
     void paintChips() {
@@ -187,6 +193,109 @@ public class LhbActivity extends Activity {
             c.setBackground(Ui.bg(on ? Palette.ACCENT_20 : Palette.CARD,
                     on ? Palette.ACCENT_53 : Palette.LINE, Ui.R_CHIP, this));
         }
+    }
+
+    /** 11.13.0：按板块聚合。组头给「几只 / 合计净额 / 均涨 / 连板只数」，点开才展开明细，
+     *  免得 76 只票全铺出来。板块归属走 Data.bkName（本地 board.json，零联网）。 */
+    void buildBoardList() {
+        if (listBoard == null) return;
+        listBoard.removeAllViews();
+        if (!Lhb.ok()) return;
+        final java.util.LinkedHashMap<String, ArrayList<String>> g =
+                new java.util.LinkedHashMap<String, ArrayList<String>>();
+        for (String c : Lhb.codes()) {
+            String bk = Data.bkName(this, c);
+            if (bk == null || bk.length() == 0) bk = "未归类";
+            ArrayList<String> a = g.get(bk);
+            if (a == null) { a = new ArrayList<String>(); g.put(bk, a); }
+            a.add(c);
+        }
+        ArrayList<String> ks = new ArrayList<String>(g.keySet());
+        Collections.sort(ks, new Comparator<String>() {
+            @Override public int compare(String x, String y) {
+                return Double.compare(netOf(g.get(y)), netOf(g.get(x)));
+            }
+        });
+        for (String k : ks) listBoard.addView(boardGroup(k, g.get(k)));
+    }
+
+    double netOf(ArrayList<String> cs) {
+        double s = 0;
+        for (String c : cs) {
+            Lhb.F f = Lhb.of(c);
+            if (f != null) s += f.net;
+        }
+        return s;
+    }
+
+    View boardGroup(final String bk, final ArrayList<String> cs) {
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setPadding(dp(10), dp(8), dp(10), dp(8));
+        box.setBackground(Ui.bg(Palette.CARD2, Palette.LINE, Ui.R_CARD, this));
+        LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        blp.bottomMargin = dp(5);
+        box.setLayoutParams(blp);
+
+        double net = 0, chg = 0;
+        int cnt = 0, nlb = 0, mx = 0;
+        for (String c : cs) {
+            Lhb.F f = Lhb.of(c);
+            if (f == null) continue;
+            net += f.net;
+            chg += f.chg;
+            cnt++;
+            if (f.lb > 0) { nlb++; if (f.lb > mx) mx = f.lb; }
+        }
+
+        TextView hd = new TextView(this);
+        android.text.SpannableStringBuilder hb = new android.text.SpannableStringBuilder();
+        Ui.sg(hb, bk, Palette.TXT0);
+        Ui.sg(hb, "  " + cs.size() + " 只", Palette.TXT4);
+        hb.append("  ");
+        Ui.sg(hb, Num.amtSigned(net / 1e4), Num.c(net));
+        Ui.sg(hb, "  均涨 " + Num.pct(cnt > 0 ? chg / cnt : 0), Palette.TXT3);
+        if (nlb > 0) Ui.sg(hb, "  " + nlb + "只连板·最高" + mx + "板", Palette.KEY);
+        hd.setText(hb);
+        hd.setTextSize(12);
+        hd.setSingleLine(true);
+        hd.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        box.addView(hd);
+
+        final LinearLayout kids = new LinearLayout(this);
+        kids.setOrientation(LinearLayout.VERTICAL);
+        kids.setPadding(0, dp(6), 0, 0);
+        kids.setVisibility(View.GONE);
+        if (!"未归类".equals(bk)) {
+            TextView go = new TextView(this);
+            go.setText("查看该板块全部明细 ›");
+            go.setTextSize(11.5f);
+            go.setTextColor(Palette.ACCENT);
+            go.setPadding(0, 0, 0, dp(6));
+            go.setOnClickListener(new View.OnClickListener() {
+                @Override public void onClick(View v) {
+                    try {
+                        android.content.Intent it = new android.content.Intent(LhbActivity.this, BlockActivity.class);
+                        it.putExtra("bk", bk);
+                        startActivity(it);
+                    } catch (Throwable e) { }
+                }
+            });
+            kids.addView(go);
+        }
+        for (String c : cs) {
+            Lhb.F f = Lhb.of(c);
+            if (f != null) kids.addView(row(c, f));
+        }
+        box.addView(kids);
+
+        hd.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                kids.setVisibility(kids.getVisibility() == View.VISIBLE ? View.GONE : View.VISIBLE);
+            }
+        });
+        return box;
     }
 
     void buildList() {
@@ -204,6 +313,9 @@ public class LhbActivity extends Activity {
                     if (r != 0) return r;
                 } else if (sort == BY_KIND) {
                     int r = Double.compare(lead(y), lead(x));
+                    if (r != 0) return r;
+                } else if (sort == BY_LB) {
+                    int r = Integer.compare(y.lb, x.lb);
                     if (r != 0) return r;
                 }
                 return Double.compare(Math.abs(y.net), Math.abs(x.net));
@@ -344,6 +456,15 @@ public class LhbActivity extends Activity {
         cd.setTextColor(Palette.TXT5);
         cd.setPadding(0, 0, dp(8), 0);
         r1.addView(cd);
+        if (f.lb > 0) {
+            TextView lbt = new TextView(this);
+            lbt.setText(f.lb + "板");
+            lbt.setTextSize(11);
+            lbt.setTypeface(null, Typeface.BOLD);
+            lbt.setTextColor(Palette.KEY);
+            lbt.setPadding(dp(6), 0, dp(2), 0);
+            r1.addView(lbt);
+        }
         TextView ch = new TextView(this);
         ch.setText(Num.pct(f.chg));
         ch.setTextSize(13);
@@ -353,7 +474,15 @@ public class LhbActivity extends Activity {
         box.addView(r1);
 
         TextView vd = new TextView(this);
-        vd.setText(Lhb.verdict(f));
+        String bkm = Data.bkName(this, code);
+        if (bkm != null && bkm.length() > 0) {
+            android.text.SpannableStringBuilder vb = new android.text.SpannableStringBuilder();
+            Ui.sg(vb, bkm + " · ", Palette.TXT4);
+            vb.append(Lhb.verdict(f));
+            vd.setText(vb);
+        } else {
+            vd.setText(Lhb.verdict(f));
+        }
         vd.setTextSize(11);
         vd.setTextColor(Palette.TXT2);
         vd.setSingleLine(true);

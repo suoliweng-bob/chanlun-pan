@@ -1103,6 +1103,31 @@ def main():
        "Seat.line2(nm)" in _la and "more.setVisibility" in _la
        and "格局" not in _la and "格局" not in _st,
        "无「格局」表述")
+    # ===== 11.13.0：龙虎榜连板高度 + 按板块聚合 =====
+    _gl = io.open(os.path.join(ROOT, "tools", "gen_lhb.py"), encoding="utf-8").read()
+    ok("W61-1 产线按板块分层给涨停阈值，ST/创业科创/北交所各一档",
+       all(k in _gl for k in ["def lianban(", "def limit_pct(", "19.5", "29.5", "4.8", "9.8"]),
+       "四档阈值")
+    _lj = json.load(io.open(os.path.join(ROOT, "assets", "lhb.json"), encoding="utf-8"))
+    _ls = _lj.get("stocks") or {}
+    ok("W61-2 每只上榜票都带 lb；无日线记 -1，不拿 0 冒充「当日未涨停」",
+       bool(_ls) and all("lb" in v and isinstance(v["lb"], int) for v in _ls.values())
+       and any(v["lb"] == -1 for v in _ls.values()),
+       "%d 只，-1 有 %d 只" % (len(_ls), sum(1 for v in _ls.values() if v["lb"] == -1)))
+    _la2 = rd("LhbActivity.java")
+    ok("W61-3 连板数走 KEY 金色，不用涨跌红绿（R5：连板是量不是涨跌）",
+       'lbt.setTextColor(Palette.KEY);' in _la2 and 'lbt.setTextColor(Num.c(' not in _la2)
+    ok("W61-4 板块聚合走本地 board.json，且不出现联网的 Data.boardOf",
+       "Data.bkName(this, code)" in _la2 and "Data.bkName(this, c)" in _la2
+       and "Data.boardOf(" not in _la2)
+    ok("W61-5 第三段按板块：组头折叠，不一次铺 76 只；未归类不给跳转",
+       '"按板块"' in _la2 and "buildBoardList()" in _la2
+       and 'if (!"未归类".equals(bk))' in _la2
+       and "kids.setVisibility(View.GONE);" in _la2)
+    ok("W61-6 排序新增「连板」档，且债券式空值不冒充 0 板",
+       'BY_LB = 3' in _la2 and '"连板"' in _la2 and "Integer.compare(y.lb, x.lb)" in _la2)
+
+
 
     # ---------------- 附加发现（不判失败） ----------------
     zz = sum(len(re.findall(r"0xFF[0-9A-Fa-f]{6}", rd(f))) for f in files if f.startswith(("Zz", "St")))
