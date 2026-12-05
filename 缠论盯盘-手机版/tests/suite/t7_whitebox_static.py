@@ -797,6 +797,29 @@ def main():
        "public double sz, szc;" in dj and '{"深成", "--", "--"}' not in sm_
        and "m.sz <= 0" in dj)
 
+    # ---------------- 11.9.0 板块热度（5 榜单 / 18 主题 / 三级下钻） ----------------
+    import json as _j
+    bh = _j.load(open("assets/boardhot.json", encoding="utf-8"))
+    tm = _j.load(open("tools/theme_map.json", encoding="utf-8"))
+    bl = _j.load(open("assets/board.json", encoding="utf-8"))
+    ok("W45-1 397 个细分行业全部归进主题，无未归类",
+       len(tm["map"]) == len(set(bl.values())) == 397 and len(tm["themes"]) == 18)
+    ok("W45-2 成分<8 只的板块不参评，且不计入参评数",
+       bh["thr"] == 8 and bh["nb"] == len(bh["boards"])
+       and all(b["n"] >= 8 for b in bh["boards"]) and len(bh["dropped"]) > 0)
+    ok("W45-3 五个榜单同源、热度分可展开四项",
+       '{"最强", "额度", "涨停", "在榜", "热度"}' in rd("BoardHot.java")
+       and "涨幅中位" in open("tools/gen_boardhot.py", encoding="utf-8").read()
+       and bh["themes"][0]["comp"][0][0] == "涨幅中位")
+    ok("W45-4 主题页下钻带 bk 进板块页",
+       'it.putExtra("bk", b.name);' in rd("ThemeActivity.java")
+       and 'getStringExtra("bk")' in rd("BlockActivity.java"))
+    ok("W45-5 首页 5 格取自主题表且不超过 5 个",
+       "Math.min(5, l.size())" in sm_ and "openHot(t.id)" in sm_)
+    ok("W45-6 热表单行下发、日期与口径随产物走",
+       bh["date"] == "20261204" and bh["ver"].startswith("BOARDHOT-")
+       and "assets/boardhot.json" in rd("BoardHot.java"))
+
     # ---------------- 附加发现（不判失败） ----------------
     zz = sum(len(re.findall(r"0xFF[0-9A-Fa-f]{6}", rd(f))) for f in files if f.startswith(("Zz", "St")))
     if zz > 100:

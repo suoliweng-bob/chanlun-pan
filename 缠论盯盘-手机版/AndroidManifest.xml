@@ -28,6 +28,7 @@
         <activity android:name=".StListActivity" android:exported="false" />
         <activity android:name=".DiagListActivity" android:exported="false" />
         <activity android:name=".BlockActivity" android:exported="false" />
+        <activity android:name=".ThemeActivity" android:exported="false" />
         <activity android:name=".StPickActivity" android:exported="false" />
         <activity android:name=".StTacActivity" android:exported="false" />
         <activity android:name=".StTacTrackActivity" android:exported="false" />

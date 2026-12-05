@@ -59,6 +59,10 @@ public class StMainActivity extends Activity {
     TextView verdictT;
     TextView freshT;       // 8.38.3：数据是否同版到最新，一句话给结论
     LinearLayout idxRow;
+    // 11.9.0：板块热度（5 个榜单 / 18 个大主题 / 点进去看三级细分）
+    LinearLayout hotBox, hotTabs, hotRow;
+    TextView hotSub;
+    String hotMode = "最强";
     EditText addInput;
     Switch auto;
     Spinner sp;
@@ -339,6 +343,65 @@ public class StMainActivity extends Activity {
         ilp.bottomMargin = dp(8);
         idxRow.setLayoutParams(ilp);
         root.addView(idxRow);
+
+        // —— 11.9.0 板块热度：5 个榜单 × 前 5 个大主题，点格子进主题页 ——
+        hotBox = new LinearLayout(this);
+        hotBox.setOrientation(LinearLayout.VERTICAL);
+        hotBox.setPadding(dp(10), dp(9), dp(10), dp(10));
+        hotBox.setBackground(Ui.bg(Palette.CARD, Palette.LINE, Ui.R_CARD, this));
+        LinearLayout.LayoutParams hlp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        hlp.bottomMargin = dp(8);
+        hotBox.setLayoutParams(hlp);
+        root.addView(hotBox);
+        LinearLayout hh = new LinearLayout(this);
+        hh.setOrientation(LinearLayout.HORIZONTAL);
+        hh.setGravity(Gravity.CENTER_VERTICAL);
+        TextView ht = new TextView(this);
+        ht.setText("板块热度");
+        ht.setTextSize(13);
+        ht.setTextColor(Palette.TXT1);
+        ht.setTypeface(null, Typeface.BOLD);
+        hh.addView(ht);
+        TextView hs = new TextView(this);
+        hs.setText("  " + (BoardHot.ok() ? BoardHot.head() : "热表未取到"));
+        hs.setTextSize(10);
+        hs.setTextColor(Palette.TXT5);
+        hotSub = hs;
+        hs.setMaxLines(1);
+        hs.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        {
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0,
+                    LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
+            hs.setLayoutParams(lp);
+        }
+        hh.addView(hs);
+        TextView hall = new TextView(this);
+        hall.setText("全部主题 ›");
+        hall.setTextSize(11);
+        hall.setTextColor(Palette.ACCENT);
+        hall.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { openHot(""); }
+        });
+        hh.addView(hall);
+        hotBox.addView(hh);
+
+        hotTabs = new LinearLayout(this);
+        hotTabs.setOrientation(LinearLayout.HORIZONTAL);
+        LinearLayout.LayoutParams htlp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        htlp.topMargin = dp(7);
+        hotTabs.setLayoutParams(htlp);
+        hotBox.addView(hotTabs);
+
+        hotRow = new LinearLayout(this);
+        hotRow.setOrientation(LinearLayout.HORIZONTAL);
+        LinearLayout.LayoutParams rlp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        rlp.topMargin = dp(7);
+        hotRow.setLayoutParams(rlp);
+        hotBox.addView(hotRow);
+        renderHot();
 
         LinearLayout row1 = new LinearLayout(this);
         row1.setOrientation(LinearLayout.HORIZONTAL);
@@ -2273,6 +2336,110 @@ public class StMainActivity extends Activity {
     }
 
     /** 9.10.25：指数五格一行等分（原来 3+2 两行，末行断裂）；每格 名称/点位/涨跌 三行 */
+    /** 11.9.0：5 个榜单切换 + 前 5 个大主题格子（数据来自 assets/boardhot.json，静态、不联网） */
+    void renderHot() {
+        if (hotRow == null || hotTabs == null) return;
+        if (hotSub != null) {
+            hotSub.setText("  " + (BoardHot.ok()
+                    ? (BoardHot.head() + " ｜ " + hotMode + "：" + BoardHot.modeTip(hotMode))
+                    : "热表未取到（assets/boardhot.json 缺）"));
+        }
+        hotTabs.removeAllViews();
+        for (int i = 0; i < BoardHot.MODES.length; i++) {
+            final String m = BoardHot.MODES[i];
+            boolean on = m.equals(hotMode);
+            TextView c = new TextView(this);
+            c.setText(m);
+            c.setTextSize(11);
+            c.setTextColor(on ? Palette.KEY : Palette.TXT4);
+            c.setPadding(dp(9), dp(3), dp(9), dp(3));
+            c.setBackground(Ui.bg(on ? Palette.TINT_KEY : Palette.ROW,
+                    on ? Palette.KEY_40 : Palette.FLAT_LINE, Ui.R_CHIP, this));
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+            lp.rightMargin = dp(6);
+            c.setLayoutParams(lp);
+            c.setOnClickListener(new View.OnClickListener() {
+                @Override public void onClick(View v) { hotMode = m; renderHot(); }
+            });
+            hotTabs.addView(c);
+        }
+        hotRow.removeAllViews();
+        if (!BoardHot.ok()) {
+            TextView t = new TextView(this);
+            t.setText("板块热表没读到：assets/boardhot.json 缺失，重装当前版本即可");
+            t.setTextSize(11);
+            t.setTextColor(Palette.TXT5);
+            hotRow.addView(t);
+            return;
+        }
+        java.util.List<BoardHot.T> l = BoardHot.themes(hotMode);
+        int n = Math.min(5, l.size());
+        for (int i = 0; i < n; i++) {
+            final BoardHot.T t = l.get(i);
+            LinearLayout cell = new LinearLayout(this);
+            cell.setOrientation(LinearLayout.VERTICAL);
+            cell.setPadding(dp(7), dp(7), dp(6), dp(7));
+            cell.setBackground(Ui.bg(Palette.ROW, Palette.LINE, Ui.R_BTN, this));
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0,
+                    LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
+            if (i < n - 1) lp.rightMargin = dp(5);
+            cell.setLayoutParams(lp);
+
+            TextView n1 = new TextView(this);
+            n1.setText(t.shortName());
+            n1.setTextSize(11);
+            n1.setTextColor(Palette.TXT1);
+            n1.setTypeface(null, Typeface.BOLD);
+            n1.setSingleLine(true);
+            n1.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            cell.addView(n1);
+
+            TextView n2 = new TextView(this);
+            n2.setTextSize(13);
+            n2.setSingleLine(true);
+            if ("额度".equals(hotMode)) {
+                n2.setText(Fmt.fmt(t.amt, 0) + "亿");
+                n2.setTextColor(Palette.TXT0);
+            } else if ("涨停".equals(hotMode)) {
+                n2.setText(t.zt + " 家");
+                n2.setTextColor(t.zt > 0 ? Palette.UP : Palette.TXT3);
+            } else if ("在榜".equals(hotMode)) {
+                n2.setText(t.onb + " 天");
+                n2.setTextColor(t.onb >= 3 ? Palette.KEY : Palette.TXT2);
+            } else if ("热度".equals(hotMode)) {
+                n2.setText(Fmt.fmt(t.score, 0));
+                n2.setTextColor(t.score >= 60 ? Palette.KEY : Palette.TXT2);
+            } else {
+                n2.setText(BoardHot.pct(t.m1));
+                n2.setTextColor(t.m1 >= 0 ? Palette.UP : Palette.DOWN);
+            }
+            cell.addView(n2);
+
+            TextView n3 = new TextView(this);
+            n3.setText("5日 " + BoardHot.pct(t.m5));
+            n3.setTextSize(10);
+            n3.setTextColor(t.m5 >= 0 ? Palette.UP_40 : Palette.TXT5);
+            n3.setSingleLine(true);
+            cell.addView(n3);
+
+            cell.setOnClickListener(new View.OnClickListener() {
+                @Override public void onClick(View v) { openHot(t.id); }
+            });
+            hotRow.addView(cell);
+        }
+    }
+
+    /** 进主题页；id 为空＝只看全量 18 个主题 */
+    void openHot(String id) {
+        try {
+            android.content.Intent it = new android.content.Intent(this, ThemeActivity.class);
+            if (id != null && id.length() > 0) it.putExtra("theme", id);
+            it.putExtra("mode", hotMode);
+            startActivity(it);
+        } catch (Throwable ignore) { }
+    }
+
     void renderMarket() {
         Data.Mk mm = Data.marketFromCache(this);
         idxRow.removeAllViews();
