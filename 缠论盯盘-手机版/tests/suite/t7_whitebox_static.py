@@ -657,14 +657,33 @@ def main():
     ok("W33-2 龙一徽标与名次同处、色不同", 'lv.setTextColor(code.equals(_chgLead) ? Palette.KEY : Palette.ACCENT)' in bk_)
 
     # ---------------- 11.8.4 板块页四列展示 + 板块热度 ----------------
-    ok("W34-1 列表立列头四列", 'hcell("名次", dp(24)' in bk_ and 'hcell("流通市值", dp(62)' in bk_
-       and 'hcell("现价 · 涨跌", dp(66)' in bk_)
+    ok("W34-1 列表立列头四列", ('sortHead("名次", dp(24)' in bk_ or 'hcell("名次", dp(24)' in bk_)
+       and ('sortHead("流通市值", dp(62)' in bk_ or 'hcell("流通市值", dp(62)' in bk_)
+       and ('sortHead("现价 · 涨跌", dp(66)' in bk_ or 'hcell("现价 · 涨跌", dp(66)' in bk_))
     ok("W34-2 市值独立成列（不再缩在名字下）", "cpv.setText(capShort(code))" in bk_
        and "String capShort(String code)" in bk_ and "流通 —" in bk_)
     ok("W34-3 热度零新增请求（额÷流通市值）", "void fillHeat()" in bk_
        and "turns.add(amt / mc * 100)" in bk_ and 'secCard("板块热度")' in bk_)
     ok("W34-4 热度分档规则写在页面上", "热＝换手中位≥5% 且 涨占≥60%" in bk_)
     ok("W34-5 缺市值的票不进换手统计", "只缺市值未计" in bk_)
+
+    # ---------------- 11.8.5 板块页列头排序（默认仍分段） ----------------
+    ok("W35-1 排序三件套与名次键函数", "boolean _sortOn = false;" in bk_
+       and "int _skey = 0;" in bk_ and "boolean _sasc = false;" in bk_
+       and "HashMap<String, Integer> rankMap()" in bk_)
+    ok("W35-2 涨跌幅/市值/成交额三套名次", "_rkCap" in bk_ and "_rkAmt" in bk_
+       and "if (capOf(byCap.get(i)) > 0)" in bk_)
+    ok("W35-3 列头可点、点满三次回默认", "TextView sortHead(" in bk_
+       and "else { _sortOn = false; _sasc = false; _skey = 0; }" in bk_
+       and "refreshHeads();" in bk_)
+    ok("W35-4 排序态走单列表而不是四段", "if (_sortOn) {" in bk_
+       and "不参与排序" in bk_ and "再点一次回分段" in bk_)
+    ok("W35-5 挑前N 自动进入排序态", "if (_rank > 0) _sortOn = true;" in bk_)
+    ok("W35-6 板块不足档位时隐藏无效档", "if (ps.size() >= 20)" in bk_
+       and "if (ps.size() >= 50)" in bk_)
+    ok("W35-7 名次随排序键（不再固定涨幅名次）", "Integer rkN = rankMap().get(code);" in bk_
+       and "Integer r = rankMap().get(cd0);" in bk_)
+    ok("W35-8 涨跌列可升序、成交额只降序", "else if (!_sasc && key != 2)" in bk_)
 
     # ---------------- 附加发现（不判失败） ----------------
     zz = sum(len(re.findall(r"0xFF[0-9A-Fa-f]{6}", rd(f))) for f in files if f.startswith(("Zz", "St")))
