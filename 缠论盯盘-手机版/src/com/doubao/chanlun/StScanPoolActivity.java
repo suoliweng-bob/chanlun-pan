@@ -677,7 +677,7 @@ public class StScanPoolActivity extends Activity {
         h.ip = new TextView(this);
         h.ip.setText("已入池");
         h.ip.setTextSize(10.5f);
-        h.ip.setTextColor(Palette.DOWN);
+        h.ip.setTextColor(Palette.ACCENT);   // 11.10.2 R4：状态不用跌色
         h.ip.setPadding(0, 0, dp(6), 0);
         h.ip.setVisibility(View.GONE);
         h.nm = new TextView(this);

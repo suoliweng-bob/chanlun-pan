@@ -207,7 +207,7 @@ public class StDetailActivity extends Activity {
         final TextView rf = new TextView(this);
         rf.setText("↻ 刷新");
         rf.setTextSize(12);
-        rf.setTextColor(Palette.DOWN);
+        rf.setTextColor(Palette.ACCENT);   // 11.10.2 R4：可点/状态不用跌色
         rf.setPadding(dp(6), dp(8), dp(12), dp(8));
         rf.setOnClickListener(new android.view.View.OnClickListener() {
             @Override public void onClick(android.view.View v) { refreshOne(rf); }
@@ -218,7 +218,7 @@ public class StDetailActivity extends Activity {
             final TextView addSelf = new TextView(this);
             addSelf.setText("＋自选");
             addSelf.setTextSize(Ui.TS_BODY);
-            addSelf.setTextColor(Palette.DOWN);
+            addSelf.setTextColor(Palette.ACCENT);   // 11.10.2 R4：可点/状态不用跌色
             addSelf.setPadding(dp(4), dp(8), dp(8), dp(8));
             addSelf.setOnClickListener(new android.view.View.OnClickListener() {
                 @Override public void onClick(android.view.View v) {
@@ -349,7 +349,7 @@ public class StDetailActivity extends Activity {
             t.setBackgroundColor(Palette.NOTE_OFF);
         } else {
             t.setText("股票池：已在池 · " + stName(pf[1]) + " · 入池来源见「说明」页池变动记录");
-            t.setTextColor(Palette.DOWN);
+            t.setTextColor(Palette.ACCENT);   // 11.10.2 R4：可点/状态不用跌色
             t.setBackgroundColor(Palette.NOTE_ON);
         }
         return t;
@@ -438,7 +438,7 @@ public class StDetailActivity extends Activity {
                 runOnUiThread(new Runnable() {
                     @Override public void run() {
                         btn.setText("↻ 刷新");
-                        btn.setTextColor(Palette.DOWN);
+                        btn.setTextColor(Palette.ACCENT);   // 11.10.2 R4：可点/状态不用跌色
                         btn.setEnabled(true);
                         if (fe != null) {
                             android.widget.Toast.makeText(StDetailActivity.this, "单票刷新失败：" + fe,
@@ -1886,10 +1886,21 @@ public class StDetailActivity extends Activity {
                 tb2.addView(cc);
                 TextView tz = new TextView(this);
                 double f0 = arr2[0], fn = arr2[arr2.length - 1];
-                tz.setText("存进来时 " + Fmt.fmt(f0, 2) + " → 现在 " + Fmt.fmt(fn, 2)
-                        + "（" + (f0 > 0 ? Fmt.fmt((fn / f0 - 1) * 100, 1) + "%" : "--") + "）");
+                // 11.10.2 规范 R1：两个价给中性色，只有变化幅度带红绿；无基准时写 -- 且不染色
+                android.text.SpannableStringBuilder zb = new android.text.SpannableStringBuilder();
+                Ui.sg(zb, "存进来时 ", Palette.TXT5);
+                Ui.sg(zb, Fmt.fmt(f0, 2), Palette.TXT1);
+                Ui.sg(zb, " → 现在 ", Palette.TXT5);
+                Ui.sg(zb, Fmt.fmt(fn, 2), Palette.TXT1);
+                if (f0 > 0) {
+                    Ui.sg(zb, "（", Palette.TXT5);
+                    Ui.sg(zb, Fmt.fmt((fn / f0 - 1) * 100, 1) + "%", Num.c(fn - f0));
+                    Ui.sg(zb, "）", Palette.TXT5);
+                } else {
+                    Ui.sg(zb, "（--）", Palette.TXT5);
+                }
+                tz.setText(zb);
                 tz.setTextSize(10.5f);
-                tz.setTextColor(Num.c(fn - f0));
                 tb2.addView(tz);
                 root.addView(tb2);
             }
@@ -2009,7 +2020,7 @@ public class StDetailActivity extends Activity {
                 Store.scanAdd(StDetailActivity.this, code, o.optString("name"), o.optDouble("price"),
                         o.optString("buy"), o.optDouble("zd"), o.optDouble("zg"), sup0, res0);
                 tv.setText("已存入观察区（共 " + Store.scanCount(StDetailActivity.this) + " 只）›");
-                tv.setTextColor(Palette.DOWN);
+                tv.setTextColor(Palette.ACCENT);   // 11.10.2 R4：可点/状态不用跌色
             }
         });
         root.addView(tv);
@@ -2846,9 +2857,10 @@ public class StDetailActivity extends Activity {
             if (i > 0) sb.append(" → ");
             sb.append(Fmt.fmt(v[i], 2));
         }
+        // 11.10.2：点位序列不再整串染涨跌色（Tint.of 已给数字亮白），涨跌只在尾部标一次
+        if (v[0] > 0 && chg != 0) sb.append("  ").append(Num.pct(chg));
         t.setText(Tint.of(sb.toString()));
         t.setTextSize(10.5f);
-        t.setTextColor(Num.c(chg));
         box.addView(t);
 
         ZDChart cv2 = new ZDChart(this, v);

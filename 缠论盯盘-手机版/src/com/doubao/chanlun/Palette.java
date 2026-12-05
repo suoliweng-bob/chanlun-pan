@@ -60,7 +60,7 @@ public final class Palette {
     public static final int CELL_LINE = 0xFF223142;   // 卡内格子描边
     public static final int SUB = 0xFF101820;         // 再深一档（模型卡 / 画像卡）
     public static final int NOTE_OFF = 0xFF131B24;    // 提示条：未入池
-    public static final int NOTE_ON = 0xFF12211A;     // 提示条：已入池
+    public static final int NOTE_ON = 0xFF12202E;     // 提示条：已入池（11.10.2 R4：原绿底随「绿只表跌」改蓝黑底）
     public static final int BREAK = 0xFF2A1518;       // 结构位已破的底
     public static final int BREAK_LINE = 0xFF5C2A2A;  // 结构位已破的描边
     public static final int STROKE_SOFT = 0x2E9AA9B8; // 半透明描边

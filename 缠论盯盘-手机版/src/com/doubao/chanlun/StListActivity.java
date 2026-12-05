@@ -463,7 +463,7 @@ public class StListActivity extends Activity {
             c4.setTextColor(dn == 0 ? Palette.TARGET : (dn < 0 ? Palette.TXT5 : Palette.TXT2));
         } else {
             c4.setText(zg > 0 && price > 0 ? Fmt.fmt((zg / price - 1) * 100, 1) + "%" : "--");
-            c4.setTextColor(over ? Palette.DOWN : Palette.TXT2);
+            c4.setTextColor(over ? Palette.ACCENT : Palette.TXT2);   // 11.10.2 R4：已超目标不是「跌」
         }
         c4.setTextSize(Ui.TS_NOTE);
         c4.setLayoutParams(new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1.15f));

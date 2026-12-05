@@ -2,6 +2,9 @@ package com.doubao.chanlun;
 
 import android.content.Context;
 import android.graphics.drawable.GradientDrawable;
+import android.text.SpannableStringBuilder;
+import android.text.Spanned;
+import android.text.style.ForegroundColorSpan;
 import android.view.Gravity;
 import android.view.ViewGroup;
 import android.widget.LinearLayout;
@@ -266,8 +269,18 @@ public class Ui {
         if (col != 0) t.setTextColor(col);
     }
 
-    static int color(String hex, int def) {
-        if (hex == null || hex.isEmpty()) return def;
+    /** 11.10.2 颜色语义规范 R1/R2：一段文字一个语义一个色。
+     *  一个 TextView 里混了多种语义时，用它逐段拼，别再整行 setTextColor。 */
+    public static final int SPAN_EX = Spanned.SPAN_EXCLUSIVE_EXCLUSIVE;
+
+    public static void sg(SpannableStringBuilder b, String s, int color) {
+        if (b == null || s == null || s.length() == 0) return;
+        int st = b.length();
+        b.append(s);
+        b.setSpan(new ForegroundColorSpan(color), st, b.length(), SPAN_EX);
+    }
+
+    static int color(String hex, int def) {        if (hex == null || hex.isEmpty()) return def;
         try { return (int) Long.parseLong(hex.replace("0x", "").replace("#", ""), 16); }
         catch (Throwable e) { return def; }
     }

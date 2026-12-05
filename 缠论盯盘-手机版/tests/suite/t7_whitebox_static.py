@@ -1044,6 +1044,31 @@ def main():
     ok("W56-7 满覆盖不写「报价 x/y」，只在真缺时报",
        "if (chs.size() < total) seg(b," in bk2)
 
+    # ---------------- W57 颜色语义规范（11.10.2） ----------------
+    # 「颜色跟每一段语义走，不跟整行 sign 走」。红绿只表方向，不表强调，也不表可点。
+    allsrc = {f: rd(f) for f in files}
+    downlit = [f for f, t in allsrc.items() if "setTextColor(Palette.DOWN)" in t]
+    ok("W57-1 没有页面再把跌色当按钮/状态色（涨跌色只走 Num.c 或涨跌三元）",
+       not downlit, "、".join(downlit))
+    ok("W57-2 选票页副行按段染色：板块名 TXT4、价格 TXT1、涨幅 Num.c、日期 TXT5",
+       "Ui.sg(lb," in pk and "Num.c(ch)" in pk
+       and "l2.setTextColor(Num.c(ch))" not in pk
+       and pk.count("Ui.sg(lb,") >= 3)
+    sd2 = rd("StDetailActivity.java")
+    ok("W57-3 详情页「存进来时 → 现在」两个价给中性色，只有幅度带涨跌色",
+       "Ui.sg(zb, Fmt.fmt(f0, 2), Palette.TXT1)" in sd2
+       and "Ui.sg(zb, Fmt.fmt(fn, 2), Palette.TXT1)" in sd2
+       and "Num.c(fn - f0)" in sd2)
+    ok("W57-4 无基准时写「（--）」并用 TXT5，缺失不沾红绿",
+       u'"（--）", Palette.TXT5' in sd2)
+    ok("W57-5 ZD 点位序列不再整串染涨跌色，只在尾部标一次",
+       "setTextColor(Num.c(chg))" not in sd2
+       and 'sb.append("  ").append(Num.pct(chg))' in sd2)
+    uis = [f for f, t in allsrc.items() if "Ui.sg(" in t]
+    ok("W57-6 分段染色收口到 Ui.sg 一个入口，且不止一个页面在用",
+       "public static void sg(" in rd("Ui.java") and len(uis) >= 2,
+       "、".join(sorted(uis)))
+
     # ---------------- 附加发现（不判失败） ----------------
     zz = sum(len(re.findall(r"0xFF[0-9A-Fa-f]{6}", rd(f))) for f in files if f.startswith(("Zz", "St")))
     if zz > 100:

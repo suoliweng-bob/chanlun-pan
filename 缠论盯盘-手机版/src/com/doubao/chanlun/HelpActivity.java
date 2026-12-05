@@ -38,7 +38,7 @@ public class HelpActivity extends Activity {
         TextView back = new TextView(this);
         back.setText("‹ 返回");
         back.setTextSize(14);
-        back.setTextColor(Palette.DOWN);
+        back.setTextColor(Palette.ACCENT);   // 11.10.2 R4：可点不用跌色
         back.setPadding(0, dp(6), 0, dp(6));
         back.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) { finish(); }

@@ -189,12 +189,14 @@ public class StPickActivity extends Activity {
             double ch = o.optDouble("ch", 0);
             TextView l2 = new TextView(this);
             // 盘中预判名单的 price 是那一刻的价，不是收盘价，写「现」才对得上
-            l2.setText(o.optString("bname", "--") + " · " + (Data.PKPROV == 1 ? "现 " : "收 ")
-                    + Fmt.fmt(o.optDouble("price"), 2)
-                    + " · " + Num.pct(ch)
-                    + (fresh ? "" : "（" + dayTxt + "）"));
+            // 11.10.2 规范 R1/R2：板块名、价格、日期各归各色，只有涨跌幅数字带红绿
+            android.text.SpannableStringBuilder lb = new android.text.SpannableStringBuilder();
+            Ui.sg(lb, o.optString("bname", "--"), Palette.TXT4);
+            Ui.sg(lb, " · " + (Data.PKPROV == 1 ? "现 " : "收 ") + Fmt.fmt(o.optDouble("price"), 2), Palette.TXT1);
+            Ui.sg(lb, " · " + Num.pct(ch), Num.c(ch));
+            if (!fresh) Ui.sg(lb, "（" + dayTxt + "）", Palette.TXT5);
+            l2.setText(lb);
             l2.setTextSize(10.8f);
-            l2.setTextColor(Num.c(ch));
             l2.setPadding(0, dp(3), 0, 0);
             row.addView(l2);
 
