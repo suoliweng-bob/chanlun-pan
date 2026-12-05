@@ -907,6 +907,13 @@ def main():
     ok("W50-3 六档卡净期望走 Num.pct（零不带 +、带 % 单位）",
        "Num.pct(v / 1000.0)" in rd("WinTable.java")
        and '(v >= 0 ? "+" : "") + Fmt.fmt(v / 1000.0, 2)' not in rd("WinTable.java"))
+    # ---------------- 11.9.6 手拼符号的百分比/金额收口 ----------------
+    pct_legacy = re.compile(r'\? "\+" : ""\) \+ Fmt\.fmt\([^,]*, [12]\) \+ "%"')
+    sum_legacy = re.compile(r'\.append\([^)]* >= 0 \? "\+" : ""\)\.append\(Fmt\.fmt\([^)]*, 2\)\)')
+    leg = [f for f in files if pct_legacy.search(rd(f)) or sum_legacy.search(rd(f))]
+    ok("W51-1 涨跌幅与带符号金额不再手拼 + 号（+0.00 / +NaN 的来源）", not leg)
+    ok("W51-2 收口后的调用点都走 Num（pct/pct(…,1)/amtSigned）",
+       all("Num." in rd(f) for f in ("StDetailActivity.java", "StMainActivity.java", "Data.java")))
     # ---------------- 11.9.2 主力净流入（唯一可用源 f62，当日累计） ----------------
     d2 = rd("Data.java")
     bk2 = rd("BlockActivity.java")

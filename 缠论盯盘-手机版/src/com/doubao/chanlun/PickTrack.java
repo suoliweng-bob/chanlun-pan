@@ -235,7 +235,7 @@ public class PickTrack {
             if (okOpen > 0 || done > 0) b.append("；条件成立 ").append(okOpen).append(" 只");
             if (done > 0) {
                 b.append("；已结算 ").append(done).append(" 笔，平均净 ")
-                        .append(sum / done >= 0 ? "+" : "").append(Fmt.fmt(sum / done, 2)).append("%，胜率 ")
+                        .append(Num.pct(sum / done)).append("%，胜率 ")
                         .append(Fmt.fmt(win * 100.0 / done, 1)).append("%");
             } else {
                 b.append("；到期前不出结论");

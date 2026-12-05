@@ -1235,7 +1235,7 @@ public class StMainActivity extends Activity {
                 ref[0].setTextColor(col);
             }
             if (ref[1] != null) {
-                ref[1].setText((cg >= 0 ? "+" : "") + Fmt.fmt(cg, 2) + "%");
+                ref[1].setText(Num.pct(cg));
                 ref[1].setTextColor(col);
             }
             // 11.4.1：金额和均价也走这条 30 秒的线。原来只刷价格，
@@ -1376,7 +1376,7 @@ public class StMainActivity extends Activity {
                 double _gain = (_pq[0] / _cost - 1) * 100;
                 boolean _up = _gain >= 0;
                 TextView gpill = new TextView(this);
-                gpill.setText("浮" + (_up ? "+" : "") + Fmt.fmt(_gain, 1) + "%");
+                gpill.setText("浮" + Num.pct(_gain, 1));
                 gpill.setTextSize(9f);
                 gpill.setTextColor(_up ? Palette.UP : Palette.DOWN);
                 gpill.setSingleLine(true);
@@ -1730,7 +1730,7 @@ public class StMainActivity extends Activity {
                 pv.setGravity(Gravity.CENTER);
                 pxCol.addView(pv);
                 TextView pcv = new TextView(this);
-                pcv.setText((up ? "+" : "") + Fmt.fmt(pq[1], 2) + "%");
+                pcv.setText(Num.pct(pq[1]));
                 pcv.setTextSize(10.5f);
                 pcv.setTextColor(up ? Palette.UP : Palette.DOWN);
                 pcv.setGravity(Gravity.CENTER);
@@ -1793,9 +1793,9 @@ public class StMainActivity extends Activity {
                     boolean _own = Data.maxCellOwn(_gi, _bi);
                     StringBuilder _sb = new StringBuilder();
                     _sb.append(_own ? "T+4 " : "全样本 T+4 ");
-                    _sb.append("中位 ").append(_mx[0] >= 0 ? "+" : "").append(Fmt.fmt(_mx[0] / 100.0, 2)).append("%");
+                    _sb.append("中位 ").append(Num.pct(_mx[0] / 100.0));
                     _sb.append(" · 不赚 ").append(Fmt.fmt(_mx[1] / 100.0, 1)).append("%");
-                    _sb.append(" · 上限 ").append(_mx[2] >= 0 ? "+" : "").append(Fmt.fmt(_mx[2] / 100.0, 2)).append("%");
+                    _sb.append(" · 上限 ").append(Num.pct(_mx[2] / 100.0));
                     if (Data.maxFew(_gi, _bi)) _sb.append(" · 样本少");
                     TextView mxl = new TextView(this);
                     mxl.setText(_sb.toString());
@@ -2921,7 +2921,7 @@ public class StMainActivity extends Activity {
 
     /** 0.01% → 带符号百分比 */
     static String sg(int v) {
-        return (v >= 0 ? "+" : "") + Fmt.fmt(v / 100.0, 2) + "%";
+        return Num.pct(v / 100.0);
     }
 
     int todayColor() {

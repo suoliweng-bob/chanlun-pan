@@ -639,7 +639,7 @@ public class PickLocal {
                 double avg = v[1] / v[0];
                 b.append("\n  ").append(mk >= 0 && mk < Data.MKT2LB.length ? Data.MKT2LB[mk] : "?")
                         .append("｜加分").append(bb).append("：").append((int) v[0]).append(" 笔，平均净 ")
-                        .append(avg >= 0 ? "+" : "").append(Fmt.fmt(avg, 2)).append("%");
+                        .append(Num.pct(avg));
                 if (v[0] < 30) b.append("（不足 30 笔，不下结论）");
                 else if (avg < 0) b.append("（已降为观察：该档暂不进首选）");
                 else b.append("（维持）");
@@ -1006,7 +1006,7 @@ public class PickLocal {
                     b.append("\n  ").append(o.optString("name")).append(" ")
                             .append(Fmt.fmt(o.optDouble("price"), 2));
                     if (o.optDouble("base", 0) > 0)
-                        b.append(" ").append(cg >= 0 ? "+" : "").append(Fmt.fmt(cg, 2)).append("%");
+                        b.append(" ").append(Num.pct(cg));
                 }
             }
             JSONArray out = rv.optJSONArray("out");
@@ -1129,7 +1129,7 @@ public class PickLocal {
         return "今收" + Fmt.fmt(r.price, 2) + "，结构" + cls + "，加分" + b + "/5；"
                 + cond(oo) + "，T+2 收盘主卖、T+4 收盘必清；跌破 " + Fmt.fmt(stop, 2)
                 + "（" + src + mul + "）1 分钟触价即提醒；样本 " + (int) n + " 笔，笔均净 "
-                + (perday >= 0 ? "+" : "") + Fmt.fmt(perday, 2) + "%";
+                + Num.pct(perday);
     }
 
     static double num(String s) {

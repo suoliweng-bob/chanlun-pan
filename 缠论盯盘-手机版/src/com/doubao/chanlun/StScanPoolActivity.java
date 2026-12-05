@@ -953,7 +953,7 @@ public class StScanPoolActivity extends Activity {
             double vsBase = p0 > 0 && now > 0 ? (now / p0 - 1) * 100 : 0;
             r.l2 = "扫出 " + date.substring(5) + " ｜ 扫出价 " + Fmt.fmt(p0, 2)
                     + " ｜ 现价 " + (now > 0 ? Fmt.fmt(now, 2) + "  (" + (vsBase >= 0 ? "+" : "") + Fmt.fmt(vsBase, 2) + "% vs扫出)" : "取价失败")
-                    + (now > 0 ? "  当日 " + (chgP >= 0 ? "+" : "") + Fmt.fmt(chgP, 2) + "%" : "");
+                    + (now > 0 ? "  当日 " + Num.pct(chgP) : "");
             StringBuilder sb = new StringBuilder("买点 ").append(buy.isEmpty() ? "--" : buy);
             if (zd > 0) sb.append(" ｜ ZD ").append(Fmt.fmt(zd, 2))
                     .append(now > 0 ? "（距 " + Fmt.fmt((zd / now - 1) * 100, 1) + "%）" : "");
@@ -1018,7 +1018,7 @@ public class StScanPoolActivity extends Activity {
         }
         adapter.notifyDataSetChanged();
         status.setText("显示 " + shown + " / " + items.length + " 只（上限 30，超期自动归档）"
-                + (pricedAll > 0 ? " ｜ 均 " + (sumAll / pricedAll >= 0 ? "+" : "") + Fmt.fmt(sumAll / pricedAll, 2) + "%" : "")
+                + (pricedAll > 0 ? " ｜ 均 " + Num.pct(sumAll / pricedAll) : "")
                 + " ｜ 破 " + broke + " ｜ 强 " + up
                 + (gone > 0 ? " ｜ 旧信号 " + gone : "")
                 + "\n按日期分组；每只要看的是：扫出价 → 现在，走出来没有"

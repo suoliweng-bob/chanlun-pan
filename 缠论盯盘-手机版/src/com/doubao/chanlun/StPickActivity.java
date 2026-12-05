@@ -191,7 +191,7 @@ public class StPickActivity extends Activity {
             // 盘中预判名单的 price 是那一刻的价，不是收盘价，写「现」才对得上
             l2.setText(o.optString("bname", "--") + " · " + (Data.PKPROV == 1 ? "现 " : "收 ")
                     + Fmt.fmt(o.optDouble("price"), 2)
-                    + " · " + (ch >= 0 ? "+" : "") + Fmt.fmt(ch, 2) + "%"
+                    + " · " + Num.pct(ch)
                     + (fresh ? "" : "（" + dayTxt + "）"));
             l2.setTextSize(10.8f);
             l2.setTextColor(Num.c(ch));
@@ -355,11 +355,11 @@ public class StPickActivity extends Activity {
             StringBuilder b = new StringBuilder();
             // 交易时段写「现」，其余写「收」——盘后说「现」是把收盘价冒充实时
             b.append(ts ? "现 " : "收 ").append(Fmt.fmt(px, 2)).append(" · ")
-             .append(chg >= 0 ? "+" : "").append(Fmt.fmt(chg, 2)).append("%");
+             .append(Num.pct(chg));
             int col = Num.c(chg);
             if (cp != null && cp > 0) {
                 double cg = (px / cp - 1) * 100;
-                b.append(" · 较成本 ").append(cg >= 0 ? "+" : "").append(Fmt.fmt(cg, 2)).append("%");
+                b.append(" · 较成本 ").append(Num.pct(cg));
                 col = Num.c(cg);
             }
             tv.setText(b.toString());

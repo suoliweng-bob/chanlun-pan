@@ -1059,7 +1059,7 @@ public class StDetailActivity extends Activity {
         if (ownNet) {
             TextView vown = new TextView(this);
             vown.setText("本股实测 · " + Data.winName() + " · T+" + bi
-                    + "　同格 " + (cellNet >= 0 ? "+" : "") + Fmt.fmt(cellNet / 100.0, 2) + "%");
+                    + "　同格 " + Num.pct(cellNet / 100.0));
             vown.setTextSize(10.5f);
             vown.setTextColor(Palette.TXT4);
             vown.setPadding(0, dp(3), 0, 0);
@@ -1119,7 +1119,7 @@ public class StDetailActivity extends Activity {
                 String _bsig = _bbh == 2 ? "（BH5%显著）" : _bbh == 1 ? "（BH10%显著）"
                         : _bbh == -1 ? "（BH10%显著更差）" : _bbh == -2 ? "（BH5%显著更差）" : "";
                 rdx.append("\n· 分桶超额（").append(Data.bucketLblOf(_bvr, _bch)).append("）")
-                        .append(_balp >= 0 ? "+" : "").append(Fmt.fmt(_balp, 2)).append("%").append(_bsig)
+                        .append(Num.pct(_balp)).append(_bsig)
                         .append(_bmed == _bmed ? "，桶中位 " + Fmt.fmt(_bmed, 2) + "%" : "");
             }
         }
@@ -1129,15 +1129,15 @@ public class StDetailActivity extends Activity {
             int _ase = Data.alphaSe(t1v, bnv, BN[bi - 1]);
             double _med = Data.medOf(t1v, bnv, BN[bi - 1]);
             StringBuilder _al = new StringBuilder("同池超额 ");
-            _al.append(_alp >= 0 ? "+" : "").append(Fmt.fmt(_alp / 100.0, 2)).append("pp");
+            _al.append(Num.sig(_alp / 100.0, 2)).append("pp");
             if (Data.alphaStale()) _al.append("（表未刷新，暂时内置老值）");
             else if (_ase != Integer.MIN_VALUE && _ase > 0) {
                 double _lo = (_alp - 1.96 * _ase) / 100.0, _hi = (_alp + 1.96 * _ase) / 100.0;
                 _al.append("（按日聚类 95% ").append(Fmt.fmt(_lo, 2)).append("~").append(Fmt.fmt(_hi, 2))
                         .append(_lo > 0 || _hi < 0 ? "，不含 0" : "，含 0 不显著").append("）");
             } else _al.append("（按日聚类区间待刷新）");
-            if (_med == _med) _al.append("，同池中位 ").append(_med >= 0 ? "+" : "").append(Fmt.fmt(_med, 2)).append("%");
-            if (ma != 0) _al.append("，已按近20日行情校准 ").append(ma > 0 ? "+" : "").append(Fmt.fmt(ma / 100.0, 2)).append("pp");
+            if (_med == _med) _al.append("，同池中位 ").append(Num.pct(_med));
+            if (ma != 0) _al.append("，已按近20日行情校准 ").append(Num.sig(ma / 100.0, 2)).append("pp");
             rdx.append("\n· ").append(_al);
         }
         final String rdtxt = rdx.toString();   // 9.2.4：所有明细追加完再定型，搬进折叠区
@@ -1149,11 +1149,11 @@ public class StDetailActivity extends Activity {
             double ddStop = stv > 0 && price > 0 ? (stv / price - 1) * 100 : 0;
             double ddTgt = tg > 0 && price > 0 ? (tg / price - 1) * 100 : 0;
             StringBuilder b2 = new StringBuilder("关键位｜距止损 ")
-                    .append(stv > 0 ? (ddStop >= 0 ? "+" : "") + Fmt.fmt(ddStop, 1) + "%" : "--")
+                    .append(stv > 0 ? Num.pct(ddStop, 1) : "--")
                     .append("  ·  距目标 ")
-                    .append(tg > 0 ? (ddTgt >= 0 ? "+" : "") + Fmt.fmt(ddTgt, 1) + "%" : "--")
+                    .append(tg > 0 ? Num.pct(ddTgt, 1) : "--")
                     .append("  ·  距失效 ")
-                    .append(zdv0 > 0 ? (fd >= 0 ? "+" : "") + Fmt.fmt(fd, 1) + "%" : "--")
+                    .append(zdv0 > 0 ? Num.pct(fd, 1) : "--")
                     .append("　（止损位见结构位卡）");
             ddL2.setText(b2.toString());
             String l3 = vd == 2 ? ("读法｜" + t1v + " 档 · 值得细读：结构与期望都过关，动作见下方判定卡")
@@ -1371,7 +1371,7 @@ public class StDetailActivity extends Activity {
         if (envtxt.length() > 0) line(envtxt, envBad ? Palette.STOP : Palette.TXT5, 10.5f);
         // 8.45.0：评分构成——净期望 + 三个扣项 + 环境，和名单行同一套写法，挪到详情页能对上账
         int sts = StateTac.state(Data.MKTC);
-        line("评分构成：净 " + (net >= 0 ? "+" : "") + Fmt.fmt(net / 100.0, 2) + "%"
+        line("评分构成：净 " + Num.pct(net / 100.0)
                 + " ｜ 态档 " + StTacActivity.pm(GateB.score(sts, bnv))
                 + " ｜ 稳健 " + StTacActivity.pm(rbScore)
                 + " ｜ 环境 " + StTacActivity.pm(EnvScore.total())
@@ -1431,7 +1431,7 @@ public class StDetailActivity extends Activity {
             StringBuilder mb = new StringBuilder("大盘基调 ").append(mkl);
             mb.append(" → 同状态后续 T+1 ").append(Math.round((Data.BASE_WIN[0] + mad[0] * 100) / 100.0)).append("%");
             mb.append(" / T+3 ").append(Math.round((Data.BASE_WIN[2] + mad[2] * 100) / 100.0)).append("%");
-            mb.append("，比全市场 ").append(mad[2] >= 0 ? "+" : "").append(Fmt.fmt(mad[2], 1)).append("pp");
+            mb.append("，比全市场 ").append(Num.sig(mad[2], 1)).append("pp");
             line(mb.toString(), Num.c(mad[2]), 10.5f);
         }
         // 状态化选股偏好：当前状态下这只票是顺风还是逆风（前后半段同号的结论才收）
@@ -2757,7 +2757,7 @@ public class StDetailActivity extends Activity {
 
     /** 0.01% → 带符号百分比（详情页三口径用） */
     static String sgv(int v) {
-        return (v >= 0 ? "+" : "") + Fmt.fmt(v / 100.0, 2) + "%";
+        return Num.pct(v / 100.0);
     }
 
     /** 9.7.8（P3）：术语点一下才展开解释——正文里塞定义会把每屏都撑成教科书 */
@@ -2957,7 +2957,7 @@ public class StDetailActivity extends Activity {
         if (p <= 0) return;
         if (holdGainTv != null && holdCostV > 0) {
             double g = (p / holdCostV - 1) * 100;
-            holdGainTv.setText("· 浮" + (g >= 0 ? "+" : "") + Fmt.fmt(g, 2) + "%");
+            holdGainTv.setText("· 浮" + Num.pct(g));
             holdGainTv.setTextColor(Num.c(g));
         }
         if (holdStopTv != null && holdStopV > 0) {

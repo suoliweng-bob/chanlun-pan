@@ -52,7 +52,7 @@ final class GateB {
     static String briefS(int st, int b) {
         int[] r = of(st, b);
         if (r == null) return "";
-        return "t" + Fmt.fmt(r[1] / 10.0, 1) + " " + (r[0] >= 0 ? "+" : "") + Fmt.fmt(r[0] / 100.0, 2) + "%";
+        return "t" + Fmt.fmt(r[1] / 10.0, 1) + " " + Num.pct(r[0] / 100.0);
     }
 
     static String brief(int st, int b) {

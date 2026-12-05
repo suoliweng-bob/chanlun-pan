@@ -107,7 +107,7 @@ public class StListActivity extends Activity {
             }
             TextView tc = tablePx.get(en.getKey());
             if (tc != null) {
-                tc.setText(Fmt.fmt(px, 2) + " " + (cg >= 0 ? "+" : "") + Fmt.fmt(cg, 2) + "%");
+                tc.setText(Fmt.fmt(px, 2) + " " + Num.pct(cg));
                 tc.setTextColor(col);
             }
         }
@@ -434,7 +434,7 @@ public class StListActivity extends Activity {
         r.addView(nameBox);
 
         TextView c2 = new TextView(this);
-        c2.setText(Fmt.fmt(price, 2) + " " + (chg >= 0 ? "+" : "") + Fmt.fmt(chg, 2) + "%");
+        c2.setText(Fmt.fmt(price, 2) + " " + Num.pct(chg));
         tablePx.put(o.optString("code"), c2);
         c2.setTextSize(12);
         c2.setTextColor(Num.c(chg));
@@ -880,11 +880,11 @@ public class StListActivity extends Activity {
                     .append("   *T1 当日买卖，A股不可交易");
             int exv = Data.expOf(o.optString("t1", "C"), o.optInt("bonus"), holdC);
             int netv = exv - Data.COST;
-            bw.append("  开盘买期望 ").append(exv >= 0 ? "+" : "").append(Fmt.fmt(exv / 100.0, 2)).append("%")
-              .append(" 净 ").append(netv >= 0 ? "+" : "").append(Fmt.fmt(netv / 100.0, 2)).append("%")
+            bw.append("  开盘买期望 ").append(Num.pct(exv / 100.0))
+              .append(" 净 ").append(Num.pct(netv / 100.0))
               .append(netv <= 0 ? "（扣成本不做）" : "");
             int exs = Data.excess1(qh);
-            bw.append("  超额 ").append(exs >= 0 ? "+" : "").append(Fmt.fmt(exs / 10.0, 1)).append("pp");
+            bw.append("  超额 ").append(Num.sig(exs / 10.0, 1)).append("pp");
             int vpi2 = Data.vpat(o.optDouble("chgp"), o.optDouble("vr"));
             if (vpi2 > 0) bw.append("  ｜").append(Data.VPNAME[vpi2]).append(" ").append(Data.VPWR[vpi2][0]).append("%");
             TextView tw = new TextView(this);
@@ -924,9 +924,9 @@ public class StListActivity extends Activity {
                 boolean _own = Data.maxCellOwn(_gi, _bi);
                 StringBuilder _mb = new StringBuilder();
                 _mb.append(_own ? "T+4 " : "全样本 T+4 ");
-                _mb.append("中位 ").append(_mx[0] >= 0 ? "+" : "").append(Fmt.fmt(_mx[0] / 100.0, 2)).append("%");
+                _mb.append("中位 ").append(Num.pct(_mx[0] / 100.0));
                 _mb.append(" · 不赚 ").append(Fmt.fmt(_mx[1] / 100.0, 1)).append("%");
-                _mb.append(" · 上限 ").append(_mx[2] >= 0 ? "+" : "").append(Fmt.fmt(_mx[2] / 100.0, 2)).append("%");
+                _mb.append(" · 上限 ").append(Num.pct(_mx[2] / 100.0));
                 if (Data.maxFew(_gi, _bi)) _mb.append(" · 样本少");
                 TextView tvm = new TextView(this);
                 tvm.setText(_mb.toString());

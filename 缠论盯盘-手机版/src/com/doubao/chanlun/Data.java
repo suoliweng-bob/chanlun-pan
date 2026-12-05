@@ -2640,10 +2640,10 @@ public class Data {
             if (h.startsWith("A"))
                 sb.append(" ｜2026 至今 54.7% 净+0.08%（含 2024 两波才是 ")
                   .append(Fmt.fmt(wr / 10.0, 1)).append("% 净")
-                  .append(net >= 0 ? "+" : "").append(Fmt.fmt(net / 100.0, 2)).append("%）");
+                  .append(Num.pct(net / 100.0)).append("）");
             else
                 sb.append(" ｜历史 ").append(Fmt.fmt(wr / 10.0, 1)).append("% 净")
-                  .append(net >= 0 ? "+" : "").append(Fmt.fmt(net / 100.0, 2)).append("%");
+                  .append(Num.pct(net / 100.0));
         }
         if (n > 0) sb.append(" n=").append(n);
         return sb.toString();
@@ -2659,7 +2659,7 @@ public class Data {
         for (int i = 0; i < g; i++) sb.append("★");
         sb.append(" ｜T+1 开盘买 · 持").append(hold).append("日 T+").append(hold + 1).append(" 收盘卖 ｜");
         if (wr > 0) sb.append("历史 ").append(Fmt.fmt(wr / 10.0, 1)).append("% 净")
-                .append(net >= 0 ? "+" : "").append(Fmt.fmt(net / 100.0, 2)).append("%");
+                .append(Num.pct(net / 100.0));
         return sb.toString();
     }
 
@@ -4387,7 +4387,7 @@ public class Data {
     /** 一行补充：指数 + 近两周动量 + 外围 */
     static String mkExtra(Mk m, android.content.Context c) {
         String base = "近两周 " + (m.mom5 > 0 ? "+" : "") + Fmt.fmt(m.mom5, 1) + "% ｜ 纳 " + (m.nas > 0 ? "+" : "") + Fmt.fmt(m.nas, 1)
-                + "% ｜ 恒 " + (m.hsi > 0 ? "+" : "") + Fmt.fmt(m.hsi, 1) + "% ｜ A50 " + (m.a50 > 0 ? "+" : "") + Fmt.fmt(m.a50, 1) + "%";
+                + "% ｜ 恒 " + (m.hsi > 0 ? "+" : "") + Fmt.fmt(m.hsi, 1) + "% ｜ A50 " + Num.pct(m.a50, 1);
         // 9.3.1：缓存跨日才多说一句。正常情况下不占位置，一旦拿的是昨天的结构就必须说清楚。
         String sn = c == null ? "" : cacheStaleNote(c);
         return sn.isEmpty() ? base : base + "\n" + sn;
@@ -5771,7 +5771,7 @@ public class Data {
         return "近两周 " + (m.mom5 > 0 ? "+" : "") + Fmt.fmt(m.mom5, 1) + "%　｜　纳 "
                 + (m.nas > 0 ? "+" : "") + Fmt.fmt(m.nas, 1) + "%　恒 "
                 + (m.hsi > 0 ? "+" : "") + Fmt.fmt(m.hsi, 1) + "%　A50 "
-                + (m.a50 > 0 ? "+" : "") + Fmt.fmt(m.a50, 1) + "%";
+                + Num.pct(m.a50, 1);
     }
 
     /** 给页面的一句话，非弱市/表缺失返回空串 */
@@ -5924,11 +5924,11 @@ public class Data {
             // 创业板 11,220 条四段切分：+1.19 / −0.03 / −0.16 / −0.65（单调衰减），近 250 个交易日 −0.40%。
             // 两年均值 +0.18% 已不代表当下，不能再当现状引用；结论（只做隔夜）不变。
             return VPNAME[3] + " · 次日 " + VPWR[3][0] + "%（基线 " + VPWR[0][0] + "%"
-                    + (ex != 0 ? "，超额 " + (ex > 0 ? "+" : "") + Fmt.fmt(ex / 10.0, 1) + "pp" : "") + "）"
+                    + (ex != 0 ? "，超额 " + Num.sig(ex / 10.0, 1) + "pp" : "") + "）"
                     + "｜这类票只有次日能拿（近一年 T+1 净 −0.40%、两年均值 +0.18%，T+2 起转为负），别过夜";
         }
         return VPNAME[i] + " · 次日 " + VPWR[i][0] + "%（基线 " + VPWR[0][0] + "%"
-                + (ex != 0 ? "，超额 " + (ex > 0 ? "+" : "") + Fmt.fmt(ex / 10.0, 1) + "pp" : "") + "）";
+                + (ex != 0 ? "，超额 " + Num.sig(ex / 10.0, 1) + "pp" : "") + "）";
     }
 
     /** 量价形态档 T+1~T+4 胜率（表 20261127-nfq2510571）：0 其他 / 1 缩量涨停 / 2 缩量大涨 / 3 放量 */
@@ -6711,7 +6711,7 @@ public class Data {
         int net = np[0], hold = np[1];
         // 8.24.6：只给数字，不拼「≈」——前缀由界面按 srv 标志决定，避免出现「净≈+0.21%」这种顺序错乱
         // 9.2.3：展示统一两位小数（Fmt 已支持任意位，按用户要求固定两位）
-        String s = (net >= 0 ? "+" : "") + Fmt.fmt(net / 1000.0, 2) + "%";
+        String s = Num.pct(net / 1000.0);
         // 9.1.2：只剩两种来源——名单（1，不带「≈」）与本机格档+位置/市场修正（0，带「≈」）
         return new String[]{s, net >= 0 ? "1" : "0", np[2] >= 1 ? "1" : "0", "T+" + hold};
     }
@@ -7111,7 +7111,7 @@ public class Data {
     }
 
     static String pctTxt(double v) {
-        return (v > 0 ? "+" : "") + Fmt.fmt(v, 2) + "%";
+        return Num.pct(v);
     }
 
     /** 战法弹窗整段文本：每行都由 pick.json 的字段拼出，不用通用话术 */

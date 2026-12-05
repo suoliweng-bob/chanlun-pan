@@ -716,7 +716,7 @@ public class StScanActivity extends Activity {
             nm.setTypeface(null, android.graphics.Typeface.BOLD);
             nm.setLayoutParams(new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1));
             TextView px = new TextView(this);
-            px.setText(r.price > 0 ? Fmt.fmt(r.price, 2) + "  " + (r.chgp >= 0 ? "+" : "") + Fmt.fmt(r.chgp, 2) + "%" : "--");
+            px.setText(r.price > 0 ? Fmt.fmt(r.price, 2) + "  " + Num.pct(r.chgp) : "--");
             px.setTextSize(13);
             px.setTextColor(Num.c(r.chgp));
             top.addView(nm);
@@ -729,7 +729,7 @@ public class StScanActivity extends Activity {
                 int gcol = r.grade == 0 ? Palette.DOWN : (r.grade == 1 ? Palette.KEY : Palette.TXT2);
                 gs.setText("[" + Grade.lbl(r.grade) + " " + r.s5tot + "分] " + Grade.brief(r)
                         + (!isFinite(r.eshrink) ? " ｜ 期望缺数据"
-                           : " ｜ 收缩期望 " + (r.eshrink >= 0 ? "+" : "") + Fmt.fmt(r.eshrink, 2) + "%")
+                           : " ｜ 收缩期望 " + Num.pct(r.eshrink))
                         + (r.scanStage == 1 ? "" : " ｜ 未精算"));
                 gs.setTextSize(Ui.TS_BODY);
                 gs.setTextColor(gcol);
@@ -962,7 +962,7 @@ public class StScanActivity extends Activity {
         if (price > 0 && v > 0) {
             TextView pl = new TextView(this);
             double pct = (v / price - 1) * 100;
-            pl.setText(" " + (pct >= 0 ? "+" : "") + Fmt.fmt(pct, 1) + "%");
+            pl.setText(" " + Num.pct(pct, 1));
             pl.setTextSize(Ui.TS_BODY);
             pl.setTextColor(Palette.CODE);
             box.addView(pl);

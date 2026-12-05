@@ -731,7 +731,7 @@ public class StTacActivity extends Activity {
         StringBuilder b = new StringBuilder();
         if (sig > 0) {
             double d = (lv[2] / sig - 1) * 100;
-            b.append("较信号 ").append(d >= 0 ? "+" : "").append(Fmt.fmt(d, 1)).append("%");
+            b.append("较信号 ").append(Num.pct(d, 1));
         }
         if (lv.length > 4 && lv[4] > 0) {
             if (b.length() > 0) b.append(" · ");
@@ -793,7 +793,7 @@ public class StTacActivity extends Activity {
             int col = cg >= 0 ? UP : DN;
             ref[0].setText(Fmt.fmt(v[2], 2));
             ref[0].setTextColor(col);
-            ref[1].setText((cg > 0 ? "+" : "") + Fmt.fmt(cg, 2) + "%");
+            ref[1].setText(Num.pct(cg));
             ref[1].setTextColor(col);
             double sig = 0, stop = 0;
             double[] sg = tacSig.get(en.getKey());
@@ -946,7 +946,7 @@ public class StTacActivity extends Activity {
                 px.setGravity(Gravity.RIGHT);
                 rt.addView(px);
                 TextView pv = new TextView(this);
-                pv.setText((_cg > 0 ? "+" : "") + Fmt.fmt(_cg, 2) + "%");
+                pv.setText(Num.pct(_cg));
                 pv.setTextSize(11);
                 pv.setTextColor(_cg >= 0 ? UP : DN);
                 pv.setGravity(Gravity.RIGHT);

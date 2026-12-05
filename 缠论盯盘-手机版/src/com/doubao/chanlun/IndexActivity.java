@@ -550,8 +550,8 @@ public class IndexActivity extends Activity {
             double d = px - pv, pc = d / pv * 100;
             boolean up = d >= 0;
             bigPx.setTextColor(up ? UP : DN);
-            bigChg.setText((d >= 0 ? "+" : "") + Fmt.fmt(d, 2) + "   "
-                    + (pc >= 0 ? "+" : "") + Fmt.fmt(pc, 2) + "%");
+            bigChg.setText(Num.pct(d) + "   "
+                    + Num.pct(pc));
             bigChg.setTextColor(up ? UP : DN);
             StringBuilder b = new StringBuilder();
             if (op > 0) b.append("今开 ").append(Fmt.fmt(op, 2));
@@ -643,7 +643,7 @@ public class IndexActivity extends Activity {
             boolean up = pc >= 0;
             bigPx.setText(Fmt.fmt(last, 2));
             bigPx.setTextColor(up ? UP : DN);
-            bigChg.setText((up ? "+" : "") + Fmt.fmt(pc, 2) + "%");
+            bigChg.setText(Num.pct(pc));
             bigChg.setTextColor(up ? UP : DN);
             ohTxt.setText("开 " + Fmt.fmt(r[0][r[3].length - 1], 2) + " ｜ 高 " + Fmt.fmt(r[1][r[3].length - 1], 2)
                     + " ｜ 低 " + Fmt.fmt(r[2][r[3].length - 1], 2) + " ｜ 收 " + Fmt.fmt(last, 2));
@@ -670,7 +670,7 @@ public class IndexActivity extends Activity {
             if (m <= p) continue;
             double v = (nowPx / r[3][m - 1 - p] - 1) * 100;
             b.append(i == 0 ? "" : "   ")
-                    .append(p).append("日 ").append(v >= 0 ? "+" : "").append(Fmt.fmt(v, 2)).append("%");
+                    .append(p).append("日 ").append(Num.pct(v));
         }
         rangeTxt.setText(b.toString());
     }

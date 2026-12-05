@@ -41,6 +41,16 @@ final class Num {
         return Fmt.fmt(v, 1) + "%";
     }
 
+    /** 带符号但不带单位的数（pp、倍、档）：+1.20 / -0.35；零不带 +。
+     *  pp 是百分点差，不是百分比，套 pct 会多长出一个 % —— 所以要单独一支。 */
+    static String sig(double v, int d) {
+        if (bad(v)) return "--";
+        double m = Math.pow(10, d);
+        double r = Math.round(v * m) / m;
+        if (r == 0) return Fmt.fmt(0, d);
+        return (r > 0 ? "+" : "") + Fmt.fmt(r, d);
+    }
+
     /** 无量性的整数（家数、天数、分数）：不染涨跌色，单位由调用方给 */
     static String cnt(double v) {
         if (bad(v)) return "--";

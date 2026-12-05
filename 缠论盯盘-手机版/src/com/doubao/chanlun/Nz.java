@@ -27,6 +27,6 @@ final class Nz {
         if (o == null || !o.has(key)) return "--";
         double v = o.optDouble(key, Double.NaN);
         if (v != v) return "--";
-        return (v >= 0 ? "+" : "") + Fmt.fmt(v, 2) + "%";
+        return Num.pct(v);
     }
 }

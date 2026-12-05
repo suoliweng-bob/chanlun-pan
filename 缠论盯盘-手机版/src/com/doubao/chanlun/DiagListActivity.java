@@ -204,7 +204,7 @@ public class DiagListActivity extends Activity {
             double[] v = en.getValue();
             if (v == null || v[2] <= 0 || v[1] <= 0) continue;
             double cg = (v[2] / v[1] - 1) * 100;
-            t.setText((cg > 0 ? "+" : "") + Fmt.fmt(cg, 2) + "%");
+            t.setText(Num.pct(cg));
             t.setTextColor(cg > 0 ? Palette.UP : cg < 0 ? Palette.DOWN : Palette.TXT3);
         }
         // 11.5.2：量同步走实时。今量用腾讯累计量（股），昨同刻量按分钟本地推进，倍率重算
@@ -402,7 +402,7 @@ public class DiagListActivity extends Activity {
         }
         if (px > 0) {
             TextView cv = new TextView(this);
-            cv.setText((cg > 0 ? "+" : "") + Fmt.fmt(cg, 2) + "%");
+            cv.setText(Num.pct(cg));
             cv.setTextSize(12);
             cv.setTextColor(cg > 0 ? Palette.UP : cg < 0 ? Palette.DOWN : Palette.TXT3);
             cv.setTypeface(null, android.graphics.Typeface.BOLD);
@@ -511,11 +511,11 @@ public class DiagListActivity extends Activity {
         if (g.hasFlow) {
             int mc = g.main > 0 ? Palette.UP : g.main < 0 ? Palette.DOWN : Palette.TXT3;
             r3.addView(seg("　主力 ", Palette.TXT5, 10f, false));
-            r3.addView(seg((g.main > 0 ? "+" : "") + Fmt.fmt(g.main, 2) + "亿", mc, 11f, true));
+            r3.addView(seg(Num.amtSigned(g.main), mc, 11f, true));
             r3.addView(seg("（" + Fmt.fmt(g.mainr, 1) + "%）", Palette.TXT5, 10f, false));
             if (Math.abs(g.f5) > 0) {
                 r3.addView(seg(" · 5日 ", Palette.TXT5, 10f, false));
-                r3.addView(seg((g.f5 > 0 ? "+" : "") + Fmt.fmt(g.f5, 1) + "亿",
+                r3.addView(seg(Num.amtSigned(g.f5),
                         g.f5 > 0 ? Palette.UP : Palette.DOWN, 10f, false));
             }
             if (!g.fdate.isEmpty()) {

@@ -135,7 +135,7 @@ public class BlockActivity extends Activity {
         java.util.Collections.sort(chs);
         double m = chs.size() % 2 == 1 ? chs.get(chs.size() / 2)
                 : (chs.get(chs.size() / 2 - 1) + chs.get(chs.size() / 2)) / 2.0;
-        return (m >= 0 ? "+" : "") + Fmt.fmt(m, 2) + "%";
+        return Num.pct(m);
     }
 
     /**
@@ -2087,7 +2087,7 @@ public class BlockActivity extends Activity {
         if (!hs.isEmpty()) sb.append(" · T+").append(Math.max(0, Store.daysSince(this, hs)));
         double net = o.optDouble("net", Double.NaN);
         if (!Double.isNaN(net) && !Double.isInfinite(net)) {
-            sb.append(" · 净期望 ").append(net >= 0 ? "+" : "").append(Fmt.fmt(net, 2)).append("%");
+            sb.append(" · 净期望 ").append(Num.pct(net));
         }
         if (me && _rankN > 0) sb.append(" · 本板块第 ").append(_rankK).append("/").append(_rankN);
         sub.setText(sb.toString());
