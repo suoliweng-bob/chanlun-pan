@@ -503,6 +503,7 @@ public class StDetailActivity extends Activity {
     }
 
     void render(JSONObject o, String temp, String upd) {
+        Lhb.load(this);   // 11.11.0：龙虎榜包内表（只读，取不到就整张卡不出现）
         biPtsStr = o.optString("bps", "");
         buyStr = o.optString("buy", "");
         // 8.40.2：六块各包一张卡、标题可单独折叠——每块开始前记一次 root 子视图数，末尾统一按区间包装
@@ -1735,6 +1736,14 @@ public class StDetailActivity extends Activity {
         }).start();
 
 
+        // 11.11.0：龙虎榜席位。判的是席位不是人，只在上榜当天存在，标题必须带日期
+        Lhb.F lf = Lhb.of(code);
+        if (lf != null) {
+            cuts[nc++] = root.getChildCount();
+            cardTitle("龙虎榜 · 席位性质", Palette.KEY, "sec_lhb", Lhb.date() + " 盘后");
+            buildLhb(lf);
+        }
+
         // 消息（11.8.2：与板块页并轨——近 3 个交易日多条、每条可点开读正文）
         cuts[nc++] = root.getChildCount();
         cardTitle("消息面", Palette.TARGET, "sec_ann", "近 3 个交易日");
@@ -2366,6 +2375,102 @@ public class StDetailActivity extends Activity {
             box.addView(rr);
         }
         (sink != null ? sink : root).addView(box);
+    }
+
+    /** 11.11.0：龙虎榜席位卡。金额走中性色，只有涨跌幅带红绿（11.10.2 规范 R5）。 */
+    void buildLhb(final Lhb.F f) {
+        LinearLayout box = panel();
+
+        TextView vd = new TextView(this);
+        vd.setText(Lhb.verdict(f));
+        vd.setTextSize(12f);
+        vd.setTypeface(null, Typeface.BOLD);
+        vd.setTextColor(Palette.TXT1);
+        box.addView(vd);
+
+        android.text.SpannableStringBuilder s1 = new android.text.SpannableStringBuilder();
+        Ui.sg(s1, "买五 ", Palette.TXT5);
+        Ui.sg(s1, "机构 " + Num.amtSigned(f.org / 1e4) + "（" + f.orgn + "）", Palette.TXT1);
+        Ui.sg(s1, "  北向 " + Num.amtSigned(f.north / 1e4) + "（" + f.northn + "）", Palette.TXT1);
+        Ui.sg(s1, "  营业部 " + Num.amtSigned(f.brk / 1e4) + "（" + f.brkn + "）", Palette.TXT1);
+        TextView t1 = new TextView(this);
+        t1.setText(s1);
+        t1.setTextSize(10.5f);
+        t1.setPadding(0, dp(4), 0, 0);
+        box.addView(t1);
+
+        double sellOrg = f.orgs, sellBrk = f.brks, sellNorth = f.norths;
+        android.text.SpannableStringBuilder s2 = new android.text.SpannableStringBuilder();
+        Ui.sg(s2, "卖五 ", Palette.TXT5);
+        if (sellOrg != 0) Ui.sg(s2, "机构 " + Num.amtSigned(sellOrg / 1e4) + "  ", Palette.TXT1);
+        if (sellNorth != 0) Ui.sg(s2, "北向 " + Num.amtSigned(sellNorth / 1e4) + "  ", Palette.TXT1);
+        if (sellBrk != 0) Ui.sg(s2, "营业部 " + Num.amtSigned(sellBrk / 1e4), Palette.TXT1);
+        if (sellOrg == 0 && sellNorth == 0 && sellBrk == 0) Ui.sg(s2, "无净卖出", Palette.TXT5);
+        TextView t2 = new TextView(this);
+        t2.setText(s2);
+        t2.setTextSize(10.5f);
+        t2.setPadding(0, dp(2), 0, 0);
+        box.addView(t2);
+
+        android.text.SpannableStringBuilder s3 = new android.text.SpannableStringBuilder();
+        if (f.top1 >= 0) Ui.sg(s3, "单席占 " + Num.pct(f.top1 * 100, 0) + "  ", Palette.TXT2);
+        if (!Double.isNaN(f.prob))
+            Ui.sg(s3, "买五席位 3日胜率 " + Fmt.fmt(f.prob, 1) + "%（席位历史，非本票）", Palette.TXT5);
+        TextView t3 = new TextView(this);
+        t3.setText(s3);
+        t3.setTextSize(10.5f);
+        t3.setPadding(0, dp(2), 0, 0);
+        box.addView(t3);
+
+        for (int i = 0; i < f.b.size(); i++) {
+            Lhb.S x = f.b.get(i);
+            box.addView(seatRow(x.n, x.k, x.v));
+        }
+
+        TextView note = new TextView(this);
+        note.setText("席位名来自交易所披露；「游资/大户」是营业部的合并口径，不指认具体主体。散户与私募无席位，判不出。");
+        note.setTextSize(10.5f);
+        note.setTextColor(Palette.TXT5);
+        note.setPadding(0, dp(5), 0, 0);
+        box.addView(note);
+
+        (sink != null ? sink : root).addView(box);
+    }
+
+    /** 一行席位：性质 / 短名（可截断）/ 净额 */
+    LinearLayout seatRow(String name, String kind, double wan) {
+        LinearLayout r = new LinearLayout(this);
+        r.setOrientation(LinearLayout.HORIZONTAL);
+        r.setPadding(0, dp(3), 0, 0);
+
+        TextView k = new TextView(this);
+        k.setText(Lhb.kName(kind));
+        k.setTextSize(10.5f);
+        k.setTextColor("机".equals(kind) ? Palette.ACCENT
+                : ("北".equals(kind) ? Palette.CODE : Palette.KEY));
+        k.setSingleLine(true);
+        k.setPadding(0, 0, dp(6), 0);
+        r.addView(k);
+
+        TextView n = new TextView(this);
+        n.setText(name == null ? "" : name);
+        n.setTextSize(10.5f);
+        n.setTextColor(Palette.TXT2);
+        n.setSingleLine(true);
+        n.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        LinearLayout.LayoutParams nlp = new LinearLayout.LayoutParams(0,
+                LinearLayout.LayoutParams.WRAP_CONTENT, 1);
+        n.setLayoutParams(nlp);
+        r.addView(n);
+
+        TextView v = new TextView(this);
+        v.setText(Num.amtSigned(wan / 1e4));
+        v.setTextSize(10.5f);
+        v.setTextColor(Palette.TXT1);
+        v.setSingleLine(true);
+        v.setPadding(dp(6), 0, 0, 0);
+        r.addView(v);
+        return r;
     }
 
     LinearLayout panel() {

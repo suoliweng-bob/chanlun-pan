@@ -253,6 +253,23 @@ def _pfp_same():
 
 
 CHECKS = {
+    # 11.11.0 龙虎榜（F-211）：判席位不判人，判不出就明说
+    '龙虎榜卡只在有数据时出现，标题带日期': lambda: (
+        'Lhb.F lf = Lhb.of(code);' in rd('StDetailActivity.java')
+        and 'if (lf != null) {' in rd('StDetailActivity.java')
+        and 'Lhb.date() + " 盘后"' in rd('StDetailActivity.java')),
+    '席位性质只三分类，不指认具体主体': lambda: (
+        'if ("机".equals(k)) return "机构";' in rd('Lhb.java')
+        and 'if ("北".equals(k)) return "北向";' in rd('Lhb.java')
+        and 'return "游资/大户";' in rd('Lhb.java')),
+    '买卖两侧分开聚合，同一席位跨表去重': lambda: (
+        'orgs' in rd('Lhb.java') and 'norths' in rd('Lhb.java') and 'brks' in rd('Lhb.java')
+        and 'sellNorth' in rd('StDetailActivity.java')),
+    '席位金额走中性色，红绿只给涨跌幅': lambda: (
+        'Num.amtSigned' in rd('StDetailActivity.java')
+        and 'void buildLhb(final Lhb.F f)' in rd('StDetailActivity.java')
+        and 'Palette.TXT1);' in rd('StDetailActivity.java')),
+    '卡片必须写明散户与私募判不出': lambda: '散户与私募无席位，判不出' in rd('StDetailActivity.java'),
     '净期望表参数指纹与源码一致': lambda: _pfp_same(),
     '质量门真值表与 b 轴一致（t9_gates 全绿）': lambda: _suite_rc('t9_gates.py', 't9g')[0] == 0,
     '定时任务快照 11 条在册（t11_cron 全绿）': lambda: _suite_rc('t11_cron.py', 't11c')[0] == 0,
