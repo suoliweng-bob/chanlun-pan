@@ -37,6 +37,7 @@ public class LhbActivity extends Activity {
     LinearLayout listMoney;
     int wdays = 5;                 // 多日资金窗口：3 或 5 个交易日
     TextView lb3, lb5;
+    java.util.HashMap<String, String> pickSet = null;   // 11.14.1 名单代码 -> 「T+4 46.1%」
     LinearLayout sortBar;
     final TextView[] chips = new TextView[4];
     final TextView[] segs = new TextView[4];
@@ -612,6 +613,31 @@ public class LhbActivity extends Activity {
         return v.size() % 2 == 1 ? v.get(m) : (v.get(m - 1) + v.get(m)) / 2;
     }
 
+    /** 11.14.1：这只票今天在不在名单里。只回一个词，不给推断 ——
+     *  名单是「结构档 × 加分档 → 格子期望」算出来的，榜单外的票没算过结构档，不能外推。 */
+    String pickWord(String code) {
+        if (pickSet == null) {
+            pickSet = new java.util.HashMap<String, String>();
+            for (String fn : new String[]{"pick.json", "pick_strict.json"}) {
+                try {
+                    String js = WrSync.assetTxt(this, fn);
+                    if (js == null) continue;
+                    org.json.JSONArray pa = new org.json.JSONObject(js).optJSONArray("picks");
+                    for (int i = 0; pa != null && i < pa.length(); i++) {
+                        org.json.JSONObject o = pa.optJSONObject(i);
+                        if (o == null) continue;
+                        String c = o.optString("code", "");
+                        if (c.isEmpty() || pickSet.containsKey(c)) continue;
+                        int hold = o.optInt("hold", 4);
+                        double wr = o.optDouble("tac_wr", Double.NaN);
+                        pickSet.put(c, Double.isNaN(wr) ? "T+" + hold : "T+" + hold + " " + Num.pct(wr, 1));
+                    }
+                } catch (Throwable ignore) { }
+            }
+        }
+        return pickSet.get(code);
+    }
+
     View row(final String code, final Lhb.F f) {
         LinearLayout box = new LinearLayout(this);
         box.setOrientation(LinearLayout.VERTICAL);
@@ -679,6 +705,15 @@ public class LhbActivity extends Activity {
         Ui.sg(sb, "机 " + Num.amtSigned(f.org / 1e4) + "  ", Palette.TXT1);
         Ui.sg(sb, "北 " + Num.amtSigned(f.north / 1e4) + "  ", Palette.TXT1);
         Ui.sg(sb, "游 " + Num.amtSigned(f.brk / 1e4), Palette.TXT1);
+        if (!Double.isNaN(f.m20)) {
+            Ui.sg(sb, "  ·  MA20 ", Palette.TXT5);
+            Ui.sg(sb, Num.pct(f.m20), f.m20 >= 0 ? Palette.ACCENT : Palette.TXT4);
+        }
+        String pk = pickWord(code);
+        if (pk != null) {
+            Ui.sg(sb, "  ·  在名单 ", Palette.TXT5);
+            Ui.sg(sb, pk, Palette.KEY);
+        }
         double nm2 = nextMed(f);
         if (!Double.isNaN(nm2)) {
             Ui.sg(sb, "  ·  买五席位次日 ", Palette.TXT5);

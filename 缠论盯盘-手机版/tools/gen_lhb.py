@@ -168,6 +168,25 @@ def lianban(code, name, d):
     return n
 
 
+
+def ma20(code, d):
+    """11.14.1：收盘相对 MA20 的偏离（%）。战法判定里 MA20 是结构线，
+    列表页看不到就得逐只点进去，所以在这里一次算好。
+    不足 20 根返回 None（页面显示 --，不当成 0）。"""
+    k = kline(code)
+    ds = sorted(k.keys())
+    if d not in k or len(ds) < 20:
+        return None
+    i = ds.index(d)
+    if i < 19:
+        return None
+    s = 0.0
+    for j in range(i - 19, i + 1):
+        s += k[ds[j]][1]
+    if s <= 0:
+        return None
+    return round((k[ds[i]][1] / (s / 20.0) - 1) * 100, 2)
+
 def main():
     date = sys.argv[1] if len(sys.argv) > 1 else ""
     if not date:
@@ -270,6 +289,7 @@ def main():
             "top1": top1,
             "prob": round(probs / pos, 1) if pos > 0 else None,
             "lb": lianban(c, m["nm"], d),
+            "m20": ma20(c, d),
             "b": bseats[:5], "s": sseats[:5],
         }
     if bad:

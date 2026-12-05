@@ -1157,6 +1157,24 @@ def main():
        "多日表未取到" in _la3 and "if (!Money.load(this))" in _la3)
 
 
+    # ===== 11.14.1：结构位与名单交集 =====
+    _lh = json.load(io.open(os.path.join(ROOT, "assets", "lhb.json"), encoding="utf-8"))
+    _lst = _lh.get("stocks") or {}
+    ok("W63-1 上榜票都带 m20；不足 20 根日线给 null，不给 0",
+       bool(_lst) and all("m20" in v for v in _lst.values())
+       and any(v["m20"] is None for v in _lst.values()),
+       "%d 只，缺 %d 只" % (len(_lst), sum(1 for v in _lst.values() if v["m20"] is None)))
+    _la4 = rd("LhbActivity.java")
+    ok("W63-2 名单词只查名单元数据，只对命中票显示，不遍历所有票算战法",
+       "String pickWord(String code)" in _la4 and 'pick.json' in _la4
+       and "if (pk != null)" in _la4 and "tac_wr" in _la4)
+    ok("W63-3 MA20 与名单词走分段染色，MA20 不用涨跌红绿",
+       "Ui.sg(sb, Num.pct(f.m20), f.m20 >= 0 ? Palette.ACCENT : Palette.TXT4)" in _la4
+       and "Num.c(f.m20)" not in _la4)
+    ok("W63-4 缺 MA20 时不画这一节，不写 0.00%",
+       "if (!Double.isNaN(f.m20))" in _la4)
+
+
 
     # ---------------- 附加发现（不判失败） ----------------
     zz = sum(len(re.findall(r"0xFF[0-9A-Fa-f]{6}", rd(f))) for f in files if f.startswith(("Zz", "St")))

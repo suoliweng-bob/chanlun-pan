@@ -42,6 +42,7 @@ public final class Lhb {
         public double top1 = -1;                // 买侧单席占比，-1 = 不可算
         public double prob = Double.NaN;        // 买侧加权 3 日胜率（%）
         public int lb = -1;                     // 11.13.0 连板高度（含当日连续涨停天数），-1 = 无日线
+        public double m20 = Double.NaN;         // 11.14.1 收盘相对 MA20 的偏离（%），NaN = 不足 20 根日线
         public ArrayList<S> b = new ArrayList<S>(), s = new ArrayList<S>();
     }
 
@@ -99,6 +100,7 @@ public final class Lhb {
                 f.top1 = o.has("top1") ? o.optDouble("top1", -1) : -1;
                 if (o.has("prob") && !o.isNull("prob")) f.prob = o.optDouble("prob", Double.NaN);
                 f.lb = o.optInt("lb", -1);
+                if (o.has("m20") && !o.isNull("m20")) f.m20 = o.optDouble("m20", Double.NaN);
                 seat(o.optJSONArray("b"), f.b);
                 seat(o.optJSONArray("s"), f.s);
                 M.put(code, f);

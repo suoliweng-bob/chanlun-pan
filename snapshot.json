@@ -19,7 +19,7 @@
 "pc:安装.ps1": "80bdafa7732c6db307cd360f33a7f7d014448135",
 "pc:打开面板.vbs": "6965df8c7157f134215afd537c20ff87ba862488",
 "缠论盯盘-手机版/AndroidManifest.xml": "c73559e1f9904304076d7ff00368caf6c3980080",
-"缠论盯盘-手机版/build.sh": "634e233b4dc6e4750ccb035c3235721f35c1b88a",
+"缠论盯盘-手机版/build.sh": "609720720ed49ce76666cf613e622e03e81c638b",
 "缠论盯盘-手机版/res/raw/help.txt": "5c7b8c3dc844cf7bf02d85268f67299ae32700cf",
 "缠论盯盘-手机版/src/com/doubao/chanlun/AlarmReceiver.java": "4dc1c031ebcf3d908251b2d1f702727f0eab8aea",
 "缠论盯盘-手机版/src/com/doubao/chanlun/AutoCand.java": "31cef17564ee9bb83ac359681d36c03c79444a9b",
@@ -55,8 +55,8 @@
 "缠论盯盘-手机版/src/com/doubao/chanlun/KChartView.java": "08948ad3560582f14b1f516433cb8ecd06df0ee2",
 "缠论盯盘-手机版/src/com/doubao/chanlun/LanFind.java": "71d106d775031b392b9fa915f9b1c4b37bf17802",
 "缠论盯盘-手机版/src/com/doubao/chanlun/LcbGate.java": "2c65f22e26675c480ad7235e801196b537ff41fb",
-"缠论盯盘-手机版/src/com/doubao/chanlun/Lhb.java": "db8376af11097128fb1e323ecabdd400dd8b6770",
-"缠论盯盘-手机版/src/com/doubao/chanlun/LhbActivity.java": "4708fa5cccdd3457e782d33072ba8679f3b9cdb9",
+"缠论盯盘-手机版/src/com/doubao/chanlun/Lhb.java": "fb199f1997b681100028ce1fa2928247f8782963",
+"缠论盯盘-手机版/src/com/doubao/chanlun/LhbActivity.java": "281bca6667ed7720058378ca381c1ff2e6eb1f5d",
 "缠论盯盘-手机版/src/com/doubao/chanlun/MainActivity.java": "56ed21128b6e07e1f3c70622326c4b8f24d61b65",
 "缠论盯盘-手机版/src/com/doubao/chanlun/MktEnv.java": "4b2148541e8b52cdf5e7176e14b8163636b803b0",
 "缠论盯盘-手机版/src/com/doubao/chanlun/ModelPick.java": "55aef63b907b6d1c3baccd9b602b4b740e48cf4b",
@@ -123,7 +123,7 @@
 "缠论盯盘-手机版/tests/suite/t4_integration.py": "cff6fd6bdd4114f66bc0f2c746d3b48dcce1bcd2",
 "缠论盯盘-手机版/tests/suite/t5_system.py": "c1bb866d3fb6206d44ca293e75ae62ee067cf645",
 "缠论盯盘-手机版/tests/suite/t6_blackbox_apk.py": "131a6531c789a99bb157565b0c67fac0081e46cf",
-"缠论盯盘-手机版/tests/suite/t7_whitebox_static.py": "497e2ac44d4eb0951b17648f42ad0e856b3630e7",
+"缠论盯盘-手机版/tests/suite/t7_whitebox_static.py": "44ef34549dda7353c64964e0bf947b285ec0d7d7",
 "缠论盯盘-手机版/tests/suite/t8_detail_values.py": "a3afb9777109e0119d7a2429c5063897cfafeff2",
 "缠论盯盘-手机版/tests/suite/t8_prof.py": "6b89435c5be644df51f44d96508913fde680223b",
 "缠论盯盘-手机版/tests/suite/t9_gates.py": "416351bd553ecebca14c9576e61f10caf34a3b9f",
@@ -171,7 +171,7 @@
 "缠论盯盘-手机版/tests/verify_palette.py": "b0f0da3ca0875c0751cf94410c2c38d21633c17c",
 "缠论盯盘-手机版/tests/verify_pick.py": "fd78e24c6cb26ac37321bd35ecad814695a30127",
 "缠论盯盘-手机版/tests/verify_recent.py": "4b361dc7c0d7e9dabf8feb662074bbb8ed1782b0",
-"缠论盯盘-手机版/tests/verify_tbl.py": "10acc840102128af787f1ec81123486ba3a3561a",
+"缠论盯盘-手机版/tests/verify_tbl.py": "0c7cdce30765ea8b40aad11c303f80855be4d1af",
 "缠论盯盘-手机版/tools/_bt_buy_mode.py": "317186d71d50eb8c332efe9a63d23a9f63fe76d9",
 "缠论盯盘-手机版/tools/_bt_hold.py": "f7cf2c1ef90e9b18fa092d8ed8074324d49011af",
 "缠论盯盘-手机版/tools/_bt_sent.py": "bc84178fe5714ec9e3d583bed0da48e92f6c2966",
@@ -279,7 +279,7 @@
 "缠论盯盘-手机版/tools/gen_flow.py": "514d8146d0dac5d59cfb3e928c89b63459b6d0ff",
 "缠论盯盘-手机版/tools/gen_grade_tables.py": "c8befa509d5b99cd4b2fde05c8b82d5caaa99d40",
 "缠论盯盘-手机版/tools/gen_latest.py": "b60d65d597d0773bb731217ed5287299351fcf83",
-"缠论盯盘-手机版/tools/gen_lhb.py": "f8b4e0d2a09b2cfd762c74839426d19927393a3d",
+"缠论盯盘-手机版/tools/gen_lhb.py": "b745e1f8a0ec7cfb5ee4e7f397639e7b8366d483",
 "缠论盯盘-手机版/tools/gen_lhb5.py": "c9f27f99d54433b436294194b870e409ade3c7d4",
 "缠论盯盘-手机版/tools/gen_maxexp.py": "4fac97509f6101717b70eeab1acd327eaecd294c",
 "缠论盯盘-手机版/tools/gen_med.py": "d6d36d9e19875d2d2eb62c783efff73a84877426",
@@ -403,5 +403,5 @@
 "缠论盯盘-手机版/tools/warm_qfq.py": "2bc2473d4c9e1ba95d90db4277a5a306aa4360fd",
 "缠论盯盘-手机版/tools/wr_guard.py": "18a5f8d5ae7296f06f24c894a19d91e26485899a"
 },
-"ts": "2026-12-05 22:24"
+"ts": "2026-12-05 22:32"
 }

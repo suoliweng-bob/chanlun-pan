@@ -362,7 +362,23 @@ def _money_page():
             and 'wdays = 3' in la and 'wdays = 5' in la)
 
 
+def _lhb_m20():
+    d = _lhb()
+    st = d.get('stocks') or {}
+    return bool(st) and all('m20' in v for v in st.values())
+
+
+def _pick_word_limit():
+    """名单词只认名单里的票；榜单外不外推（不许对全部票算「战法」）"""
+    t = rd('LhbActivity.java')
+    return ('String pickWord(String code)' in t and 'pick.json' in t
+            and 'if (pk != null)' in t
+            and 'tac_wr' in t)
+
+
 CHECKS = {
+    '上榜票带 MA20 偏离，不足 20 根给空不补 0': lambda: _lhb_m20(),
+    '名单词只对名单内的票出现，榜单外不外推': lambda: _pick_word_limit(),
     '多日表每只票机构加游资加股通等于累计净额': lambda: _lhb5_sum_ok(),
     '多日表只收工作日、无数据日不补 0': lambda: _lhb5_days_ok(),
     '三/五窗口在端上按日序过滤重算，不打第三份表': lambda: _money_win(),

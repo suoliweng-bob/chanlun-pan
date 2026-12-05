@@ -4,7 +4,7 @@
   "version": "1.0",
   "updated": "2026-12-05",
   "policy": "只停用不删行；合并条目留 off 行并写 merged_to；变更写 功能变更记录.jsonl；校验结果回写 last_check；改动后必须跑校验、related 一并回归，FAIL 不升版本；每版必须写《版本日志.jsonl》（verlog.py end），pending 或未登记改动 → 校验 FAIL",
-  "n_features": 195
+  "n_features": 196
  },
  "features": [
   {
@@ -1013,7 +1013,7 @@
    "related": [
     "F-060"
    ],
-   "last_ver": "11.14.0"
+   "last_ver": "11.14.1"
   },
   {
    "id": "F-052",
@@ -1035,7 +1035,7 @@
    },
    "risk": "",
    "related": [],
-   "last_ver": "11.14.0"
+   "last_ver": "11.14.1"
   },
   {
    "id": "F-053",
@@ -1136,7 +1136,7 @@
    },
    "risk": "",
    "related": [],
-   "last_ver": "11.14.0"
+   "last_ver": "11.14.1"
   },
   {
    "id": "F-061",
@@ -5103,7 +5103,7 @@
     "F-209",
     "F-210"
    ],
-   "last_ver": "11.14.0"
+   "last_ver": "11.14.1"
   },
   {
    "id": "F-212",
@@ -5162,7 +5162,7 @@
     "F-212",
     "F-209"
    ],
-   "last_ver": "11.14.0"
+   "last_ver": "11.14.1"
   },
   {
    "id": "F-214",
@@ -5192,6 +5192,33 @@
     "F-213"
    ],
    "last_ver": "11.14.0"
+  },
+  {
+   "id": "F-215",
+   "name": "上榜票结构位（MA20 偏离）与名单交集标记",
+   "side": "mobile",
+   "cat": "feat",
+   "code": "tools/gen_lhb.py（ma20）；assets/lhb.json；Lhb.java；LhbActivity.row/pickWord",
+   "spec": "11.14.1。两件小事，都只回事实不回推断：①每只上榜票给收盘相对 MA20 的偏离（%，不足 20 根日线给 NaN 显示 --，不当 0）；MA20 是战法判定里的结构线，列表页看不到就得逐只点进去。②若该票同时出现在当日名单（pick.json / pick_strict.json 的 picks），在票行标「在名单 T+4 46.1%」，胜率取该票所在格子的 T+4 历史胜率。界限写死：名单是「结构档 × 加分档 → 格子期望」算出来的，榜单外的票没算过结构档，**不标、不外推**；今天名单与上榜票无交集属正常，页面不造数。MA20 用分段染色（站上 ACCENT / 跌破 TXT4），不整行染，不走涨跌红绿（R1/R2）。",
+   "deps": "腾讯日线（tools/cache/_kl）；assets/pick.json / pick_strict.json；F-211；F-213",
+   "since": "11.14.1",
+   "status": "active",
+   "checks": [
+    "上榜票带 MA20 偏离，不足 20 根给空不补 0",
+    "名单词只对名单内的票出现，榜单外不外推",
+    "MA20 与名单词走分段染色不整行染色"
+   ],
+   "last_check": {
+    "date": "2026-12-05",
+    "result": "manual"
+   },
+   "risk": "名单每日只 3~8 只，交集常为 0；MA20 用不复权收盘，除权日会失真",
+   "related": [
+    "F-211",
+    "F-213",
+    "F-214"
+   ],
+   "last_ver": "11.14.1"
   }
  ]
 }
