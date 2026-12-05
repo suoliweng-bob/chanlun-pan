@@ -1012,6 +1012,54 @@ public class Data {
     static volatile String emQHost = null;
 
     /** 11.8.13：东财批量取全球指数（一次拿回全部 em 源），失败返回空表，调用方照旧逐只退 */
+    /**
+     * 11.9.2：主力净流入（东财 ulist.np 的 f62 净额 / f184 净占比），与指数报价同一批主机。
+     *
+     * 为什么只用这个口径：腾讯 ff_/zjlx_ 全部 pv_none_match，appstock/fund 路径报「方法不存在」，
+     * 新浪 hq 403；东财 push2 的 fflow 单票接口在构建机不可达。f62 是**当日累计**主力净额（元），
+     * 盘中一直在变，收盘后即全日——界面必须写清「当日累计」，不能当「5 日主力」用。
+     * 取不到就返回空表，调用方显示「取不到」，绝不补 0。
+     */
+    static java.util.Map<String, double[]> emFlowBatch(java.util.List<String> codes) {
+        java.util.Map<String, double[]> out = new java.util.HashMap<String, double[]>();
+        if (codes == null || codes.isEmpty()) return out;
+        for (int off = 0; off < codes.size(); off += 80) {
+            int end = Math.min(off + 80, codes.size());
+            StringBuilder secs = new StringBuilder();
+            for (int i = off; i < end; i++) {
+                if (secs.length() > 0) secs.append(",");
+                secs.append(idxSecid(codes.get(i)));
+            }
+            for (String h : EM_QHOST) {
+                boolean got = false;
+                for (String ut : EM_UT) {
+                    try {
+                        String u = "https://" + h + "/api/qt/ulist.np/get?ut=" + ut + "&fltt=2&invt=2"
+                                + "&fields=f12,f62,f184&secids=" + secs
+                                + "&_=" + System.currentTimeMillis();
+                        String t = http(u, "https://quote.eastmoney.com/", "UTF-8", 4000, 6000);
+                        JSONObject j = new JSONObject(t).optJSONObject("data");
+                        JSONArray arr = j == null ? null : j.optJSONArray("diff");
+                        if (arr == null || arr.length() == 0) continue;
+                        for (int i = 0; i < arr.length(); i++) {
+                            JSONObject o = arr.optJSONObject(i);
+                            if (o == null) continue;
+                            String c = o.optString("f12", "");
+                            if (c.length() != 6 || !o.has("f62")) continue;
+                            double main = Fmt.num(o.optString("f62", "0"));
+                            double ratio = Fmt.num(o.optString("f184", "0"));
+                            out.put(c, new double[]{main, ratio});
+                            got = true;
+                        }
+                        if (got) break;
+                    } catch (Throwable ignore) { }
+                }
+                if (got) break;
+            }
+        }
+        return out;
+    }
+
     static java.util.Map<String, String[]> emQuoteBatch(java.util.List<String> codes) {
         java.util.Map<String, String[]> out = new java.util.HashMap<String, String[]>();
         if (codes == null || codes.isEmpty()) return out;

@@ -834,6 +834,19 @@ def main():
     ok("W46-4 排序菜单出现「结构分 降序」且不叫推荐",
        '"结构分 降序"' in rd("BlockActivity.java") and "推荐排序" not in rd("BlockActivity.java"))
 
+    # ---------------- 11.9.2 主力净流入（唯一可用源 f62，当日累计） ----------------
+    d2 = rd("Data.java")
+    bk2 = rd("BlockActivity.java")
+    ok("W47-1 主力净流入走 ulist 的 f62/f184 批量，与指数同一批主机",
+       "static java.util.Map<String, double[]> emFlowBatch" in d2 and 'fields=f12,f62,f184' in d2
+       and "EM_QHOST" in d2)
+    ok("W47-2 只写当日累计，不冒充 5 日主力",
+       "当日累计" in bk2 and "5 日主力" not in bk2)
+    ok("W47-3 取不到写取不到、不补 0 造零流入",
+       "接口没给 f62 或网络不通" in bk2 and "_flowMain = n > 0 ? sum : Double.NaN" in bk2)
+    ok("W47-4 样本数与成分数同时给，且每板块只取一次",
+       "_flowN + \"/\" + _flowTot" in bk2 and "if (_flowTried) return;" in bk2)
+
     # ---------------- 附加发现（不判失败） ----------------
     zz = sum(len(re.findall(r"0xFF[0-9A-Fa-f]{6}", rd(f))) for f in files if f.startswith(("Zz", "St")))
     if zz > 100:

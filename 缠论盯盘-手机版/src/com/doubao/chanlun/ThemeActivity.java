@@ -100,7 +100,8 @@ public class ThemeActivity extends Activity {
 
     void render() {
         head.setText(BoardHot.ok() ? (BoardHot.head() + "\n" + mode + "：" + BoardHot.modeTip(mode)
-                + "\n点主题展开三级细分板块，再点板块进板块页（成分 ≥8 只才参评）")
+                + "\n点主题展开三级细分板块，再点板块进板块页（成分 ≥8 只才参评）"
+                + "\n主力净流入（当日累计）在板块页的板块体检里按成分加总，这里不重复算")
                 : "板块热表（assets/boardhot.json）没读到，重装当前版本");
         // 榜单
         tabs.removeAllViews();

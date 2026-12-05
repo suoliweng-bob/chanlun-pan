@@ -65,6 +65,10 @@ public class BlockActivity extends Activity {
     final HashMap<String, double[]> _bq = new HashMap<String, double[]>();
     final HashMap<String, TextView> _bqCell = new HashMap<String, TextView>();
     TextView _qLine = null;
+    // 11.9.2：板块主力净流入（东财 f62 当日累计，按成分加总）。NaN＝还没取/取不到，不补 0
+    double _flowMain = Double.NaN;
+    int _flowN = 0, _flowTot = 0;
+    boolean _flowTried = false;
     LinearLayout _heatBox = null;   // 11.8.4：板块热度卡的内部容器，报价到位后重填
 
     /** 缓存行（code → 完整 JSON）：状态、量、额都从这里取，口径与池行同源 */
@@ -434,6 +438,38 @@ public class BlockActivity extends Activity {
     }
 
     /** 11.8.4：算热度。口径全部可复算：额来自 qt，换手＝额÷流通市值，分档规则写在页面上。 */
+    /** 11.9.2：一个板块只取一次主力净流入（成分 80 只一批，最多两三批） */
+    void fetchFlowOnce() {
+        if (_flowTried) return;
+        _flowTried = true;
+        final java.util.ArrayList<String> codes = new java.util.ArrayList<String>(_bq.keySet());
+        if (codes.isEmpty()) return;
+        _flowTot = codes.size();
+        new Thread(new Runnable() {
+            @Override public void run() {
+                final java.util.Map<String, double[]> m = Data.emFlowBatch(codes);
+                runOnUiThread(new Runnable() {
+                    @Override public void run() {
+                        if (isFinishing()) return;
+                        double sum = 0;
+                        int n = 0;
+                        java.util.Iterator<String> it = m.keySet().iterator();
+                        while (it.hasNext()) {
+                            double[] v = m.get(it.next());
+                            if (v == null || v.length < 1) continue;
+                            sum += v[0];
+                            n++;
+                        }
+                        _flowN = n;
+                        _flowMain = n > 0 ? sum : Double.NaN;
+                        fillHeat();
+                        sumLine();
+                    }
+                });
+            }
+        }).start();
+    }
+
     void fillHeat() {
         if (_heatBox == null) return;
         _heatBox.removeAllViews();
@@ -472,6 +508,15 @@ public class BlockActivity extends Activity {
         double top5Pct = sum > 0 ? top5 / sum * 100 : 0;
 
         kv(_heatBox, "成交额", "合计 " + Fmt.fmt(sum, 1) + " 亿 ｜ 每只中位 " + Fmt.fmt(medAmt, 2) + " 亿", Palette.TXT1);
+        // 11.9.2：主力净流入用东财 f62 当日累计（按成分加总）。这是唯一取得到的口径，不冒充 5 日
+        if (!Double.isNaN(_flowMain)) {
+            double yi = _flowMain / 1e8;
+            kv(_heatBox, "主力净流入", (yi >= 0 ? "+" : "") + Fmt.fmt(yi, 2) + " 亿（当日累计 ｜ 样本 "
+                    + _flowN + "/" + _flowTot + "）", yi >= 0 ? Palette.UP : Palette.DOWN);
+        } else if (_flowTried) {
+            kv(_heatBox, "主力净流入", _flowN == 0 ? "取不到（接口没给 f62 或网络不通）" : "样本为 0，不显示",
+                    Palette.TXT5);
+        }
         kv(_heatBox, "换手", turns.isEmpty() ? "缺（流通市值没取到）"
                 : "中位 " + Fmt.fmt(medTurn, 2) + "%（额÷流通市值）"
                   + (noCap > 0 ? " ｜ " + noCap + " 只缺市值未计" : ""),
@@ -516,6 +561,7 @@ public class BlockActivity extends Activity {
         // 只补价格格会让「#3」和它旁边的价格对不上（筛选/排序一变就错行）。
         calcRank();
         fillHeat();       // 11.8.4：热度与名次同一次报价算出来
+        fetchFlowOnce();  // 11.9.2：主力净流入（异步，回来再补一行）
         sumLine();        // 11.8.8：定调行（一行说完）
         if (_body != null) renderBody();
     }
