@@ -546,7 +546,7 @@ def main():
     ok("W19-5 从池行进来的票可定位", "_rankK" in bk_ and "本板块第" in bk_)
 
     # 11.7.1：板块页第二批——筛选用重绘不重开、搜索纯本地、相邻板块可跳
-    ok("W19-6 筛选只重绘入口层不重开页面", "syncPills();" in bk_ and "void recreateView()" not in bk_)
+    ok("W19-6 筛选只重绘入口层不重开页面", "syncFac();" in bk_ and "void recreateView()" not in bk_)
     ok("W19-7 搜索是本地过滤（不发网络）", "afterTextChanged" in bk_ and ".toLowerCase().contains(q)" in bk_)
     ok("W19-8 相邻板块只给名单覆盖到的", "siblingBlocks(" in bk_ and "同名单板块" in bk_)
 
@@ -681,9 +681,9 @@ def main():
        and "_sortOn = false; _sasc = false; _skey = 0;" in bk_ and "refreshHeads();" in bk_)
     ok("W35-4 排序态走单列表而不是四段", "if (_sortOn) {" in bk_
        and "不参与排序" in bk_ and "再点一次回分段" in bk_)
-    ok("W35-5 挑前N 自动进入排序态", "if (_rank > 0) _sortOn = true;" in bk_)
-    ok("W35-6 板块不足档位时隐藏无效档", "if (ps.size() >= 20)" in bk_
-       and "if (ps.size() >= 50)" in bk_)
+    ok("W35-5 挑前N 自动进入排序态", "if (grp == 2 && val > 0 && !_sortOn) setSort(0, false);" in bk_)
+    ok("W35-6 板块不足档位时隐藏无效档", "if (_ps != null && _ps.size() >= 20)" in bk_
+       and "if (_ps != null && _ps.size() >= 50)" in bk_)
     ok("W35-7 筛选与排序共用同一名次口径", "rankMap().get(cd0)" in bk_
        and "HashMap<String, Integer> rankMap()" in bk_)
     ok("W35-8 列头降序→升序→回默认的三段循环", "boolean asc = _sortOn && _skey == key && !_sasc;" in bk_)
@@ -731,12 +731,23 @@ def main():
     ok("W39-3 定调行两个龙都给全称与量", '" ｜ 额龙 "' in bk_ and "amtTop" in bk_)
 
     # ---------------- 11.8.10 成交额排序 ----------------
-    ok("W40-1 排序胶囊三档且与列头同源", "TextView spill(String txt, final int key)" in bk_
-       and 'bar2.addView(spill("成交额", 2));' in bk_ and "void syncSortPills()" in bk_)
-    ok("W40-2 列头与胶囊都走 sortBy，不再各自改字段", "void sortBy(int key, boolean asc)" in bk_
-       and bk_.count("sortBy(") >= 5)
+    ok("W40-1 排序状态只有一处写入点，成交额档保留", "void setSort(int key, boolean asc)" in bk_
+       and bk_.count("_sortOn = true") == 1 and '"成交额 降序"' in bk_)
+    ok("W40-2 列头与徽标都走 sortBy，不再各自改字段", "void sortBy(int key, boolean asc)" in bk_
+       and bk_.count("sortBy(") >= 4)
     ok("W40-3 成交额排序口径可复算", "_rkAmt" in bk_ and "aa / bb" not in bk_
        and "if (_skey == 2) { double[] a = _bq.get(code);" in bk_)
+
+    # ---------------- 11.8.11 筛选收进底部面板 + 生效条件条 ----------------
+    ok("W41-1 筛选与排序收成两个入口，选项不再铺在页面上", "TextView facBtn()" in bk_
+       and "void showFilterSheet()" in bk_ and "bar2.addView" not in bk_)
+    ok("W41-2 生效条件一条一个可撤 chip，一处刷新", "void fillChips()" in bk_
+       and "void syncFac()" in bk_ and 'txt + "  ✕"' in bk_)
+    ok("W41-3 面板三组勾选即时生效、就地刷选中态", bk_.count("sheetGroup(panel, opts, ids,") >= 3
+       and "void styleOpt(TextView t, boolean on)" in bk_)
+    ok("W41-4 排序方向显式成项，不再点两次猜", '"涨幅 降序", "涨幅 升序"' in bk_
+       and "void showSortMenu()" in bk_)
+    ok("W41-5 挑前N仍自动进名次连排", "if (grp == 2 && val > 0 && !_sortOn) setSort(0, false);" in bk_)
 
     # ---------------- 附加发现（不判失败） ----------------
     zz = sum(len(re.findall(r"0xFF[0-9A-Fa-f]{6}", rd(f))) for f in files if f.startswith(("Zz", "St")))

@@ -51,10 +51,10 @@ public class BlockActivity extends Activity {
     int _skey = 0;             // 0 涨跌幅 / 1 流通市值 / 2 成交额
     boolean _sasc = false;     // false 降序 / true 升序
     String _chgLead = "", _amtLead = "";   // 11.8.3：板块龙一（涨幅）/ 资金龙一（成交额）
-    TextView[] _rp = new TextView[4];   // 排名胶囊：全部/前10/前20/前50
-    TextView[] _cp = new TextView[4];   // 市值胶囊：全部/<50/50-200/≥200
     String _q = "";             // 本地搜索串
-    TextView[] _pills = new TextView[2];
+    // 11.8.11：筛选与排序收成两个入口，选项不再铺在页面上（展开的胶囊要横滑才知道有什么）
+    TextView _facBtn = null, _sortBtn = null;
+    LinearLayout _chipRow = null;    // 生效条件条（一条一个 ×，点即撤）
     LinearLayout _head;         // 11.7.2：四个专业视角行的容器
     String _bk = "";
     String _self = "";
@@ -579,46 +579,73 @@ public class BlockActivity extends Activity {
         }
     }
 
-    /** 11.8.10：排序唯一入口。列头与胶囊都走这里，避免两套状态各自改字段 */
-    void sortBy(int key, boolean asc) {
-        if (_sortOn && _skey == key && _sasc == asc) {
-            _sortOn = false; _sasc = false; _skey = 0;      // 再点一次同一档 → 回分段默认
-        } else {
-            _sortOn = true; _skey = key; _sasc = asc;
-        }
+    /** 11.8.11：排序唯一设定入口。升/降显式传参，不再靠「点两次」猜方向 */
+    void setSort(int key, boolean asc) {
+        if (key < 0) { _sortOn = false; _sasc = false; _skey = 0; }   // -1 = 回分段默认
+        else { _sortOn = true; _skey = key; _sasc = asc; }
         refreshHeads();
-        syncSortPills();
+        syncFac();
         renderBody();
     }
 
-    /** 11.8.10：排序胶囊与列头同步。成交额没有升序（升序没有交易含义） */
-    void syncSortPills() {
-        if (_sp == null) return;
-        for (int i = 0; i < _sp.length; i++) {
-            TextView t = _sp[i];
-            if (t == null) continue;
-            boolean on = _sortOn && _skey == i;
-            t.setTextColor(on ? Palette.ACCENT : Palette.TXT4);
-            t.setBackground(Ui.bg(Palette.CARD, on ? Palette.ACCENT_40 : Palette.LINE, Ui.R_BTN, this));
-        }
+    /** 11.8.10 行为不变：同档同向再点一次 → 回分段默认。列头与徽标走这里，下拉菜单走 setSort */
+    void sortBy(int key, boolean asc) {
+        if (_sortOn && _skey == key && _sasc == asc) setSort(-1, false);
+        else setSort(key, asc);
     }
 
-    final TextView[] _sp = new TextView[3];
+    static String sortName(int key) {
+        return key == 1 ? "流通市值" : key == 2 ? "成交额" : "涨跌幅";
+    }
 
-    TextView spill(String txt, final int key) {
+    /** 11.8.11：排序入口。当前口径写在按钮上，点开是明确的方向项 */
+    TextView sortBtn() {
         TextView t = new TextView(this);
-        t.setText(txt);
         t.setTextSize(10.5f);
-        t.setTextColor(Palette.TXT4);
-        t.setPadding(dp(9), dp(4), dp(9), dp(4));
-        t.setBackground(Ui.bg(Palette.CARD, Palette.LINE, Ui.R_BTN, this));
+        t.setPadding(dp(9), dp(4), dp(8), dp(4));
         t.setOnClickListener(new View.OnClickListener() {
-            @Override public void onClick(View v) {
-                sortBy(key, false);          // 胶囊只给降序；升序走列头
-            }
+            @Override public void onClick(View v) { showSortMenu(); }
         });
-        _sp[key] = t;
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        lp.rightMargin = dp(4);
+        t.setLayoutParams(lp);
+        _sortBtn = t;
         return t;
+    }
+
+    /** 11.8.11：排序下拉。方向明写各占一行——原来「点两次切换」容易点过头变成回默认 */
+    void showSortMenu() {
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setPadding(dp(5), dp(5), dp(5), dp(5));
+        box.setBackground(Ui.bg(Palette.CARD, Palette.LINE, Ui.R_CARD, this));
+        final android.widget.PopupWindow pw = new android.widget.PopupWindow(box,
+                dp(132), LinearLayout.LayoutParams.WRAP_CONTENT);
+        String[] nm = {"分段默认", "涨幅 降序", "涨幅 升序", "市值 降序", "市值 升序", "成交额 降序"};
+        int[] ks = {-1, 0, 0, 1, 1, 2};
+        boolean[] as = {false, false, true, false, true, false};
+        for (int i = 0; i < nm.length; i++) {
+            final int k = ks[i];
+            final boolean a = as[i];
+            boolean on = k < 0 ? !_sortOn : (_sortOn && _skey == k && _sasc == a);
+            TextView t = new TextView(this);
+            t.setText((on ? "✓ " : "   ") + nm[i]);
+            t.setTextSize(11);
+            t.setTextColor(on ? Palette.ACCENT : Palette.TXT2);
+            t.setPadding(dp(8), dp(7), dp(8), dp(7));
+            t.setOnClickListener(new View.OnClickListener() {
+                @Override public void onClick(View v) {
+                    pw.dismiss();
+                    setSort(k, a);
+                }
+            });
+            box.addView(t);
+        }
+        pw.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(Palette.CLEAR));
+        pw.setOutsideTouchable(true);
+        pw.setFocusable(true);
+        if (_sortBtn != null) pw.showAsDropDown(_sortBtn, 0, dp(3));
     }
 
     /** 11.8.9：龙一单字徽标。两个都占也只 30dp，正好等于撤掉的名次列宽 */
@@ -1249,16 +1276,15 @@ public class BlockActivity extends Activity {
             return;
         }
 
-        // ── 11.7.1：筛选行 + 本地搜索。板块 120 只时不再只能一路滑 ──
+        // ── 11.8.11：条件条。首屏只留「筛选」「排序」两个入口 + 搜索，
+        //    选项进底部面板与下拉——平铺胶囊得横滑才知道有什么，也看不出当前选了几项 ──
         _ps = ps;
         LinearLayout bar = new LinearLayout(this);
         bar.setOrientation(LinearLayout.HORIZONTAL);
         bar.setGravity(Gravity.CENTER_VERTICAL);
-        bar.setPadding(0, 0, 0, dp(6));
-        final TextView f1 = pill("只看有行情", 0);
-        final TextView f2 = pill("只看名单+池", 1);
-        bar.addView(f1);
-        bar.addView(f2);
+        bar.setPadding(0, 0, 0, dp(5));
+        bar.addView(facBtn());
+        bar.addView(sortBtn());
         final android.widget.EditText et = new android.widget.EditText(this);
         et.setHint("搜名称/代码");
         et.setHintTextColor(Palette.TXT5);
@@ -1281,33 +1307,17 @@ public class BlockActivity extends Activity {
         bar.addView(et);
         root.addView(bar);
 
-        // ── 11.8.2：第二行筛选——排名档与市值档。胶囊多，套横向滚动，不缩字号、不换行挤成两排 ──
-        android.widget.HorizontalScrollView bar2S = new android.widget.HorizontalScrollView(this);
-        bar2S.setHorizontalScrollBarEnabled(false);
-        LinearLayout bar2 = new LinearLayout(this);
-        bar2.setOrientation(LinearLayout.HORIZONTAL);
-        bar2.setGravity(Gravity.CENTER_VERTICAL);
-        bar2.setPadding(0, 0, 0, dp(6));
-        bar2.addView(glabel("排名", Palette.M30));
-        bar2.addView(fpill("全部", 1, 0));
-        bar2.addView(fpill("前10", 1, 10));
-        if (ps.size() >= 20) bar2.addView(fpill("前20", 1, 20));
-        if (ps.size() >= 50) bar2.addView(fpill("前50", 1, 50));
-        bar2.addView(glabel("市值", Palette.TARGET));
-        bar2.addView(fpill("全部", 2, 0));
-        bar2.addView(fpill("<50亿", 2, 1));
-        bar2.addView(fpill("50-200亿", 2, 2));
-        bar2.addView(fpill("≥200亿", 2, 3));
-        // 11.8.10：排序入口单独一组胶囊——成交额没有列头（名次列已撤），必须有个看得见的地方
-        bar2.addView(glabel("排序", Palette.TXT4));
-        bar2.addView(spill("涨幅", 0));
-        bar2.addView(spill("市值", 1));
-        bar2.addView(spill("成交额", 2));
-        syncSortPills();
-        bar2S.addView(bar2, new android.widget.FrameLayout.LayoutParams(
+        // 11.8.11：生效条件条。只有真有条件时才占一行——一条一个 ✕，点即撤，不必再开面板
+        _chipRow = new LinearLayout(this);
+        _chipRow.setOrientation(LinearLayout.HORIZONTAL);
+        _chipRow.setGravity(Gravity.CENTER_VERTICAL);
+        android.widget.HorizontalScrollView chipS = new android.widget.HorizontalScrollView(this);
+        chipS.setHorizontalScrollBarEnabled(false);
+        chipS.addView(_chipRow, new android.widget.FrameLayout.LayoutParams(
                 android.widget.FrameLayout.LayoutParams.WRAP_CONTENT,
                 android.widget.FrameLayout.LayoutParams.WRAP_CONTENT));
-        root.addView(bar2S);
+        root.addView(chipS);
+        syncFac();
 
         // 11.8.3：列头——名次 / 板块成分 / 流通市值 / 现价·涨跌。
         // 11.8.2 把名次和市值塞在行内，字小又不对齐，看着像没有；这里先立列头，再让每行对齐到列。
@@ -1409,76 +1419,263 @@ public class BlockActivity extends Activity {
         setContentView(sc);
     }
 
-    /** 11.7.1：筛选胶囊。选中才加描边，未选中只有底——与既有按钮规范一致 */
-    TextView pill(String txt, final int kind) {
+    /** 11.8.11：筛选入口。文字带生效条数，选项不铺在页面上——铺开就得横滑才知道有什么 */
+    TextView facBtn() {
         TextView t = new TextView(this);
-        t.setText(txt);
         t.setTextSize(10.5f);
-        t.setTextColor(_filter == kind ? Palette.ACCENT : Palette.TXT4);
         t.setPadding(dp(9), dp(4), dp(9), dp(4));
-        t.setBackground(Ui.bg(Palette.CARD, _filter == kind ? Palette.ACCENT_40 : Palette.LINE, Ui.R_BTN, this));
         t.setOnClickListener(new View.OnClickListener() {
-            @Override public void onClick(View v) {
-                _filter = (_filter == kind) ? 0 : kind;      // 再点一次取消
-                syncPills();
-                renderBody();
-            }
+            @Override public void onClick(View v) { showFilterSheet(); }
         });
-        _pills[kind] = t;
-        return t;
-    }
-
-    /** 11.8.2：第二行筛选胶囊（排名档 / 市值档）。同组互斥，再点取消 */
-    TextView fpill(String txt, final int grp, final int val) {
-        TextView t = new TextView(this);
-        boolean on = (grp == 1 ? _rank : _cap) == val;
-        t.setText(txt);
-        t.setTextSize(10.5f);
-        t.setTextColor(on ? Palette.ACCENT : Palette.TXT4);
-        t.setPadding(dp(9), dp(4), dp(9), dp(4));
-        t.setBackground(Ui.bg(Palette.CARD, on ? Palette.ACCENT_40 : Palette.LINE, Ui.R_BTN, this));
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
         lp.rightMargin = dp(4);
         t.setLayoutParams(lp);
-        t.setOnClickListener(new View.OnClickListener() {
-            @Override public void onClick(View v) {
-                if (grp == 1) {
-                    _rank = (_rank == val) ? 0 : val;
-                    // 11.8.5：挑前 N 就该按名次连排——否则筛完仍按四段分组，前 10 会跳着显示
-                    if (_rank > 0) _sortOn = true;
-                } else {
-                    _cap = (_cap == val) ? 0 : val;
-                }
-                syncF();
-                renderBody();
-            }
-        });
-        if (grp == 1) {
-            int i = val == 0 ? 0 : val == 10 ? 1 : val == 20 ? 2 : 3;
-            _rp[i] = t;
-        } else {
-            _cp[val] = t;
-        }
+        _facBtn = t;
         return t;
     }
 
-    void syncF() {
-        int[] rv = {0, 10, 20, 50};
-        for (int i = 0; i < 4; i++) {
-            TextView t = _rp[i];
-            if (t == null) continue;
-            boolean on = _rank == rv[i];
-            t.setTextColor(on ? Palette.ACCENT : Palette.TXT4);
-            t.setBackground(Ui.bg(Palette.CARD, on ? Palette.ACCENT_40 : Palette.LINE, Ui.R_BTN, this));
+    int facCount() {
+        return (_filter != 0 ? 1 : 0) + (_rank != 0 ? 1 : 0) + (_cap != 0 ? 1 : 0);
+    }
+
+    /** 11.8.11：一处刷新——入口文字、按钮描边、条件条。任何筛选改动都只调它 + renderBody */
+    void syncFac() {
+        int n = facCount();
+        if (_facBtn != null) {
+            _facBtn.setText(n > 0 ? ("筛选 " + n) : "筛选");
+            _facBtn.setTextColor(n > 0 ? Palette.ACCENT : Palette.TXT4);
+            _facBtn.setBackground(Ui.bg(n > 0 ? Palette.ACCENT_20 : Palette.CARD,
+                    n > 0 ? Palette.ACCENT_40 : Palette.LINE, Ui.R_BTN, this));
         }
-        for (int i = 0; i < 4; i++) {
-            TextView t = _cp[i];
-            if (t == null) continue;
-            boolean on = _cap == i;
-            t.setTextColor(on ? Palette.ACCENT : Palette.TXT4);
-            t.setBackground(Ui.bg(Palette.CARD, on ? Palette.ACCENT_40 : Palette.LINE, Ui.R_BTN, this));
+        if (_sortBtn != null) {
+            String k = !_sortOn ? "默认" : _skey == 2 ? "成交额" : _skey == 1 ? "市值" : "涨幅";
+            _sortBtn.setText("排序 " + k + (_sortOn && _sasc ? " ▴" : " ▾"));
+            _sortBtn.setTextColor(_sortOn ? Palette.ACCENT : Palette.TXT4);
+            _sortBtn.setBackground(Ui.bg(Palette.CARD, _sortOn ? Palette.ACCENT_40 : Palette.LINE, Ui.R_BTN, this));
         }
+        if (_chipRow != null) fillChips();
+    }
+
+    /** 11.8.11：生效条件条。统一「维度 值」，不用记胶囊的排列顺序；一条一个 ✕，点即撤 */
+    void fillChips() {
+        _chipRow.removeAllViews();
+        if (facCount() == 0) {
+            _chipRow.setVisibility(LinearLayout.GONE);
+            return;
+        }
+        _chipRow.setVisibility(LinearLayout.VISIBLE);
+        if (_filter != 0) _chipRow.addView(chip(_filter == 1 ? "范围 有行情" : "范围 名单+池", 1));
+        if (_rank != 0) _chipRow.addView(chip("名次 前" + _rank, 2));
+        if (_cap != 0) _chipRow.addView(chip("市值 " + capName(_cap), 3));
+        if (facCount() > 1) {
+            TextView c = new TextView(this);
+            c.setText("清空");
+            c.setTextSize(10.5f);
+            c.setTextColor(Palette.TXT4);
+            c.setPadding(dp(6), dp(3), dp(6), dp(3));
+            c.setOnClickListener(new View.OnClickListener() {
+                @Override public void onClick(View v) {
+                    _filter = 0; _rank = 0; _cap = 0;
+                    syncFac(); renderBody();
+                }
+            });
+            _chipRow.addView(c);
+        }
+    }
+
+    /** 一个条件一整块：点它等于撤掉它（which 1 范围 / 2 名次 / 3 市值） */
+    TextView chip(String txt, final int which) {
+        TextView t = new TextView(this);
+        t.setText(txt + "  ✕");
+        t.setTextSize(10.5f);
+        t.setTextColor(Palette.ACCENT);
+        t.setPadding(dp(8), dp(3), dp(8), dp(3));
+        t.setBackground(Ui.bg(Palette.ACCENT_9, Palette.ACCENT_33, Ui.R_BTN, this));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        lp.rightMargin = dp(5);
+        t.setLayoutParams(lp);
+        t.setContentDescription("取消条件：" + txt);
+        t.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                if (which == 1) _filter = 0;
+                else if (which == 2) _rank = 0;
+                else _cap = 0;
+                syncFac(); renderBody();
+            }
+        });
+        return t;
+    }
+
+    /** 11.8.11：底部筛选面板。三组勾选即时生效，不用点确定——改一项立刻看到列表变，
+     *  也不用横滑找选项。排序不在这里：那是高频单值，留在外面做下拉。 */
+    void showFilterSheet() {
+        final android.app.Dialog d = new android.app.Dialog(this, android.R.style.Theme_Translucent_NoTitleBar);
+        LinearLayout rootBox = new LinearLayout(this);
+        rootBox.setOrientation(LinearLayout.VERTICAL);
+
+        View mask = new View(this);
+        mask.setBackgroundColor(Palette.MASK);
+        mask.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { d.dismiss(); }
+        });
+        rootBox.addView(mask, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f));
+
+        LinearLayout panel = new LinearLayout(this);
+        panel.setOrientation(LinearLayout.VERTICAL);
+        android.graphics.drawable.GradientDrawable bg = new android.graphics.drawable.GradientDrawable();
+        bg.setColor(Palette.CARD);
+        float r = dp(14);
+        bg.setCornerRadii(new float[]{r, r, r, r, 0, 0, 0, 0});
+        panel.setBackground(bg);
+        panel.setPadding(dp(14), dp(4), dp(14), dp(14));
+        rootBox.addView(panel, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
+
+        // 手柄：给一个「这是从下面拉出来的」提示，不加也能关
+        View grip = new View(this);
+        android.graphics.drawable.GradientDrawable gb = new android.graphics.drawable.GradientDrawable();
+        gb.setColor(Palette.LINE);
+        gb.setCornerRadius(dp(2));
+        grip.setBackground(gb);
+        LinearLayout.LayoutParams glp = new LinearLayout.LayoutParams(dp(38), dp(4));
+        glp.gravity = Gravity.CENTER_HORIZONTAL;
+        glp.topMargin = dp(6);
+        glp.bottomMargin = dp(8);
+        panel.addView(grip, glp);
+
+        LinearLayout head = new LinearLayout(this);
+        head.setOrientation(LinearLayout.HORIZONTAL);
+        head.setGravity(Gravity.CENTER_VERTICAL);
+        TextView title = new TextView(this);
+        title.setText("筛选");
+        title.setTextSize(13);
+        title.setTextColor(Palette.TXT1);
+        title.setLayoutParams(new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+        head.addView(title);
+        panel.addView(head);
+
+        final java.util.ArrayList<TextView> opts = new java.util.ArrayList<TextView>();
+        final java.util.ArrayList<int[]> ids = new java.util.ArrayList<int[]>();
+
+        sheetGroup(panel, opts, ids, 1, "范围", new String[]{"全部", "只看有行情", "只看名单+池"}, new int[]{0, 1, 2});
+        if (_ps != null && _ps.size() >= 50) {
+            sheetGroup(panel, opts, ids, 2, "名次（按本板块涨幅）", new String[]{"全部", "前10", "前20", "前50"}, new int[]{0, 10, 20, 50});
+        } else if (_ps != null && _ps.size() >= 20) {
+            sheetGroup(panel, opts, ids, 2, "名次（按本板块涨幅）", new String[]{"全部", "前10", "前20"}, new int[]{0, 10, 20});
+        } else {
+            sheetGroup(panel, opts, ids, 2, "名次（按本板块涨幅）", new String[]{"全部", "前10"}, new int[]{0, 10});
+        }
+        sheetGroup(panel, opts, ids, 3, "流通市值", new String[]{"全部", "<50亿", "50-200亿", "≥200亿"}, new int[]{0, 1, 2, 3});
+
+        TextView reset = new TextView(this);
+        reset.setText("重置全部");
+        reset.setTextSize(11);
+        reset.setTextColor(Palette.TXT4);
+        reset.setGravity(Gravity.CENTER);
+        reset.setPadding(0, dp(12), 0, dp(6));
+        reset.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                _filter = 0; _rank = 0; _cap = 0;
+                syncFac(); renderBody();
+                for (int k = 0; k < opts.size(); k++) {
+                    int[] id = ids.get(k);
+                    boolean on = id[0] == 1 ? _filter == id[1]
+                            : id[0] == 2 ? _rank == id[1] : _cap == id[1];
+                    styleOpt(opts.get(k), on);
+                }
+            }
+        });
+        panel.addView(reset);
+
+        TextView done = new TextView(this);
+        done.setText("完成");
+        done.setTextSize(12);
+        done.setTextColor(Palette.ON_LIGHT);
+        done.setGravity(Gravity.CENTER);
+        done.setPadding(0, dp(10), 0, dp(10));
+        done.setBackground(Ui.bg(Palette.ACCENT, Palette.ACCENT, Ui.R_BTN, this));
+        LinearLayout.LayoutParams dlp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        dlp.topMargin = dp(8);
+        done.setLayoutParams(dlp);
+        done.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { d.dismiss(); }
+        });
+        panel.addView(done);
+
+        for (int k = 0; k < opts.size(); k++) {
+            int[] id = ids.get(k);
+            boolean on = id[0] == 1 ? _filter == id[1]
+                    : id[0] == 2 ? _rank == id[1] : _cap == id[1];
+            styleOpt(opts.get(k), on);
+        }
+
+        d.setContentView(rootBox);
+        android.view.Window w = d.getWindow();
+        if (w != null) {
+            w.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(Palette.CLEAR));
+            w.setLayout(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.MATCH_PARENT);
+            w.setGravity(Gravity.BOTTOM);
+        }
+        d.show();
+    }
+
+    /** 面板里的一排选项。grp：1 范围 / 2 名次 / 3 市值；点一下即时改状态并就地刷选中态 */
+    void sheetGroup(LinearLayout panel, final java.util.ArrayList<TextView> opts,
+                    final java.util.ArrayList<int[]> ids, final int grp, String label,
+                    String[] names, int[] vals) {
+        TextView lb = new TextView(this);
+        lb.setText(label);
+        lb.setTextSize(11);
+        lb.setTextColor(Palette.TXT5);
+        lb.setPadding(dp(1), dp(12), 0, dp(6));
+        panel.addView(lb);
+
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        for (int i = 0; i < names.length; i++) {
+            final int val = vals[i];
+            TextView t = new TextView(this);
+            t.setText(names[i]);
+            t.setTextSize(11);
+            t.setPadding(dp(11), dp(6), dp(11), dp(6));
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+            lp.rightMargin = dp(6);
+            t.setLayoutParams(lp);
+            t.setTag(Integer.valueOf(grp * 1000 + (val == 50 ? 50 : val)));
+            t.setOnClickListener(new View.OnClickListener() {
+                @Override public void onClick(View v) {
+                    if (grp == 1) _filter = val;
+                    else if (grp == 2) _rank = val;
+                    else _cap = val;
+                    // 11.8.5 规则保留：挑前 N 就该按名次连排，否则前 10 会跳着显示
+                    if (grp == 2 && val > 0 && !_sortOn) setSort(0, false);
+                    syncFac();
+                    renderBody();
+                    for (int k = 0; k < opts.size(); k++) {
+                        int[] id = ids.get(k);
+                        boolean on = id[0] == 1 ? _filter == id[1]
+                                : id[0] == 2 ? _rank == id[1] : _cap == id[1];
+                        styleOpt(opts.get(k), on);
+                    }
+                }
+            });
+            row.addView(t);
+            opts.add(t);
+            ids.add(new int[]{grp, val});
+        }
+        panel.addView(row);
+    }
+
+    void styleOpt(TextView t, boolean on) {
+        t.setTextColor(on ? Palette.ACCENT : Palette.TXT2);
+        t.setBackground(Ui.bg(on ? Palette.ACCENT_20 : Palette.CARD2,
+                on ? Palette.ACCENT_40 : Palette.LINE, Ui.R_BTN, this));
     }
 
     /** 11.8.5：可点列头。点一次按该列降序，再点升序，第三次回默认（分段 + 涨幅降序）。
@@ -1532,28 +1729,8 @@ public class BlockActivity extends Activity {
         return t;
     }
 
-    TextView glabel(String txt, int color) {
-        TextView t = new TextView(this);
-        t.setText(txt);
-        t.setTextSize(10f);
-        t.setTextColor(color);
-        t.setPadding(dp(1), 0, dp(6), 0);
-        return t;
-    }
-
     static String capName(int v) {
         return v == 1 ? "<50亿" : v == 2 ? "50-200亿" : v == 3 ? "≥200亿" : "全部";
-    }
-
-    /** 11.7.1：只改胶囊选中态，不重开页面（重开会闪一下，且白读一次缓存） */
-    void syncPills() {
-        for (int i = 0; i < 2; i++) {
-            TextView t = _pills[i];
-            if (t == null) continue;
-            boolean on = _filter == i;
-            t.setTextColor(on ? Palette.ACCENT : Palette.TXT4);
-            t.setBackground(Ui.bg(Palette.CARD, on ? Palette.ACCENT_40 : Palette.LINE, Ui.R_BTN, this));
-        }
     }
 
     /** 11.7.1：列表主体。筛选与搜索都只改这一块的输入，不改统计口径 */
@@ -1621,7 +1798,7 @@ public class BlockActivity extends Activity {
             });
             String kn = _skey == 1 ? "流通市值" : _skey == 2 ? "成交额" : "涨跌幅";
             TextView st = new TextView(this);
-            st.setText("按 " + kn + (_sasc ? " 升序" : " 降序") + " · " + hot.size() + " 只（点列头换口径，再点一次回分段）");
+            st.setText("按 " + kn + (_sasc ? " 升序" : " 降序") + " · " + hot.size() + " 只（点「排序」换口径，列头再点一次回分段）");
             st.setTextSize(10.5f);
             st.setTextColor(Palette.ACCENT);
             st.setPadding(0, dp(2), 0, dp(5));
