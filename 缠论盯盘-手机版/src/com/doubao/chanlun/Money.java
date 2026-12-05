@@ -39,6 +39,8 @@ public final class Money {
     static int n = 0;
     static final ArrayList<String> DAYS = new ArrayList<String>();   // 升序
     static final ArrayList<F> ALL = new ArrayList<F>();
+    /** 席位短名 -> {窗口内出现次数, 累计净买（万元）}，来自 lhb5.json 的 seat 段 */
+    static final java.util.HashMap<String, double[]> SEAT = new java.util.HashMap<String, double[]>();
 
     public static boolean ok() { return ok; }
     public static String date() { return date; }
@@ -67,6 +69,15 @@ public final class Money {
             JSONArray da = j.optJSONArray("days");
             for (int i = 0; da != null && i < da.length(); i++) DAYS.add(da.optString(i));
             ALL.clear();
+            SEAT.clear();
+            JSONObject se = j.optJSONObject("seat");
+            Iterator<String> si = se == null ? null : se.keys();
+            while (si != null && si.hasNext()) {
+                String k = si.next();
+                JSONObject o = se.optJSONObject(k);
+                if (o == null) continue;
+                SEAT.put(k, new double[]{o.optInt("n", 0), o.optDouble("net", 0)});
+            }
             JSONObject st = j.optJSONObject("st");
             Iterator<String> it = st == null ? null : st.keys();
             while (it != null && it.hasNext()) {
@@ -133,6 +144,19 @@ public final class Money {
     }
 
     static double round(double v) { return Math.round(v * 100.0) / 100.0; }
+
+    /** 席位在这几个交易日出现了几次、合计净买多少（万元）。查不到返回 null，页面不画这一节。 */
+    public static double[] seat(String name) {
+        if (name == null || name.isEmpty()) return null;
+        return SEAT.get(name);
+    }
+
+    /** 按代码取一只票的 10 日聚合（不是窗口重算，页面上要标明口径） */
+    public static F byCode(String code) {
+        if (code == null) return null;
+        for (F f : ALL) if (code.equals(f.code)) return f;
+        return null;
+    }
 
     /** 窗口内上榜 >= minN 次的票，按累计净买降序 */
     public static ArrayList<F> list(int lastN, int minN) {

@@ -2388,6 +2388,29 @@ public class StDetailActivity extends Activity {
         vd.setTextColor(Palette.TXT1);
         box.addView(vd);
 
+        // 11.15.0：卡头给结构位，免得为了看「几板、什么板块、离 MA20 多远」再退回列表。
+        // 连板与板块是量不是涨跌，不用红绿（R5）。
+        android.text.SpannableStringBuilder sh = new android.text.SpannableStringBuilder();
+        boolean any = false;
+        if (f.lb > 0) { Ui.sg(sh, f.lb + "板", Palette.KEY); any = true; }
+        String bkm = Data.bkName(this, code);
+        if (bkm != null && bkm.length() > 0) {
+            Ui.sg(sh, (any ? "  ·  " : "") + bkm, Palette.TXT4);
+            any = true;
+        }
+        if (!Double.isNaN(f.m20)) {
+            Ui.sg(sh, (any ? "  ·  " : "") + "MA20 ", Palette.TXT5);
+            Ui.sg(sh, Num.pct(f.m20), f.m20 >= 0 ? Palette.ACCENT : Palette.TXT4);
+            any = true;
+        }
+        if (any) {
+            TextView th = new TextView(this);
+            th.setText(sh);
+            th.setTextSize(10.5f);
+            th.setPadding(0, dp(3), 0, 0);
+            box.addView(th);
+        }
+
         android.text.SpannableStringBuilder s1 = new android.text.SpannableStringBuilder();
         Ui.sg(s1, "买五 ", Palette.TXT5);
         Ui.sg(s1, "机构 " + Num.amtSigned(f.org / 1e4) + "（" + f.orgn + "）", Palette.TXT1);
@@ -2426,6 +2449,40 @@ public class StDetailActivity extends Activity {
             Lhb.S x = f.b.get(i);
             box.addView(seatRow(x.n, x.k, x.v));
         }
+
+        // 11.15.0：这只票最近几个交易日被上榜做了几次。单日榜单看不出持续性，10 日才看得出。
+        Money.F mf = Money.byCode(code);
+        if (mf != null) {
+            Money.F w5 = Money.win(mf, 5);
+            android.text.SpannableStringBuilder sl = new android.text.SpannableStringBuilder();
+            Ui.sg(sl, "近 ", Palette.TXT5);
+            if (w5 != null) {
+                Ui.sg(sl, "5 日上榜 " + w5.n + " 次 · 净 ", Palette.TXT4);
+                Ui.sg(sl, Num.amtSigned(w5.net / 1e4), Num.c(w5.net));
+                Ui.sg(sl, "  ·  买 " + w5.din + " 天卖 " + w5.dout + " 天", Palette.TXT4);
+            } else {
+                Ui.sg(sl, "5 日只上榜这 1 次", Palette.TXT4);
+            }
+            TextView tl = new TextView(this);
+            tl.setText(sl);
+            tl.setTextSize(10.5f);
+            tl.setPadding(0, dp(5), 0, 0);
+            box.addView(tl);
+        }
+
+        TextView go = new TextView(this);
+        go.setText("看当日全部上榜票与近 5 日资金 ›");
+        go.setTextSize(10.5f);
+        go.setTextColor(Palette.ACCENT);
+        go.setPadding(0, dp(4), 0, 0);
+        go.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                try {
+                    startActivity(new android.content.Intent(StDetailActivity.this, LhbActivity.class));
+                } catch (Throwable e) { }
+            }
+        });
+        box.addView(go);
 
         TextView note = new TextView(this);
         note.setText("席位名来自交易所披露；「游资/大户」是营业部的合并口径，不指认具体主体。散户与私募无席位，判不出。");
@@ -2479,10 +2536,23 @@ public class StDetailActivity extends Activity {
         // 因为它们同日买卖来自不同客户，贴了就是把一堆人的仓位当成一个人的操作。
         String lb = Seat.label(name);
         Seat.F sf = Seat.get(name);
+        double[] s10 = Money.seat(name);
         if (sf != null && !"--".equals(lb)) {
             android.text.SpannableStringBuilder sb = new android.text.SpannableStringBuilder();
             Ui.sg(sb, "    " + lb, Palette.TXT5);
             Ui.sg(sb, "  " + Seat.next(name), Num.c(sf.cl));
+            if (s10 != null && s10[0] >= 2) {
+                Ui.sg(sb, "  ·  10日 " + (int) s10[0] + " 次 " + Num.amtSigned(s10[1] / 1e4), Palette.TXT4);
+            }
+            TextView t2 = new TextView(this);
+            t2.setText(sb);
+            t2.setTextSize(10.5f);
+            t2.setPadding(0, 0, 0, 0);
+            outer.addView(t2);
+        } else if (s10 != null && s10[0] >= 2) {
+            // 通道类席位没有手法标签，但「最近几天来了几次」照样看得见
+            android.text.SpannableStringBuilder sb = new android.text.SpannableStringBuilder();
+            Ui.sg(sb, "    10日 " + (int) s10[0] + " 次 " + Num.amtSigned(s10[1] / 1e4), Palette.TXT4);
             TextView t2 = new TextView(this);
             t2.setText(sb);
             t2.setTextSize(10.5f);

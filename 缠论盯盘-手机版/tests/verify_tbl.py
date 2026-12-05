@@ -376,7 +376,29 @@ def _pick_word_limit():
             and 'tac_wr' in t)
 
 
+def _pipe_l6():
+    t = io.open(os.path.join(ROOT, 'tools', 'pipeline.py'), encoding='utf-8').read()
+    i6 = t.find('L("L6"')
+    i5 = t.find('L("L5"')
+    return (i6 > 0 and i5 > 0 and i6 < i5
+            and '["L4", "L6"]' in t and 'def fund_date_check(' in t)
+
+
+def _pipe_l5_gate():
+    t = io.open(os.path.join(ROOT, 'tools', 'pipeline.py'), encoding='utf-8').read()
+    return 'if _fd:' in t and '资金面日期不一致' in t
+
+
+def _detail_card():
+    t = rd('StDetailActivity.java')
+    return ('Money.seat(name)' in t and 'Money.win(mf, 5)' in t
+            and 'LhbActivity.class' in t and 'f.lb + "板"' in t)
+
+
 CHECKS = {
+    'L6 依赖 L4 且排在 L5 之前，L5 依赖 L4 与 L6': lambda: _pipe_l6(),
+    '发布时校验资金表日期，不一致即失败': lambda: _pipe_l5_gate(),
+    '详情页资金卡补入 10 日频次与近 5 日汇总': lambda: _detail_card(),
     '上榜票带 MA20 偏离，不足 20 根给空不补 0': lambda: _lhb_m20(),
     '名单词只对名单内的票出现，榜单外不外推': lambda: _pick_word_limit(),
     '多日表每只票机构加游资加股通等于累计净额': lambda: _lhb5_sum_ok(),

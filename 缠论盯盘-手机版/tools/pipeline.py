@@ -225,7 +225,20 @@ LAYERS = [
       note="名单与格子表必须同源：回放的 braw 重打标之后才能算 winrate2。"
            "track 在 pick 落 hist 之后回放，产出 track.json/track_strict.json 并纳入本层校验"),
 
-    L("L5", "发布（清单 + APK 内置兜底表）", ["L4"], "meta",
+    # 11.15.0：资金面（龙虎榜 / 多日资金 / 板块热度）。
+    # 为什么单开一层而不塞进 L4：这三份表跟「名单与格子表」没有任何依赖，只是碰巧同一天出；
+    # 塞进 L4 会让名单层失败时连带资金表一起回滚，反之亦然。
+    # 为什么产物直接写 assets/ 而不走 tools/ → assets/：它们本来就是「随包快照」，
+    # 页面用 WrSync.assetTxt 直接读包内文件，不经过分发清单，也不上 CDN。
+    # L5 的发布校验会核对这些表的 date 与 snapshot_date 是否一致，对不上就不许发。
+    L("L6", "资金面（龙虎榜 / 多日资金 / 板块热度）", ["L4"], "fact",
+      [["gen_lhb.py"],
+       ["gen_lhb5.py", "--days", "10"],
+       ["gen_boardhot.py"]],
+      ["../assets/lhb.json", "../assets/lhb5.json", "../assets/boardhot.json"],
+      note="东财榜单 18:00 后才齐；本层只算不发，日期一致性由 L5 的发布校验把关"),
+
+    L("L5", "发布（清单 + APK 内置兜底表）", ["L4", "L6"], "meta",
       [["__publish__"]],
       ["manifest.json"],
       note="manifest 校验 md5 后才回填；内置表整体替换，不做部分写入"),
@@ -361,6 +374,30 @@ def run_cmd(cmd, timeout=None):
     return p, time.time() - t0
 
 
+FUND_TABLES = [("lhb.json", "龙虎榜当日"), ("lhb5.json", "多日资金"),
+               ("boardhot.json", "板块热度"), ("boardflow.json", "板块主力净额")]
+
+
+def fund_date_check(snap):
+    """11.15.0：资金表的 date 必须等于 snapshot_date，对不上就是「表是旧的、页面说新的」。
+    这四份不进分发清单、不上 CDN，但会随包发出去，所以必须在发布这一步卡住。
+    文件不存在算缺失（首版允许不存在，用 exists 判断后跳过的不算错），解析失败才算错。"""
+    bad = []
+    for name, cn in FUND_TABLES:
+        p = os.path.join(ASSETS, name)
+        if not os.path.exists(p):
+            continue
+        try:
+            j = json.load(io.open(p, encoding="utf-8"))
+        except Exception as e:
+            bad.append("%s 解析失败：%s" % (cn, e))
+            continue
+        v = str(j.get("date") or "").replace("-", "")[:8]
+        if v and v != snap:
+            bad.append("%s=%s≠快照%s" % (cn, v, snap))
+    return bad
+
+
 def publish():
     """L5：先校验再替换。清单 md5 全对才回填，内置表三份整体换。"""
     msgs = []
@@ -405,6 +442,11 @@ def publish():
             fp.write(snap + "\n")
         os.replace(tmp, os.path.join(ASSETS, "snapshot_date.txt"))
         msgs.append("快照日期 %s" % snap)
+        _fd = fund_date_check(snap) if snap else []
+    if _fd:
+        return False, "资金面日期不一致：" + "；".join(_fd)
+    if snap:
+        msgs.append("资金面 %d 表日期一致" % len(FUND_TABLES))
     return True, "；".join(msgs)
 
 

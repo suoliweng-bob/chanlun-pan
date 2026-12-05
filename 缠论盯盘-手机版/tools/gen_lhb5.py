@@ -135,16 +135,25 @@ def one_day(d, board):
 
 
 def main():
-    args = [a for a in sys.argv[1:] if not a.startswith("--")]
+    # 11.15.0：原先按「去掉 -- 开头」取位置参数，`--days 10` 里的 10 会被当成日期，
+    # 于是 L6 层第一次跑就报「需要 8 位日期」。改成显式扫描，--days 吃掉它的值。
+    argv = sys.argv[1:]
     need = 10
-    for a in sys.argv[1:]:
-        if a.startswith("--days"):
-            need = int(a.split("=")[1]) if "=" in a else need
-    if "--days" in sys.argv:
-        i = sys.argv.index("--days")
-        need = int(sys.argv[i + 1])
-
-    last = args[0] if args else ""
+    last = ""
+    i = 0
+    while i < len(argv):
+        a = argv[i]
+        if a == "--days" and i + 1 < len(argv):
+            need = int(argv[i + 1])
+            i += 2
+            continue
+        if a.startswith("--days="):
+            need = int(a.split("=")[1])
+            i += 1
+            continue
+        if not a.startswith("--") and not last:
+            last = a
+        i += 1
     if not last:
         p = os.path.join(ASSETS, "snapshot_date.txt")
         raw = io.open(p, encoding="utf-8").read().strip() if os.path.exists(p) else ""

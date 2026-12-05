@@ -1175,6 +1175,27 @@ def main():
        "if (!Double.isNaN(f.m20))" in _la4)
 
 
+    # ===== 11.15.0：L6 资金面层 + 详情页资金卡 =====
+    _pi = io.open(os.path.join(ROOT, "tools", "pipeline.py"), encoding="utf-8").read()
+    ok("W64-1 L6 资金面层排在 L5 之前，L5 改为依赖 L4+L6",
+       _pi.find('L("L6"') > 0 and _pi.find('L("L6"') < _pi.find('L("L5"')
+       and '["L4", "L6"]' in _pi and "gen_lhb5.py" in _pi)
+    ok("W64-2 发布前卡资金表日期：对不上就 return False，不发半新表",
+       "def fund_date_check(" in _pi and "if _fd:" in _pi
+       and '资金面日期不一致' in _pi and '"boardflow.json"' in _pi)
+    _g5b = io.open(os.path.join(ROOT, "tools", "gen_lhb5.py"), encoding="utf-8").read()
+    ok("W64-3 gen_lhb5 的 --days 不再把后面的值当日期",
+       'if a == "--days" and i + 1 < len(argv)' in _g5b and "i += 2" in _g5b)
+    _sd = rd("StDetailActivity.java")
+    ok("W64-4 详情页席位行挂「10日 N 次」，不到 2 次不显示",
+       "Money.seat(name)" in _sd and "s10[0] >= 2" in _sd and "10日 " in _sd)
+    ok("W64-5 卡头给结构位（连板/板块/MA20），连板走 KEY 不用红绿",
+       'f.lb + "板"' in _sd and "Palette.KEY" in _sd and "f.m20 >= 0 ? Palette.ACCENT" in _sd)
+    ok("W64-6 卡尾近5日：只上榜一次时明说，且给跳转资金观察页",
+       'Money.win(mf, 5)' in _sd and "5 日只上榜这 1 次" in _sd
+       and "LhbActivity.class" in _sd)
+
+
 
     # ---------------- 附加发现（不判失败） ----------------
     zz = sum(len(re.findall(r"0xFF[0-9A-Fa-f]{6}", rd(f))) for f in files if f.startswith(("Zz", "St")))
