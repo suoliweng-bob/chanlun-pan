@@ -161,7 +161,7 @@ public class DiagSheet {
             if (cost > 0 && px > 0) {
                 double g0 = (px / cost - 1) * 100;
                 segs.add("浮" + (g0 >= 0 ? "+" : "") + Fmt.fmt(g0, 2) + "%");
-                cols.add(Integer.valueOf(g0 >= 0 ? Palette.UP : Palette.DOWN));
+                cols.add(Integer.valueOf(Num.c(g0)));
             }
             if (stop > 0 && px > 0) {
                 double dd = (px - stop) / px * 100;

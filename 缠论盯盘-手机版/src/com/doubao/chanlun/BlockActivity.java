@@ -507,12 +507,12 @@ public class BlockActivity extends Activity {
         for (int i = 0; i < Math.min(5, amts.size()); i++) top5 += amts.get(i);
         double top5Pct = sum > 0 ? top5 / sum * 100 : 0;
 
-        kv(_heatBox, "成交额", "合计 " + Fmt.fmt(sum, 1) + " 亿 ｜ 每只中位 " + Fmt.fmt(medAmt, 2) + " 亿", Palette.TXT1);
+        kv(_heatBox, "成交额", "合计 " + Num.amt(sum) + " ｜ 每只中位 " + Num.amt(medAmt), Palette.TXT1);
         // 11.9.2：主力净流入用东财 f62 当日累计（按成分加总）。这是唯一取得到的口径，不冒充 5 日
         if (!Double.isNaN(_flowMain)) {
             double yi = _flowMain / 1e8;
-            kv(_heatBox, "主力净流入", (yi >= 0 ? "+" : "") + Fmt.fmt(yi, 2) + " 亿（当日累计 ｜ 样本 "
-                    + _flowN + "/" + _flowTot + "）", yi >= 0 ? Palette.UP : Palette.DOWN);
+            kv(_heatBox, "主力净流入", Num.amtSigned(yi) + "（当日累计 ｜ 样本 "
+                    + _flowN + "/" + _flowTot + "）", Num.c(yi));
         } else if (_flowTried) {
             kv(_heatBox, "主力净流入", _flowN == 0 ? "取不到（接口没给 f62 或网络不通）" : "样本为 0，不显示",
                     Palette.TXT5);
@@ -797,12 +797,13 @@ public class BlockActivity extends Activity {
         b.append("中位 ").append(sgn(med)).append("%");
         b.append(" ｜ ").append(up).append("涨").append(dn).append("跌");
         if (zero > 0) b.append(" ").append(zero).append("平");
-        if (sum > 0) b.append(" ｜ 额 ").append(Fmt.fmt(sum, sum >= 100 ? 0 : 1)).append("亿");
+        // 11.9.4：金额位数的阈值原来这里 100、下面 amtTop 那里 100 但取 2 位，两套规则 → 统一 Num.amt
+        if (sum > 0) b.append(" ｜ 额 ").append(Num.amt(sum));
         String hw = heatWord();
         if (!hw.isEmpty()) b.append(" ｜ ").append(hw);
         if (!lead.isEmpty()) b.append(" ｜ 涨龙 ").append(lead).append(" ").append(sgn(leadChg)).append("%");
         if (!amtLead.isEmpty()) b.append(" ｜ 额龙 ").append(amtLead).append(" ")
-                .append(Fmt.fmt(amtTop, amtTop >= 100 ? 0 : 2)).append("亿");
+                .append(Num.amt(amtTop));
         String when = qtWord(qtv);
         if (!when.isEmpty()) b.append(" ｜ ").append(when);
         // 11.8.12：覆盖数写出来。缺的时候不能只让行里出现「—」——用户会以为是筛选把票筛坏了
@@ -1123,7 +1124,7 @@ public class BlockActivity extends Activity {
         }
     }
 
-    static String sgn(double v) { return (v >= 0 ? "+" : "") + Fmt.fmt(v, 2); }
+    static String sgn(double v) { return Double.isNaN(v) ? "--" : (v >= 0 ? "+" : "") + Fmt.fmt(v, 2); }
 
 
     /** 11.7.1：今日名单覆盖到的其他板块（按只数降序，最多 8 个，排除当前页） */
@@ -2154,7 +2155,7 @@ public class BlockActivity extends Activity {
             cv.setText("—");
             cv.setTextColor(Palette.TXT4);
         } else {
-            cv.setText((chg > 0 ? "+" : "") + Fmt.fmt(chg, 2) + "%");
+            cv.setText(Num.pct(chg));
             cv.setTextColor(chg > 0 ? Palette.UP : chg < 0 ? Palette.DOWN : Palette.TXT3);
         }
         cv.setTextSize(11);

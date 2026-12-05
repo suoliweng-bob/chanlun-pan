@@ -261,7 +261,7 @@ public class StDetailActivity extends Activity {
             boolean okd = op.optInt("ok", 0) == 1;
             side.setText("另一套（" + Data.biTagOf(1 - Data.BID) + "）：" + (okd ? "可做" : "只看不做")
                     + " · 结构" + "ABC".charAt(Math.max(0, Math.min(2, ot))) + " · 加分" + ob
-                    + " · 净期望 " + (on >= 0 ? "+" : "") + Fmt.fmt(on, 2) + "%");
+                    + " · 净期望 " + Num.pct(on));
             side.setTextColor(okd ? Palette.KEY : Palette.TXT4);
         }
         side.setOnClickListener(new android.view.View.OnClickListener() {
@@ -321,7 +321,7 @@ public class StDetailActivity extends Activity {
                     double hchg = hr.optDouble("chgp", 0);
                     String hpos = hchg - hbchg > 1 ? "强于板块" : (hchg - hbchg < -1 ? "弱于板块" : "跟随板块");
                     TextView sv = new TextView(this);
-                    sv.setText((hbchg >= 0 ? "+" : "") + Fmt.fmt(hbchg, 2) + "% · " + hpos);
+                    sv.setText(Num.pct(hbchg) + " · " + hpos);
                     sv.setTextSize(10.5f);
                     sv.setTextColor(Palette.TXT4);
                     bkRow.addView(sv);
@@ -584,8 +584,8 @@ public class StDetailActivity extends Activity {
             }
             if (cost0 > 0 && price > 0) {
                 double g0 = (price / cost0 - 1) * 100;
-                segs.add("浮" + (g0 >= 0 ? "+" : "") + Fmt.fmt(g0, 2) + "%");
-                cols.add(g0 >= 0 ? Palette.UP : Palette.DOWN);
+                segs.add("浮" + Num.pct(g0));
+                cols.add(Num.c(g0));
             }
             if (stop0 > 0 && price > 0) {
                 double dd0 = (price - stop0) / price * 100;
@@ -824,7 +824,7 @@ public class StDetailActivity extends Activity {
         StringBuilder rdx = new StringBuilder("【一句话读法】\n结构 ").append(t1v).append("（")
                 .append(upBi ? "日线向上笔" : "日线向下笔").append("）：").append(structWhy)
                 // 8.39.2：失效位只给距离，价格统一在结构位卡给，别再出现第二个 10.20
-                .append("（距失效 ").append(fd > 0 ? "+" : "").append(Fmt.fmt(fd, 1)).append("%")
+                .append("（距失效 ").append(Num.pct(fd, 1))
                 .append(fsrc.isEmpty() ? "" : "，按" + fsrc + "算").append("）\n");
         // 8.41.0：加分轴换血。旧五项（5日主力 / 纳指 / 量比>2.5 / 涨幅>6% / 板块翻红）经 520 万笔样本复核，
         // 高分组超额反而为负（4 分档 −0.081pp），纳指项超额 0.000（纯择时），资金项与笔向项留一法为负贡献，
@@ -833,7 +833,7 @@ public class StDetailActivity extends Activity {
         boolean shrink = vrv > 0 && vrv < 1.0 && above5;
         int hitN = spN + (shrink ? 1 : 0);
         rdx.append("命中 ").append(hitN).append("/4 项 → 计 ").append(bnv).append("/4：\n");
-        rdx.append("· 空间 距失效 ").append(fd > 0 ? "+" : "").append(Fmt.fmt(fd, 1)).append("%（过 ")
+        rdx.append("· 空间 距失效 ").append(Num.pct(fd, 1)).append("（过 ")
                 .append(spN).append("/3 档：≥7% · ≥15% · ≥25%）\n");
         rdx.append("· 缩量回踩 量比 ").append(vrv > 0 ? Fmt.fmt(vrv, 1) : "缺")
                 .append(above5 ? "、收盘站上 MA5" : "、收盘未站 MA5")
@@ -998,9 +998,10 @@ public class StDetailActivity extends Activity {
         TextView vnet = new TextView(this);
         // 9.2.2：净期望固定两位（Fmt 已修复，最少两位、精度给到毫分）
         final boolean thinN = ownNet && StockNet.thin(o.optString("code"), Data.WIN);
+        // 11.9.4：净期望的符号与位数统一走 Num（原来这行与上面的「另一套」各写一套，0 值一个带 + 一个不带）
         vnet.setText((thinN ? "≈" : "") + "净期望 " + (ownNet
-                ? (ownMilli >= 0 ? "+" : "") + Fmt.fmt(ownMilli / 1000.0, 2) + "%"
-                : (net >= 0 ? "+" : "") + Fmt.fmt(net / 100.0, 2) + "%"));
+                ? Num.pct(ownMilli / 1000.0)
+                : Num.pct(net / 100.0)));
         // 9.2.4：用 padding 拉开与动作词的间距，不再塞前导空格——窄屏换行时不会留一截悬空空白
         vnet.setPadding(dp(8), 0, 0, 0);
         vnet.setTextSize(19);
@@ -1043,12 +1044,11 @@ public class StDetailActivity extends Activity {
         TextView vcalc = new TextView(this);
         if (ownNet) {
             int gM = ownMilli + Data.COST * 10;
-            vcalc.setText("毛(ABC加权) " + (gM >= 0 ? "+" : "") + Fmt.fmt(gM / 1000.0, 2) + "% − 双边成本 "
-                    + Fmt.fmt(Data.COST / 100.0, 2) + "% = 净 "
-                    + (ownMilli >= 0 ? "+" : "") + Fmt.fmt(ownMilli / 1000.0, 2) + "%");
+            vcalc.setText("毛(ABC加权) " + Num.pct(gM / 1000.0) + " − 双边成本 "
+                    + Num.share(Data.COST / 100.0) + " = 净 " + Num.pct(ownMilli / 1000.0));
         } else {
-            vcalc.setText("毛(ABC加权) " + (gross >= 0 ? "+" : "") + Fmt.fmt(gross / 100.0, 2) + "% − 双边成本 "
-                    + Fmt.fmt(Data.COST / 100.0, 2) + "% = 净 " + (net >= 0 ? "+" : "") + Fmt.fmt(net / 100.0, 2) + "%");
+            vcalc.setText("毛(ABC加权) " + Num.pct(gross / 100.0) + " − 双边成本 "
+                    + Num.share(Data.COST / 100.0) + " = 净 " + Num.pct(net / 100.0));
         }
         vcalc.setTextSize(10.5f);
         vcalc.setTextColor(Palette.CODE);
@@ -1432,7 +1432,7 @@ public class StDetailActivity extends Activity {
             mb.append(" → 同状态后续 T+1 ").append(Math.round((Data.BASE_WIN[0] + mad[0] * 100) / 100.0)).append("%");
             mb.append(" / T+3 ").append(Math.round((Data.BASE_WIN[2] + mad[2] * 100) / 100.0)).append("%");
             mb.append("，比全市场 ").append(mad[2] >= 0 ? "+" : "").append(Fmt.fmt(mad[2], 1)).append("pp");
-            line(mb.toString(), mad[2] >= 0 ? Palette.UP : Palette.DOWN, 10.5f);
+            line(mb.toString(), Num.c(mad[2]), 10.5f);
         }
         // 状态化选股偏好：当前状态下这只票是顺风还是逆风（前后半段同号的结论才收）
         Object[] rf = MktEnv.regimeFit(vm, Data.stockM20(o.optString("code")), o.optDouble("volr", 1));
@@ -2958,7 +2958,7 @@ public class StDetailActivity extends Activity {
         if (holdGainTv != null && holdCostV > 0) {
             double g = (p / holdCostV - 1) * 100;
             holdGainTv.setText("· 浮" + (g >= 0 ? "+" : "") + Fmt.fmt(g, 2) + "%");
-            holdGainTv.setTextColor(g >= 0 ? Palette.UP : Palette.DOWN);
+            holdGainTv.setTextColor(Num.c(g));
         }
         if (holdStopTv != null && holdStopV > 0) {
             double dd = (p - holdStopV) / p * 100;
@@ -2977,7 +2977,7 @@ public class StDetailActivity extends Activity {
         if (!Double.isNaN(pv)) {
             int st = b.length();
             b.append(" ").append(pct(pv));
-            b.setSpan(new ForegroundColorSpan(pv >= 0 ? Palette.UP : Palette.DOWN), st, b.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            b.setSpan(new ForegroundColorSpan(Num.c(pv)), st, b.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
             b.setSpan(new RelativeSizeSpan(0.56f), st, b.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
         }
         tv.setText(b);

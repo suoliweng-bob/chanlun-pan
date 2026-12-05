@@ -240,7 +240,8 @@ public final class BoardHot {
         return null;
     }
 
+    /** 11.9.4：格式收口到 Num（一位口径两处写，迟早会分叉） */
     public static String pct(double v) {
-        return (v >= 0 ? "+" : "") + Fmt.fmt(v, 2) + "%";
+        return Num.pct(v);
     }
 }

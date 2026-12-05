@@ -97,7 +97,7 @@ public class StListActivity extends Activity {
             if (v == null || v[2] <= 0) continue;
             double px = v[2];
             double cg = v[1] > 0 ? (px / v[1] - 1) * 100 : 0;
-            int col = cg >= 0 ? Palette.UP : Palette.DOWN;
+            int col = Num.c(cg);
             TextView[] ref = cardPx.get(en.getKey());
             if (ref != null) {
                 ref[0].setText(Fmt.fmt(px, 2));
@@ -437,7 +437,7 @@ public class StListActivity extends Activity {
         c2.setText(Fmt.fmt(price, 2) + " " + (chg >= 0 ? "+" : "") + Fmt.fmt(chg, 2) + "%");
         tablePx.put(o.optString("code"), c2);
         c2.setTextSize(12);
-        c2.setTextColor(chg >= 0 ? Palette.UP : Palette.DOWN);
+        c2.setTextColor(Num.c(chg));
         c2.setSingleLine(true);
         c2.setLayoutParams(new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1.9f));
         r.addView(c2);
@@ -447,7 +447,7 @@ public class StListActivity extends Activity {
             double sa = Store.sinceAdd(this, o.optString("code"), price);
             boolean hasAp = Store.addPrice(this, o.optString("code")) > 0;
             c3.setText(hasAp ? pct(sa) : "--");
-            c3.setTextColor(!hasAp ? Palette.TXT5 : (sa >= 0 ? Palette.UP : Palette.DOWN));
+            c3.setTextColor(!hasAp ? Palette.TXT5 : (Num.c(sa)));
         } else {
             c3.setText(zd > 0 && price > 0 ? Fmt.fmt((price / zd - 1) * 100, 1) + "%" : "--");
             c3.setTextColor(broke ? Palette.STOP : (zd > 0 && price > 0 && (price / zd - 1) < 0.03 ? Palette.KEY : Palette.TXT2));
@@ -786,13 +786,13 @@ public class StListActivity extends Activity {
         TextView tvPrice = new TextView(this);
         tvPrice.setText(Fmt.fmt(price, 2));
         tvPrice.setTextSize(19);
-        tvPrice.setTextColor(chg >= 0 ? Palette.UP : Palette.DOWN);
+        tvPrice.setTextColor(Num.c(chg));
         tvPrice.setTypeface(null, Typeface.BOLD);
         l1.addView(tvPrice);
         TextView tvChg = new TextView(this);
         tvChg.setText(" " + pct(chg));
         tvChg.setTextSize(Ui.TS_BODY);
-        tvChg.setTextColor(chg >= 0 ? Palette.UP : Palette.DOWN);
+        tvChg.setTextColor(Num.c(chg));
         l1.addView(tvChg);
         cardPx.put(code, new TextView[]{tvPrice, tvChg});
         c.addView(l1);
@@ -816,7 +816,7 @@ public class StListActivity extends Activity {
             TextView tvp = new TextView(this);
             tvp.setText(sp.toString());
             tvp.setTextSize(Ui.TS_NOTE);
-            tvp.setTextColor(ap > 0 ? (sa >= 0 ? Palette.UP : Palette.DOWN) : Palette.CODE);
+            tvp.setTextColor(ap > 0 ? (Num.c(sa)) : Palette.CODE);
             tvp.setPadding(0, dp(6), 0, 0);
             c.addView(tvp);
         }

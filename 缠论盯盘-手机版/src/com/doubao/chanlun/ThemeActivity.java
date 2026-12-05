@@ -214,9 +214,9 @@ public class ThemeActivity extends Activity {
                 nm.setTextColor(self ? Palette.KEY : Palette.ACCENT);
                 cell.addView(nm);
                 TextView pc = new TextView(this);
-                pc.setText(" " + BoardHot.pct(t.m1));
+                pc.setText(" " + Num.pct(t.m1));
                 pc.setTextSize(11);
-                pc.setTextColor(t.m1 >= 0 ? Palette.UP : Palette.DOWN);
+                pc.setTextColor(Num.c(t.m1));
                 cell.addView(pc);
                 if (self) {
                     TextView me = new TextView(this);
@@ -308,9 +308,10 @@ public class ThemeActivity extends Activity {
         r.addView(l1);
 
         TextView l2 = new TextView(this);
-        l2.setText("5日 " + BoardHot.pct(th.m5) + " ｜ 上涨 " + Fmt.fmt(th.up, 1) + "%"
-                + " ｜ 额 " + Fmt.fmt(th.amt, 0) + "亿 ｜ 涨停 " + th.zt + " 家"
-                + " ｜ 在榜 " + th.onb + "/5 天 ｜ 热度 " + Fmt.fmt(th.score, 0));
+        // 11.9.4：一行里 5 个数字，格式全走 Num —— 谁带符号、谁给几位、谁带单位由口径定，页面不再各写
+        l2.setText("5日 " + Num.pct(th.m5) + " ｜ 上涨 " + Num.share(th.up)
+                + " ｜ 额 " + Num.amt(th.amt) + " ｜ 涨停 " + Num.cnt(th.zt, "家")
+                + " ｜ 在榜 " + Num.cnt(th.onb) + "/5 天 ｜ 热度 " + Num.cnt(th.score));
         l2.setTextSize(10.5f);
         l2.setTextColor(Palette.TXT4);
         l2.setPadding(0, dp(3), 0, 0);
@@ -346,9 +347,9 @@ public class ThemeActivity extends Activity {
         n.setEllipsize(TextUtils.TruncateAt.END);
         box.addView(n);
         TextView m = new TextView(this);
-        m.setText("成分 " + b.n + " ｜ 5日 " + BoardHot.pct(b.m5) + " ｜ 上涨 "
-                + Fmt.fmt(b.up, 1) + "% ｜ 额 " + Fmt.fmt(b.amt, 0) + "亿 ｜ 涨停 " + b.zt
-                + " ｜ 热度 " + Fmt.fmt(b.score, 0));
+        m.setText("成分 " + Num.cnt(b.n) + " ｜ 5日 " + Num.pct(b.m5) + " ｜ 上涨 "
+                + Num.share(b.up) + " ｜ 额 " + Num.amt(b.amt) + " ｜ 涨停 " + Num.cnt(b.zt)
+                + " ｜ 热度 " + Num.cnt(b.score));
         m.setTextSize(10.5f);
         m.setTextColor(Palette.TXT5);
         m.setSingleLine(true);
@@ -358,9 +359,9 @@ public class ThemeActivity extends Activity {
                 LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
 
         TextView v = new TextView(this);
-        v.setText(BoardHot.pct(b.m1));
+        v.setText(Num.pct(b.m1));
         v.setTextSize(12);
-        v.setTextColor(b.m1 >= 0 ? Palette.UP : Palette.DOWN);
+        v.setTextColor(Num.c(b.m1));
         r.addView(v);
 
         r.setOnClickListener(new View.OnClickListener() {
@@ -376,11 +377,11 @@ public class ThemeActivity extends Activity {
     }
 
     String valueText(double m1, double amt, int zt, int onb, double score) {
-        if ("额度".equals(mode)) return Fmt.fmt(amt, 0) + "亿";
-        if ("涨停".equals(mode)) return zt + " 家";
-        if ("在榜".equals(mode)) return onb + " 天";
-        if ("热度".equals(mode)) return Fmt.fmt(score, 0) + " 分";
-        return BoardHot.pct(m1);
+        if ("额度".equals(mode)) return Num.amt(amt);
+        if ("涨停".equals(mode)) return Num.cnt(zt, "家");
+        if ("在榜".equals(mode)) return Num.cnt(onb, "天");
+        if ("热度".equals(mode)) return Num.cnt(score) + " 分";
+        return Num.pct(m1);
     }
 
     int valueColor(double m1, int zt, int onb, double score) {
@@ -388,6 +389,6 @@ public class ThemeActivity extends Activity {
         if ("涨停".equals(mode)) return zt > 0 ? Palette.UP : Palette.TXT3;
         if ("在榜".equals(mode)) return onb >= 3 ? Palette.KEY : Palette.TXT2;
         if ("热度".equals(mode)) return score >= 60 ? Palette.KEY : Palette.TXT2;
-        return m1 >= 0 ? Palette.UP : Palette.DOWN;
+        return Num.c(m1);
     }
 }

@@ -834,6 +834,26 @@ def main():
     ok("W46-4 排序菜单出现「结构分 降序」且不叫推荐",
        '"结构分 降序"' in rd("BlockActivity.java") and "推荐排序" not in rd("BlockActivity.java"))
 
+    # ---------------- 11.9.4 数字口径与语义色统一（Num） ----------------
+    nm = rd("Num.java")
+    pages = ["StMainActivity.java", "ThemeActivity.java", "BlockActivity.java", "StDetailActivity.java"]
+    ok("W49-1 数字格式只有一个入口：Num.pct/share/cnt/amt/amtSigned",
+       all(k in nm for k in ("static String pct(", "static String share(", "static String cnt(",
+                            "static String amt(", "static String amtSigned(")))
+    ok("W49-2 语义色只在 Num.c/cw 里判红绿，页面不再手写三元式",
+       "static int c(double v)" in nm and "static int cw(double v)" in nm
+       and all(">= 0 ? Palette.UP : Palette.DOWN" not in rd(f) for f in pages))
+    ok("W49-3 零值不染红绿、不加 +：Num.pct 在 r==0 时直接出 0.00%",
+       'if (r == 0) return Fmt.fmt(0, d) + "%";' in nm)
+    ok("W49-4 弱化档补齐绿跌（DOWN_40），不再拿 TXT5 当跌色",
+       "DOWN_40" in rd("Palette.java") and "return Palette.DOWN_40;" in nm
+       and "m5 >= 0 ? Palette.UP_40 : Palette.TXT5" not in rd("StMainActivity.java"))
+    ok("W49-5 金额位数一套阈值：≥100 亿 0 位、≥10 一位、其余两位",
+       nm.count("if (a >= 100)") == 1 and nm.count("if (a >= 10)") == 1
+       and "amtTop >= 100 ? 0 : 2" not in rd("BlockActivity.java"))
+    ok("W49-6 详情页净期望与毛/净算式同走 Num（原来各写一套符号规则）",
+       'Num.pct(ownMilli / 1000.0)' in rd("StDetailActivity.java")
+       and 'Num.pct(gM / 1000.0)' in rd("StDetailActivity.java"))
     # ---------------- 11.9.3 首页热表加载 + 产业链可点分环 ----------------
     sm3 = rd("StMainActivity.java")
     ta3 = rd("ThemeActivity.java")

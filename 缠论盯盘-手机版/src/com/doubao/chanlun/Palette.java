@@ -121,6 +121,7 @@ public final class Palette {
     public static final int UP_20 = 0x33FF6B6B;
     public static final int UP_33 = 0x55FF6B6B;
     public static final int UP_40 = 0x66FF6B6B;
+    public static final int DOWN_40 = 0x6635D98A;   // 11.9.4：弱化档绿跌，补上与 UP_40 对称的一档
     public static final int UP_53 = 0x88FF6B6B;
     public static final int DOWN_33 = 0x5535D98A;
     public static final int WARN_12 = 0x1FFFA83C;

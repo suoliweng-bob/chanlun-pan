@@ -1229,7 +1229,7 @@ public class StMainActivity extends Activity {
             TextView[] ref = poolPx.get(en.getKey());
             if (ref == null) continue;
             double cg = v[1] > 0 ? (v[2] / v[1] - 1) * 100 : 0;
-            int col = cg >= 0 ? Palette.UP : Palette.DOWN;
+            int col = Num.c(cg);
             if (ref[0] != null) {
                 ref[0].setText(Fmt.fmt(v[2], 2));
                 ref[0].setTextColor(col);
@@ -2401,27 +2401,30 @@ public class StMainActivity extends Activity {
             n2.setTextSize(13);
             n2.setSingleLine(true);
             if ("额度".equals(hotMode)) {
-                n2.setText(Fmt.fmt(t.amt, 0) + "亿");
+                // 11.9.4：额是规模、不是好坏 → 只给亮白，不染涨跌；位数据量级统一给
+                n2.setText(Num.amt(t.amt));
                 n2.setTextColor(Palette.TXT0);
             } else if ("涨停".equals(hotMode)) {
-                n2.setText(t.zt + " 家");
+                n2.setText(Num.cnt(t.zt, "家"));
                 n2.setTextColor(t.zt > 0 ? Palette.UP : Palette.TXT3);
             } else if ("在榜".equals(hotMode)) {
-                n2.setText(t.onb + " 天");
+                n2.setText(Num.cnt(t.onb, "天"));
                 n2.setTextColor(t.onb >= 3 ? Palette.KEY : Palette.TXT2);
             } else if ("热度".equals(hotMode)) {
-                n2.setText(Fmt.fmt(t.score, 0));
+                n2.setText(Num.cnt(t.score));
                 n2.setTextColor(t.score >= 60 ? Palette.KEY : Palette.TXT2);
             } else {
-                n2.setText(BoardHot.pct(t.m1));
-                n2.setTextColor(t.m1 >= 0 ? Palette.UP : Palette.DOWN);
+                n2.setText(Num.pct(t.m1));
+                n2.setTextColor(Num.c(t.m1));
             }
             cell.addView(n2);
 
             TextView n3 = new TextView(this);
-            n3.setText("5日 " + BoardHot.pct(t.m5));
+            // 11.9.4：这里原来写 m5>=0?UP_40:TXT5 —— 下跌被染成一档「无数据灰」，
+            // 5 日跌的格子看着像缺值。改为同一语义色阶的弱化档（绿跌 40%）。
+            n3.setText("5日 " + Num.pct(t.m5));
             n3.setTextSize(10);
-            n3.setTextColor(t.m5 >= 0 ? Palette.UP_40 : Palette.TXT5);
+            n3.setTextColor(Num.cw(t.m5));
             n3.setSingleLine(true);
             cell.addView(n3);
 
