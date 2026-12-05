@@ -481,11 +481,40 @@ public class Data {
         UNM = m;
     }
 
+    // 11.8.7：全市场名称表（assets/names.json，code → 名称，5194 只，含科创板 610 只）。
+    // universe.json 是「选票扫描池」，PREFIX 只有 60/00/30，科创板天生不在里面；
+    // 它被同时当名称字典用，才让 688 的票在板块页只剩代码。名称从此独立成表，各司其职。
+    static java.util.HashMap<String, String> NAMES = null;
+
+    static synchronized void ensureNames(Context c) {
+        if (NAMES != null) return;
+        java.util.HashMap<String, String> m = new java.util.HashMap<String, String>();
+        try {
+            String s = WrSync.assetTxt(c, "names.json");
+            if (s != null && s.length() > 2) {
+                JSONObject n = new JSONObject(s).optJSONObject("n");
+                if (n != null) {
+                    java.util.Iterator<String> it = n.keys();
+                    while (it != null && it.hasNext()) {
+                        String k = it.next();
+                        String v = n.optString(k, "");
+                        if (k != null && k.length() == 6 && v != null && !v.isEmpty()) m.put(k, v);
+                    }
+                }
+            }
+        } catch (Throwable ignore) { }
+        NAMES = m;
+    }
+
+    /** 11.8.7：名称三级口径：universe（池内票）→ names.json（全市场）→ 空串 */
     public static String uniName(Context c, String code) {
+        if (code == null) return "";
         ensureUni(c);
-        if (code == null || UNM == null) return "";
-        String v = UNM.get(code);
-        return v == null ? "" : v;
+        String v = UNM == null ? null : UNM.get(code);
+        if (v != null && !v.isEmpty()) return v;
+        ensureNames(c);
+        String w = NAMES == null ? null : NAMES.get(code);
+        return w == null ? "" : w;
     }
 
     /**

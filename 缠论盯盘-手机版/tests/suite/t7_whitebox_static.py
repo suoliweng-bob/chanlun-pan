@@ -696,6 +696,17 @@ def main():
        and "ex.submit(new java.util.concurrent.Callable" in rd("PickTrack.java")
        and "QT_LAST = new java.util.HashMap<String, double[]>(m);" in rd("PickTrack.java"))
 
+    # ---------------- 11.8.7 全市场名称表 ----------------
+    import json as _json
+    _np = os.path.join(ROOT, "assets", "names.json")
+    _nm = _json.load(open(_np, encoding="utf-8"))["n"] if os.path.exists(_np) else {}
+    ok("W37-1 名称表独立成表且覆盖科创板", len(_nm) >= 5000
+       and sum(1 for k in _nm if k.startswith("68")) >= 600)
+    ok("W37-2 名称三级口径：universe → names.json → 空", "ensureNames(c)" in ds_
+       and "String w = NAMES == null ? null : NAMES.get(code);" in ds_)
+    ok("W37-3 names.json 随包内置", "names.json" in ds_
+       and "-A $P/assets" in open(os.path.join(ROOT, "build.sh"), encoding="utf-8").read())
+
     # ---------------- 附加发现（不判失败） ----------------
     zz = sum(len(re.findall(r"0xFF[0-9A-Fa-f]{6}", rd(f))) for f in files if f.startswith(("Zz", "St")))
     if zz > 100:
