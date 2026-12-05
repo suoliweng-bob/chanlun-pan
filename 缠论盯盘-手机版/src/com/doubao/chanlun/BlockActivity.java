@@ -394,13 +394,12 @@ public class BlockActivity extends Activity {
         new Thread(new Runnable() { @Override public void run() {
             final HashMap<String, double[]> m = new HashMap<String, double[]>();
             try {
-                int CH = 30;                                  // 分片：一次 30 只，避免长串被截
-                for (int s = 0; s < codes.size(); s += CH) {
-                    int e = Math.min(codes.size(), s + CH);
-                    java.util.HashMap<String, double[]> part = PickTrack.quoteBatch(
-                            new java.util.ArrayList<String>(codes.subList(s, e)));
-                    if (part != null) m.putAll(part);
-                }
+                // 11.8.12：整板块一次交给 quoteBatch（内部 80 只/片、3 路并发）。原来页面层再按 30 只
+                // 串行切：610 只要 21 个往返；且每一批都落在 PickTrack 的 3 秒复用窗口里，命中一只
+                // 就整批短路（旧逻辑 `if (!m.isEmpty()) return m`），于是某些批只回了零星几只 ——
+                // 这是「有的票没价」的第二层原因。
+                java.util.HashMap<String, double[]> r = PickTrack.quoteBatch(codes);
+                if (r != null) m.putAll(r);
             } catch (Throwable ignore) { }
             if (m.isEmpty()) {
                 runOnUiThread(new Runnable() { @Override public void run() {
@@ -743,6 +742,9 @@ public class BlockActivity extends Activity {
                 .append(Fmt.fmt(amtTop, amtTop >= 100 ? 0 : 2)).append("亿");
         String when = qtWord(qtv);
         if (!when.isEmpty()) b.append(" ｜ ").append(when);
+        // 11.8.12：覆盖数写出来。缺的时候不能只让行里出现「—」——用户会以为是筛选把票筛坏了
+        int total = _qTotal > 0 ? _qTotal : _ps.size();
+        if (chs.size() < total) b.append(" ｜ 报价 ").append(chs.size()).append("/").append(total);
         _qLine.setText(b.toString());
         _qLine.setTextColor(med > 0 ? Palette.UP : med < 0 ? Palette.DOWN : Palette.TXT2);
     }
@@ -1995,7 +1997,10 @@ public class BlockActivity extends Activity {
         String hs = Store.holdSince(this, code);
         StringBuilder sb = new StringBuilder();
         String tg = o.optString("tag", "");
-        sb.append("名单".equals(tg) ? "今日名单" : "池".equals(tg) ? "自选池" : "扫描缓存");
+        // 11.8.12：「全市场」不是「扫描缓存」——四段里前三位是本机有行情的来源，第四段是仅有报价的票，
+        // 标签写错，用户会以为这只票在扫描结果里（数据来源与「有价」是两件事）。
+        sb.append("名单".equals(tg) ? "今日名单" : "池".equals(tg) ? "自选池"
+                : "缓存".equals(tg) ? "扫描缓存" : "全市场");
         if (dg != null && dg.sub != null && !dg.sub.isEmpty()) sb.append(" · ").append(dg.sub);
         if (!hs.isEmpty()) sb.append(" · T+").append(Math.max(0, Store.daysSince(this, hs)));
         double net = o.optDouble("net", Double.NaN);
@@ -2040,6 +2045,14 @@ public class BlockActivity extends Activity {
 
         double px = o.optDouble("price", Double.NaN);
         double chg = o.optDouble("chg", Double.NaN);
+        // 11.8.12：先取全板块实时报价，再退回本机缓存行。原来这里只读缓存：筛选/排序后列表走单列表，
+        // 「全市场其余」的票从 rowThin（读 _bq）换成 row（只读缓存），于是价格与涨跌成了「—」——
+        // 这就是「筛选之后有的刷新不出来」的直接原因。
+        double[] qv = _bq.get(code);
+        if (qv != null && qv.length >= 3 && qv[2] > 0 && qv[1] > 0) {
+            px = qv[2];
+            chg = (qv[2] / qv[1] - 1) * 100;
+        }
         LinearLayout right = new LinearLayout(this);
         right.setOrientation(LinearLayout.VERTICAL);
         right.setGravity(Gravity.RIGHT);

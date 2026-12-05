@@ -609,8 +609,8 @@ def main():
     ok("W27-3 浏览器只作退路", "annUrl(code, art)" in bk_ and "setPositiveButton(\"原文网页\"" in bk_)
 
     # ---------------- 11.8.0 全板块实时口径 ----------------
-    ok("W28-1 板块强度改吃全成分报价", "loadBlockQuotes" in bk_ and "PickTrack.quoteBatch(" in bk_
-       and "int CH = 30;" in bk_)
+    ok("W28-1 板块强度改吃全成分报价", "loadBlockQuotes" in bk_ and "PickTrack.quoteBatch(codes);" in bk_
+       and "int CH = 30;" not in bk_)
     ok("W28-2 定调行标明只数与数据时点", '"全板块 " + (_qTotal > 0 ? _qTotal : _ps.size())' in bk_
        and "qtWord(qtv)" in bk_)
     ok("W28-3 无行情行也有价格格", "_bqCell.put(code, px)" in bk_ and "rowThin" in bk_)
@@ -697,7 +697,7 @@ def main():
        and "i += QT_SHARD" in rd("PickTrack.java"))
     ok("W36-4 分片并发取数、缓存只在汇总后写一次", "static final int QT_WORKERS = 3;" in rd("PickTrack.java")
        and "ex.submit(new java.util.concurrent.Callable" in rd("PickTrack.java")
-       and "QT_LAST = new java.util.HashMap<String, double[]>(m);" in rd("PickTrack.java"))
+       and "QT_LAST = nxt;" in rd("PickTrack.java"))
 
     # ---------------- 11.8.7 全市场名称表 ----------------
     import json as _json
@@ -748,6 +748,18 @@ def main():
     ok("W41-4 排序方向显式成项，不再点两次猜", '"涨幅 降序", "涨幅 升序"' in bk_
        and "void showSortMenu()" in bk_)
     ok("W41-5 挑前N仍自动进名次连排", "if (grp == 2 && val > 0 && !_sortOn) setSort(0, false);" in bk_)
+
+    # ---------------- 11.8.12 筛选后价格/涨跌缺失 ----------------
+    ok("W42-1 行内价格先取实时报价、再退缓存", "double[] qv = _bq.get(code);" in bk_
+       and "px = qv[2];" in bk_ and "chg = (qv[2] / qv[1] - 1) * 100;" in bk_)
+    ok("W42-2 批量报价命中一只不再整批短路", "if (miss.isEmpty()) return m;" in rd("PickTrack.java")
+       and "return fetchQuoteBatch(miss, m);" in rd("PickTrack.java"))
+    ok("W42-3 报价缓存按轮合并而非按批覆盖", "if (QT_LAST != null && quoteAge() < 10000) nxt.putAll(QT_LAST);" in rd("PickTrack.java"))
+    ok("W42-4 报价覆盖数写进定调行", '" ｜ 报价 "' in bk_
+       and "int total = _qTotal > 0 ? _qTotal : _ps.size();" in bk_)
+    ok("W42-5 全市场行不冒称扫描缓存", '? "扫描缓存" : "全市场"' in bk_)
+    ok("W42-6 板块报价一次交给 quoteBatch，不再 30 只串行", "PickTrack.quoteBatch(codes);" in bk_
+       and "int CH = 30;" not in bk_)
 
     # ---------------- 附加发现（不判失败） ----------------
     zz = sum(len(re.findall(r"0xFF[0-9A-Fa-f]{6}", rd(f))) for f in files if f.startswith(("Zz", "St")))

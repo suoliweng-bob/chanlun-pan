@@ -306,12 +306,16 @@ public class PickTrack {
         synchronized (QT_LOCK) {
             java.util.HashMap<String, double[]> last = QT_LAST;
             if (last != null && quoteAge() < QT_REUSE) {
-                // 命中同轮：只回这批票的子集，绝不把池外的票带出去
+                // 11.8.12：命中一只不算命中整批。旧写法只要 m 非空就 return，剩下的票这一轮直接没有价
+                // （板块页按批判刷时，池子里的票恰好在上轮缓存里，这一批的其他票就整批被丢）。
+                // 现在：命中就留，缺的那几只单独补一次请求。
+                java.util.ArrayList<String> miss = new java.util.ArrayList<String>();
                 for (String c : codes) {
                     double[] v = last.get(c);
-                    if (v != null) m.put(c, v);
+                    if (v != null) m.put(c, v); else miss.add(c);
                 }
-                if (!m.isEmpty()) return m;
+                if (miss.isEmpty()) return m;
+                return fetchQuoteBatch(miss, m);
             }
             return fetchQuoteBatch(codes, m);
         }
@@ -404,7 +408,14 @@ public class PickTrack {
             ex.shutdown();
         }
         if (!m.isEmpty()) {
-            QT_LAST = new java.util.HashMap<String, double[]>(m);
+            // 11.8.12：缓存按「轮」累积，不按「批」覆盖。原来每取一批就把整份 QT_LAST 换成这一批，
+            // 下一批再查时上批的票全不在，于是反复发请求、覆盖面忽大忽小。10 秒内的合并足够覆盖
+            // 一次页面加载；超过 8000 只（全市场也就 5194）直接重置，避免长期吃内存。
+            java.util.HashMap<String, double[]> nxt = new java.util.HashMap<String, double[]>();
+            if (QT_LAST != null && quoteAge() < 10000) nxt.putAll(QT_LAST);
+            nxt.putAll(m);
+            if (nxt.size() > 8000) { nxt.clear(); nxt.putAll(m); }
+            QT_LAST = nxt;
             QT_TS = System.currentTimeMillis();
         }
         return m;
