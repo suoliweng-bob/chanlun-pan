@@ -718,7 +718,7 @@ public class StScanActivity extends Activity {
             TextView px = new TextView(this);
             px.setText(r.price > 0 ? Fmt.fmt(r.price, 2) + "  " + (r.chgp >= 0 ? "+" : "") + Fmt.fmt(r.chgp, 2) + "%" : "--");
             px.setTextSize(13);
-            px.setTextColor(r.chgp >= 0 ? Palette.UP : Palette.DOWN);
+            px.setTextColor(Num.c(r.chgp));
             top.addView(nm);
             top.addView(px);
             card.addView(top);

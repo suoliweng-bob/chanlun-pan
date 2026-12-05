@@ -1889,7 +1889,7 @@ public class StDetailActivity extends Activity {
                 tz.setText("存进来时 " + Fmt.fmt(f0, 2) + " → 现在 " + Fmt.fmt(fn, 2)
                         + "（" + (f0 > 0 ? Fmt.fmt((fn / f0 - 1) * 100, 1) + "%" : "--") + "）");
                 tz.setTextSize(10.5f);
-                tz.setTextColor(fn >= f0 ? Palette.DOWN : Palette.UP);
+                tz.setTextColor(Num.c(fn - f0));
                 tb2.addView(tz);
                 root.addView(tb2);
             }
@@ -2848,7 +2848,7 @@ public class StDetailActivity extends Activity {
         }
         t.setText(Tint.of(sb.toString()));
         t.setTextSize(10.5f);
-        t.setTextColor(chg >= 0 ? Palette.DOWN : Palette.UP);
+        t.setTextColor(Num.c(chg));
         box.addView(t);
 
         ZDChart cv2 = new ZDChart(this, v);

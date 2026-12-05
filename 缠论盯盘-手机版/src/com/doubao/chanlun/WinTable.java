@@ -47,7 +47,7 @@ class WinTable {
     }
 
     static int col(double v) {
-        return v >= 0 ? Palette.UP : Palette.DOWN;
+        return Num.c(v);
     }
 
     /** 切换回调：让页面把「三层画像」也跟着同一档重画（8.46.19 起两块共用一套窗口）。 */

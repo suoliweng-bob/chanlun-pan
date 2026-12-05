@@ -194,7 +194,7 @@ public class StPickActivity extends Activity {
                     + " · " + (ch >= 0 ? "+" : "") + Fmt.fmt(ch, 2) + "%"
                     + (fresh ? "" : "（" + dayTxt + "）"));
             l2.setTextSize(10.8f);
-            l2.setTextColor(ch >= 0 ? Palette.UP : Palette.DOWN);
+            l2.setTextColor(Num.c(ch));
             l2.setPadding(0, dp(3), 0, 0);
             row.addView(l2);
 
@@ -356,11 +356,11 @@ public class StPickActivity extends Activity {
             // 交易时段写「现」，其余写「收」——盘后说「现」是把收盘价冒充实时
             b.append(ts ? "现 " : "收 ").append(Fmt.fmt(px, 2)).append(" · ")
              .append(chg >= 0 ? "+" : "").append(Fmt.fmt(chg, 2)).append("%");
-            int col = chg >= 0 ? Palette.UP : Palette.DOWN;
+            int col = Num.c(chg);
             if (cp != null && cp > 0) {
                 double cg = (px / cp - 1) * 100;
                 b.append(" · 较成本 ").append(cg >= 0 ? "+" : "").append(Fmt.fmt(cg, 2)).append("%");
-                col = cg >= 0 ? Palette.UP : Palette.DOWN;
+                col = Num.c(cg);
             }
             tv.setText(b.toString());
             tv.setTextColor(col);

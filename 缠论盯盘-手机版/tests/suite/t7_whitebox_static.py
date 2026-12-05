@@ -876,6 +876,26 @@ def main():
        and sorted(set(re.findall(r"setTextSize\(([0-9.]+)f\)", ta3[ta3.index("LinearLayout chainBlock"):ta3.index("void openTheme")]))) in (["10.5", "11"], ["11"], ["10.5"]))
     ok("W48-7 可点主题名一律 ACCENT 色并给「点主题名直达」提示，不靠颜色以外的暗示",
        "Palette.ACCENT" in ta3 and "点主题名直达" in ta3 and "Palette.KEY : Palette.ACCENT" in ta3)
+    # ---------------- 11.9.4 数字显示口径与语义色收口 ----------------
+    nm = rd("Num.java")
+    inline = [f for f in files if ">= 0 ? Palette.UP : Palette.DOWN" in rd(f)]
+    ok("W49-1 涨跌色只有 Num.c/Num.cw 一个入口，全 src 不再出现手写三元式",
+       "static int c(double v)" in nm and "static int cw(double v)" in nm and not inline)
+    ok("W49-2 下跌不再被当成「无数据」：补 DOWN_40 且 5 日行走 cw",
+       "DOWN_40" in rd("Palette.java") and "Num.cw(t.m5)" in rd("StMainActivity.java")
+       and "UP_40 : Palette.TXT5" not in rd("StMainActivity.java"))
+    ok("W49-3 零值中性：Num.c(0) 返回 TXT3，不染红绿",
+       "return Palette.TXT3" in nm)
+    ok("W49-4 金额位数阈值只留一处（Num.amt），页面不再各自 >=100 判位",
+       "static String amt(double yi)" in nm
+       and ">= 100 ? 0 :" not in rd("BlockActivity.java")
+       and "amtTop >= 100 ? 0 : 2" not in rd("BlockActivity.java"))
+    ok("W49-5 详情页没有反向配色（涨染绿/跌染红）",
+       ">= 0 ? Palette.DOWN : Palette.UP" not in rd("StDetailActivity.java")
+       and "fn >= f0 ? Palette.DOWN : Palette.UP" not in rd("StDetailActivity.java"))
+    ok("W49-6 缺失统一「--」，且 Num 的四个格式函数都不写 0 兜底",
+       'return "--"' in nm and "static String pct(double v, int d)" in nm
+       and "static String share(double v)" in nm and "static String amtSigned(double yi)" in nm)
     # ---------------- 11.9.2 主力净流入（唯一可用源 f62，当日累计） ----------------
     d2 = rd("Data.java")
     bk2 = rd("BlockActivity.java")
