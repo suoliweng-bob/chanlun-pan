@@ -761,8 +761,9 @@ def main():
     ok("W42-2 批量报价命中一只不再整批短路", "if (miss.isEmpty()) return m;" in rd("PickTrack.java")
        and "return fetchQuoteBatch(miss, m);" in rd("PickTrack.java"))
     ok("W42-3 报价缓存按轮合并而非按批覆盖", "if (QT_LAST != null && quoteAge() < 10000) nxt.putAll(QT_LAST);" in rd("PickTrack.java"))
-    ok("W42-4 报价覆盖数写进定调行", '" ｜ 报价 "' in bk_
-       and "int total = _qTotal > 0 ? _qTotal : _ps.size();" in bk_)
+    ok("W42-4 报价覆盖数写进定调行（11.10.1 起只在真缺时报，走 seg 段）",
+       '" \uff5c \u62a5\u4ef7 "' in bk_ or 'seg(b, "\u62a5\u4ef7 ",'
+       in bk_ and "int total = _qTotal > 0 ? _qTotal : _ps.size();" in bk_)
     ok("W42-5 全市场行不冒称扫描缓存", '? "扫描缓存" : "全市场"' in bk_)
     ok("W42-6 板块报价一次交给 quoteBatch，不再 30 只串行", "PickTrack.quoteBatch(codes);" in bk_
        and "int CH = 30;" not in bk_)
@@ -1023,6 +1024,25 @@ def main():
        "boardflow" not in gh and "boardflow.json" not in rd("BoardHot.java"))
     ok("W55-8 产线只写「有数据的票」，取不到的票不计入也不补 0",
        "取不到的票不计入、不补 0" in gf and "if v is None:" in gf and "continue" in gf)
+
+    # ---------------- 11.10.1 定调行逐段染色（整行一个颜色会把涨停印成绿的） ----------------
+    ok("W56-1 定调行不再按中位数正负给整行染色",
+       "_qLine.setTextColor(med > 0" not in bk2 and "_qLine.setTextColor(med < 0" not in bk2)
+    ok("W56-2 定调行改成 Spannable 逐段染色（seg / seg3 / bar 三件）",
+       "SpannableStringBuilder b = new SpannableStringBuilder();" in bk2
+       and "void seg(" in bk2 and "void seg3(" in bk2 and "void bar(" in bk2
+       and "ForegroundColorSpan" in bk2)
+    ok("W56-3 涨跌家数两个数字各自跟自己的方向，不吃整行色",
+       "up > 0 ? Palette.UP : Palette.TXT2" in bk2 and "dn > 0 ? Palette.DOWN : Palette.TXT2" in bk2)
+    ok("W56-4 领涨的涨幅走 Num.c，名字保持中性（不给名字染涨跌色）",
+       "Num.c(leadChg)" in bk2 and "seg3(b, Words.LEAD" in bk2)
+    ok("W56-5 非涨跌信息不借红绿：热度用 TXT3、资金名次与额用 TXT1",
+       'seg(b, "\u70ed\u5ea6 ", hv, Palette.TXT3, true)' in bk2
+       and 'Palette.TXT1, false);' in bk2)
+    ok("W56-6 定调行上限放到 4 行（三行结构 + 窄屏折行余量），不再把第三行吃掉",
+       "_qLine.setMaxLines(4)" in bk2)
+    ok("W56-7 满覆盖不写「报价 x/y」，只在真缺时报",
+       "if (chs.size() < total) seg(b," in bk2)
 
     # ---------------- 附加发现（不判失败） ----------------
     zz = sum(len(re.findall(r"0xFF[0-9A-Fa-f]{6}", rd(f))) for f in files if f.startswith(("Zz", "St")))

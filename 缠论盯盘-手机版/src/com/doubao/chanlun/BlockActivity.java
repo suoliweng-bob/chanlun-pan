@@ -2,6 +2,9 @@ package com.doubao.chanlun;
 
 import android.app.Activity;
 import android.graphics.Typeface;
+import android.text.SpannableStringBuilder;
+import android.text.Spanned;
+import android.text.style.ForegroundColorSpan;
 import android.os.Bundle;
 import android.view.Gravity;
 import android.view.View;
@@ -848,45 +851,101 @@ public class BlockActivity extends Activity {
         java.util.Collections.sort(chs);
         int n = chs.size();
         double med = n % 2 == 1 ? chs.get(n / 2) : (chs.get(n / 2 - 1) + chs.get(n / 2)) / 2;
-        StringBuilder b = new StringBuilder();
-        b.append("中位 ").append(sgn(med)).append("%");
-        b.append(" ｜ ").append(up).append("涨").append(dn).append("跌");
-        if (zero > 0) b.append(" ").append(zero).append("平");
-        // 11.9.4：金额位数的阈值原来这里 100、下面 amtTop 那里 100 但取 2 位，两套规则 → 统一 Num.amt
-        if (sum > 0) b.append(" ｜ 额 ").append(Num.amt(sum));
-        String hw = heatWord();
-        if (!hw.isEmpty()) b.append(" ｜ ").append(hw);
-        // 11.10.0：板块在全市场资金榜的位置。写「收盘」是为了跟下一行的实时净额分开
+        // 11.10.1：从「整行一个颜色」改成逐段染色。
+        // 原来用 med 的正负刷整行：中位 -4.07% 就把「领涨 创意信息 +20.00%」这个涨停也刷绿了——
+        // 红涨绿跌直接反了（真机截图里就是这么显示的）；「6涨」和「资金第 30/255」这种跟涨跌无关的
+        // 信息也被拖着变色。颜色得跟着每一段的语义走，不能跟着整行的 sign 走。
+        SpannableStringBuilder b = new SpannableStringBuilder();
+        seg(b, "中位 ", sgn(med) + "%", Num.c(med), false);
+        bar(b);
+        // 涨跌家数：两个数字各带各的方向
+        int u0 = b.length();
+        b.append(String.valueOf(up)).append("涨");
+        b.setSpan(new ForegroundColorSpan(up > 0 ? Palette.UP : Palette.TXT2), u0, b.length(), SPAN_EX);
+        int d0 = b.length();
+        b.append(String.valueOf(dn)).append("跌");
+        b.setSpan(new ForegroundColorSpan(dn > 0 ? Palette.DOWN : Palette.TXT2), d0, b.length(), SPAN_EX);
+        if (zero > 0) {
+            int z0 = b.length();
+            b.append("  ").append(String.valueOf(zero)).append("平");
+            b.setSpan(new ForegroundColorSpan(Palette.TXT2), z0, b.length(), SPAN_EX);
+        }
+        // 11.9.4：金额位数统一走 Num.amt（原来这里与 amtTop 两套阈值）
+        if (sum > 0) seg(b, "额 ", Num.amt(sum), Palette.TXT1, false);
+        // ── 第二行：状态与位置 ──
+        String hv = heatWord();
+        if (hv.startsWith("热度 ")) hv = hv.substring(3);
+        // 热度是状态不是涨跌，用中性色，不借红绿表达「冷/热」（冷暖不等于跌涨）
+        if (!hv.isEmpty()) seg(b, "热度 ", hv, Palette.TXT3, true);
+        // 11.10.0：全市场资金名次。写「收盘」是为了跟后面那行实时净额分开
         if (BoardFlow.ok() && _bk != null) {
             int fr = BoardFlow.rankOf(_bk);
-            if (fr > 0) b.append(" ｜ 资金第 ").append(fr).append("/").append(BoardFlow.ranked()).append("（收盘）");
+            if (fr > 0) seg(b, "资金第 ", fr + "/" + BoardFlow.ranked() + "（收盘）", Palette.TXT1, false);
         }
-        // 11.9.9：一行八段在窄屏会从人名中间折行（截图里「晶科/能源」被拆开），
-        // 领涨与额最大另起一行；主力净流入也放到这里——它原来是「板块体检」里的第四行，
-        // 而体检卡默认收起，等于藏了两层。
-        if (!lead.isEmpty() || !amtLead.isEmpty()) {
-            b.append("\n");
-            if (!lead.isEmpty()) b.append(Words.LEAD).append(" ").append(lead).append(" ")
-                    .append(Num.pct(leadChg));
-            if (!amtLead.isEmpty()) b.append(lead.isEmpty() ? "" : " ｜ ").append(Words.AMT_LEAD)
-                    .append(" ").append(amtLead).append(" ").append(Num.amt(amtTop));
-        }
+        if (!lead.isEmpty()) seg3(b, Words.LEAD + " ", lead, Palette.TXT2,
+                " " + Num.pct(leadChg), Num.c(leadChg), false);
+        // ── 第三行：个别票与资金 ──
+        if (!amtLead.isEmpty()) seg3(b, Words.AMT_LEAD + " ", amtLead, Palette.TXT2,
+                " " + Num.amt(amtTop), Palette.TXT1, true);
         if (!Double.isNaN(_flowMain)) {
-            b.append(b.indexOf("\n") >= 0 ? " ｜ " : "\n").append(Words.FLOW).append(" ")
-                    .append(Num.amtSigned(_flowMain / 1e8));
-            // 11.9.10：加总会互相抵消——10 只票 5 进 5 出加总可能是 0，看着「没资金」其实是分歧。
-            // 流入家数就是这个抵消的解释项，省得用户把「加总 0」读成「没人买」。
-            if (_flowN > 0) b.append(" ｜ 流入 ").append(_flowIn).append("/").append(_flowN);
+            seg(b, Words.FLOW + " ", Num.amtSigned(_flowMain / 1e8), Num.c(_flowMain), false);
+            // 11.9.10：加总会互相抵消，流入家数是这个抵消的解释项
+            if (_flowN > 0) seg(b, "流入 ", _flowIn + "/" + _flowN, Palette.TXT2, false);
         }
-        String when = qtWord(qtv);
-        if (!when.isEmpty()) b.append(" ｜ ").append(when);
-        // 11.8.12：覆盖数写出来。缺的时候不能只让行里出现「—」——用户会以为是筛选把票筛坏了
+        // 11.8.12：覆盖数只在真缺时报——满覆盖写「64/64」是拿一行位置说「一切正常」，不值那块屏
         int total = _qTotal > 0 ? _qTotal : _ps.size();
-        if (chs.size() < total) b.append(" ｜ 报价 ").append(chs.size()).append("/").append(total);
-        _qLine.setText(b.toString());
+        if (chs.size() < total) seg(b, "报价 ", chs.size() + "/" + total, Palette.TXT5, false);
+        _qLine.setText(b);
         _qLine.setSingleLine(false);
-        _qLine.setMaxLines(3);
-        _qLine.setTextColor(med > 0 ? Palette.UP : med < 0 ? Palette.DOWN : Palette.TXT2);
+        // 四行上限：三行结构 + 窄屏折一行的余量。原来 3 行，真机上第三行被吃掉（截图里「主力净」后面直接没了）
+        _qLine.setMaxLines(4);
+        // 兜底色给中性：没被 span 覆盖的字符（分隔符、空白）不跟着涨跌跑
+        _qLine.setTextColor(Palette.TXT2);
+    }
+
+    static final int SPAN_EX = Spanned.SPAN_EXCLUSIVE_EXCLUSIVE;
+
+    /** 11.10.1：一段「标签 + 值」。标签弱色、值语义色；nl=true 先换行，否则前面补分隔符 */
+    void seg(SpannableStringBuilder b, String label, String val, int vc, boolean nl) {
+        if (nl) b.append("\n"); else bar(b);
+        if (label != null && !label.isEmpty()) {
+            int l0 = b.length();
+            b.append(label);
+            b.setSpan(new ForegroundColorSpan(Palette.TXT5), l0, b.length(), SPAN_EX);
+        }
+        if (val != null && !val.isEmpty()) {
+            int v0 = b.length();
+            b.append(val);
+            b.setSpan(new ForegroundColorSpan(vc), v0, b.length(), SPAN_EX);
+        }
+    }
+
+    /** 11.10.1：段与段之间的「｜」，弱色。行首不加 */
+    void bar(SpannableStringBuilder b) {
+        if (b.length() == 0) return;
+        int s0 = b.length();
+        b.append(" ｜ ");
+        b.setSpan(new ForegroundColorSpan(Palette.TXT5), s0, b.length(), SPAN_EX);
+    }
+
+    /** 11.10.1：标签 + 中段 + 值，三段三色（「领涨 名字 +20%」：名字中性、涨幅红） */
+    void seg3(SpannableStringBuilder b, String label, String mid, int mc, String val, int vc, boolean nl) {
+        if (nl) b.append("\n"); else bar(b);
+        if (label != null && !label.isEmpty()) {
+            int l0 = b.length();
+            b.append(label);
+            b.setSpan(new ForegroundColorSpan(Palette.TXT5), l0, b.length(), SPAN_EX);
+        }
+        if (mid != null && !mid.isEmpty()) {
+            int m0 = b.length();
+            b.append(mid);
+            b.setSpan(new ForegroundColorSpan(mc), m0, b.length(), SPAN_EX);
+        }
+        if (val != null && !val.isEmpty()) {
+            int v0 = b.length();
+            b.append(val);
+            b.setSpan(new ForegroundColorSpan(vc), v0, b.length(), SPAN_EX);
+        }
     }
 
     /** 11.8.8：热度三档。与「板块体检」里的规则同源，改阈值只改这里 */

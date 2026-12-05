@@ -31,7 +31,7 @@ $BT/aapt2 link -o $OUT/apk/base.apk -I $PLAT/android.jar \
   --java $OUT/gen \
   -A $P/assets \
   --min-sdk-version 26 --target-sdk-version 33 \
-  --version-code 1212 --version-name "11.10.0" \
+  --version-code 1213 --version-name "11.10.1" \
   -R $OUT/res/res.zip --auto-add-overlay
 
 echo "[3/5] javac"
