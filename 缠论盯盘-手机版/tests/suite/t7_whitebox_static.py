@@ -654,14 +654,14 @@ def main():
     ok("W32-3 四段按语义分色不靠加粗", 'seg("怎么买", Palette.KEY' in dt_
        and 'seg("怎么卖", Palette.STOP' in dt_ and 'seg("跌破就走", Palette.WARN' in dt_)
     ok("W33-1 龙一口径仍在（涨龙/额龙各自算）", "_chgLead = cs.isEmpty()" in bk_ and "_amtLead" in bk_
-       and '" ｜ 领涨 "' in bk_)
-    ok("W33-2 龙一只留列表顶一行，不再每行挂徽标", "leadTxt(" not in bk_
-       and '" ｜ 领涨 "' in bk_)
+       and '" ｜ 涨龙 "' in bk_ and '" ｜ 额龙 "' in bk_)
+    ok("W33-2 龙一以单字徽标挂在票名之前", "TextView leadChip(String ch, String desc, int color)" in bk_
+       and 'leadChip("涨", "涨幅第一", Palette.KEY)' in bk_ and 'leadChip("额", "成交额第一", Palette.ACCENT)' in bk_)
 
     # ---------------- 11.8.4 板块页四列展示 + 板块热度 ----------------
-    ok("W34-1 列表立列头四列", ('sortHead("名次", dp(24)' in bk_ or 'hcell("名次", dp(24)' in bk_)
-       and ('sortHead("流通市值", dp(62)' in bk_ or 'hcell("流通市值", dp(62)' in bk_)
-       and ('sortHead("现价 · 涨跌", dp(66)' in bk_ or 'hcell("现价 · 涨跌", dp(66)' in bk_))
+    ok("W34-1 列表有列头（11.8.9 起三列，无「名次」）", 'hcell("板块成分", 0, Gravity.LEFT)' in bk_
+       and 'sortHead("流通市值", dp(62)' in bk_ and 'sortHead("现价 · 涨跌", dp(66)' in bk_
+       and 'sortHead("名次"' not in bk_)
     ok("W34-2 市值独立成列（不再缩在名字下）", "cpv.setText(capShort(code))" in bk_
        and "String capShort(String code)" in bk_ and "流通 —" in bk_)
     ok("W34-3 热度零新增请求（额÷流通市值）", "void fillHeat()" in bk_
@@ -673,7 +673,7 @@ def main():
     ok("W35-1 排序三件套与名次键函数", "boolean _sortOn = false;" in bk_
        and "int _skey = 0;" in bk_ and "boolean _sasc = false;" in bk_
        and "HashMap<String, Integer> rankMap()" in bk_)
-    ok("W35-2 涨跌幅/市值/成交额三套名次", "_rkCap" in bk_ and "_rkAmt" in bk_
+    ok("W35-2 涨跌幅/市值两套名次（11.8.9 撤成交额排序）", "_rkCap" in bk_ and "_rkAmt" not in bk_
        and "if (capOf(byCap.get(i)) > 0)" in bk_)
     ok("W35-3 列头可点、点满三次回默认", "TextView sortHead(" in bk_
        and "else { _sortOn = false; _sasc = false; _skey = 0; }" in bk_
@@ -683,9 +683,9 @@ def main():
     ok("W35-5 挑前N 自动进入排序态", "if (_rank > 0) _sortOn = true;" in bk_)
     ok("W35-6 板块不足档位时隐藏无效档", "if (ps.size() >= 20)" in bk_
        and "if (ps.size() >= 50)" in bk_)
-    ok("W35-7 名次随排序键（不再固定涨幅名次）", "Integer rkN = rankMap().get(code);" in bk_
-       and "Integer r = rankMap().get(cd0);" in bk_)
-    ok("W35-8 涨跌列可升序、成交额只降序", "else if (!_sasc && key != 2)" in bk_)
+    ok("W35-7 筛选与排序共用同一名次口径", "rankMap().get(cd0)" in bk_
+       and "HashMap<String, Integer> rankMap()" in bk_)
+    ok("W35-8 两个可点列头都是降序→升序→回默认", "else if (!_sasc) { _sasc = true; }" in bk_)
 
     # ---------------- 11.8.6 科创板只有代码 + 报价取数性能 ----------------
     ok("W36-1 报价带出名称", "QT_NAMES.put(p[2], nm)" in rd("PickTrack.java")
@@ -715,12 +715,19 @@ def main():
     ok("W38-2 三处折叠默认收起（体检/消息面/口径）", bk_.count("setVisibility(LinearLayout.GONE)") >= 3
        and "TextView foldHead(String title, String sub, final LinearLayout body)" in bk_)
     ok("W38-3 卡片挂到折叠容器而非首屏", "_sink = _exam;" in bk_ and "_sink = _ann;" in bk_)
-    ok("W38-4 定调行一行合成（中位/涨跌/额/热度/领涨/时点）", "void sumLine()" in bk_
-       and '" ｜ 领涨 "' in bk_ and "String heatWord()" in bk_)
+    ok("W38-4 定调行一行合成（中位/涨跌/额/热度/涨龙/额龙/时点）", "void sumLine()" in bk_
+       and '" ｜ 涨龙 "' in bk_ and '" ｜ 额龙 "' in bk_ and "String heatWord()" in bk_)
     ok("W38-5 我的暴露只在一行、含押注单一警示", "String mineLine(" in bk_
        and "押注单一" in bk_ and "_mineLine.setVisibility(TextView.GONE)" in bk_)
     ok("W38-6 热度阈值单一来源", "static final double HOT_TURN = 5.0, COLD_TURN = 1.5;" in bk_
        and "mt >= HOT_TURN" in bk_)
+
+    # ---------------- 11.8.9 撤 #n、龙一单字徽标 ----------------
+    ok("W39-1 列表不再有 #n 名次前缀", '"#" + rk' not in bk_ and '"#" + rkTn' not in bk_
+       and '"#" + rkTn + "  "' not in bk_)
+    ok("W39-2 名次仍在内部算（前N 筛选不受影响）", "HashMap<String, Integer> rankMap()" in bk_
+       and "rankMap().get(cd0)" in bk_)
+    ok("W39-3 定调行两个龙都给全称与量", '" ｜ 额龙 "' in bk_ and "amtTop" in bk_)
 
     # ---------------- 附加发现（不判失败） ----------------
     zz = sum(len(re.findall(r"0xFF[0-9A-Fa-f]{6}", rd(f))) for f in files if f.startswith(("Zz", "St")))

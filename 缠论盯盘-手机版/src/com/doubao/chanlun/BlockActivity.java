@@ -42,7 +42,6 @@ public class BlockActivity extends Activity {
     int _cap = 0;               // 11.8.2 市值档：0 全部 / 1 <50亿 / 2 50-200亿 / 3 ≥200亿（流通）
     final HashMap<String, Integer> _rk = new HashMap<String, Integer>();      // 涨幅名次（默认口径）
     final HashMap<String, Integer> _rkCap = new HashMap<String, Integer>();   // 11.8.5：市值名次
-    final HashMap<String, Integer> _rkAmt = new HashMap<String, Integer>();   // 11.8.5：成交额名次
     LinearLayout _sink = null;       // 11.8.8：卡片挂载点（列表上方的 _head 或列表后的折叠容器）
     LinearLayout _exam = null, _ann = null, _note = null;
     TextView _mineLine = null;
@@ -552,22 +551,6 @@ public class BlockActivity extends Activity {
         for (int i = 0; i < byCap.size(); i++) {
             if (capOf(byCap.get(i)) > 0) _rkCap.put(byCap.get(i), Integer.valueOf(++nCap));
         }
-        _rkAmt.clear();
-        java.util.ArrayList<String> byAmt = new java.util.ArrayList<String>(cs);
-        java.util.Collections.sort(byAmt, new java.util.Comparator<String>() {
-            @Override public int compare(String a, String b) {
-                double[] va = _bq.get(a), vb = _bq.get(b);
-                double aa = va != null && va.length > 4 ? va[4] : 0;
-                double bb = vb != null && vb.length > 4 ? vb[4] : 0;
-                int r = Double.compare(bb, aa);
-                return r != 0 ? r : a.compareTo(b);
-            }
-        });
-        int nAmt = 0;
-        for (int i = 0; i < byAmt.size(); i++) {
-            double[] v = _bq.get(byAmt.get(i));
-            if (v != null && v.length > 4 && v[4] > 0) _rkAmt.put(byAmt.get(i), Integer.valueOf(++nAmt));
-        }
         // 11.8.3：两个「龙一」——涨幅第一是强势龙头，成交额第一是资金龙头，平时不是同一只
         _chgLead = cs.isEmpty() ? "" : cs.get(0);
         _amtLead = "";
@@ -576,6 +559,24 @@ public class BlockActivity extends Activity {
             double[] v = _bq.get(cs.get(i));
             if (v != null && v.length >= 5 && v[4] > best) { best = v[4]; _amtLead = cs.get(i); }
         }
+    }
+
+    /** 11.8.9：龙一单字徽标。两个都占也只 30dp，正好等于撤掉的名次列宽 */
+    TextView leadChip(String ch, String desc, int color) {
+        TextView t = new TextView(this);
+        t.setText(ch);
+        t.setTextSize(9.5f);
+        t.setTextColor(color);
+        t.setGravity(Gravity.CENTER);
+        t.setMinWidth(dp(14));
+        t.setPadding(dp(3), dp(1), dp(3), dp(1));
+        t.setBackground(Ui.bg(Palette.CARD, color, Ui.R_BTN, this));
+        t.setContentDescription(desc);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        lp.rightMargin = dp(2);
+        t.setLayoutParams(lp);
+        return t;
     }
 
     /** 11.8.8：可折叠段标题。默认收起——解释与体检不占首屏 */
@@ -616,7 +617,8 @@ public class BlockActivity extends Activity {
         java.util.ArrayList<Double> chs = new java.util.ArrayList<Double>();
         double sum = 0, qtv = 0, leadChg = -1e9;
         int up = 0, dn = 0, zero = 0;
-        String lead = "";
+        double amtTop = 0;
+        String lead = "", amtLead = "";
         java.util.Iterator<String> it = _bq.keySet().iterator();
         while (it.hasNext()) {
             String c = it.next();
@@ -627,7 +629,10 @@ public class BlockActivity extends Activity {
             double chg = (px / pc - 1) * 100;
             chs.add(chg);
             if (chg > 0) up++; else if (chg < 0) dn++; else zero++;
-            if (v.length > 4 && v[4] > 0) sum += v[4];
+            if (v.length > 4 && v[4] > 0) {
+                sum += v[4];
+                if (v[4] > amtTop) { amtTop = v[4]; amtLead = _nameOf(c); }
+            }
             if (v[5] > qtv) qtv = v[5];
             if (chg > leadChg) { leadChg = chg; lead = _nameOf(c); }
         }
@@ -646,7 +651,9 @@ public class BlockActivity extends Activity {
         if (sum > 0) b.append(" ｜ 额 ").append(Fmt.fmt(sum, sum >= 100 ? 0 : 1)).append("亿");
         String hw = heatWord();
         if (!hw.isEmpty()) b.append(" ｜ ").append(hw);
-        if (!lead.isEmpty()) b.append(" ｜ 领涨 ").append(lead).append(" ").append(sgn(leadChg)).append("%");
+        if (!lead.isEmpty()) b.append(" ｜ 涨龙 ").append(lead).append(" ").append(sgn(leadChg)).append("%");
+        if (!amtLead.isEmpty()) b.append(" ｜ 额龙 ").append(amtLead).append(" ")
+                .append(Fmt.fmt(amtTop, amtTop >= 100 ? 0 : 2)).append("亿");
         String when = qtWord(qtv);
         if (!when.isEmpty()) b.append(" ｜ ").append(when);
         _qLine.setText(b.toString());
@@ -681,7 +688,7 @@ public class BlockActivity extends Activity {
 
     /** 11.8.5：当前排序键对应的名次表。默认不排序时仍按涨幅名次 */
     HashMap<String, Integer> rankMap() {
-        return _skey == 1 ? _rkCap : _skey == 2 ? _rkAmt : _rk;
+        return _skey == 1 ? _rkCap : _rk;
     }
 
     /** 11.8.5：排序键取值（比较用），缺数据给 NaN 让它沉底 */
@@ -689,7 +696,6 @@ public class BlockActivity extends Activity {
         double[] v = _bq.get(code);
         if (v == null || v.length < 3 || v[2] <= 0 || v[1] <= 0) return Double.NaN;
         if (_skey == 1) return capOf(code);
-        if (_skey == 2) return v.length > 4 ? v[4] : 0;
         return (v[2] / v[1] - 1) * 100;
     }
 
@@ -1141,7 +1147,7 @@ public class BlockActivity extends Activity {
         _head.setOrientation(LinearLayout.VERTICAL);
         _head.setPadding(0, dp(1), 0, dp(4));
         root.addView(_head);
-        // 定调行：全板块中位 + 涨跌家数 + 成交额 + 热度档 + 领涨，一行说完「这个板块今天怎么样」
+        // 定调行：全板块中位 + 涨跌家数 + 成交额 + 热度档 + 涨龙/额龙，一行说完「这个板块今天怎么样」
         _qLine = new TextView(this);
         _qLine.setText("全板块 " + total + " 只 取行情中…");
         _qLine.setTextSize(12);
@@ -1242,7 +1248,7 @@ public class BlockActivity extends Activity {
         hd.setOrientation(LinearLayout.HORIZONTAL);
         hd.setGravity(Gravity.CENTER_VERTICAL);
         hd.setPadding(dp(11), dp(1), dp(11), dp(4));
-        hd.addView(sortHead("名次", dp(24), Gravity.LEFT, 2));
+        // 11.8.9：名次列撤掉（含成交额排序入口）——三列：成分 / 流通市值 / 现价·涨跌
         hd.addView(hcell("板块成分", 0, Gravity.LEFT));
         hd.addView(sortHead("流通市值", dp(62), Gravity.RIGHT, 1));
         hd.addView(sortHead("现价 · 涨跌", dp(66), Gravity.RIGHT, 0));
@@ -1292,7 +1298,7 @@ public class BlockActivity extends Activity {
         }
         TextView foot = new TextView(this);
         foot.setText("名次＝当前排序口径的排名（默认涨跌幅，只排有报价的票）；点列头可换按涨跌幅/市值/成交额排，排序时不分段；"
-                + "涨龙＝涨幅第一、额龙＝成交额第一（只挂在列表顶那一行）；市值＝流通市值，与价格同一次报价请求取回。"
+                + "涨龙＝涨幅第一（金）、额龙＝成交额第一（蓝），两者都挂在票名前的单字徽标上，定调行同时给出全称；市值＝流通市值，与价格同一次请求取回。"
                 + "分类来源：产线 board.json（东财细分行业，397 个；5194 只，零空值）。"
                 + "细分行业当日涨幅本地没有数据源，页面上不显示；一级板块涨幅见详情页「环境」卡。");
         foot.setTextSize(10.5f);
@@ -1420,7 +1426,7 @@ public class BlockActivity extends Activity {
         t.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) {
                 if (!_sortOn || _skey != key) { _sortOn = true; _skey = key; _sasc = false; }
-                else if (!_sasc && key != 2) { _sasc = true; }   // 成交额只给降序：升序没有交易含义
+                else if (!_sasc) { _sasc = true; }
                 else { _sortOn = false; _sasc = false; _skey = 0; }
                 refreshHeads();
                 renderBody();
@@ -1547,7 +1553,7 @@ public class BlockActivity extends Activity {
                     return r != 0 ? r : a.optString("code", "").compareTo(b.optString("code", ""));
                 }
             });
-            String kn = _skey == 1 ? "流通市值" : _skey == 2 ? "成交额" : "涨跌幅";
+            String kn = _skey == 1 ? "流通市值" : "涨跌幅";
             TextView st = new TextView(this);
             st.setText("按 " + kn + (_sasc ? " 升序" : " 降序") + " · " + hot.size() + " 只（点列头换口径，再点一次回分段）");
             st.setTextSize(10.5f);
@@ -1709,19 +1715,14 @@ public class BlockActivity extends Activity {
         LinearLayout left = new LinearLayout(this);
         left.setOrientation(LinearLayout.VERTICAL);
         left.setLayoutParams(new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
-        // 11.8.2：行首名次——本板块当日涨幅名次，前三金、4~10 蓝、其余灰；无报价不编号
+        // 11.8.9：#n 名次去掉——那是个抽象序数，占 24dp 又不告诉你任何身份。
+        // 腾出来的位置换成「涨」「额」两个单字徽标：涨龙（涨幅第一，金）/ 额龙（成交额第一，蓝）。
+        // 名次仍在内部算（前10/20/50 靠它筛），只是不再顶在每只票前面。
         LinearLayout nameRow = new LinearLayout(this);
         nameRow.setOrientation(LinearLayout.HORIZONTAL);
         nameRow.setGravity(Gravity.CENTER_VERTICAL);
-        Integer rkN = rankMap().get(code);
-        int rk = rkN == null ? 0 : rkN.intValue();
-        TextView rkv = new TextView(this);
-        rkv.setText(rk > 0 ? "#" + rk : "");
-        rkv.setTextSize(10f);
-        rkv.setTextColor(rk == 0 ? Palette.TXT5 : rk <= 3 ? Palette.KEY : rk <= 10 ? Palette.ACCENT : Palette.TXT5);
-        rkv.setMinWidth(dp(24));
-        rkv.setLayoutParams(new LinearLayout.LayoutParams(dp(24), LinearLayout.LayoutParams.WRAP_CONTENT));
-        nameRow.addView(rkv);
+        if (code.equals(_chgLead)) nameRow.addView(leadChip("涨", "涨幅第一", Palette.KEY));
+        if (code.equals(_amtLead)) nameRow.addView(leadChip("额", "成交额第一", Palette.ACCENT));
         TextView nmv = new TextView(this);
         nmv.setText(name + "  " + code);
         nmv.setTextSize(13);
@@ -1829,10 +1830,8 @@ public class BlockActivity extends Activity {
         r.setGravity(Gravity.CENTER_VERTICAL);
         r.setPadding(dp(11), dp(6), dp(11), dp(6));
 
-        Integer rkTn = rankMap().get(code);
-        String rkT = rkTn == null ? "" : "#" + rkTn + "  ";
         TextView t = new TextView(this);
-        t.setText(rkT + (name.isEmpty() ? code + "  · 仅代码" : name + "  " + code));
+        t.setText((name.isEmpty() ? code + "  · 仅代码" : name + "  " + code));
         t.setTextSize(11.5f);
         t.setTextColor(Palette.TXT2);
         t.setSingleLine(true);
