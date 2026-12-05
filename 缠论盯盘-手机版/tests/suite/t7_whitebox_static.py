@@ -685,6 +685,17 @@ def main():
        and "Integer r = rankMap().get(cd0);" in bk_)
     ok("W35-8 涨跌列可升序、成交额只降序", "else if (!_sasc && key != 2)" in bk_)
 
+    # ---------------- 11.8.6 科创板只有代码 + 报价取数性能 ----------------
+    ok("W36-1 报价带出名称", "QT_NAMES.put(p[2], nm)" in rd("PickTrack.java")
+       and "static String quoteName(String code)" in rd("PickTrack.java"))
+    ok("W36-2 板块页三处名称出口都兜底报价名", "name = PickTrack.quoteName(code);" in bk_
+       and bk_.count("PickTrack.quoteName(code)") >= 3)
+    ok("W36-3 分片 30→80", "static final int QT_SHARD = 80;" in rd("PickTrack.java")
+       and "i += QT_SHARD" in rd("PickTrack.java"))
+    ok("W36-4 分片并发取数、缓存只在汇总后写一次", "static final int QT_WORKERS = 3;" in rd("PickTrack.java")
+       and "ex.submit(new java.util.concurrent.Callable" in rd("PickTrack.java")
+       and "QT_LAST = new java.util.HashMap<String, double[]>(m);" in rd("PickTrack.java"))
+
     # ---------------- 附加发现（不判失败） ----------------
     zz = sum(len(re.findall(r"0xFF[0-9A-Fa-f]{6}", rd(f))) for f in files if f.startswith(("Zz", "St")))
     if zz > 100:

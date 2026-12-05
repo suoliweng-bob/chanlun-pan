@@ -681,7 +681,9 @@ public class BlockActivity extends Activity {
                 return nm.isEmpty() ? code : nm;
             }
         }
-        return code;
+        // 11.8.6：本机没有这只票时退回报价里带回来的名称（科创板全靠这条）
+        String qn = PickTrack.quoteName(code);
+        return qn.isEmpty() ? code : qn;
     }
 
     /** 11.7.8：一条公告。11.7.9：点开在应用内读正文（不再甩给浏览器），读不到才给外部退路 */
@@ -1635,6 +1637,7 @@ public class BlockActivity extends Activity {
     View row(final JSONObject o) {
         final String code = o.optString("code", "");
         String name = o.optString("name", "");
+        if (name.isEmpty() || name.equals(code)) name = PickTrack.quoteName(code);
         if (name.isEmpty()) name = code;
 
         LinearLayout c = new LinearLayout(this);
@@ -1774,7 +1777,7 @@ public class BlockActivity extends Activity {
     View rowThin(final JSONObject o) {
         final String code = o.optString("code", "");
         String name = o.optString("name", "");
-        if (name.isEmpty() || name.equals(code)) name = "";
+        if (name.isEmpty() || name.equals(code)) name = PickTrack.quoteName(code);
 
         LinearLayout r = new LinearLayout(this);
         r.setOrientation(LinearLayout.HORIZONTAL);
