@@ -339,6 +339,25 @@ public class Serve {
                 send(s, "204 No Content", null, new byte[0]);
                 return;
             }
+            if ("/api/quit".equals(path)) {
+                // 自动化部署用：换包之后要停旧进程，Windows 上 taskkill 需要管理员授权，
+                // 每次改动都卡在弹窗上。给一个自退出口子，先回包再退（否则 curl 只看到断连）。
+                // 只绑 127.0.0.1，带 yes=1 才算数——免得手滑点到 /api/quit 就把盯盘台关了。
+                if (!"yes=1".equals(qs)) {
+                    send(s, "400 Bad Request", "application/json; charset=utf-8",
+                            "{\"schema\":1,\"err\":\"要 /api/quit?yes=1\"}".getBytes(StandardCharsets.UTF_8));
+                    return;
+                }
+                System.out.println("QUIT 收到 /api/quit?yes=1，服务退出");
+                send(s, "200 OK", "application/json; charset=utf-8",
+                        ("{\"ok\":true,\"pid\":" + ProcessHandle.current().pid() + "}").getBytes(StandardCharsets.UTF_8));
+                new Thread(() -> {
+                    try { Thread.sleep(300); } catch (InterruptedException ignore) { }
+                    System.out.flush();
+                    System.exit(0);
+                }, "quit").start();
+                return;
+            }
             if ("/api/version".equals(path)) {
                 // fp 一起带上：前端状态栏直接显示，不必为一行摘要再打一次 /api/fp
                 String js = "{\"v\":" + V + ",\"cycle\":" + CYCLE + ",\"next\":" + NEXT

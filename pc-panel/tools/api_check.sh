@@ -472,5 +472,22 @@ grep -q 'CYCLE = (jc > 0) ? Math.max(CYCLE, jc) : CYCLE + 1;' core/Serve.java \
   && ok "Serve 的 cycle 取账本末轮（skip 不虚涨）" || bad "Serve 的 cycle 又自增了"
 
 echo
+echo "== 5o /api/quit：换包后能自己退（T-32）"
+# 为什么要有这个口子：Windows 上停 java 进程要走管理员授权，每换一版包就卡一次弹窗。
+# 只绑 127.0.0.1 + 必须带 yes=1，误触的可能性压到最低。
+QP=8896
+"$JDK/bin/java" -cp "core/out:core/json.jar" com.doubao.chanlun.Serve . 9999 "$QP" norun >/tmp/_quit.log 2>&1 &
+for i in $(seq 1 40); do
+  curl -s -o /dev/null "http://127.0.0.1:$QP/api/version" && break
+  sleep 0.25
+done
+QN=$(curl -s "http://127.0.0.1:$QP/api/quit")
+[ "$QN" = '{"schema":1,"err":"要 /api/quit?yes=1"}' ] && ok "不带 yes=1 拒绝退出" || bad "quit 没守卫：$QN"
+QY=$(curl -s "http://127.0.0.1:$QP/api/quit?yes=1")
+echo "$QY" | grep -q '"ok":true' && ok "带 yes=1 回 ok+pid" || bad "quit 没回 ok"
+sleep 1
+QC=$(curl -s -m 2 -o /dev/null -w "%{http_code}" "http://127.0.0.1:$QP/api/version")
+[ "$QC" = "000" ] && ok "退出后端口已关" || bad "进程没退，端口还回 $QC"
+
 echo "===== $PASS 通过 / $FAIL 失败 ====="
 [ "$FAIL" -eq 0 ] || exit 1
