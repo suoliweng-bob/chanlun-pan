@@ -642,3 +642,35 @@ K 线周期与分时、十字光标、个股公告、追踪台账、历史回看
 为什么要有第三种：笔记本合盖再打开、网线拔了又插、路由器把长时间空闲的连接悄悄丢掉——
 这些情况下连接可能已经半死，但浏览器自己不知道，既不报错也不重连，页面就会一直显示绿灯
 却再也不更新。现在服务端每 15 秒发一次心跳，页面 3 个周期没收到就自己拆了重连。
+
+三十一、换一台电脑，历史账怎么搬
+----------------------------------------
+程序本身复制整个 pc-panel 目录就行，只有 data\ 要分清楚——里面混着"账本"和"缓存"，
+带错了不致命，但带少了会丢历史。
+
+  必须带
+    data\journal\   每轮一条记录（jsonl，按日期分文件）。复盘页、回测、逐笔台账都从这里算，
+                    这是唯一的账本原件。里面的 .lock 是锁文件，不用带。
+    data\hist\      每天一份快照，历史回看翻的就是它。它不是从 journal 重建的，丢了就真没了。
+    pool.txt        你的池子。这个在 pc-panel 根目录，不在 data 里。
+
+  可以不带（启动后会自己重算或重下）
+    data\panel.json  当日全量判定，跑一轮就有
+    data\pick.json   当日选股结果，一天只算一次，重算约 38 秒
+    data\cand.json   候选池，30 分钟一拉
+    data\view.json   页面缓存，本质是 journal 的投影，缺了会自己拼
+    data\kline\      各周期 K 线缓存，按行情日失效
+    data\minute\     分时缓存
+    data\ann\        公告缓存
+    jre\             新机上双击"获取JRE.bat"重下（41.8MB）
+
+  顺手要做的两件事
+    1) data\serve.log、data\open.log 是日志，别带——带了反而看不出新机器自己的情况。
+    2) 新机第一次启动前，把 data\journal\.lock 删掉。留着不会乱跑，但清掉更省心。
+
+命令（robocopy 比复制粘贴稳，/MIR 是镜像）：
+    robocopy D:\old\pc-panel\data\journal E:\new\pc-panel\data\journal /MIR
+    robocopy D:\old\pc-panel\data\hist    E:\new\pc-panel\data\hist    /MIR
+    copy /Y  D:\old\pc-panel\pool.txt     E:\new\pc-panel\pool.txt
+
+搬完打开复盘页（顶栏"复盘"）看一眼：日期列表在、点进去有逐笔，就算搬全了。
