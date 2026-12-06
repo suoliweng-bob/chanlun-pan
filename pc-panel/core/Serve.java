@@ -299,8 +299,13 @@ public class Serve {
             String method = parts[0];
             String path = parts[1];
             String h;
+            String inm = null;
+            // 请求头只要一个：If-None-Match。304 靠它，其它照旧吃掉。
             while ((h = readLine(in)) != null && !h.isEmpty()) {
-                // 吃掉请求头
+                int c = h.indexOf(':');
+                if (c > 0 && "if-none-match".equalsIgnoreCase(h.substring(0, c).trim())) {
+                    inm = h.substring(c + 1).trim();
+                }
             }
             if (!"GET".equals(method) && !"HEAD".equals(method)) {
                 send(s, "405 Method Not Allowed", "text/plain; charset=utf-8",
@@ -329,6 +334,11 @@ public class Serve {
             }
             if ("/api/rows".equals(path)) {
                 String[] r = rowsJson(qs);
+                send(s, r[0], "application/json; charset=utf-8", r[1].getBytes(StandardCharsets.UTF_8));
+                return;
+            }
+            if (path.startsWith("/api/kline/")) {
+                String[] r = klineJson(path.substring("/api/kline/".length()), qs, inm);
                 send(s, r[0], "application/json; charset=utf-8", r[1].getBytes(StandardCharsets.UTF_8));
                 return;
             }
@@ -366,6 +376,139 @@ public class Serve {
                 s.close();
             } catch (IOException ignored) {
             }
+        }
+    }
+
+    /* ---------------- /api/kline/{code}（契约 4） ---------------- */
+
+    /**
+     * 按需给一只票的 K 线，不再让前端去整包 panel 里翻。
+     *
+     * 体积对照：整包 panel 3 只票 8KB、60 只 60KB+；这个接口 250 根约 12KB，
+     * 而且切换票时只重拉一份。渲染层不用等一轮刷新就能出图。
+     *
+     * 304 的判据是「内容指纹」而不是时间：同一只票同一根末 K，二次请求必然命中。
+     * 指纹里带 n，因为请求 60 根和 250 根返回的不是同一份东西。
+     */
+    static String[] klineJson(String code, String qs, String inm) {
+        code = code == null ? "" : code.replace("/", "").trim();
+        if (!code.matches("\\d{6}"))
+            return new String[]{"400 Bad Request", "{\"err\":\"code 需要 6 位数字\"}"};
+        Map<String, String> qm = new HashMap<String, String>();
+        if (qs != null && !qs.isEmpty()) {
+            for (String kv : qs.split("&")) {
+                int e = kv.indexOf('=');
+                if (e > 0) qm.put(kv.substring(0, e), kv.substring(e + 1));
+            }
+        }
+        String p = qm.containsKey("p") ? qm.get("p").trim() : "day";
+        String adj = qm.containsKey("adj") ? qm.get("adj").trim() : "qfq";
+        int n = 250;
+        try { if (qm.containsKey("n")) n = Integer.parseInt(qm.get("n").trim()); } catch (Throwable ignore) { }
+        if (n < 1) n = 1;
+        if (n > 500) n = 500;
+        // 第一版只做日线前复权。同花顺 last.js 本身就是前复权，
+        // 「adj=none」拿不到独立口径——与其返回一份标着 none 其实还是 qfq 的数据，不如拒掉。
+        if (!"day".equals(p))
+            return new String[]{"400 Bad Request", "{\"err\":\"p 暂只支持 day\"}"};
+        if (!"qfq".equals(adj))
+            return new String[]{"400 Bad Request", "{\"err\":\"adj 暂只支持 qfq\"}"};
+
+        Object[] ck;
+        try {
+            ck = Data.klineRaw(code);
+        } catch (Throwable t) {
+            return new String[]{"503 Service Unavailable", "{\"err\":" + J("K线取数失败: " + t) + "}"};
+        }
+        if (ck == null) return new String[]{"404 Not Found", "{\"err\":\"没有这只票的K线\"}"};
+
+        double[] hh = (double[]) ck[1], ll = (double[]) ck[2], cc = (double[]) ck[3];
+        String[] dd = (String[]) ck[5];
+        double[] oo = ck.length > 6 ? (double[]) ck[6] : null;
+        double[] vv = ck.length > 7 ? (double[]) ck[7] : null;
+        int m = hh.length;
+        if (m <= 0) return new String[]{"404 Not Found", "{\"err\":\"K线为空\"}"};
+        int from = Math.max(0, m - n);
+
+        // 指纹：代码+周期+复权+根数+总长+末根日期+末根收盘+首根日期。
+        // 末根收盘用了 4 位小数，避免盘中一分钟内两次请求被判成同版本。
+        String sig = code + "|" + p + "|" + adj + "|" + n + "|" + m + "|"
+                + (dd[m - 1] == null ? "" : dd[m - 1].trim()) + "|"
+                + String.format("%.4f", cc[m - 1]) + "|"
+                + (dd[from] == null ? "" : dd[from].trim());
+        String etag = md5s(sig);
+        String inmClean = inm == null ? "" : inm.replace("\"", "").trim();
+        if (!inmClean.isEmpty() && inmClean.equals(etag))
+            return new String[]{"304 Not Modified", ""};
+
+        org.json.JSONArray bars = new org.json.JSONArray();
+        for (int i = from; i < m; i++) {
+            org.json.JSONObject b = new org.json.JSONObject();
+            b.put("d", dd[i] == null ? "" : dd[i].trim());
+            b.put("o", Tech.round2(oo == null ? 0 : oo[i]));
+            b.put("h", Tech.round2(hh[i]));
+            b.put("l", Tech.round2(ll[i]));
+            b.put("c", Tech.round2(cc[i]));
+            b.put("v", vv == null ? 0 : (long) vv[i]);
+            bars.put(b);
+        }
+
+        // 笔：全序列切，但只回最后 60 段。250 根日线切出来本来就不到 40 段，
+        // 上限只是防止有人要 n=500 时把整张图塞满。
+        java.util.List<double[]> pts = Data.biPts(hh, ll);
+        org.json.JSONArray bi = new org.json.JSONArray();
+        int pn = pts == null ? 0 : pts.size();
+        int bFrom = Math.max(0, pn - 61);
+        for (int i = bFrom; i + 1 < pn; i++) {
+            double[] a0 = pts.get(i), a1 = pts.get(i + 1);
+            // 整段都在可视窗口之前就丢掉；跨界的保留，让前端自己裁——
+            // 否则请求 n=1 时也会带出一堆窗口外的笔，白白多几 KB。
+            if ((int) a1[0] < from) continue;
+            org.json.JSONObject b = new org.json.JSONObject();
+            b.put("s", (int) a0[0]);
+            b.put("e", (int) a1[0]);
+            b.put("dir", a0[1] == 1 ? -1 : 1);      // 顶→底为向下，底→顶为向上
+            b.put("sx", Tech.round2(a0[2]));
+            b.put("ex", Tech.round2(a1[2]));
+            bi.put(b);
+        }
+
+        org.json.JSONArray zsArr = new org.json.JSONArray();
+        double[] z = Data.zsOf(pts);
+        if (z != null) {
+            org.json.JSONObject o = new org.json.JSONObject();
+            o.put("zg", Tech.round2(z[0]));
+            o.put("zd", Tech.round2(z[1]));
+            o.put("n", (int) z[2]);
+            o.put("s", (int) z[3]);
+            o.put("e", (int) z[4]);
+            zsArr.put(o);
+        }
+
+        org.json.JSONObject o = new org.json.JSONObject();
+        o.put("schema", 1);
+        o.put("code", code);
+        o.put("p", p);
+        o.put("adj", adj);
+        o.put("etag", etag);
+        o.put("from", from);          // bars[0] 在整条序列里的下标，前端对齐笔/中枢要用
+        o.put("n", m - from);
+        o.put("bars", bars);
+        o.put("bi", bi);
+        o.put("zs", zsArr);
+        return new String[]{"200 OK", o.toString()};
+    }
+
+    /** 8 位十六进制内容指纹。只用来判「变没变」，不做安全用途。 */
+    private static String md5s(String s) {
+        try {
+            java.security.MessageDigest md = java.security.MessageDigest.getInstance("MD5");
+            byte[] d = md.digest(s.getBytes(StandardCharsets.UTF_8));
+            StringBuilder sb = new StringBuilder();
+            for (int i = 0; i < 4; i++) sb.append(String.format("%02x", d[i]));
+            return sb.toString();
+        } catch (Throwable t) {
+            return Integer.toHexString(s.hashCode());
         }
     }
 

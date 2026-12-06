@@ -97,6 +97,44 @@ echo "== 4 stream"
 FIRST=$(timeout 3 curl -sN "$B/api/stream" | head -3 | tr '\n' ' ')
 echo "$FIRST" | grep -q 'data:.*"v"' && ok "SSE 首帧带版本" || bad "SSE 首帧异常（$FIRST）"
 
+echo "== 5 kline（T-18）"
+K0=$(date +%s%N)
+KJ=$(curl -s "$B/api/kline/600519?n=60")
+echo "$KJ" | python3 -c '
+import sys,json
+d=json.load(sys.stdin)
+b=d.get("bars") or []
+print("BARS:%d" % len(b))
+print("LAST:" + (b[-1]["d"] if b else ""))
+print("ETAG:" + d.get("etag",""))
+' > /tmp/_k.txt
+KBARS=$(grep '^BARS:' /tmp/_k.txt | cut -d: -f2)
+eq "kline 返回 n=60 根" "$KBARS" "60"
+KLAST=$(grep '^LAST:' /tmp/_k.txt | cut -d: -f2)
+SDATE_C=$(echo "$SDATE" | tr -d '-')
+eq "kline 末根日期与 shell.date 一致" "$KLAST" "$SDATE_C"
+echo "$KJ" | grep -q '"bi":\[' && ok "kline 带笔序列" || bad "kline 缺笔序列"
+echo "$KJ" | grep -q '"zs":\[' && ok "kline 带中枢" || bad "kline 缺中枢"
+KETAG=$(grep '^ETAG:' /tmp/_k.txt | cut -d: -f2)
+K304=$(curl -s -o /dev/null -w '%{http_code}' -H "If-None-Match: \"$KETAG\"" "$B/api/kline/600519?n=60")
+eq "相同 etag 二次请求返回 304" "$K304" "304"
+T4=$(date +%s%N)
+curl -s -o /dev/null "$B/api/kline/600519?n=60"
+T5=$(date +%s%N)
+K_MS=$(( (T5-T4)/1000000 ))
+[ "$K_MS" -lt 100 ] && ok "kline 热请求 ${K_MS}ms < 100ms" || bad "kline 热请求 ${K_MS}ms 超 100ms"
+T6=$(date +%s%N)
+curl -s -o /dev/null "$B/api/kline/300118?n=250"
+T7=$(date +%s%N)
+KCOLD=$(( (T7-T6)/1000000 ))
+[ "$KCOLD" -lt 3000 ] && ok "kline 冷取（未缓存票）${KCOLD}ms < 3s" || bad "kline 冷取 ${KCOLD}ms 超 3s"
+KB=$(curl -s "$B/api/kline/600519?n=250" | wc -c)
+[ "$KB" -lt 20480 ] && ok "kline 250 根 ${KB}B < 20KB" || bad "kline 250 根 ${KB}B 超 20KB"
+PW=$(curl -s -o /dev/null -w '%{http_code}' "$B/api/kline/300118?p=week")
+eq "p=week 暂不支持返回 400" "$PW" "400"
+KC=$(curl -s -o /dev/null -w '%{http_code}' "$B/api/kline/abc")
+eq "code 非法返回 400" "$KC" "400"
+
 echo "== 5 panel 兜底"
 PCODE=$(curl -s -o /dev/null -w '%{http_code}' "$B/api/panel")
 eq "/api/panel 仍可用（P0 期间不删）" "$PCODE" "200"

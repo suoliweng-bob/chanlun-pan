@@ -7192,6 +7192,43 @@ public class Data {
         return BiEngine.now().pts(h, l);
     }
 
+    /**
+     * T-18：K 线接口的取数入口。命中 KCACHE 就直接返回，不重跑 calcKline。
+     * 未命中才调 kline(Row)——它内部会写回 KCACHE，所以这里取的是同一份缓存，
+     * 不会出现「接口一份、盯盘一份」的双口径。
+     * 返回 KCACHE 的原始数组 {ts, h, l, c, am, ds, o, v}。
+     */
+    static Object[] klineRaw(String code) throws Exception {
+        Object[] ck = KCACHE.get(code);
+        if (ck != null && System.currentTimeMillis() - (Long) ck[0] < 120000) return ck;
+        Row r = new Row();
+        r.code = code;
+        kline(r);
+        return KCACHE.get(code);
+    }
+
+    /**
+     * 最近中枢：最近 3 段笔的交集，再往前数延伸了几段。
+     * 与 calcKline 里那段是同一套算法，抽出来给 K 线接口复用——
+     * 两边各写一份迟早会在某个阈值上分叉。
+     * 返回 {zg, zd, 段数, 起始笔索引, 结束笔索引}，不成立（上下文不足或交集为空）返回 null。
+     */
+    static double[] zsOf(List<double[]> pts) {
+        if (pts == null || pts.size() < 4) return null;
+        int N = pts.size();
+        double[] p0 = pts.get(N - 4), p1 = pts.get(N - 3), p2 = pts.get(N - 2), p3 = pts.get(N - 1);
+        double zd = Math.max(Math.min(p0[2], p1[2]), Math.max(Math.min(p1[2], p2[2]), Math.min(p2[2], p3[2])));
+        double zg = Math.min(Math.max(p0[2], p1[2]), Math.min(Math.max(p1[2], p2[2]), Math.max(p2[2], p3[2])));
+        if (zg <= zd) return null;
+        int zsN = 3;
+        for (int k = N - 5; k >= 0; k--) {
+            double a0 = pts.get(k)[2], b0 = pts.get(k + 1)[2];
+            if (Math.min(a0, b0) >= zd - 1e-9 && Math.max(a0, b0) <= zg + 1e-9) zsN++;
+            else break;
+        }
+        return new double[]{zg, zd, zsN, (int) p0[0], (int) p3[0]};
+    }
+
     // ================= 严格笔名单（8.10.0 起，8.11.0 并入全局口径）=================
     static String SPVER = "", SPDAY = "", SPTS = "", SPBI = "";
     static int SPNCAND = 0, SPNAME = 0;
