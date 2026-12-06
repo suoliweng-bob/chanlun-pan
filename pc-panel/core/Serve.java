@@ -347,6 +347,16 @@ public class Serve {
                 send(s, r[0], "application/json; charset=utf-8", r[1].getBytes(StandardCharsets.UTF_8));
                 return;
             }
+            if (path.startsWith("/api/bt")) {
+                String[] r = btJson(qs);
+                send(s, r[0], "application/json; charset=utf-8", r[1].getBytes(StandardCharsets.UTF_8));
+                return;
+            }
+            if (path.startsWith("/api/ledger")) {
+                String[] r = ledgerJson(qs);
+                send(s, r[0], "application/json; charset=utf-8", r[1].getBytes(StandardCharsets.UTF_8));
+                return;
+            }
             if (path.startsWith("/api/detail/")) {
                 String[] r = detailJson(path.substring("/api/detail/".length()));
                 send(s, r[0], "application/json; charset=utf-8", r[1].getBytes(StandardCharsets.UTF_8));
@@ -562,6 +572,201 @@ public class Serve {
         o.put("n", days.length());
         o.put("days", days);
         return new String[]{"200 OK", o.toString()};
+    }
+
+    /* ---------------- /api/bt + /api/ledger（复盘：回测与台账，契约 6b） ---------------- */
+
+    /**
+     * 回测数据来自 assets/track_bt.json——手机端产线一路跑出来的 561 天逐日结果，
+     * 经 tools/gen_bt.py 压过（观察区每天几百行、对结论没增量，已丢掉，所以这里只有 do 的细账）。
+     *
+     * 为什么不从 journal 现算：journal 是 PC 端自己的记录，只有几天；
+     * 回测要看两年多的完整历史，那是产线一直攒下来的东西。两边口径不同，不能混，所以拆成两个接口：
+     *   /api/bt      逐日汇总（每天一行，年/月聚合让前端做，接口不做二次口径）
+     *   /api/ledger  逐笔明细（do 的每一笔，带结算状态）
+     *
+     * track_bt.json 是产线产物、不会天天变，按 mtime 缓存在内存里，别每次请求都读盘。
+     */
+    static String BT_CACHE = null;
+    static long BT_MTIME = -1;
+
+    static org.json.JSONObject btDoc() throws Exception {
+        File f = assets.resolve("track_bt.json").toFile();
+        if (!f.isFile()) return null;
+        long m = f.lastModified();
+        if (BT_CACHE == null || m != BT_MTIME) {
+            String raw = new String(Files.readAllBytes(f.toPath()), StandardCharsets.UTF_8);
+            BT_CACHE = raw;
+            BT_MTIME = m;
+        }
+        return new org.json.JSONObject(BT_CACHE);
+    }
+
+    static String[] btJson(String qs) {
+        try {
+            org.json.JSONObject d = btDoc();
+            if (d == null)
+                return new String[]{"404 Not Found", "{\"err\":\"没有 assets/track_bt.json，先跑 tools/gen_bt.py\"}"};
+            org.json.JSONArray src = d.optJSONArray("days");
+            org.json.JSONArray days = new org.json.JSONArray();
+            if (src != null) {
+                for (int i = 0; i < src.length(); i++) {
+                    org.json.JSONObject x = src.optJSONObject(i);
+                    if (x == null) continue;
+                    org.json.JSONObject y = new org.json.JSONObject();
+                    y.put("d", x.optString("d", ""));
+                    y.put("mkt", x.optString("mkt", ""));
+                    y.put("pick", x.optInt("pick", 0));
+                    y.put("pool", x.optInt("pool", 0));
+                    y.put("qual", x.optInt("qual", 0));
+
+                    // 分组口径必须分清，这里踩过一次坑：
+                    //   b2/q2/dp.t2 是产线每天给的**日级均数**（当天该组所有票平均），不是逐笔；
+                    //   all.do_t2 才是 do 组的**笔级平均**，而 do 没有日级字段，只能从 rows 现算。
+                    // 曾经把 b2 当 do 用，结果 do 组算出 +0.00（其实是基准 −0.15 的日内平均），全错。
+                    org.json.JSONArray rs = x.optJSONArray("rows");
+                    int dn = 0, dn2 = 0, dw = 0;
+                    double dt2 = 0;
+                    if (rs != null) {
+                        for (int k = 0; k < rs.length(); k++) {
+                            org.json.JSONObject r = rs.optJSONObject(k);
+                            if (r == null || !"do".equals(r.optString("t", ""))) continue;
+                            dn++;
+                            if (r.has("t2") && !r.isNull("t2")) {
+                                double v = r.optDouble("t2");
+                                dn2++; dt2 += v;
+                                if (v > 0) dw++;
+                            }
+                        }
+                    }
+                    org.json.JSONObject doG = new org.json.JSONObject();
+                    doG.put("n", dn);
+                    doG.put("n2", dn2);
+                    if (dn2 > 0) {
+                        doG.put("t2", round2(dt2 / dn2));
+                        doG.put("w", round2(dw * 100.0 / dn2));
+                    }
+                    // do 组产线没跟踪 T+4，不给假数
+                    y.put("do", doG);
+
+                    y.put("b", grp(x, "b"));
+                    y.put("q", grp(x, "q"));
+                    org.json.JSONObject dp = x.optJSONObject("dp");
+                    org.json.JSONObject dg = new org.json.JSONObject();
+                    if (dp != null) {
+                        dg.put("n", dp.optInt("n", 0));
+                        if (dp.has("t2") && !dp.isNull("t2")) dg.put("t2", round2(dp.optDouble("t2")));
+                        if (dp.has("w") && !dp.isNull("w")) dg.put("w", round2(dp.optDouble("w")));
+                    }
+                    y.put("dip", dg);
+                    days.put(y);
+                }
+            }
+            org.json.JSONObject o = new org.json.JSONObject();
+            o.put("schema", 1);
+            o.put("ts", d.optString("ts", ""));
+            o.put("n_days", d.optInt("n_days", days.length()));
+            o.put("bi", d.optString("bi", ""));
+            o.put("caliber", d.optString("caliber", ""));
+            o.put("from", d.optString("from", ""));
+            o.put("to", d.optString("to", ""));
+            o.put("all", d.optJSONObject("all"));
+            o.put("days", days);
+            return new String[]{"200 OK", o.toString()};
+        } catch (Throwable t) {
+            return new String[]{"500 Internal Server Error", "{\"err\":\"" + String.valueOf(t).replace("\"", "'") + "\"}"};
+        }
+    }
+
+    /**
+     * 逐笔台账。默认回全部（561 天也就 352 笔），from/to 可选。
+     * 结算状态原样透传：产线写的是"已过持有期"或"追踪中 2/4"，
+     * 页面据此显示"待验证"——不要在服务端翻译成布尔，那样就丢了追踪到第几天这个信息。
+     */
+    static String[] ledgerJson(String qs) {
+        String from = null, to = null;
+        for (String kv : (qs == null ? "" : qs).split("&")) {
+            int e = kv.indexOf('=');
+            if (e < 0) continue;
+            String k = kv.substring(0, e), v = kv.substring(e + 1).trim();
+            if ("from".equals(k)) from = v.replace("-", "");
+            else if ("to".equals(k)) to = v.replace("-", "");
+        }
+        try {
+            org.json.JSONObject d = btDoc();
+            if (d == null)
+                return new String[]{"404 Not Found", "{\"err\":\"没有 assets/track_bt.json，先跑 tools/gen_bt.py\"}"};
+            org.json.JSONArray src = d.optJSONArray("days");
+            org.json.JSONArray out = new org.json.JSONArray();
+            int settled = 0, pending = 0, win = 0, n2 = 0;
+            double sum2 = 0;
+            if (src != null) {
+                // 新的在上：台账是"最近发生了什么"，翻历史才往下看
+                for (int i = src.length() - 1; i >= 0; i--) {
+                    org.json.JSONObject x = src.optJSONObject(i);
+                    if (x == null) continue;
+                    String day = x.optString("d", "");
+                    if (!day.matches("\\d{8}")) continue;
+                    if (from != null && day.compareTo(from) < 0) continue;
+                    if (to != null && day.compareTo(to) > 0) continue;
+                    org.json.JSONArray rs = x.optJSONArray("rows");
+                    if (rs == null) continue;
+                    for (int j = 0; j < rs.length(); j++) {
+                        org.json.JSONObject r = rs.optJSONObject(j);
+                        if (r == null) continue;
+                        org.json.JSONObject y = new org.json.JSONObject();
+                        y.put("d", day);
+                        y.put("c", r.optString("c", ""));
+                        y.put("n", r.optString("n", ""));
+                        y.put("t", r.optString("t", ""));
+                        if (r.has("p") && !r.isNull("p")) y.put("p", r.optDouble("p"));
+                        if (r.has("t1") && !r.isNull("t1")) y.put("t1", r.optDouble("t1"));
+                        if (r.has("t2") && !r.isNull("t2")) y.put("t2", r.optDouble("t2"));
+                        y.put("s", r.optString("s", ""));
+                        String note = r.optString("y", "");
+                        if (!note.isEmpty()) y.put("y", note);
+                        out.put(y);
+                        String st = y.optString("s", "");
+                        if (st.startsWith("已过")) settled++; else pending++;
+                        if (y.has("t2")) {
+                            n2++;
+                            sum2 += y.optDouble("t2");
+                            if (y.optDouble("t2") > 0) win++;
+                        }
+                    }
+                }
+            }
+            org.json.JSONObject o = new org.json.JSONObject();
+            o.put("schema", 1);
+            o.put("caliber", d.optString("caliber", ""));
+            o.put("from", from == null ? d.optString("from", "") : from);
+            o.put("to", to == null ? d.optString("to", "") : to);
+            o.put("n", out.length());
+            o.put("settled", settled);
+            o.put("pending", pending);
+            o.put("n_t2", n2);
+            o.put("avg2", n2 == 0 ? null : round2(sum2 / n2));
+            o.put("win2", n2 == 0 ? null : round2(win * 100.0 / n2));
+            o.put("rows", out);
+            return new String[]{"200 OK", o.toString()};
+        } catch (Throwable t) {
+            return new String[]{"500 Internal Server Error", "{\"err\":\"" + String.valueOf(t).replace("\"", "'") + "\"}"};
+        }
+    }
+
+    static double round2(double v) { return Math.round(v * 100.0) / 100.0; }
+
+    /**
+     * 日级分组：传 "b" 读 b2/b4/bw，"q" 读 q2/q4/qw。
+     * 缺的那天就不放这个键——注意 org.json 的 put(k, null) 是"删键"不是"存 null"，
+     * 所以别写 put(k, cond ? v : null)，那样缺值的天会静默少键，前端还得区分"没有键"和"键=null"。
+     */
+    static org.json.JSONObject grp(org.json.JSONObject x, String p) throws Exception {
+        org.json.JSONObject g = new org.json.JSONObject();
+        if (x.has(p + "2") && !x.isNull(p + "2")) g.put("t2", round2(x.optDouble(p + "2")));
+        if (x.has(p + "4") && !x.isNull(p + "4")) g.put("t4", round2(x.optDouble(p + "4")));
+        if (x.has(p + "w") && !x.isNull(p + "w")) g.put("w", round2(x.optDouble(p + "w")));
+        return g;
     }
 
     /* ---------------- /api/detail/{code}（个股工作区，契约 3b） ---------------- */

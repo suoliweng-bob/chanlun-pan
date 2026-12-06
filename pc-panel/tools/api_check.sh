@@ -245,6 +245,36 @@ grep -q 'function checkNotify' "$IDX" && ok "新票检测在" || bad "checkNotif
 grep -q 'if (!NT.primed)' "$IDX" && ok "首帧不轰炸（primed 闸）" || bad "首帧闸丢了，一开窗会弹一串"
 grep -q 'tag: "cl-" + day + "-" + r.code' "$IDX" && ok "同票通知按 tag 去重" || bad "通知 tag 丢了"
 
+echo "== 5h 复盘回测 + 台账（T-20 剩余 2/3）"
+BT=$(curl -s "$B/api/bt")
+BTDAYS=$(echo "$BT" | python3 -c 'import sys,json;print(len(json.load(sys.stdin).get("days",[])))')
+eq "bt 有 561 天" "$BTDAYS" "561"
+BTDO=$(echo "$BT" | python3 -c 'import sys,json
+d=json.load(sys.stdin); n=0; s=0.0
+for y in d["days"]:
+    g=y.get("do") or {}
+    if g.get("n2"): n+=g["n2"]; s+=g["t2"]*g["n2"]
+print("%.2f"%(s/n) if n else "NA")')
+eq "bt 的 do 组笔加权 T+2 对上产线总结 -0.33" "$BTDO" "-0.33"
+BTSEP=$(echo "$BT" | python3 -c 'import sys,json
+d=json.load(sys.stdin)
+ok = all(("do" in y and "b" in y and "q" in y) for y in d["days"][:50])
+print("OK" if ok else "NO")')
+eq "bt 每天三个独立分组（do 现算 / b·q 日级）" "$BTSEP" "OK"
+LG=$(curl -s "$B/api/ledger")
+LGN=$(echo "$LG" | python3 -c 'import sys,json;print(json.load(sys.stdin)["n"])')
+eq "ledger 有 352 笔" "$LGN" "352"
+LGP=$(echo "$LG" | python3 -c 'import sys,json;print(json.load(sys.stdin)["pending"])')
+eq "ledger 待验证 4 笔（未到期不当作失败）" "$LGP" "4"
+LGA=$(echo "$LG" | python3 -c 'import sys,json;print(json.load(sys.stdin)["avg2"])')
+eq "ledger T+2 均 = -0.33（与 bt 同一批样本）" "$LGA" "-0.33"
+LGD=$(echo "$LG" | python3 -c 'import sys,json;r=json.load(sys.stdin)["rows"];print(r[0]["d"]>r[-1]["d"])')
+eq "ledger 日期倒序（近的在上）" "$LGD" "True"
+LGF=$(curl -s "$B/api/ledger?from=20260101&to=20261231" | python3 -c 'import sys,json;print(json.load(sys.stdin)["n"])')
+[ "$LGF" -gt 0 ] && [ "$LGF" -lt 352 ] && ok "ledger from/to 生效（2026 年内 $LGF 笔）" || bad "ledger 日期区间失效"
+grep -q 'switchRvTab' "$IDX" && ok "复盘三页签切换在" || bad "复盘页签丢了"
+grep -q 'function aggDo' "$IDX" && grep -q 'function aggDay' "$IDX" && ok "两种加权口径分开实现（笔/日）" || bad "加权口径没分开"
+
 echo "== 6 缓存丢失可重建"
 kill $SPID 2>/dev/null; sleep 1
 POOL_BEFORE=$(echo "$SH" | python3 -c 'import sys,json;print(",".join(json.load(sys.stdin).get("pool",[])))')

@@ -207,6 +207,65 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 .rvgrid .hd{color:var(--t3);font-size:10.5px;background:#0E1319}
 .rvgrid .r{text-align:right}
 .rvempty{color:#5F6E7E;font-size:11.5px;padding:20px 6px}
+/* 三个页签。区间下拉只对"历史快照"有意义，切走时藏起来别占位 */
+.rvtab{
+  height:22px;line-height:22px;padding:0 10px;border-radius:3px;cursor:pointer;
+  color:var(--t2);background:var(--panel3);border:1px solid transparent;user-select:none;
+}
+.rvtab:hover{color:var(--t1)}
+.rvtab.on{color:var(--gold);border-color:var(--line2)}
+.rvonly[hidden]{display:none}
+.rvpane{flex:1;display:flex;flex-direction:column;min-height:0}
+.rvpane[hidden]{display:none}
+
+/* 回测：口径条 + 五组对比 + 粒度表 */
+.btcal{
+  font-size:11px;color:var(--t3);padding:0 0 8px;line-height:17px;
+  border-bottom:1px solid var(--line);margin-bottom:10px;
+}
+.btcal b{color:var(--t2);font-weight:500}
+.btsum{
+  display:grid;grid-template-columns:150px 176px 84px 84px 84px;
+  font-size:11.5px;border:1px solid var(--line);border-radius:4px;overflow:hidden;margin-bottom:12px;
+}
+.btsum>div{padding:5px 8px;border-bottom:1px solid #12181F;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.btsum>div:nth-last-child(-n+6){border-bottom:0}
+.btsum .hd{color:var(--t3);font-size:10.5px;background:#0E1319}
+.btsum .r{text-align:right}
+.btsum .nm{color:var(--t1)}
+.btsum .nm i{color:var(--t3);font-style:normal;font-size:10px;margin-left:5px}
+.btsum>div>i{color:var(--t3);font-style:normal;font-size:10px;margin-left:6px}
+.btgran{display:flex;gap:6px;align-items:center;margin-bottom:8px;font-size:11.5px;color:var(--t2)}
+.btgran .g{
+  height:22px;line-height:22px;padding:0 12px;border-radius:3px;cursor:pointer;
+  background:var(--panel3);color:var(--t2);border:1px solid transparent;user-select:none;
+}
+.btgran .g.on{color:var(--gold);border-color:var(--line2)}
+.bttbl{display:grid;font-size:11.5px;border:1px solid var(--line);border-radius:4px;overflow:hidden}
+.bttbl>div{padding:4px 8px;border-bottom:1px solid #12181F;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bttbl .hd{color:var(--t3);font-size:10.5px;background:#0E1319}
+.bttbl .r{text-align:right}
+.bttbl .tot{background:#0E1319;color:var(--t1)}
+
+.btnote{
+  margin-top:12px;padding:9px 12px;border-left:2px solid #2C3A48;color:#7C8B9A;
+  font-size:11px;line-height:18px;background:#0E1319;border-radius:0 4px 4px 0;
+}
+
+/* 台账 */
+.lgsum{display:flex;gap:18px;align-items:center;font-size:11.5px;color:var(--t2);margin-bottom:10px;flex-wrap:wrap}
+.lgsum b{color:var(--t1);font-size:13px}
+.lgsum .f{
+  height:22px;line-height:22px;padding:0 12px;border-radius:3px;cursor:pointer;
+  background:var(--panel3);color:var(--t2);border:1px solid transparent;user-select:none;
+}
+.lgsum .f.on{color:var(--gold);border-color:var(--line2)}
+.lgtbl{display:grid;grid-template-columns:86px 66px minmax(80px,150px) 44px 74px 70px 70px 110px 1fr;font-size:11.5px}
+.lgtbl>div{padding:3px 8px;border-bottom:1px solid #12181F;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lgtbl .hd{color:var(--t3);font-size:10.5px;background:#0E1319;position:sticky;top:0;z-index:1}
+.lgtbl .r{text-align:right}
+.lgpend{color:var(--gold)}
+.lgset{color:var(--t3)}
 
 /* ---------- 个股工作区 ---------- */
 #view-detail{flex-direction:column}
@@ -549,17 +608,22 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
     <!-- 复盘（T-20） -->
     <div class="view" id="view-review" hidden>
       <div class="rvbar">
-        <span>区间</span>
-        <select id="rv-span">
+        <div class="rvtab on" data-r="snap">历史快照</div>
+        <div class="rvtab" data-r="bt">回测</div>
+        <div class="rvtab" data-r="ledger">台账</div>
+        <span class="rvonly" data-for="snap">区间</span>
+        <select id="rv-span" class="rvonly" data-for="snap">
           <option value="7">最近 7 天</option>
           <option value="30" selected>最近 30 天</option>
           <option value="90">最近 90 天</option>
         </select>
         <span id="rv-meta"></span>
         <div class="grow"></div>
-        <span style="color:#5F6E7E;font-size:10.5px">每天取最后一轮的判定快照；轮数指当天跑过几轮</span>
+        <span id="rv-hint" style="color:#5F6E7E;font-size:10.5px">每天取最后一轮的判定快照；轮数指当天跑过几轮</span>
       </div>
-      <div class="rvlist" id="rvlist"></div>
+      <div class="rvpane" id="rv-snap"><div class="rvlist" id="rvlist"></div></div>
+      <div class="rvpane" id="rv-bt" hidden><div class="rvlist" id="btlist"></div></div>
+      <div class="rvpane" id="rv-ledger" hidden><div class="rvlist" id="lglist"></div></div>
     </div>
 
     <!-- 个股工作区（T-15） -->
@@ -1515,7 +1579,7 @@ function switchView(v){
   $("view-set").hidden = (v !== "set");
   if (v === "board") loadBoard();
   if (v === "set") renderSet();
-  if (v === "review") loadReview();
+  if (v === "review") switchRvTab(RVTAB);
   if (v === "pick") loadCand();
   if (v === "detail"){
     loadDetail(SEL);
@@ -1603,6 +1667,22 @@ function bind(){
     }
   });
   if ($("rv-span")) $("rv-span").onchange = function(){ if (VIEWCUR==="review") loadReview(); };
+  // 三页签 + 回测粒度 + 台账筛选：内容全是重渲染出来的，用委托最省，不必每次重新绑
+  var rvbar = document.querySelector("#view-review .rvbar");
+  if (rvbar) rvbar.addEventListener("click", function(e){
+    var t = e.target.closest ? e.target.closest(".rvtab") : null;
+    if (t) switchRvTab(t.getAttribute("data-r"));
+  });
+  var btlist = $("btlist");
+  if (btlist) btlist.addEventListener("click", function(e){
+    var g = e.target.closest ? e.target.closest(".g[data-g]") : null;
+    if (g){ BTG = g.getAttribute("data-g"); renderBt(); }
+  });
+  var lglist = $("lglist");
+  if (lglist) lglist.addEventListener("click", function(e){
+    var f = e.target.closest ? e.target.closest(".f[data-f]") : null;
+    if (f){ LGF = f.getAttribute("data-f"); renderLedger(); }
+  });
   // 横向滚动时表头跟着平移；表头没有自己的滚动容器，只能靠 transform 对齐
   var tbEl = $("tbody"), thEl = $("thead");
   if (tbEl && thEl){
@@ -1991,6 +2071,217 @@ function renderReview(days){
 }
 
 
+/* ---------------- 回测 + 台账（T-20 剩余 2/3） ---------------- */
+// 数据源是 assets/track_bt.json（手机端产线 561 天），不是 journal——journal 只有 PC 自己跑的几天。
+// 两边口径不同，页面上也分开摆，不混着算。
+var BT = null, BTG = "y";        // 粒度 y/m/d
+var LG = null, LGF = "all";      // 台账筛选 all/pend/set
+
+var RVTAB = "snap";
+function switchRvTab(t){
+  t = t || "snap"; RVTAB = t;
+  var tabs = document.querySelectorAll(".rvtab");
+  for (var i=0;i<tabs.length;i++) tabs[i].classList.toggle("on", tabs[i].getAttribute("data-r") === t);
+  $("rv-snap").hidden = (t !== "snap");
+  $("rv-bt").hidden   = (t !== "bt");
+  $("rv-ledger").hidden = (t !== "ledger");
+  var only = document.querySelectorAll(".rvonly");
+  for (var j=0;j<only.length;j++) only[j].hidden = (t !== "snap");
+  if (t === "snap"){ $("rv-hint").textContent = "每天取最后一轮的判定快照；轮数指当天跑过几轮"; loadReview(); }
+  else if (t === "bt"){ $("rv-hint").textContent = "产线回测，不是 PC 本地重算"; loadBt(); }
+  else { $("rv-hint").textContent = "逐笔明细；未到持有期的显示待验证"; loadLedger(); }
+  $("rv-meta").textContent = "";
+}
+
+function loadBt(){
+  if (BT){ renderBt(); return; }
+  $("btlist").innerHTML = '<div class="rvempty">加载中…</div>';
+  get("/api/bt").then(function(d){ BT = d; renderBt(); })
+    .catch(function(e){
+      $("btlist").innerHTML = '<div class="rvempty">回测接口失败<br>' + esc(e.message)
+        + '<br><span style="color:#4A5866">确认 assets/track_bt.json 在，没有就跑 python3 tools/gen_bt.py</span></div>';
+    });
+}
+
+// 两组口径不能混（这里踩过坑）：
+//   do  —— 产线只给逐笔，所以按笔加权：一天 3 笔就是 3 个样本。
+//   b/q/dip —— 产线每天给的是"当天该组所有票的均数"，本身已是一天的观测，只能按天加权。
+// 混着加权会把"某天票多"当成"那天更可信"，结果是错的。
+function aggDo(list){
+  var n = 0, s2 = 0, w = 0;
+  for (var i=0;i<list.length;i++){
+    var g = list[i].do;
+    if (!g || !g.n2) continue;
+    n += g.n2; s2 += g.t2 * g.n2; w += (g.w || 0) * g.n2;
+  }
+  return { n: n, t2: n ? s2 / n : null, t4: null, w: n ? w / n : null };
+}
+function aggDay(list, key){
+  var n = 0, s2 = 0, s4 = 0, w = 0, n4 = 0, wn = 0, withPick = 0, picks = 0;
+  for (var i=0;i<list.length;i++){
+    var x = list[i], g = x[key];
+    if (x.do && x.do.n) { withPick++; picks += x.do.n; }
+    if (!g) continue;
+    if (g.t2 != null){ n++; s2 += g.t2; if (g.w != null){ wn++; w += g.w; } }
+    if (g.t4 != null){ n4++; s4 += g.t4; }
+  }
+  return { n: n, withPick: withPick, picks: picks,
+           t2: n ? s2 / n : null, t4: n4 ? s4 / n4 : null, w: wn ? w / wn : null };
+}
+
+function num(v, d){ return v == null ? "—" : (v > 0 ? "+" : "") + v.toFixed(d == null ? 2 : d); }
+function numCls(v){ return v == null ? "" : (v > 0 ? "up" : (v < 0 ? "dn" : "")); }
+
+function renderBt(){
+  var d = BT, all = d.all || {}, days = d.days || [];
+  if (!days.length){
+    $("btlist").innerHTML = '<div class="rvempty">回测数据是空的</div>';
+    return;
+  }
+  var A = { do: aggDo(days), b: aggDay(days, "b"), q: aggDay(days, "q"), dip: aggDay(days, "dip") };
+  var h = "";
+
+  h += '<div class="btcal"><b>' + esc(d.n_days) + '</b> 个交易日　'
+     + '<b>' + d8(d.from) + '</b> ~ <b>' + d8(d.to) + '</b>　·　口径：'
+     + esc(d.caliber || "—") + '　·　手机端产线产物 <b>' + esc(d.ts || "—") + '</b>，PC 端直接读、不重算</div>';
+
+  // 五组。do 用逐笔算，其余三组是产线每天给的日级均数；watch 连日级明细都没有，只有总均。
+  var rows = [
+    ["入选 do", "逐笔", A.do.n + " 笔（有 T+2）", A.do.t2, null, A.do.w, ""],
+    ["观察 watch", "日级", "—", all.watch_t2, null, null, ""],
+    ["深度池 dip", "日级", "101 笔 / 172 天", all.dip_t2, null, all.dip_win2, ""],
+    ["合格池 qual", "日级", A.q.n + " 天", A.q.t2, A.q.t4, A.q.w, "日级"],
+    ["基准 bench", "日级", A.b.n + " 天", A.b.t2, A.b.t4, A.b.w, "全市场"]
+  ];
+  h += '<div class="btsum">'
+     + '<div class="hd">组别</div><div class="hd">样本 / 加权</div><div class="hd r">T+2 均</div>'
+     + '<div class="hd r">T+4 均</div><div class="hd r">T+2 胜率</div>';
+  for (var i=0;i<rows.length;i++){
+    var r = rows[i];
+    h += '<div class="nm">' + esc(r[0]) + '</div>'
+       + '<div>' + esc(r[2]) + '<i>' + esc(r[1]) + '</i></div>'
+       + '<div class="r ' + numCls(r[3]) + '">' + num(r[3]) + '</div>'
+       + '<div class="r ' + numCls(r[4]) + '">' + (r[0] === "入选 do" ? "未跟踪" : num(r[4])) + '</div>'
+       + '<div class="r">' + (r[5] == null ? "—" : r[5].toFixed(1) + "%") + '</div>';
+  }
+  h += '</div>';
+
+  // 年 / 月 / 日
+  h += '<div class="btgran"><span>粒度</span>'
+     + '<div class="g' + (BTG==="y"?" on":"") + '" data-g="y">年</div>'
+     + '<div class="g' + (BTG==="m"?" on":"") + '" data-g="m">月</div>'
+     + '<div class="g' + (BTG==="d"?" on":"") + '" data-g="d">日</div>'
+     + '<span style="color:#4A5866;font-size:10.5px">超额 = 入选 T+2 − 基准 T+2；两者一组按笔、一组按天，只能当近似看</span></div>';
+
+  var groups = {}, order = [];
+  for (var j=0;j<days.length;j++){
+    var x = days[j], k = BTG === "y" ? x.d.slice(0,4) : (BTG === "m" ? x.d.slice(0,6) : x.d);
+    if (!groups[k]){ groups[k] = []; order.push(k); }
+    groups[k].push(x);
+  }
+  order.sort();
+  if (BTG === "d") order.reverse();
+
+  h += '<div class="bttbl" style="grid-template-columns:104px 66px 62px 66px 78px 70px 78px 78px 1fr">'
+     + '<div class="hd">期间</div><div class="hd r">交易日</div><div class="hd r">笔数</div>'
+     + '<div class="hd r">do T+2</div><div class="hd r">do 胜率</div>'
+     + '<div class="hd r">基准 T+2</div><div class="hd r">超额</div><div class="hd r">合格池 T+2</div><div class="hd"></div>';
+  var shown = BTG === "d" ? order.slice(0, 120) : order;
+  var sumN = 0, sumDo = 0, sumDoW = 0, sumB = 0, sumBn = 0;
+  for (var m=0;m<order.length;m++){          // 合计按全量，不受"只显示 120 天"影响
+    var a0 = aggDo(groups[order[m]]), b0 = aggDay(groups[order[m]], "b");
+    if (a0.n){ sumN += a0.n; sumDo += a0.t2 * a0.n; sumDoW += (a0.w||0) * a0.n; }
+    // 分母是"天数"不是"组数"：按组平均再平均，会让只有 3 天的月份和 20 天的月份同权
+    if (b0.t2 != null){ sumBn += b0.n; sumB += b0.t2 * b0.n; }
+  }
+  for (var k2=0;k2<shown.length;k2++){
+    var kk = shown[k2], a = aggDo(groups[kk]), b2 = aggDay(groups[kk], "b"), q2 = aggDay(groups[kk], "q");
+    var label = BTG === "d" ? d8(kk) : (BTG === "m" ? kk.slice(0,4) + "-" + kk.slice(4,6) : kk + " 年");
+    var ex = (a.t2 != null && b2.t2 != null) ? a.t2 - b2.t2 : null;
+    h += '<div>' + label + '</div><div class="r">' + groups[kk].length + '</div>'
+       + '<div class="r">' + a.n + '</div>'
+       + '<div class="r ' + numCls(a.t2) + '">' + num(a.t2) + '</div>'
+       + '<div class="r">' + (a.w == null ? "—" : a.w.toFixed(1) + "%") + '</div>'
+       + '<div class="r ' + numCls(b2.t2) + '">' + num(b2.t2) + '</div>'
+       + '<div class="r ' + numCls(ex) + '">' + num(ex) + '</div>'
+       + '<div class="r ' + numCls(q2.t2) + '">' + num(q2.t2) + '</div><div></div>';
+  }
+  if (BTG === "d" && order.length > shown.length){
+    h += '<div class="tot" style="grid-column:1/-1">只显示最近 ' + shown.length + ' 天，共 ' + order.length + ' 天；切到"月"看全量</div>';
+  }
+  var tDo = sumN ? sumDo / sumN : null, tW = sumN ? sumDoW / sumN : null, tB = sumBn ? sumB / sumBn : null;
+  h += '<div class="tot">合计</div><div class="tot r">' + days.length + '</div><div class="tot r">' + sumN + '</div>'
+     + '<div class="tot r ' + numCls(tDo) + '">' + num(tDo) + '</div>'
+     + '<div class="tot r">' + (tW == null ? "—" : tW.toFixed(1) + "%") + '</div>'
+     + '<div class="tot r ' + numCls(tB) + '">' + num(tB) + '</div>'
+     + '<div class="tot r ' + numCls(tDo != null && tB != null ? tDo - tB : null) + '">'
+     + num(tDo != null && tB != null ? tDo - tB : null) + '</div>'
+     + '<div class="tot r ' + numCls(A.q.t2) + '">' + num(A.q.t2) + '</div><div class="tot"></div>';
+  h += '</div>';
+
+  // 数据摆完给一句"怎么读"，省得回头再问。只陈述数字差，不做方向判断。
+  h += '<div class="btnote">读法：入选组两年半共 ' + A.do.n + ' 笔样本、T+2 均 '
+     + num(A.do.t2) + '%，同期全市场基准 ' + num(A.b.t2) + '%，差 '
+     + num(A.do.t2 != null && A.b.t2 != null ? A.do.t2 - A.b.t2 : null) + ' 个点。'
+     + '这个差值是"同样持有两天、随机挑票"的对照，不含成本、不复权；'
+     + '样本越少的期间噪声越大，别把单年、单月的数字当结论。</div>';
+
+  $("btlist").innerHTML = h;
+  $("rv-meta").textContent = "共 " + days.length + " 天";
+}
+
+function loadLedger(){
+  if (LG){ renderLedger(); return; }
+  $("lglist").innerHTML = '<div class="rvempty">加载中…</div>';
+  get("/api/ledger").then(function(d){ LG = d; renderLedger(); })
+    .catch(function(e){
+      $("lglist").innerHTML = '<div class="rvempty">台账接口失败<br>' + esc(e.message) + '</div>';
+    });
+}
+
+function renderLedger(){
+  var d = LG, rows = d.rows || [];
+  var h = '<div class="lgsum">'
+    + '<span>笔数 <b>' + d.n + '</b></span>'
+    + '<span>已结算 <b>' + d.settled + '</b></span>'
+    + '<span>待验证 <b class="lgpend">' + d.pending + '</b></span>'
+    + '<span>T+2 均 <b class="' + numCls(d.avg2) + '">' + num(d.avg2) + '</b></span>'
+    + '<span>胜率 <b>' + (d.win2 == null ? "—" : d.win2.toFixed(1) + "%") + '</b></span>'
+    + '<span class="f' + (LGF==="all"?" on":"") + '" data-f="all">全部</span>'
+    + '<span class="f' + (LGF==="pend"?" on":"") + '" data-f="pend">待验证</span>'
+    + '<span class="f' + (LGF==="set"?" on":"") + '" data-f="set">已结算</span>'
+    + '<span style="color:#4A5866;font-size:10.5px">口径 ' + esc(d.caliber || "—") + '</span>'
+    + '</div>';
+
+  var list = [];
+  for (var i=0;i<rows.length;i++){
+    var r = rows[i], pend = String(r.s||"").indexOf("已过") !== 0;
+    if (LGF === "pend" && !pend) continue;
+    if (LGF === "set" && pend) continue;
+    list.push(r);
+  }
+
+  h += '<div class="lgtbl"><div class="hd">日期</div><div class="hd">代码</div><div class="hd">名称</div>'
+     + '<div class="hd">类型</div><div class="hd r">入选价</div><div class="hd r">T+1</div>'
+     + '<div class="hd r">T+2</div><div class="hd">状态</div><div class="hd">备注</div>';
+  for (var j=0;j<list.length;j++){
+    var x = list[j], pend2 = String(x.s||"").indexOf("已过") !== 0;
+    h += '<div>' + d8(x.d) + '</div><div>' + esc(x.c) + '</div><div>' + esc(x.n) + '</div>'
+       + '<div>' + (x.t === "dip" ? "回调" : "入选") + '</div>'
+       + '<div class="r">' + (x.p == null ? "—" : x.p.toFixed(2)) + '</div>'
+       + '<div class="r ' + numCls(x.t1) + '">' + (x.t1 == null ? "—" : num(x.t1)) + '</div>'
+       + '<div class="r ' + numCls(x.t2) + '">' + (x.t2 == null ? "—" : num(x.t2)) + '</div>'
+       + '<div class="' + (pend2 ? "lgpend" : "lgset") + '">'
+       + (pend2 ? "待验证 " + esc(String(x.s||"").replace("追踪中 ", "")) : "已过持有期") + '</div>'
+       + '<div style="color:#4A5866">' + esc(x.y || "") + '</div>';
+  }
+  if (!list.length) h += '<div class="rvempty" style="grid-column:1/-1">这个筛选下没有记录</div>';
+  h += '</div>';
+
+  $("lglist").innerHTML = h;
+  $("rv-meta").textContent = "显示 " + list.length + "/" + rows.length + " 笔";
+}
+
 /* ---------------- 板块（T-19） ---------------- */
 var BD = null, BDT = "all", BDS = "s";
 
@@ -2323,6 +2614,11 @@ function boot(){
     if (hv === "pick") switchView("pick");
     else if (hv === "detail") switchView("detail");
     else if (hv === "review") switchView("review");
+    // #review/bt、#review/ledger：截图和"打开就到回测/台账"用
+    else if (hv.indexOf("review/") === 0){
+      switchView("review");
+      switchRvTab(hv.slice(7));
+    }
     else if (hv === "set") switchView("set");
     else if (hv === "board"){
       var qt = (location.search.match(/[?&]t=([a-zA-Z0-9_\-]+)/) || [])[1];
