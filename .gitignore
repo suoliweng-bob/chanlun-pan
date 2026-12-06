@@ -104,6 +104,7 @@ pc-panel/data/*
 pc-panel/web/index.html
 pc-panel/web/index-*.html
 pc-panel/web/shot-*.png
+pc-panel/web/cur*.png
 pc-panel/web/*.bak
 pc-panel/**/*.bak
 
