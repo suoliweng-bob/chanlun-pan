@@ -118,3 +118,6 @@ pc-panel/poc/**/raw/
 # 黄金样本：input/expect 入库，跑出来的东西不入
 pc-panel/test/golden/*/run/
 pc-panel/test/golden/*/actual.json
+
+# 预研编译产物
+pc-panel/poc/**/out/
