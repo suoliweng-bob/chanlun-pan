@@ -177,8 +177,10 @@ public class Runner {
             boolean dup = !com.doubao.chanlun.Data.isTradingSession()
                     && Journal.sameData(Journal.lastRec(base), rec);
             boolean wrote = dup ? false : Journal.append(base, rec);
+            // skip 分支别打 cycle：这一轮压根没走 append，rec 里的 cycle 还是占位的 1，
+            // 打出来会让人以为"轮次倒回 1 了"
             System.out.println("JOURNAL " + (dup ? "skip（非交易时段·数据未变）" : wrote ? "append" : "skip（同 cycle）")
-                    + " cycle=" + rec.optInt("cycle") + " date=" + rec.optString("date")
+                    + (dup ? "" : " cycle=" + rec.optInt("cycle")) + " date=" + rec.optString("date")
                     + " fp=" + rec.optString("fp") + " rows=" + rec.optJSONArray("rows").length()
                     + " cost=" + cp.optLong("total") + "ms(refresh=" + Data.LAST_MS + " par=" + Data.PAR + " board=" + T_BOARD
                     + " money=" + T_MONEY + " write=" + (tPanel + tView) + ")");
