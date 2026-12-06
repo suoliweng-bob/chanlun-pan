@@ -1367,17 +1367,31 @@ function select(code, force){
   if (r) $("rname").textContent = r.name || "—";
 
   K = null; drawK();
+  var tk = performance.now();   // 量到"右栏真的换了张图"，不是量到"行变蓝"
   get("/api/kline/" + code + "?n=" + QN).then(function(d){
     if (SEL !== code) return;
     K = d; drawK();
+    PERF.row = Math.round((performance.now() - tk) * 10) / 10;
   }).catch(function(e){
     console.warn("kline", e);
     K = null; drawK();
   });
 }
 
+/* 埋点：只记"本地把界面更新完"用掉多少毫秒。
+   为什么只记本地：服务端算多久有 journal 的 cost 段管着；SSE 多久推一次是服务端节奏。
+   这一层能优化的就是"数据到手 → 界面变样"，所以要单独量出来，别和另外两段混着谈。
+   window.__perf 只给测试读，正式逻辑不依赖它（和 __bench / __nt 同性质）。 */
+var PERF = { all: null, sse: null, row: null }, PERF_T0 = null;
 function refreshAll(){
-  return loadVer().then(loadShell).then(loadRows);
+  var t0 = (PERF_T0 == null) ? performance.now() : PERF_T0;
+  var fromSse = (PERF_T0 != null);
+  return loadVer().then(loadShell).then(loadRows).then(function(){
+    var dt = Math.round((performance.now() - t0) * 10) / 10;
+    PERF.all = dt;
+    if (fromSse) PERF.sse = dt;
+    PERF_T0 = null;
+  });
 }
 
 /* ---------------- 提醒 ---------------- */
@@ -1466,6 +1480,9 @@ function checkNotify(){
 
 // 给 tools/ui_notify.py 留的钩子：NT 在 IIFE 闭包里，CDP 的 Runtime.evaluate 够不着。
 // 和 window.__bench 同一性质，正式逻辑一行都不依赖它。
+window.__perf = { get: function(){ return { all: PERF.all, sse: PERF.sse, row: PERF.row }; },
+                  // 正式逻辑藏在 IIFE 里，CDP 够不着 refreshAll，给测试开个口子
+                  refresh: function(){ return refreshAll(); } };
 window.__nt = { state: function(){ return NT; }, rows: function(){ return ROWS0; },
                 check: checkNotify, toggle: toggleNotify };
 
@@ -1489,6 +1506,7 @@ function openStream(){
       var d = JSON.parse(ev.data);
       if (d.v != null && d.v !== lastV){
         lastV = d.v;
+        PERF_T0 = performance.now();   // 从"收到新版本"开始算，到界面更新完为止
         refreshAll();
       }
       if (d.cycle != null) $("cycle").textContent = d.cycle;
