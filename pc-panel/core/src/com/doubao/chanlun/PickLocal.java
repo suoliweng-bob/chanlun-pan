@@ -508,6 +508,9 @@ public class PickLocal {
             out.put("mkt", mkt);
             out.put("mktlb", Data.MKT2LB[mkt]);
             out.put("st", st);
+            // 环境分：这是全链路唯一一次计算，journal / 页面 / 复盘都读这一个数，
+            // 不许各自再算一遍——重算必然因为全局状态不同而差几分。
+            out.put("env_sc", envSc);
             out.put("state", StateTac.name(st));
             out.put("obs", obsOnly ? 1 : 0);
             out.put("banner", StateTac.banner(st));

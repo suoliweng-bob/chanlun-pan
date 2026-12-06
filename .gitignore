@@ -123,3 +123,4 @@ pc-panel/test/golden/*/actual.json
 pc-panel/poc/**/out/
 # 预研实验副本（结论在结果.md，代码不重复入库）
 pc-panel/poc/**/_exp*/
+pc-panel/data/journal/.lock

@@ -72,6 +72,13 @@ public class Runner {
         String pool = args.length > 2 ? args[2] : "300118:observe:0\n002129:observe:0\n600519:observe:0";
         String pickMode = args.length > 3 ? args[3] : "auto";
 
+        // 第 3 个参数既可以是一串池子内容，也可以是一个池子文件路径。
+        // 以前只认内容：传 "pool.txt" 会被当成"一只叫 pool.txt 的票"，池子整个空掉，
+        // 而且不报错——只是 rows=0 静静地写进去。Serve 那边一直是读文件的，两处口径也不一致。
+        if (!pool.contains(":") && new File(pool).isFile()) {
+            pool = new String(Files.readAllBytes(new File(pool).toPath()), StandardCharsets.UTF_8).trim();
+        }
+
         if (!base.exists()) base.mkdirs();
         if (!assets.exists()) {
             System.err.println("assets 目录不存在: " + assets.getAbsolutePath());
@@ -80,6 +87,14 @@ public class Runner {
 
         Context.init(base, assets);
         Context ctx = new Context(base);
+
+        // 空池是最难查的一类错：整轮"成功"，rows=0 静静写进 panel/journal，看起来只是今天没票。
+        // 宁可在这里退出，也不要让一轮空结果进事实源。
+        if (!pool.matches("(?s).*\\d{6}.*")) {
+            System.err.println("池子解析不出任何 6 位代码，拒绝运行。传入的是: "
+                    + (pool.length() > 80 ? pool.substring(0, 80) + "..." : pool));
+            System.exit(2);
+        }
         Store.setPool(ctx, pool);
 
         // 判定表（wr_zigzag / maxexp 等）平时由手机端页面先灌；纯命令行不会自动调，
@@ -114,6 +129,19 @@ public class Runner {
 
         // 选股：一天算一次，结果落 data/pick.json；行情轮询不必每轮重算
         JSONObject pick = loadOrRunPick(base, ctx, pickMode);
+
+        // 事实源：一行 = 一轮完整结果。放在出图之前——后面任何一步崩了，这一轮的判断也已经留住。
+        // 写失败不影响出图：缺一轮可以补，脏一行会污染所有复盘。
+        try {
+            String ymd = new java.text.SimpleDateFormat("yyyyMMdd").format(new Date());
+            int cyc = Journal.lastCycle(base, ymd) + 1;
+            JSONObject rec = Journal.record(json, ms, cyc, ymd, pick);
+            boolean wrote = Journal.append(base, rec);
+            System.out.println("JOURNAL " + (wrote ? "append" : "skip（同 cycle）") + " cycle=" + cyc
+                    + " fp=" + rec.optString("fp") + " rows=" + rec.optJSONArray("rows").length());
+        } catch (Throwable t) {
+            System.err.println("JOURNAL 失败（本轮不出事实源，页面照常）: " + t);
+        }
 
         JSONObject track = trackUpdate(base, pick, json);
         JSONObject view = buildViewObj(base, json, ms, pick, ctx);
