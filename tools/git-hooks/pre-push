@@ -1,15 +1,31 @@
 #!/bin/sh
 # 缠论盯盘 · pre-push（编译 + 黄金样本，重活放这里）
 # 紧急跳过：SKIP_GOLDEN=1 git push
+#
+# 需要带 javac 的 JDK 17。找不到就直接拦下，不静默放行——没有编译关卡等于没有回滚能力。
+
 [ "$SKIP_GOLDEN" = "1" ] && exit 0
 [ -d pc-panel/test/golden/20261204 ] || exit 0
 
+# JDK 探测：JAVA_HOME → 项目常用安装位
+JDK=""
+for c in "$JAVA_HOME" /home/user/android/jdk-17.0.9+9; do
+  if [ -n "$c" ] && [ -x "$c/bin/javac" ] && [ -x "$c/bin/java" ]; then JDK="$c"; break; fi
+done
+if [ -z "$JDK" ]; then
+  echo "[pre-push] x 找不到带 javac 的 JDK（JAVA_HOME=$JAVA_HOME）"
+  echo "  设 JAVA_HOME，或 SKIP_GOLDEN=1 git push 强制跳过（不建议）"
+  exit 1
+fi
+JC="$JDK/bin/javac"
+JV="$JDK/bin/java"
+
 cd pc-panel || exit 1
-javac -encoding UTF-8 -nowarn -cp core/json.jar -d core/out \
-  $(find core/src core/stub core/aux -name '*.java') core/Runner.java core/Serve.java 2>/dev/null || {
+"$JC" -encoding UTF-8 -nowarn -cp core/json.jar -d core/out \
+  $(find core/src core/stub core/aux -name '*.java') core/Runner.java core/Serve.java core/GoldenTest.java 2>/dev/null || {
   echo "[pre-push] x 编译失败"; exit 1; }
 
-java -cp "core/out:core/json.jar" com.doubao.chanlun.GoldenTest test/golden/20261204 || {
+"$JV" -cp "core/out:core/json.jar" com.doubao.chanlun.GoldenTest test/golden/20261204 || {
   echo "[pre-push] x 黄金样本不一致，判定已漂移"
   echo "  要么修代码，要么更新 expect.sha256 并在提交信息说明原因"
   exit 1; }

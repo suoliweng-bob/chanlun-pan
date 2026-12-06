@@ -735,6 +735,38 @@ public class Runner {
         return o;
     }
 
+    /**
+     * 判定层：一只票的全部「结论字段」，纯计算、不联网、不读本地状态。
+     *
+     * 界面（buildViewObj）和黄金样本（GoldenTest）共用这一份，避免出现两套口径。
+     * 不含：分组 g（依赖本地股票池状态）、K 线/公告（显示用，依赖 IO）。
+     *
+     * 改动这里 = 改动判定结果，黄金样本会立刻报 FAIL。
+     */
+    static JSONObject verdictOf(JSONObject r) {
+        JSONObject o = new JSONObject();
+        for (String k : KEEP) {
+            if (r.has(k) && !r.isNull(k)) o.put(k, r.get(k));
+        }
+        // 判定表里的胜率是 0.1% 单位（482 = 48.2%），统一转成 % 再给前端
+        for (String k : new String[]{"t1w", "t2w", "t3w", "t4w"}) {
+            if (o.has(k)) o.put(k, round1(o.optDouble(k) / 10.0));
+        }
+        JSONObject sx = sixOf(r);
+        if (sx != null) o.put("six", sx);
+        try {
+            Diagnose dg = Diagnose.of(r);
+            if (dg != null) {
+                o.put("dv", dg.verdict == null ? "" : dg.verdict);
+                o.put("dtx", fixDtx(dg.text, sx));
+                o.put("dcls", dg.cls == null ? "" : dg.cls);
+                o.put("dpos", dg.posName == null ? "" : dg.posName);
+                if (dg.thin) o.put("dthin", 1);
+            }
+        } catch (Throwable ignore) { }
+        return o;
+    }
+
     private static JSONObject buildViewObj(File base, String json, long ms, JSONObject pick, Context ctx) {
         JSONObject src = new JSONObject(json);
         JSONObject out = new JSONObject();
@@ -759,17 +791,8 @@ public class Runner {
             for (int i = 0; i < rows.length(); i++) {
                 JSONObject r = rows.optJSONObject(i);
                 if (r == null) continue;
-                JSONObject o = new JSONObject();
-                for (String k : KEEP) {
-                    if (r.has(k) && !r.isNull(k)) o.put(k, r.get(k));
-                }
-                // 判定表里的胜率是 0.1% 单位（482 = 48.2%），统一转成 % 再给前端
-                for (String k : new String[]{"t1w", "t2w", "t3w", "t4w"}) {
-                    if (o.has(k)) o.put(k, round1(o.optDouble(k) / 10.0));
-                }
+                JSONObject o = verdictOf(r);
                 o.put("g", Store.group(ctx, r.optString("code", "")));
-                JSONObject sx = sixOf(r);
-                if (sx != null) o.put("six", sx);
                 String ccode = r.optString("code", "");
                 JSONObject kl = klineOf(base, ccode, view_day);
                 if (kl != null) o.put("k", kl);
@@ -783,16 +806,6 @@ public class Runner {
                 if (kmn != null) o.put("kmin", kmn);
                 JSONObject an = annOf(base, ctx, ccode, view_day);
                 if (an != null) o.put("ann", an);
-                try {
-                    Diagnose dg = Diagnose.of(r);
-                    if (dg != null) {
-                        o.put("dv", dg.verdict == null ? "" : dg.verdict);
-                        o.put("dtx", fixDtx(dg.text, sx));
-                        o.put("dcls", dg.cls == null ? "" : dg.cls);
-                        o.put("dpos", dg.posName == null ? "" : dg.posName);
-                        if (dg.thin) o.put("dthin", 1);
-                    }
-                } catch (Throwable ignore) { }
                 slim.put(o);
             }
         }
