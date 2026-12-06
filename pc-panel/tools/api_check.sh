@@ -203,6 +203,25 @@ eq "journal 超 90 天 → 400"   "$(curl -s -o /dev/null -w '%{http_code}' "$B/
 JCODE=$(curl -s "$B/api/journal?from=2026-12-04&to=2026-12-04&code=600519" | python3 -c 'import sys,json;d=json.load(sys.stdin);print(len(d["days"][0]["rows"]) if d.get("days") else "x")')
 eq "journal code 过滤生效" "$JCODE" "1"
 
+echo "== 5d 板块 /api/board（T-19）"
+BD=$(curl -s "$B/api/board")
+BEN=$(printf %s "$BD" | wc -c)
+[ "$BEN" -gt 5000 ] && [ "$BEN" -lt 60000 ] && ok "board 体积 ${BEN}B（<60KB 一次给全）" || bad "board 体积异常 ${BEN}B"
+printf %s "$BD" | python3 -c '
+import sys,json
+d=json.load(sys.stdin)
+ts=d.get("themes") or []; bs=d.get("boards") or []
+okn = d.get("n_theme")==len(ts) and d.get("n_board")==len(bs) and len(bs)>0
+# 字段必须规范化：资金口径只能是 flow_in/flow_n，残留 dn 说明没走 flowName
+bad = any(("dn" in x) or ("in" in x) for x in (ts+bs)[:20])
+okf = all(("flow_in" in x or "flow_n" in x) for x in bs[:20])
+print("OK" if (okn and not bad and okf) else "NO n=%s bad=%s f=%s" % (okn,bad,okf))
+' > /tmp/_bd.txt
+[ "$(cat /tmp/_bd.txt)" = "OK" ] && ok "board 主题/板块数与声明一致，资金字段已规范为 flow_in/flow_n" || bad "board 结构异常 $(cat /tmp/_bd.txt)"
+echo "$BD" | grep -q '"head":"截至' && ok "board 带口径抬头" || bad "board 缺 head"
+BCN=$(echo "$BD" | python3 -c 'import sys,json;b=[x for x in json.load(sys.stdin)["boards"] if x.get("cn")];print(1 if b else 0)')
+eq "board 板块带候选数 cn" "$BCN" "1"
+
 echo "== 6 缓存丢失可重建"
 kill $SPID 2>/dev/null; sleep 1
 POOL_BEFORE=$(echo "$SH" | python3 -c 'import sys,json;print(",".join(json.load(sys.stdin).get("pool",[])))')

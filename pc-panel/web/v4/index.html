@@ -106,6 +106,47 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 .ptbody::-webkit-scrollbar-thumb{background:var(--line2);border-radius:4px}
 .prow{height:25px;border-bottom:1px solid #12181F;font-size:11.5px}
 .prow:hover{background:var(--panel3)}
+/* ---------- 板块 ---------- */
+#view-board{flex-direction:column}
+.bdbar{
+  height:32px;flex:0 0 32px;display:flex;align-items:center;gap:10px;padding:0 12px;
+  background:var(--panel2);border-bottom:1px solid var(--line);font-size:11px;color:var(--t2);
+}
+.bdbar .warn{color:#8A7B4A}
+.bdbody{flex:1;display:flex;min-height:0}
+.bdleft{
+  width:288px;flex:0 0 288px;overflow-y:auto;border-right:1px solid var(--line);
+  background:var(--panel);padding:6px 0;
+}
+.bdleft::-webkit-scrollbar{width:7px}
+.bdleft::-webkit-scrollbar-thumb{background:var(--line2);border-radius:4px}
+.th{padding:6px 10px;border-bottom:1px solid #12181F;cursor:pointer;border-left:2px solid transparent}
+.th:hover{background:var(--panel2)}
+.th.on{background:#182430;border-left-color:var(--gold)}
+.th .l1{display:flex;align-items:baseline;justify-content:space-between;gap:8px}
+.th .nm{font-size:12px;color:var(--t1)}
+.th .sc{font-size:11.5px;color:var(--gold);font-variant-numeric:tabular-nums}
+.th .l2{font-size:10.5px;color:var(--t3);margin-top:2px;display:flex;gap:10px;flex-wrap:wrap}
+.bdright{flex:1;min-width:0;overflow-y:auto}
+.bdright::-webkit-scrollbar{width:8px}
+.bdright::-webkit-scrollbar-thumb{background:var(--line2);border-radius:4px}
+.bdgrid{
+  display:grid;
+  grid-template-columns:minmax(120px,220px) 52px 60px 56px 58px 46px 50px 82px 74px 46px 44px 1fr;
+  font-size:11.5px;
+}
+.bdgrid>div{padding:2px 6px;line-height:1.42;border-bottom:1px solid #12181F;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bdgrid .hd{color:var(--t3);font-size:10.5px;background:#0E1319;position:sticky;top:0;z-index:1}
+.bdgrid .hd.sortable{cursor:pointer}
+.bdgrid .hd.sortable:hover{color:var(--gold)}
+.bdgrid .hd.on{color:var(--gold)}
+.bdgrid .r{text-align:right;font-variant-numeric:tabular-nums}
+.bdgrid .mono{color:#8A99A8;font-size:10.5px}
+.tiny{
+  display:inline-block;font-size:9px;line-height:1;padding:1px 3px;border-radius:2px;
+  background:#3A2A1E;color:#D9A05B;margin-left:4px;vertical-align:1px;
+}
+
 /* ---------- 复盘 ---------- */
 #view-review{flex-direction:column}
 .rvbar{
@@ -282,7 +323,7 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
     <div class="tab on" data-v="watch">盯盘台</div>
     <div class="tab" data-v="detail">个股</div>
     <div class="tab" data-v="pick">选股</div>
-    <div class="tab dis" title="待 T-19">板块</div>
+    <div class="tab" data-v="board">板块</div>
     <div class="tab" data-v="review">复盘</div>
     <div class="tab dis" title="待 T-21">设置</div>
     <input class="search" id="q" placeholder="代码 / 名称 定位…" autocomplete="off">
@@ -345,6 +386,20 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
         <div class="concl" id="r-concl"></div>
       </div>
     </aside>
+    </div>
+
+    <!-- 板块（T-19） -->
+    <div class="view" id="view-board" hidden>
+      <div class="bdbar">
+        <span id="bd-head">—</span>
+        <span class="warn" id="bd-flowday"></span>
+        <div class="grow"></div>
+        <span>热度 = 四项百分位（跨天可比）　资金 = 当日收盘快照（与盘中实时不同时点）</span>
+      </div>
+      <div class="bdbody">
+        <aside class="bdleft" id="bd-themes"></aside>
+        <div class="bdright"><div class="bdgrid" id="bd-rows"></div></div>
+      </div>
     </div>
 
     <!-- 复盘（T-20） -->
@@ -976,6 +1031,8 @@ function switchView(v){
   $("view-detail").hidden = (v !== "detail");
   $("view-pick").hidden  = (v !== "pick");
   $("view-review").hidden = (v !== "review");
+  $("view-board").hidden = (v !== "board");
+  if (v === "board") loadBoard();
   if (v === "review") loadReview();
   if (v === "pick") loadCand();
   if (v === "detail"){
@@ -1400,6 +1457,101 @@ function renderReview(days){
   box.innerHTML = h;
 }
 
+
+/* ---------------- 板块（T-19） ---------------- */
+var BD = null, BDT = "all", BDS = "s";
+
+function loadBoard(){
+  if (BD){ renderBoard(); return; }
+  get("/api/board").then(function(d){
+    BD = d;
+    renderBoard();
+  }).catch(function(e){
+    $("bd-head").textContent = "取数失败：" + e.message;
+  });
+}
+
+function renderBoard(){
+  if (!BD) return;
+  $("bd-head").textContent = BD.head || "—";
+  $("bd-flowday").textContent = BD.degraded
+    ? "（降级：没有 board 段）"
+    : (BD.flowDay ? "资金口径 " + BD.flowDay : "资金口径缺数据");
+
+  var ts = (BD.themes || []).slice().sort(function(a,b){ return (b.s||0)-(a.s||0); });
+  var h = "";
+  h += '<div class="th' + (BDT==="all"?" on":"") + '" data-t="all">'
+     + '<div class="l1"><span class="nm">全部板块</span><span class="sc">' + (BD.n_board||0) + ' 个</span></div>'
+     + '<div class="l2">不筛主题，按当前排序直接看全市场</div></div>';
+  for (var i=0;i<ts.length;i++){
+    var t = ts[i], on = (BDT===t.id) ? " on" : "";
+    h += '<div class="th'+on+'" data-t="'+esc(t.id)+'">'
+      + '<div class="l1"><span class="nm">'+esc(t.n||"")+'</span><span class="sc">'
+      + (t.s==null?"—":Number(t.s).toFixed(1))+'</span></div>'
+      + '<div class="l2"><span class="'+cls(t.m1)+'">'+pct(t.m1)+'</span>'
+      + '<span>上涨 '+(t.u==null?"—":Number(t.u).toFixed(0)+"%")+'</span>'
+      + '<span>涨停 '+(t.zt||0)+'</span>'
+      + '<span>'+esc(t.c||"—")+' 成分</span></div>'
+      + '<div class="l2"><span class="'+cls(t.mf)+'">资金 '+(t.mf==null?"—":(t.mf>0?"+":"")+Number(t.mf).toFixed(2)+"亿")+'</span>'
+      + '<span>流入 '+(t.flow_in==null?"—":t.flow_in)+'/'+(t.flow_n==null?"—":t.flow_n)+'</span></div>'
+      + '</div>';
+  }
+  $("bd-themes").innerHTML = h;
+
+  var lbs = (BD.boards || []).filter(function(b){ return BDT==="all" || b.t===BDT; });
+  lbs.sort(function(a,b){
+    var x = Number(a[BDS]||0), y = Number(b[BDS]||0);
+    return y - x;
+  });
+
+  var hd = function(k, label, extra){
+    return '<div class="hd r sortable'+(BDS===k?" on":"")+'" data-s="'+k+'"'+(extra||"")+'>'+label+'</div>';
+  };
+  var g = '<div class="hd">板块</div>'
+    + hd("s","热度") + hd("m1","均涨") + '<div class="hd r">上涨%</div>'
+    + '<div class="hd r">额占比</div><div class="hd r">涨停</div><div class="hd r">在榜</div>'
+    + hd("mf","净额 亿") + '<div class="hd r">流入</div><div class="hd r">成分</div>'
+    + '<div class="hd r">候选</div><div class="hd"></div>';
+
+  for (var j=0;j<lbs.length;j++){
+    var b = lbs[j];
+    // 单票标签只在净额够大时才有意义：2 亿以下本来就一只票就能翻转，标了满屏都是
+    var sole = (b.t1 != null && Number(b.t1) >= 0.6 && Math.abs(Number(b.mf||0)) >= 5)
+      ? '<span class="tiny" title="单只票贡献了 ≥60% 的板块净额，这个名次不是板块整体的">单票</span>' : '';
+    g += '<div title="'+esc(b.n||"")+'">'+esc(b.n||"")+'</div>'
+      + '<div class="r'+(BDS==="s"?" ":"")+'">'+(b.s==null?"—":Number(b.s).toFixed(1))+'</div>'
+      + '<div class="r '+cls(b.m1)+'">'+pct(b.m1)+'</div>'
+      + '<div class="r">'+(b.u==null?"—":Number(b.u).toFixed(0)+"%")+'</div>'
+      + '<div class="r">'+(b.a==null?"—":Number(b.a).toFixed(2))+'</div>'
+      + '<div class="r">'+(b.zt||0)+'</div>'
+      + '<div class="r">'+(b.nb==null?"—":b.nb)+'</div>'
+      + '<div class="r '+cls(b.mf)+'">'+(b.mf==null?"—":(b.mf>0?"+":"")+Number(b.mf).toFixed(2))+sole+'</div>'
+      + '<div class="r mono">'+(b.flow_in==null?"—":b.flow_in)+'/'+(b.flow_n==null?"—":b.flow_n)+'</div>'
+      + '<div class="r">'+(b.c==null?"—":b.c)+'</div>'
+      + '<div class="r">'+(b.cn==null?0:b.cn)+'</div>'
+      + '<div></div>';
+  }
+  if (!lbs.length) g += '<div style="grid-column:1/-1;color:#5F6E7E;padding:16px 6px">该主题下没有板块数据</div>';
+  $("bd-rows").innerHTML = g;
+  $("bd-rows").scrollTop = 0;
+
+  var ths = $("bd-themes").querySelectorAll(".th");
+  for (var q=0;q<ths.length;q++){
+    ths[q].onclick = function(){
+      BDT = this.getAttribute("data-t");
+      renderBoard();
+    };
+  }
+  var shs = $("bd-rows").querySelectorAll(".hd.sortable");
+  for (var r2=0;r2<shs.length;r2++){
+    shs[r2].onclick = function(){
+      var k = this.getAttribute("data-s");
+      if (BDS === k) return;
+      BDS = k; renderBoard();
+    };
+  }
+}
+
 /* ---------------- 启动 ---------------- */
 function boot(){
   buildHead();
@@ -1414,6 +1566,11 @@ function boot(){
     if (hv === "pick") switchView("pick");
     else if (hv === "detail") switchView("detail");
     else if (hv === "review") switchView("review");
+    else if (hv === "board"){
+      var qt = (location.search.match(/[?&]t=([a-zA-Z0-9_\-]+)/) || [])[1];
+      if (qt) BDT = qt;
+      switchView("board");
+    }
   });
 }
 

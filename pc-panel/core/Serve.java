@@ -337,6 +337,11 @@ public class Serve {
                 send(s, r[0], "application/json; charset=utf-8", r[1].getBytes(StandardCharsets.UTF_8));
                 return;
             }
+            if (path.startsWith("/api/board")) {
+                String[] r = boardJson();
+                send(s, r[0], "application/json; charset=utf-8", r[1].getBytes(StandardCharsets.UTF_8));
+                return;
+            }
             if (path.startsWith("/api/journal")) {
                 String[] r = journalJson(qs);
                 send(s, r[0], "application/json; charset=utf-8", r[1].getBytes(StandardCharsets.UTF_8));
@@ -392,6 +397,70 @@ public class Serve {
             } catch (IOException ignored) {
             }
         }
+    }
+
+    /**
+     * view.json 里资金口径的两个字段名会误导下游，这里改成不会看错的：
+     *   原 in → flow_in（净流入家数）
+     *   原 dn → flow_n （有资金数据的家数）—— 名字叫 dn，存的却是 BoardFlow.F.n，
+     *             谁按"下跌家数"用谁错。手机上这个坑一直留着，PC 端不再继承。
+     * 其余字段原样复制，不改口径。
+     */
+    static org.json.JSONArray flowName(org.json.JSONArray src) {
+        org.json.JSONArray out = new org.json.JSONArray();
+        if (src == null) return out;
+        for (int i = 0; i < src.length(); i++) {
+            org.json.JSONObject x = src.optJSONObject(i);
+            if (x == null) continue;
+            org.json.JSONObject y = new org.json.JSONObject();
+            java.util.Iterator<String> it = x.keys();
+            while (it.hasNext()) {
+                String k = it.next();
+                if ("in".equals(k)) y.put("flow_in", x.optInt(k, 0));
+                else if ("dn".equals(k)) y.put("flow_n", x.optInt(k, 0));
+                else y.put(k, x.opt(k));
+            }
+            out.put(y);
+        }
+        return out;
+    }
+
+    /* ---------------- /api/board（板块工作区，契约 4d） ---------------- */
+
+    /**
+     * 主题 + 细分板块的热度与当日资金。一次给全：189 个板块约 25KB，
+     * 按主题切分请求反而让"切主题就断一下"的观感回来。
+     *
+     * 两套口径必须分开摆：
+     *   score/m1/u/amtR/zt/onb 来自 boardhot，是「热度」口径（百分位，跨天可比）；
+     *   mf/in/n/top1 来自 boardflow，是「当日资金」收盘快照，与页面实时净额不是同一时点。
+     * 混在一起看会得出"热度高=资金进"的错误结论，所以字段名不合并，页面也分两栏。
+     */
+    static String[] boardJson() {
+        org.json.JSONObject v = viewOrJournal();
+        if (v == null) return new String[]{"503 Service Unavailable", "{\"err\":\"还没跑完第一轮\"}"};
+        org.json.JSONObject bd = v.optJSONObject("board");
+        org.json.JSONObject o = new org.json.JSONObject();
+        o.put("schema", 1);
+        o.put("v", V);
+        if (bd == null || v.optBoolean("_degraded", false)) {
+            o.put("degraded", true);
+            o.put("themes", new org.json.JSONArray());
+            o.put("boards", new org.json.JSONArray());
+            o.put("err", "板块数据来自 view.json 的 board 段，降级（只有 journal）时没有这份数据");
+            return new String[]{"200 OK", o.toString()};
+        }
+        o.put("day", bd.optString("day", ""));
+        o.put("date", bd.optString("date", ""));
+        o.put("head", bd.optString("head", ""));
+        o.put("flowDay", bd.optString("flowDay", ""));
+        org.json.JSONArray ts = bd.optJSONArray("themes");
+        org.json.JSONArray bs = bd.optJSONArray("boards");
+        o.put("themes", flowName(ts));
+        o.put("boards", flowName(bs));
+        o.put("n_theme", ts == null ? 0 : ts.length());
+        o.put("n_board", bs == null ? 0 : bs.length());
+        return new String[]{"200 OK", o.toString()};
     }
 
     /* ---------------- /api/journal（复盘/台账，契约 6） ---------------- */
