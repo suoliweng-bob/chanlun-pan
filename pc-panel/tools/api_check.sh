@@ -222,6 +222,13 @@ echo "$BD" | grep -q '"head":"截至' && ok "board 带口径抬头" || bad "boar
 BCN=$(echo "$BD" | python3 -c 'import sys,json;b=[x for x in json.load(sys.stdin)["boards"] if x.get("cn")];print(1 if b else 0)')
 eq "board 板块带候选数 cn" "$BCN" "1"
 
+echo "== 5e 页面静态（T-21 布局记忆）"
+IDX=web/v4/index.html
+grep -q 'v4.layout.v1' "$IDX" && ok "布局存储键在" || bad "布局存储键丢了"
+grep -q '\-\-cols' "$IDX" && ok "列宽走 CSS 变量 --cols" || bad "列宽没走变量，拖动改不了"
+grep -q 'function bindColResize' "$IDX" && ok "表头列宽拖动已绑定" || bad "列宽拖动丢了"
+grep -q 'function applyLayout' "$IDX" && ok "布局应用函数在（列序/列宽/字号/行高）" || bad "applyLayout 丢了"
+
 echo "== 6 缓存丢失可重建"
 kill $SPID 2>/dev/null; sleep 1
 POOL_BEFORE=$(echo "$SH" | python3 -c 'import sys,json;print(",".join(json.load(sys.stdin).get("pool",[])))')

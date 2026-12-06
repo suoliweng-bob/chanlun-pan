@@ -106,6 +106,36 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 .ptbody::-webkit-scrollbar-thumb{background:var(--line2);border-radius:4px}
 .prow{height:25px;border-bottom:1px solid #12181F;font-size:11.5px}
 .prow:hover{background:var(--panel3)}
+/* ---------- 设置 ---------- */
+#view-set{flex-direction:column;overflow-y:auto}
+.setwrap{padding:14px 20px 40px;max-width:760px}
+.setsec{margin-bottom:16px}
+.setsec h4{margin:0 0 6px;font-size:10.5px;color:var(--t3);letter-spacing:.5px;font-weight:500}
+.srow{display:flex;align-items:center;gap:10px;height:28px;font-size:11.5px;color:var(--t2)}
+.srow>span{width:120px}
+.setsec select{
+  height:23px;background:var(--panel3);border:1px solid var(--line2);color:var(--t1);
+  border-radius:3px;font-size:11.5px;padding:0 6px;
+}
+#s-cols{display:grid;grid-template-columns:repeat(3,minmax(200px,1fr));gap:2px 20px}
+.crow{display:flex;align-items:center;gap:6px;height:24px;font-size:11.5px}
+.crow .cn{width:104px;color:var(--t1);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.crow input{
+  width:62px;height:21px;background:var(--panel3);border:1px solid var(--line2);
+  color:var(--t1);border-radius:3px;font-size:11px;padding:0 4px;
+}
+.crow button{
+  width:22px;height:21px;border:1px solid var(--line2);border-radius:3px;
+  color:var(--t2);font-size:11px;
+}
+.crow button:hover{background:var(--panel3);color:var(--t1)}
+.sbtn{
+  height:24px;padding:0 12px;border:1px solid var(--line2);border-radius:3px;
+  font-size:11.5px;color:var(--t2);
+}
+.sbtn:hover{background:var(--panel3);color:var(--t1)}
+.shint{font-size:10.5px;color:#5F6E7E;line-height:1.6;margin-top:6px}
+
 /* ---------- 板块 ---------- */
 #view-board{flex-direction:column}
 .bdbar{
@@ -207,7 +237,7 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 .trow .tn{color:var(--t2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .trow .tv{text-align:right;color:var(--t1)}
 .trow .tw{text-align:right;color:var(--t3)}
-.left{flex:1;display:flex;flex-direction:column;min-width:0;background:var(--panel)}
+.left{flex:1;display:flex;flex-direction:column;min-width:0;overflow:hidden;background:var(--panel)}
 .right{
   width:var(--rightw);flex:0 0 var(--rightw);display:flex;flex-direction:column;
   background:var(--panel);border-left:1px solid var(--line);min-height:0;
@@ -216,21 +246,26 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 /* ---------- 表格 ---------- */
 .grid{
   display:grid;
-  grid-template-columns:26px 54px 74px 64px 62px 40px 40px 48px 78px 44px 46px 54px 54px 54px 88px 104px 46px 52px 1fr;
+  /* 列宽由 JS 按 COLS 拼好写进 --cols；这里留一份同样的默认值，JS 挂了也不能崩成一列 */
+  grid-template-columns:var(--cols, 26px 54px 74px 64px 62px 40px 40px 48px 78px 44px 46px 54px 54px 54px 88px 104px 46px 52px 1fr);
   align-items:center;
 }
 .thead{
   height:27px;flex:0 0 27px;background:var(--panel2);border-bottom:1px solid var(--line2);
-  font-size:10.5px;color:var(--t2);position:sticky;top:0;z-index:2;
+  font-size:10.5px;color:var(--t2);z-index:2;
+  /* 列被拖宽后总宽会超过左栏，表头自己撑开、由 tbody 的横向滚动带着平移 */
+  width:max-content;min-width:100%;will-change:transform;
 }
-.thead>div{padding:0 4px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;cursor:pointer;user-select:none}
+.thead>div{padding:0 4px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;cursor:pointer;user-select:none;position:relative}
+.thead .rz{position:absolute;right:0;top:0;width:6px;height:100%;cursor:col-resize;z-index:1}
+.thead .rz:hover{background:rgba(200,170,90,.35)}
 .thead>div:hover{color:var(--t1)}
 .thead>div.r{text-align:right}
 .thead .sort{color:var(--gold)}
-.tbody{flex:1;overflow-y:auto;overflow-x:hidden}
+.tbody{flex:1;overflow:auto}
 .tbody::-webkit-scrollbar{width:8px}
 .tbody::-webkit-scrollbar-thumb{background:var(--line2);border-radius:4px}
-.row{height:25px;border-bottom:1px solid #12181F;font-size:11.5px;cursor:pointer}
+.row{height:var(--rowh,25px);border-bottom:1px solid #12181F;font-size:var(--fs,11.5px);cursor:pointer;width:max-content;min-width:100%}
 .row:hover{background:var(--panel3)}
 .row.sel{background:#182430;box-shadow:inset 2px 0 0 var(--gold)}
 .row>div{padding:0 4px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -325,7 +360,7 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
     <div class="tab" data-v="pick">选股</div>
     <div class="tab" data-v="board">板块</div>
     <div class="tab" data-v="review">复盘</div>
-    <div class="tab dis" title="待 T-21">设置</div>
+    <div class="tab" data-v="set">设置</div>
     <input class="search" id="q" placeholder="代码 / 名称 定位…" autocomplete="off">
     <div class="grow"></div>
     <div class="meta" id="sizes"></div>
@@ -386,6 +421,65 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
         <div class="concl" id="r-concl"></div>
       </div>
     </aside>
+    </div>
+
+    <!-- 设置 + 布局记忆（T-21） -->
+    <div class="view" id="view-set" hidden>
+      <div class="setwrap">
+        <div class="setsec">
+          <h4>外观</h4>
+          <div class="srow"><span>表格字号</span>
+            <select id="s-fs">
+              <option value="11">小 11</option>
+              <option value="11.5">标准 11.5</option>
+              <option value="12.5">大 12.5</option>
+            </select>
+          </div>
+          <div class="srow"><span>行高</span>
+            <select id="s-rh">
+              <option value="22">紧凑 22</option>
+              <option value="25">标准 25</option>
+              <option value="29">舒适 29</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="setsec">
+          <h4>启动</h4>
+          <div class="srow"><span>打开时进入</span>
+            <select id="s-start">
+              <option value="watch">盯盘台</option>
+              <option value="pick">选股</option>
+              <option value="board">板块</option>
+              <option value="review">复盘</option>
+              <option value="detail">个股</option>
+            </select>
+          </div>
+          <div class="srow"><span>个股默认周期</span>
+            <select id="s-period">
+              <option value="day">日线</option>
+              <option value="week">周线</option>
+              <option value="h60">60 分</option>
+              <option value="m30">30 分</option>
+              <option value="min1">分时</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="setsec">
+          <h4>表格列（宽度可直接在表头右边缘拖动）</h4>
+          <div id="s-cols"></div>
+          <div style="display:flex;gap:8px;margin-top:10px">
+            <button class="sbtn" id="s-reset">恢复默认列宽与顺序</button>
+            <button class="sbtn" id="s-copy">复制布局链接</button>
+          </div>
+          <div class="shint">
+            布局存在浏览器 localStorage，换浏览器/换机器不会带过去。要带走就用「复制布局链接」，
+            打开带 <code>?lay=</code> 的地址会把这份布局写进当前浏览器。<br>
+            窗口位置/大小这一条做不到：页面跑在浏览器里，拿不到也改不了窗口几何，那是启动器（T-14）的事。
+          </div>
+        </div>
+      </div>
     </div>
 
     <!-- 板块（T-19） -->
@@ -553,19 +647,22 @@ function buildHead(){
     var on = (c.k===sortKey);
     h += '<div class="'+(c.a==="r"?"r ":"")+(on?"sort":"")+'" data-k="'+c.k+'"'
        + ' style="text-align:'+(c.a==="r"?"right":"left")+'">'
-       + esc(c.t) + (on?(sortDesc?" ↓":" ↑"):"") + '</div>';
+       + esc(c.t) + (on?(sortDesc?" ↓":" ↑"):"")
+       + '<i class="rz" data-k="'+esc(c.k)+'" title="拖动改列宽"></i></div>';
   }
   h += '<div></div>';
   $("thead").innerHTML = h;
   var ths = $("thead").querySelectorAll("div");
   for (var j=0;j<ths.length;j++){
-    ths[j].onclick = function(){
+    ths[j].onclick = function(e){
+      if (e.target && e.target.className === "rz") return;   // 拖列宽不该触发排序
       var k = this.getAttribute("data-k");
       if (k === sortKey) sortDesc = !sortDesc;
       else { sortKey = k; sortDesc = true; }
       buildHead(); renderTable();
     };
   }
+  bindColResize();
 }
 
 /* ---------------- 排序 ---------------- */
@@ -581,43 +678,65 @@ function sortRows(){
 }
 
 /* ---------------- 表格行 ---------------- */
-function rowHtml(r, i){
-  var t = TIER[r.tier] || [r.tier || "—","t-C"];
-  var buy = r.buy || "—";
-  var bcls = buy.indexOf("溢价")>=0 ? "b-none"
-           : (buy.indexOf("卖")>=0 ? "b-sell"
-           : (buy.indexOf("预警")>=0||buy.indexOf("背驰")>=0 ? "b-warn"
-           : (buy.indexOf("买")>=0||buy.indexOf("反弹")>=0||buy.indexOf("突破")>=0 ? "b-buy" : "b-none")));
-  var s30 = "";
-  if (r.price > 0 && r.res30 > 0 && r.sup30 > 0){
-    s30 = r.price > r.res30 ? "踩上" : (r.price < r.sup30 ? "破位" : "震荡");
-  } else s30 = "—";
-  var s30c = s30==="踩上"?"up":(s30==="破位"?"dn":"dim");
-  var gmap = {main:"主线", watch:"观察", all:"自选"};
-  var vt = (r.amt==null?"—":Number(r.amt).toFixed(1)+"亿") + "·" + (r.turn==null?"—":Number(r.turn).toFixed(1)+"%")
-         + "·" + (r.vr==null?"—":Number(r.vr).toFixed(2));
+function bclsOf(buy){
+  buy = buy || "";
+  if (buy.indexOf("溢价")>=0) return "b-none";
+  if (buy.indexOf("卖")>=0) return "b-sell";
+  if (buy.indexOf("预警")>=0 || buy.indexOf("背驰")>=0) return "b-warn";
+  if (buy.indexOf("买")>=0 || buy.indexOf("反弹")>=0 || buy.indexOf("突破")>=0) return "b-buy";
+  return "b-none";
+}
 
-  return '<div class="row grid'+(SEL===r.code?" sel":"")+'" data-code="'+esc(r.code)+'">'
-    + '<div class="r num">'+(i+1)+'</div>'
-    + '<div class="code">'+esc(r.code)+'</div>'
-    + '<div class="name">'+esc(r.name)+'</div>'
-    + '<div class="r '+cls(r.chgp)+'">'+fmt2(r.price)+'</div>'
-    + '<div class="r '+cls(r.chgp)+'">'+pct(r.chgp)+'</div>'
-    + '<div class="r"><span class="tag '+t[1]+'">'+esc(t[0])+'</span></div>'
-    + '<div class="r '+(r.bonus>0?"up":"dim")+'">'+(r.bonus==null?"—":r.bonus+"/5")+'</div>'
-    + '<div class="r">'+(r.score==null?"—":r.score)+'</div>'
-    + '<div><span class="tag '+bcls+'">'+esc(buy)+'</span></div>'
-    + '<div class="r '+(r.hold?"":"dim")+'">'+esc(r.hold||"—")+'</div>'
-    + '<div class="r '+(r.t1w>=50?"up":"")+'">'+(r.t1w==null?"—":Number(r.t1w).toFixed(1))+'</div>'
-    + '<div class="r '+(r.zg?"":"dim")+'">'+fmt2(r.zg)+'</div>'
-    + '<div class="r '+((r.price>0&&r.zd>0&&r.price<r.zd)?"dn":"")+'">'+fmt2(r.zd)+'</div>'
-    + '<div class="r dim">'+fmt2(r.stop)+'</div>'
-    + '<div class="dim">'+esc(r.ind||"—")+'</div>'
-    + '<div class="dim">'+vt+'</div>'
-    + '<div class="'+s30c+'">'+s30+'</div>'
-    + '<div class="dim">'+esc(gmap[r.g]||r.g||"—")+'</div>'
-    + '<div></div>'
-    + '</div>';
+/**
+ * 一格一个函数，rowHtml 只负责按 COLS 顺序拼。
+ * 这么拆是为了让"列序可调"真的能调——以前 18 个 div 写死，
+ * 想换顺序得改渲染代码，那就等于没有列序。
+ */
+var CELL = {
+  no:   function(r,i){ return '<div class="r num">'+(i+1)+'</div>'; },
+  code: function(r){ return '<div class="code">'+esc(r.code)+'</div>'; },
+  name: function(r){ return '<div class="name">'+esc(r.name)+'</div>'; },
+  price:function(r){ return '<div class="r '+cls(r.chgp)+'">'+fmt2(r.price)+'</div>'; },
+  chgp: function(r){ return '<div class="r '+cls(r.chgp)+'">'+pct(r.chgp)+'</div>'; },
+  tier: function(r){
+    var t = TIER[r.tier] || [r.tier || "—","t-C"];
+    return '<div class="r"><span class="tag '+t[1]+'">'+esc(t[0])+'</span></div>';
+  },
+  bonus:function(r){ return '<div class="r '+(r.bonus>0?"up":"dim")+'">'+(r.bonus==null?"—":r.bonus+"/5")+'</div>'; },
+  score:function(r){ return '<div class="r">'+(r.score==null?"—":r.score)+'</div>'; },
+  buy:  function(r){ return '<div><span class="tag '+bclsOf(r.buy)+'">'+esc(r.buy||"—")+'</span></div>'; },
+  hold: function(r){ return '<div class="r '+(r.hold?"":"dim")+'">'+esc(r.hold||"—")+'</div>'; },
+  t1w:  function(r){ return '<div class="r '+(r.t1w>=50?"up":"")+'">'+(r.t1w==null?"—":Number(r.t1w).toFixed(1))+'</div>'; },
+  zg:   function(r){ return '<div class="r '+(r.zg?"":"dim")+'">'+fmt2(r.zg)+'</div>'; },
+  zd:   function(r){ return '<div class="r '+((r.price>0&&r.zd>0&&r.price<r.zd)?"dn":"")+'">'+fmt2(r.zd)+'</div>'; },
+  stop: function(r){ return '<div class="r dim">'+fmt2(r.stop)+'</div>'; },
+  ind:  function(r){ return '<div class="dim">'+esc(r.ind||"—")+'</div>'; },
+  vt:   function(r){
+    return '<div class="dim">'+(r.amt==null?"—":Number(r.amt).toFixed(1)+"亿")+"·"
+      +(r.turn==null?"—":Number(r.turn).toFixed(1)+"%")+"·"
+      +(r.vr==null?"—":Number(r.vr).toFixed(2))+'</div>';
+  },
+  s30:  function(r){
+    var txt = "—", c = "dim";
+    if (r.price > 0 && r.res30 > 0 && r.sup30 > 0){
+      txt = r.price > r.res30 ? "踩上" : (r.price < r.sup30 ? "破位" : "震荡");
+      c = txt==="踩上" ? "up" : (txt==="破位" ? "dn" : "dim");
+    }
+    return '<div class="'+c+'">'+txt+'</div>';
+  },
+  g:    function(r){
+    var m = {main:"主线", watch:"观察", all:"自选"};
+    return '<div class="dim">'+esc(m[r.g]||r.g||"—")+'</div>';
+  }
+};
+
+function rowHtml(r, i){
+  var h = '<div class="row grid'+(SEL===r.code?" sel":"")+'" data-code="'+esc(r.code)+'">';
+  for (var c=0;c<COLS.length;c++){
+    var f = CELL[COLS[c].k];
+    if (f) h += f(r, i);
+  }
+  return h + '<div></div></div>';
 }
 
 function renderTable(){
@@ -1032,7 +1151,9 @@ function switchView(v){
   $("view-pick").hidden  = (v !== "pick");
   $("view-review").hidden = (v !== "review");
   $("view-board").hidden = (v !== "board");
+  $("view-set").hidden = (v !== "set");
   if (v === "board") loadBoard();
+  if (v === "set") renderSet();
   if (v === "review") loadReview();
   if (v === "pick") loadCand();
   if (v === "detail"){
@@ -1084,6 +1205,13 @@ function bind(){
     if (e.key === "/"){ e.preventDefault(); $("q").focus(); }
   });
   if ($("rv-span")) $("rv-span").onchange = function(){ if (VIEWCUR==="review") loadReview(); };
+  // 横向滚动时表头跟着平移；表头没有自己的滚动容器，只能靠 transform 对齐
+  var tbEl = $("tbody"), thEl = $("thead");
+  if (tbEl && thEl){
+    tbEl.addEventListener("scroll", function(){
+      thEl.style.transform = tbEl.scrollLeft ? "translateX(" + (-tbEl.scrollLeft) + "px)" : "";
+    });
+  }
   var pbs = document.querySelectorAll(".pbtn");
   if (DP !== "day") setPeriod(DP);
   for (var pi=0;pi<pbs.length;pi++){
@@ -1552,10 +1680,170 @@ function renderBoard(){
   }
 }
 
+
+/* ---------------- 设置 / 布局记忆（T-21） ---------------- */
+var LSK = "v4.layout.v1";
+var LAY = {};
+var COLS0 = JSON.parse(JSON.stringify(COLS));
+
+function loadLayout(){
+  try { LAY = JSON.parse(localStorage.getItem(LSK) || "{}") || {}; } catch(e){ LAY = {}; }
+  // ?lay=base64 导入：换机器时把布局带过去，也方便截图验收
+  var ql = (location.search.match(/[?&]lay=([A-Za-z0-9+/=_\-]+)/) || [])[1];
+  if (ql){
+    try {
+      var t = ql.replace(/-/g,"+").replace(/_/g,"/");
+      LAY = JSON.parse(decodeURIComponent(escape(atob(t)))) || LAY;
+      saveLayout();
+    } catch(e){ console.warn("lay 参数解析失败", e); }
+  }
+}
+function saveLayout(){
+  try { localStorage.setItem(LSK, JSON.stringify(LAY)); } catch(e){}
+}
+function colsCss(){
+  var a = [];
+  for (var i=0;i<COLS.length;i++) a.push(COLS[i].w + "px");
+  a.push("1fr");                      // 末列吃掉剩余宽度，行背景才铺满
+  return a.join(" ");
+}
+function applyLayout(){
+  // 列序：只认认得的列名，长度对不上就当没设过（加了新列之后旧布局自动作废）
+  if (LAY.order && LAY.order.length === COLS.length){
+    var byK = {}, nw = [], ok = true;
+    for (var i=0;i<COLS.length;i++) byK[COLS[i].k] = COLS[i];
+    for (var j=0;j<LAY.order.length;j++){
+      var c = byK[LAY.order[j]];
+      if (!c){ ok = false; break; }
+      nw.push(c);
+    }
+    if (ok && nw.length === COLS.length) COLS = nw;
+  }
+  var w = LAY.w || {};
+  for (var m=0;m<COLS.length;m++){
+    if (typeof w[COLS[m].k] === "number"){
+      COLS[m].w = Math.max(28, Math.min(400, Math.round(w[COLS[m].k])));
+    }
+  }
+  var root = document.documentElement.style;
+  root.setProperty("--cols", colsCss());
+  root.setProperty("--fs", (LAY.fs || 11.5) + "px");
+  root.setProperty("--rowh", (LAY.rh || 25) + "px");
+}
+
+/* 表头右边缘拖动改列宽 */
+function bindColResize(){
+  var rzs = $("thead").querySelectorAll(".rz");
+  for (var i=0;i<rzs.length;i++){
+    rzs[i].onmousedown = function(ev){
+      ev.stopPropagation();
+      ev.preventDefault();
+      var k = this.getAttribute("data-k"), col = null;
+      for (var j=0;j<COLS.length;j++) if (COLS[j].k === k){ col = COLS[j]; break; }
+      if (!col) return;
+      var x0 = ev.clientX, w0 = col.w;
+      var mv = function(e2){
+        col.w = Math.max(28, Math.min(400, Math.round(w0 + e2.clientX - x0)));
+        document.documentElement.style.setProperty("--cols", colsCss());
+      };
+      var up = function(){
+        document.removeEventListener("mousemove", mv);
+        document.removeEventListener("mouseup", up);
+        document.body.style.cursor = "";
+        LAY.w = LAY.w || {};
+        LAY.w[col.k] = col.w;
+        saveLayout();
+      };
+      document.addEventListener("mousemove", mv);
+      document.addEventListener("mouseup", up);
+      document.body.style.cursor = "col-resize";
+    };
+  }
+}
+
+function renderSet(){
+  $("s-fs").value = String(LAY.fs || 11.5);
+  $("s-rh").value = String(LAY.rh || 25);
+  $("s-start").value = LAY.start || "watch";
+  $("s-period").value = LAY.period || "day";
+
+  var h = "";
+  for (var i=0;i<COLS.length;i++){
+    var c = COLS[i];
+    h += '<div class="crow">'
+      + '<span class="cn" title="'+esc(c.k)+'">'+esc(c.t)+'</span>'
+      + '<input type="number" min="28" max="400" step="2" value="'+c.w+'" data-k="'+esc(c.k)+'">'
+      + '<button data-k="'+esc(c.k)+'" data-d="-1" title="上移">↑</button>'
+      + '<button data-k="'+esc(c.k)+'" data-d="1" title="下移">↓</button>'
+      + '</div>';
+  }
+  $("s-cols").innerHTML = h;
+
+  var ins = $("s-cols").querySelectorAll("input");
+  for (var j=0;j<ins.length;j++){
+    ins[j].onchange = function(){
+      var k = this.getAttribute("data-k");
+      var v = Math.max(28, Math.min(400, Math.round(Number(this.value) || 0)));
+      this.value = v;
+      for (var q=0;q<COLS.length;q++) if (COLS[q].k === k) COLS[q].w = v;
+      LAY.w = LAY.w || {};
+      LAY.w[k] = v;
+      saveLayout();
+      applyLayout();
+    };
+  }
+  var bs = $("s-cols").querySelectorAll("button");
+  for (var r=0;r<bs.length;r++){
+    bs[r].onclick = function(){
+      var k = this.getAttribute("data-k"), d = Number(this.getAttribute("data-d"));
+      var idx = -1;
+      for (var q=0;q<COLS.length;q++) if (COLS[q].k === k){ idx = q; break; }
+      if (idx < 0) return;
+      var ni = idx + d;
+      if (ni < 0 || ni >= COLS.length) return;
+      var t = COLS[idx]; COLS[idx] = COLS[ni]; COLS[ni] = t;
+      LAY.order = COLS.map(function(c){ return c.k; });
+      saveLayout();
+      applyLayout(); buildHead(); renderTable(); renderSet();
+    };
+  }
+}
+
+function bindSet(){
+  var fsEl = $("s-fs"), rhEl = $("s-rh");
+  if (!fsEl) return;
+  fsEl.onchange = function(){ LAY.fs = Number(this.value); saveLayout(); applyLayout(); };
+  rhEl.onchange = function(){ LAY.rh = Number(this.value); saveLayout(); applyLayout(); };
+  $("s-start").onchange = function(){ LAY.start = this.value; saveLayout(); };
+  $("s-period").onchange = function(){ LAY.period = this.value; saveLayout(); };
+  $("s-reset").onclick = function(){
+    LAY.w = {}; LAY.order = null;
+    COLS = JSON.parse(JSON.stringify(COLS0));
+    saveLayout();
+    applyLayout(); buildHead(); renderTable(); renderSet();
+  };
+  $("s-copy").onclick = function(){
+    var link = location.origin + location.pathname + "?lay="
+      + btoa(unescape(encodeURIComponent(JSON.stringify(LAY)))).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");
+    var done = function(ok){
+      this.textContent = ok ? "已复制" : "复制失败";
+      var el = this;
+      setTimeout(function(){ el.textContent = "复制布局链接"; }, 1400);
+    }.bind(this);
+    if (navigator.clipboard && navigator.clipboard.writeText){
+      navigator.clipboard.writeText(link).then(function(){ done(true); }, function(){ done(false); });
+    } else done(false);
+  };
+}
+
 /* ---------------- 启动 ---------------- */
 function boot(){
+  loadLayout();
+  applyLayout();
+  if (LAY.period && PERIODS[LAY.period]) DP = LAY.period;
   buildHead();
   bind();
+  bindSet();
   refreshAll().then(function(){
     openStream();
     drawK();
@@ -1563,9 +1851,11 @@ function boot(){
     var qp = (location.search.match(/[?&]p=([a-z0-9]+)/) || [])[1];
     if (qp && PERIODS[qp]) { setPeriod(qp); }
     var hv = (location.hash || "").replace("#","");
+    if (!hv && LAY.start && LAY.start !== "watch") hv = LAY.start;
     if (hv === "pick") switchView("pick");
     else if (hv === "detail") switchView("detail");
     else if (hv === "review") switchView("review");
+    else if (hv === "set") switchView("set");
     else if (hv === "board"){
       var qt = (location.search.match(/[?&]t=([a-zA-Z0-9_\-]+)/) || [])[1];
       if (qt) BDT = qt;
