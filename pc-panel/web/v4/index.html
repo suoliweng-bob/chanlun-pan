@@ -1452,10 +1452,27 @@ function bind(){
     }
     if (hit) select(hit.code);
   };
+  // 工作区顺序 = 工具条 tab 顺序，Ctrl+1~6 按这个走
+  var VIEWORDER = ["watch","detail","pick","board","review","set"];
+  // 周期顺序 = 个股工具条 pbtn 顺序
+  var PORDER = ["day","week","h60","m30","min1"];
   document.addEventListener("keydown", function(e){
     var tag = (e.target && e.target.tagName) || "";
     if (tag === "INPUT") {
       if (e.key === "Escape") e.target.blur();
+      return;
+    }
+    // Ctrl+1~6 切工作区。--app 窗口只有一个标签页，不会跟浏览器的 Ctrl+数字 打架
+    if ((e.ctrlKey || e.metaKey) && /^[1-6]$/.test(e.key)){
+      e.preventDefault();
+      switchView(VIEWORDER[+e.key - 1]);
+      return;
+    }
+    // 1~5 切周期。只在个股/盯盘里认数字，免得别的页面按数字也想切图
+    if (!e.ctrlKey && !e.metaKey && !e.altKey && /^[1-5]$/.test(e.key) && (VIEWCUR === "detail" || VIEWCUR === "watch")){
+      e.preventDefault();
+      setPeriod(PORDER[+e.key - 1]);
+      if (VIEWCUR === "detail") drawDetail();
       return;
     }
     if (e.key === "F5"){ e.preventDefault(); refreshAll(); return; }
@@ -1472,7 +1489,26 @@ function bind(){
       if (el && el.scrollIntoView) el.scrollIntoView({block:"nearest"});
       return;
     }
-    if (e.key === "/"){ e.preventDefault(); $("q").focus(); }
+    if (e.key === "/"){ e.preventDefault(); $("q").focus(); return; }
+    // Home/End 跳到首末行，几十行的池子比一直按 ↓ 快
+    if (e.key === "Home" || e.key === "End"){
+      if (!ROWS.length) return;
+      e.preventDefault();
+      var j = (e.key === "Home") ? 0 : ROWS.length - 1;
+      select(ROWS[j].code);
+      var el2 = $("tbody").querySelectorAll(".row")[j];
+      if (el2 && el2.scrollIntoView) el2.scrollIntoView({block:"nearest"});
+      return;
+    }
+    // Enter 在当前票上进个股；Esc 退回盯盘台（输入框里的 Esc 是失焦，上面已经拦掉了）
+    if (e.key === "Enter"){
+      if (SEL && VIEWCUR !== "detail"){ e.preventDefault(); switchView("detail"); }
+      return;
+    }
+    if (e.key === "Escape"){
+      if (VIEWCUR !== "watch"){ e.preventDefault(); switchView("watch"); }
+      return;
+    }
   });
   if ($("rv-span")) $("rv-span").onchange = function(){ if (VIEWCUR==="review") loadReview(); };
   // 横向滚动时表头跟着平移；表头没有自己的滚动容器，只能靠 transform 对齐
