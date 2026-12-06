@@ -244,7 +244,8 @@ public class Runner {
         JSONObject o = new JSONObject();
         String[] keep = {"day", "ts", "ver", "tac_ver", "st", "state", "banner", "note", "concl",
                          "n_cand", "n_pick", "n_skip", "n_far", "n_broke", "act_on", "pos_cap",
-                         "freeze", "zt", "maxlb", "mkt", "mktlb", "batch", "src"};
+                         "freeze", "zt", "maxlb", "mkt", "mktlb", "batch", "src",
+                         "env_sc"};   // env_sc 给 /api/shell 的 env.score 用，和 journal 同一个数
         for (String k : keep) {
             if (p.has(k) && !p.isNull(k)) o.put(k, p.get(k));
         }
@@ -823,9 +824,12 @@ public class Runner {
         JSONObject out = new JSONObject();
         JSONObject mk = src.optJSONObject("market");
         String date = mk != null ? mk.optString("date", "") : "";
-        if (date.isEmpty()) date = new SimpleDateFormat("yyyy-MM-dd").format(new Date());
         // 行情时点（YYYYMMDD）——K 线缓存按它失效，周日跑不会把周五的线存成周日
         String qt = src.optString("quote_time", "");
+        // 日期也听行情时点的：周末跑时 market.date 会被写成当天（12-06），
+        // 而数据其实是 12-04 收盘，两者摆在一起就是"页面说 12-06、数据是 12-04"。
+        if (qt.length() >= 8) date = qt.substring(0, 4) + "-" + qt.substring(4, 6) + "-" + qt.substring(6, 8);
+        if (date.isEmpty()) date = new SimpleDateFormat("yyyy-MM-dd").format(new Date());
         String view_day = qt.length() >= 8 ? qt.substring(0, 8) : date.replace("-", "");
 
         out.put("date", date);

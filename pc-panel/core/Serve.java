@@ -66,6 +66,9 @@ public class Serve {
 
         // 先塞一份盘上已有的视图，页面不用等第一轮
         loadView(false);
+        // cycle 要接着 journal 的数往下走：内存计数重启归零的话，
+        // 页面显示「第 0 轮」而事实源里已经到第 11 轮，排查时会以为丢了一整天
+        CYCLE = lastJournalCycle();
 
         if (autoRun) {
             Thread w = new Thread(Serve::worker, "runner");
@@ -231,7 +234,9 @@ public class Serve {
             }
             synchronized (LK) {
                 V++;
-                CYCLE++;
+                // 以事实源为准，不用计数器自增：Runner 那边可能被别处并发调过，
+                // 内存里 +1 会与 journal 的实际末号对不上
+                CYCLE = Math.max(CYCLE + 1, lastJournalCycle());
                 ERR = "";
             }
             System.out.println("[runner] OK " + okLine.substring(3));
@@ -244,8 +249,17 @@ public class Serve {
         }
     }
 
-    static boolean loadView(boolean required) {
-        Path v = dataDir.resolve("view.json");
+    /** 今天 journal 末行的 cycle；没有就是 0。服务重启后接着往下数，不归零。 */
+    static int lastJournalCycle() {
+        try {
+            String ymd = new java.text.SimpleDateFormat("yyyyMMdd").format(new Date());
+            return Journal.lastCycle(dataDir.toFile(), ymd);
+        } catch (Throwable t) {
+            return 0;
+        }
+    }
+
+    static boolean loadView(boolean required) {        Path v = dataDir.resolve("view.json");
         if (!Files.isRegularFile(v)) {
             if (required) System.out.println("没有 " + v);
             return false;
@@ -280,6 +294,7 @@ public class Serve {
                 return;
             }
             int q = path.indexOf('?');
+            String qs = q >= 0 ? path.substring(q + 1) : "";
             if (q >= 0) path = path.substring(0, q);
             path = URLDecoder.decode(path, "UTF-8");
 
@@ -291,6 +306,16 @@ public class Serve {
                 String js = "{\"v\":" + V + ",\"cycle\":" + CYCLE + ",\"next\":" + NEXT
                         + ",\"err\":" + J(ERR) + ",\"ms\":" + LAST_MS + "}";
                 send(s, "200 OK", "application/json; charset=utf-8", js.getBytes(StandardCharsets.UTF_8));
+                return;
+            }
+            if ("/api/shell".equals(path)) {
+                send(s, "200 OK", "application/json; charset=utf-8",
+                        shellJson().getBytes(StandardCharsets.UTF_8));
+                return;
+            }
+            if ("/api/rows".equals(path)) {
+                String[] r = rowsJson(qs);
+                send(s, r[0], "application/json; charset=utf-8", r[1].getBytes(StandardCharsets.UTF_8));
                 return;
             }
             if ("/api/panel".equals(path)) {
@@ -324,6 +349,195 @@ public class Serve {
             } catch (IOException ignored) {
             }
         }
+    }
+
+    /* ---------------- /api/shell 与 /api/rows（契约 2、3） ---------------- */
+
+    /**
+     * view.json 解析结果按版本号缓存：一轮跑完 V 才变，同一版本下反复请求不必重复解析。
+     * 解析 400KB 约 2ms，但首屏会连着打 shell + rows，能省就省。
+     */
+    private static volatile org.json.JSONObject VIEW = null;
+    private static volatile int VIEW_V = -1;
+
+    private static org.json.JSONObject viewObj() {
+        byte[] d = DATA;
+        if (d == null) return null;
+        if (VIEW_V == V && VIEW != null) return VIEW;
+        try {
+            org.json.JSONObject o = new org.json.JSONObject(new String(d, StandardCharsets.UTF_8));
+            VIEW = o;
+            VIEW_V = V;
+            return o;
+        } catch (Throwable t) {
+            return null;
+        }
+    }
+
+    /** 骨架：一次请求画完整个框架。字段口径见 docs/开发/接口契约.md 第 2 节。 */
+    static String shellJson() {
+        org.json.JSONObject o = new org.json.JSONObject();
+        o.put("schema", 1);
+        o.put("v", V);
+        o.put("cycle", CYCLE);
+        org.json.JSONObject v = viewObj();
+        if (v == null) {
+            o.put("err", "还没跑完第一轮");
+            return o.toString();
+        }
+        o.put("date", v.optString("date", ""));
+
+        org.json.JSONObject fd = v.optJSONObject("feed");
+        int age = fd == null ? 0 : fd.optInt("age", 0);
+        org.json.JSONObject quote = new org.json.JSONObject();
+        quote.put("time", v.optString("quote_time", ""));
+        quote.put("age_sec", age);
+        // 盘中 2 分钟内算新鲜；周末/收盘后 age 会很大，前端据此标"显示的是收盘数据"
+        quote.put("stale", age > 120);
+        o.put("quote", quote);
+
+        org.json.JSONObject pk = v.optJSONObject("pick");
+        org.json.JSONObject env = new org.json.JSONObject();
+        env.put("temp", v.optString("temp", ""));
+        // env_sc 与 journal 里那个 score 是同一个数，不允许这里再算一遍
+        env.put("score", pk == null || !pk.has("env_sc") ? org.json.JSONObject.NULL : pk.get("env_sc"));
+        env.put("pos_cap", pk == null ? 0 : pk.optInt("pos_cap", 0));
+        env.put("state", pk == null ? "" : pk.optString("state", ""));
+        env.put("concl", pk == null ? "" : pk.optString("concl", ""));
+        o.put("env", env);
+
+        org.json.JSONObject mk = v.optJSONObject("market");
+        org.json.JSONObject m = new org.json.JSONObject();
+        m.put("up", mk == null ? 0 : mk.optInt("up", 0));
+        m.put("down", mk == null ? 0 : mk.optInt("down", 0));
+        m.put("flat", mk == null ? 0 : mk.optInt("flat", 0));
+        m.put("dt", mk == null ? 0 : mk.optInt("dt", 0));
+        m.put("up_limit", mk == null ? 0 : mk.optInt("zt", 0));
+        m.put("max_lb", mk == null ? 0 : mk.optInt("maxlb", 0));
+        org.json.JSONArray idxOut = new org.json.JSONArray();
+        org.json.JSONArray idx = v.optJSONArray("idx");
+        if (idx != null) {
+            for (int i = 0; i < idx.length(); i++) {
+                org.json.JSONObject x = idx.optJSONObject(i);
+                if (x == null) continue;
+                org.json.JSONObject y = new org.json.JSONObject();
+                y.put("name", x.optString("name", ""));
+                y.put("price", x.has("price") && !x.isNull("price") ? x.get("price") : org.json.JSONObject.NULL);
+                y.put("chgp", x.has("chgp") && !x.isNull("chgp") ? x.get("chgp") : org.json.JSONObject.NULL);
+                idxOut.put(y);
+            }
+        }
+        m.put("idx", idxOut);
+        org.json.JSONObject fo = new org.json.JSONObject();
+        for (String k : new String[]{"nas", "dji", "a50", "hsi"}) {
+            fo.put(k, mk == null || !mk.has(k) || mk.isNull(k) ? org.json.JSONObject.NULL : mk.get(k));
+        }
+        m.put("foreign", fo);
+        o.put("market", m);
+
+        org.json.JSONArray rows = v.optJSONArray("rows");
+        org.json.JSONArray pool = new org.json.JSONArray();
+        int all = 0, watch = 0, main = 0;
+        if (rows != null) {
+            for (int i = 0; i < rows.length(); i++) {
+                org.json.JSONObject r = rows.optJSONObject(i);
+                if (r == null) continue;
+                pool.put(r.optString("code", ""));
+                all++;
+                String g = r.optString("g", "");
+                if ("watch".equals(g)) watch++;
+                else if ("main".equals(g)) main++;
+            }
+        }
+        o.put("pool", pool);
+        org.json.JSONObject gs = new org.json.JSONObject();
+        gs.put("all", all);
+        gs.put("watch", watch);
+        gs.put("main", main);
+        o.put("groups", gs);
+
+        org.json.JSONObject p2 = new org.json.JSONObject();
+        p2.put("n", pk == null ? 0 : pk.optInt("n_pick", 0));
+        p2.put("n_cand", pk == null ? 0 : pk.optInt("n_cand", 0));
+        p2.put("n_skip", pk == null ? 0 : pk.optInt("n_skip", 0));
+        o.put("pick", p2);
+
+        org.json.JSONObject bt = v.optJSONObject("bt");
+        org.json.JSONObject ba = bt == null ? null : bt.optJSONObject("all");
+        org.json.JSONObject b2 = new org.json.JSONObject();
+        b2.put("days", ba == null ? 0 : ba.optInt("n_days", 0));
+        b2.put("all_t2", ba == null || !ba.has("do_t2") ? org.json.JSONObject.NULL : ba.get("do_t2"));
+        b2.put("watch_t2", ba == null || !ba.has("watch_t2") ? org.json.JSONObject.NULL : ba.get("watch_t2"));
+        b2.put("bench_t2", ba == null || !ba.has("bench_t2") ? org.json.JSONObject.NULL : ba.get("bench_t2"));
+        o.put("bt", b2);
+
+        org.json.JSONObject f2 = new org.json.JSONObject();
+        f2.put("kline", "10jqka");
+        f2.put("quote", "tencent");
+        f2.put("ann", "eastmoney");
+        f2.put("seat", "lhb");
+        f2.put("ts", v.optString("quote_time", ""));
+        f2.put("failed", new org.json.JSONArray());
+        f2.put("msg", fd == null ? "" : fd.optString("msg", ""));
+        o.put("feed", f2);
+
+        return o.toString();
+    }
+
+    /** 表格行：只传当前需要的代码。算不出的不返回占位对象，顺序与请求一致。 */
+    static String[] rowsJson(String qs) {
+        Map<String, String> qm = new HashMap<String, String>();
+        if (qs != null && !qs.isEmpty()) {
+            for (String kv : qs.split("&")) {
+                int e = kv.indexOf('=');
+                if (e > 0) qm.put(kv.substring(0, e), kv.substring(e + 1));
+            }
+        }
+        String codes = qm.get("codes");
+        org.json.JSONObject o = new org.json.JSONObject();
+        o.put("schema", 1);
+        o.put("v", V);
+        if (codes == null || codes.trim().isEmpty()) {
+            o.put("rows", new org.json.JSONArray());
+            return new String[]{"200 OK", o.toString()};
+        }
+        String[] want = codes.split(",");
+        if (want.length > 200) {
+            return new String[]{"400 Bad Request", "{\"schema\":1,\"err\":\"codes 最多 200 个\"}"};
+        }
+        // 白名单：K 线、公告、六档之类的重字段不进这张表，否则 10 只就几十 KB
+        String[] keep = {"code", "name", "price", "chgp", "tier", "score", "buy", "bonus",
+                "zg", "zd", "stop", "target", "t1w", "t2w", "t3w", "t4w", "dpos",
+                "res30", "sup30", "dir30", "ind", "amt", "turn", "vr", "mainr", "g", "hold",
+                "mcap", "pe", "pb", "lb", "gap", "atr"};
+        org.json.JSONArray out = new org.json.JSONArray();
+        org.json.JSONObject v = viewObj();
+        if (v != null) {
+            Map<String, org.json.JSONObject> by = new HashMap<String, org.json.JSONObject>();
+            org.json.JSONArray rows = v.optJSONArray("rows");
+            if (rows != null) {
+                for (int i = 0; i < rows.length(); i++) {
+                    org.json.JSONObject r = rows.optJSONObject(i);
+                    if (r != null) by.put(r.optString("code", ""), r);
+                }
+            }
+            for (String c : want) {
+                org.json.JSONObject r = by.get(c == null ? "" : c.trim());
+                if (r == null) continue;
+                org.json.JSONObject x = new org.json.JSONObject();
+                for (String k : keep) {
+                    x.put(k, r.has(k) && !r.isNull(k) ? r.get(k) : org.json.JSONObject.NULL);
+                }
+                org.json.JSONObject src = new org.json.JSONObject();
+                src.put("k", "10jqka");
+                src.put("q", "tencent");
+                src.put("f", "eastmoney");
+                x.put("src", src);
+                out.put(x);
+            }
+        }
+        o.put("rows", out);
+        return new String[]{"200 OK", o.toString()};
     }
 
     static String ctype(String name) {
