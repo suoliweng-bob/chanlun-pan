@@ -305,9 +305,28 @@ print("OK" if not prob else "NO "+",".join(prob))
 BCGOT=$(printf %s "$BC" | python3 -c 'import sys,json;d=json.load(sys.stdin);print(1 if d["got"]>0 else 0)')
 eq "bcomps 取到价（外网可用）" "$BCGOT" "1"
 BCC2=$(curl -s "$B/api/bcomps?b=%E9%A3%9F%E5%93%81%E9%A5%AE%E6%96%99" | python3 -c 'import sys,json;print(json.load(sys.stdin).get("cached"))')
-eq "bcomps 60 秒内二次请求走缓存" "$BCC2" "True"
+eq "bcomps 二次请求走缓存（T-29 分档 TTL）" "$BCC2" "True"
 eq "bcomps 缺 b → 400" "$(curl -s -o /dev/null -w '%{http_code}' "$B/api/bcomps")" "400"
 eq "bcomps 板块不存在 → 404" "$(curl -s -o /dev/null -w '%{http_code}' "$B/api/bcomps?b=%E4%B8%8D%E5%AD%98%E5%9C%A8%E7%9A%84%E6%9D%BF%E5%9D%97")" "404"
+# 404 的 body 必须仍是合法 JSON：文案里曾经直接塞了半角引号，
+# JSON.parse 在引号处断开，前端只能显示"看不懂的错误"
+BNF=$(curl -s "$B/api/bcomps?b=%E4%B8%8D%E5%AD%98%E5%9C%A8%E7%9A%84%E6%9D%BF%E5%9D%97" | python3 -c 'import sys,json;d=json.load(sys.stdin);print(1 if d.get("err") else 0)' 2>/dev/null)
+eq "bcomps 404 body 是合法 JSON" "$BNF" "1"
+# 并发击穿：同一个冷板块同时打 4 个，只能有 1 个真回源，其余等锁后读同一份
+# （旧实现是各自取，4 个 cached 全是 False，白打 4 倍上游）
+BQ='b=%E6%9C%89%E8%89%B2%E9%87%91%E5%B1%9E'
+# 注意：这里不能裸 wait——本脚本自己在后台起着 java 服务，
+# 裸 wait 会连服务进程一起等，脚本直接挂死（第一次就踩了）
+_bcp=""
+for _i in 1 2 3 4; do curl -s "$B/api/bcomps?$BQ" -o "/tmp/_bcq$_i.json" & _bcp="$_bcp $!"; done
+wait $_bcp
+BCN2=$(python3 -c '
+import json
+m=0
+for i in (1,2,3,4):
+    if json.load(open("/tmp/_bcq%d.json"%i)).get("cached") is False: m+=1
+print(m)')
+eq "bcomps 四个并发只回源一次" "$BCN2" "1"
 grep -q 'function compsHtml' "$IDX" && grep -q 'function toggleComps' "$IDX" && ok "板块行展开/收起在" || bad "成分展开丢了"
 grep -q 'function openStock' "$IDX" && ok "成分格可跳个股工作区" || bad "openStock 丢了"
 grep -q 'function loadDetailLite' "$IDX" && grep -q 'function setLite' "$IDX" && ok "非池子票 lite 态在" || bad "lite 态丢了"

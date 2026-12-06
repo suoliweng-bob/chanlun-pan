@@ -625,6 +625,43 @@ public class Serve {
             new java.util.concurrent.ConcurrentHashMap<String, Object[]>();
     static final long BCC_TTL = 60_000L;
 
+    /**
+     * 同一个板块的取数锁：双击、开着两个标签页、或者前端重连补一次，都会同一瞬间打进来。
+     * 没这道锁，三个请求各自发现缓存是空的，就各自回源拉一遍——白等三份，还对腾讯多发两倍。
+     * 拿到锁之后先复查缓存（双检），先到的那一个取完，后面的直接读它的结果。
+     */
+    static final java.util.concurrent.ConcurrentHashMap<String, Object> BCLOCK =
+            new java.util.concurrent.ConcurrentHashMap<String, Object>();
+    /** 缓存条数上限。397 个板块全点一遍约 10MB，没必要一直留着；超了丢最旧的一批。 */
+    static final int BCC_MAX = 48;
+
+    /**
+     * 缓存多久算过期。
+     *
+     * 原来一律 60 秒。但收盘价是不动的——周六点开一个板块，等 900 毫秒只为了拿回
+     * 一个和五分钟前一模一样的数，这 60 秒纯属自找。分两档：
+     *   交易时段 60 秒（价格在变，宁可多回一次源）
+     *   其它时间 30 分钟（价是死的，够长到不烦人，又短到能自愈）
+     */
+    static long bcTtl() {
+        return Data.isTradingSession() ? BCC_TTL : 30 * 60_000L;
+    }
+
+    static void bcTrim() {
+        if (BCCACHE.size() <= BCC_MAX) return;
+        // 找最旧的那条丢，循环到回到上限以内（一次只清一批，够用且便宜）
+        while (BCCACHE.size() > BCC_MAX) {
+            String oldest = null;
+            long ot = Long.MAX_VALUE;
+            for (Map.Entry<String, Object[]> e : BCCACHE.entrySet()) {
+                long t = (Long) e.getValue()[0];
+                if (t < ot) { ot = t; oldest = e.getKey(); }
+            }
+            if (oldest == null) break;
+            BCCACHE.remove(oldest);
+        }
+    }
+
     static synchronized Map<String, java.util.List<String>> bkIndex() throws Exception {
         if (BKIX != null) return BKIX;
         Map<String, java.util.List<String>> rev = new HashMap<String, java.util.List<String>>();
@@ -663,16 +700,41 @@ public class Serve {
             Map<String, java.util.List<String>> ix = bkIndex();
             java.util.List<String> codes = ix.get(b);
             if (codes == null || codes.isEmpty())
-                return new String[]{"404 Not Found", "{\"schema\":1,\"err\":\"没有这个板块：\""
-                        + b.replace("\"", "'") + "（board.json 里共 " + ix.size() + " 个）\"}"};
+                // 引号一律用全角「」：这里原先是半角 "，直接嵌进 JSON 字符串里，
+                // 前端 JSON.parse 在第一个引号处就断了——404 变成"看不懂的错误"
+                return new String[]{"404 Not Found", "{\"schema\":1,\"err\":\"没有这个板块：「"
+                        + b.replace("\"", "'") + "」（board.json 里共 " + ix.size() + " 个）\"}"};
 
-            Object[] hit = BCCACHE.get(b);
-            if (hit != null && System.currentTimeMillis() - ((Long) hit[0]) < BCC_TTL) {
-                org.json.JSONObject old = new org.json.JSONObject((String) hit[1]);
-                old.put("cached", true);
-                return new String[]{"200 OK", old.toString()};
+
+            // 命中直接返回；没命中先抢这个板块的锁，抢到后复查一次——
+            // 排在前面的那个可能刚把缓存填上，后面这些不该再回源。
+            Object lk = BCLOCK.get(b);
+            if (lk == null) { BCLOCK.putIfAbsent(b, new Object()); lk = BCLOCK.get(b); }
+            synchronized (lk) {
+                Object[] hit = BCCACHE.get(b);
+                if (hit != null && System.currentTimeMillis() - ((Long) hit[0]) < bcTtl()) {
+                    org.json.JSONObject old = new org.json.JSONObject((String) hit[1]);
+                    old.put("cached", true);
+                    return new String[]{"200 OK", old.toString()};
+                }
+                String[] res = bcFetch(b, codes);
+                if (res[0].startsWith("200")) {
+                    BCCACHE.put(b, new Object[]{System.currentTimeMillis(), res[1]});
+                    bcTrim();
+                }
+                return res;
             }
+        } catch (Throwable t) {
+            return new String[]{"500 Internal Server Error", "{\"schema\":1,\"err\":\""
+                    + String.valueOf(t).replace("\"", "'") + "\"}"};
+        }
+    }
 
+    /**
+     * 真正取一次板块成分行情。调用方必须已经持有这个板块的锁——
+     * 这里不做任何并发保护，它只负责"把一个板块的价钱取回来并拼成响应"。
+     */
+    static String[] bcFetch(String b, java.util.List<String> codes) {
             // 腾讯批量，60 只一组
             Map<String, String[]> q = new HashMap<String, String[]>();
             int netErr = 0;
@@ -752,12 +814,7 @@ public class Serve {
             o.put("cached", false);
             if (netErr > 0) o.put("err", "有 " + netErr + " 批行情没取到，缺价的显示为—");
             o.put("rows", outRows);
-            BCCACHE.put(b, new Object[]{System.currentTimeMillis(), o.toString()});
             return new String[]{"200 OK", o.toString()};
-        } catch (Throwable t) {
-            return new String[]{"500 Internal Server Error", "{\"schema\":1,\"err\":\""
-                    + String.valueOf(t).replace("\"", "'") + "\"}"};
-        }
     }
 
     /* ---------------- /api/bt + /api/ledger（复盘：回测与台账，契约 6b） ---------------- */

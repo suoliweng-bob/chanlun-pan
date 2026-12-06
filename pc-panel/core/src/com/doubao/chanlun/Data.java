@@ -332,9 +332,15 @@ public class Data {
         return bo.toByteArray();
     }
 
-    /** 是否在 A 股交易时段（含集合竞价与尾盘缓冲） */
+    /**
+     * 是否在 A 股交易时段（含集合竞价与尾盘缓冲）。
+     *
+     * 时区固定东八区，不跟机器走。这台服务可能跑在 UTC 云主机、也可能跑在 Windows 上，
+     * 用默认时区时「周一 01:40（北京）」会被算成「周日」，交易时段判断整个反掉——
+     * T-24 的 feed 就栽在这上面过，同一个坑不踩第二遍。
+     */
     public static boolean isTradingSession() {
-        java.util.Calendar c = java.util.Calendar.getInstance();
+        java.util.Calendar c = java.util.Calendar.getInstance(java.util.TimeZone.getTimeZone("Asia/Shanghai"));
         int w = c.get(java.util.Calendar.DAY_OF_WEEK);
         if (w == java.util.Calendar.SATURDAY || w == java.util.Calendar.SUNDAY) return false;
         int hm = c.get(java.util.Calendar.HOUR_OF_DAY) * 100 + c.get(java.util.Calendar.MINUTE);
