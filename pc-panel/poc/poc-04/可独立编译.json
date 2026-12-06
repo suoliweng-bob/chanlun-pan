@@ -1,0 +1,21 @@
+{
+ "classes": [
+  "BaseStat",
+  "DragonTac",
+  "Fmt",
+  "GateB",
+  "Num",
+  "Nz",
+  "Palette",
+  "Prune",
+  "RankFeatureJson",
+  "TableTop",
+  "TacTable",
+  "TacTableSt",
+  "Tech",
+  "Wk",
+  "Words"
+ ],
+ "count": 15,
+ "total": 54
+}

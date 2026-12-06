@@ -121,3 +121,5 @@ pc-panel/test/golden/*/actual.json
 
 # 预研编译产物
 pc-panel/poc/**/out/
+# 预研实验副本（结论在结果.md，代码不重复入库）
+pc-panel/poc/**/_exp*/
