@@ -67,6 +67,13 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 .tab:hover{background:var(--panel3);color:var(--t1)}
 .tab.on{background:var(--panel3);color:var(--gold);box-shadow:inset 0 -2px 0 var(--gold)}
 .tab.dis{color:var(--t3);cursor:not-allowed}
+.grp{display:flex;gap:2px;margin-left:10px}
+.g{height:22px;line-height:22px;padding:0 8px;border-radius:3px;font-size:11.5px;
+   color:var(--t3);cursor:pointer;white-space:nowrap}
+.g:hover{background:var(--panel3);color:var(--t2)}
+.g.on{background:var(--panel3);color:var(--t1)}
+.g b{font-weight:400;margin-left:4px;color:var(--t3);font-variant-numeric:tabular-nums}
+.g.on b{color:var(--gold)}
 .search{
   margin-left:8px;height:24px;width:180px;padding:0 8px;border-radius:3px;
   border:1px solid var(--line2);background:var(--panel2);color:var(--t1);outline:none;
@@ -373,6 +380,7 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
     <div class="tab" data-v="review">复盘</div>
     <div class="tab" data-v="set">设置</div>
     <input class="search" id="q" placeholder="代码 / 名称 定位…" autocomplete="off">
+    <div class="grp" id="grp"></div>
     <div class="grow"></div>
     <div class="meta" id="sizes"></div>
   </div>
@@ -591,6 +599,7 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
     <span class="live"><i class="led" id="led"></i><b id="live-txt">连接中</b></span>
     <span>数据源 <b id="src">—</b></span>
     <span>刷新 <b id="ms">—</b></span>
+    <span id="rowstat"></span>
     <span id="fail"></span>
     <div class="spacer" style="flex:1"></div>
     <span id="foot-r">仅供信息整理，不构成投资建议</span>
@@ -632,6 +641,8 @@ var TIER = {
 
 var $ = function(id){ return document.getElementById(id); };
 var SH = null, ROWS = [], SEL = null, K = null, MS_LAST = null;
+var ROWS0 = [];                 // 池子原始序，排序/过滤都从它派生，不再原地改
+var GRP = "";                   // 可做度过滤："" = 全部
 var sortKey = "chgp", sortDesc = true;
 var EV = null;   // EventSource
 
@@ -673,8 +684,10 @@ function buildHead(){
     ths[j].onclick = function(e){
       if (e.target && e.target.className === "rz") return;   // 拖列宽不该触发排序
       var k = this.getAttribute("data-k");
-      if (k === sortKey) sortDesc = !sortDesc;
-      else { sortKey = k; sortDesc = true; }
+      // 三态：降 → 升 → 取消（回池子原序）
+      if (k !== sortKey) { sortKey = k; sortDesc = true; }
+      else if (sortDesc) { sortDesc = false; }
+      else { sortKey = null; }
       buildHead(); renderTable();
     };
   }
@@ -682,15 +695,85 @@ function buildHead(){
 }
 
 /* ---------------- 排序 ---------------- */
-function sortRows(){
-  var k = sortKey;
-  ROWS.sort(function(a,b){
-    var x = a[k], y = b[k];
-    var nx = (typeof x === "number"), ny = (typeof y === "number");
-    if (nx && ny) return sortDesc ? y-x : x-y;
-    var sx = (x==null?"":String(x)), sy = (y==null?"":String(y));
-    return sortDesc ? (sx<sy?1:(sx>sy?-1:0)) : (sx<sy?-1:(sx>sy?1:0));
-  });
+/**
+ * 空值恒排末尾，不跟着升降翻。
+ * 以前 null 被当成空串参与字符串比较，"没有 ZG"的行会跑到最前面，
+ * 看盘时第一屏全是"没中枢"的票，等于排序把人骗了。
+ */
+function cmpVals(x, y, desc){
+  var ex = (x === null || x === undefined || x === "" || (typeof x === "number" && isNaN(x)));
+  var ey = (y === null || y === undefined || y === "" || (typeof y === "number" && isNaN(y)));
+  if (ex && ey) return 0;
+  if (ex) return 1;
+  if (ey) return -1;
+  var d;
+  if (typeof x === "number" && typeof y === "number") d = x - y;
+  else { var sx = String(x), sy = String(y); d = sx < sy ? -1 : (sx > sy ? 1 : 0); }
+  return desc ? -d : d;
+}
+
+/** 从原始序派生：先过滤再排序，返回新数组，不动 ROWS0 */
+function deriveRows(){
+  var src = ROWS0;
+  if (GRP) src = src.filter(function(r){ return (r.tier || "") === GRP; });
+  var out = src.slice();
+  if (sortKey) out.sort(function(a,b){ return cmpVals(a[sortKey], b[sortKey], sortDesc); });
+  return out;
+}
+
+/* ---------------- 可做度过滤 ---------------- */
+var GRPS = [["", "全部"], ["强势·可持可加", "强势"], ["观察·持有", "观察"],
+            ["谨慎·不加", "谨慎"], ["回避", "回避"]];
+
+function renderGrp(){
+  var box = $("grp");
+  if (!box) return;
+  var h = "";
+  for (var i=0;i<GRPS.length;i++){
+    var g = GRPS[i], cnt = 0;
+    for (var j=0;j<ROWS0.length;j++) if ((ROWS0[j].tier || "") === g[0]) cnt++;
+    if (g[0] === "") cnt = ROWS0.length;
+    h += '<span class="g' + (GRP === g[0] ? " on" : "") + '" data-g="' + esc(g[0]) + '">'
+       + g[1] + '<b>' + cnt + '</b></span>';
+  }
+  box.innerHTML = h;
+  var els = box.querySelectorAll(".g");
+  for (var q=0;q<els.length;q++){
+    els[q].onclick = function(){
+      var g = this.getAttribute("data-g");
+      if (g === GRP) return;
+      GRP = g;
+      renderGrp(); renderTable();
+      // 过滤后原选中票可能已经看不见了，右栏跟着挪到第一只，避免图和表对不上
+      var vis = ROWS;
+      if (vis.length && SEL !== vis[0].code){
+        var still = false;
+        for (var t=0;t<vis.length;t++) if (vis[t].code === SEL) { still = true; break; }
+        if (!still) select(vis[0].code);
+      }
+    };
+  }
+}
+
+/* ---------------- 行统计 ---------------- */
+function renderRowStat(){
+  var el = $("rowstat");
+  if (!el) return;
+  var up = 0, dn = 0, fl = 0, sum = 0, cnt = 0;
+  for (var i=0;i<ROWS.length;i++){
+    var c = ROWS[i].chgp;
+    if (c === null || c === undefined || c === "" || isNaN(Number(c))) continue;
+    var v = Number(c);
+    cnt++; sum += v;
+    if (v > 0) up++; else if (v < 0) dn++; else fl++;
+  }
+  var avg = cnt ? (sum / cnt) : null;
+  el.innerHTML = '显示 <b>' + ROWS.length + '/' + ROWS0.length + '</b> 只　'
+    + '<span class="up">涨 <b>' + up + '</b></span> '
+    + '<span class="dn">跌 <b>' + dn + '</b></span> '
+    + '<span class="dim">平 <b>' + fl + '</b></span>　均 '
+    + (avg == null ? "—" : '<b class="' + (avg>0?"up":(avg<0?"dn":"")) + '">'
+        + (avg>0?"+":"") + avg.toFixed(2) + '%</b>');
 }
 
 /* ---------------- 表格行 ---------------- */
@@ -756,12 +839,19 @@ function rowHtml(r, i){
 }
 
 function renderTable(){
-  if (!ROWS.length){
+  ROWS = deriveRows();
+  if (!ROWS0.length){
     $("tbody").innerHTML = '<div class="empty">池子为空<br>'
       + '<span style="color:#5F6E7E">在 pool.txt 里加 6 位代码，或跑一轮选股</span></div>';
+    renderRowStat();
     return;
   }
-  sortRows();
+  if (!ROWS.length){
+    $("tbody").innerHTML = '<div class="empty">这个分组里没有标的<br>'
+      + '<span style="color:#5F6E7E">点「全部」看回整个池子</span></div>';
+    renderRowStat();
+    return;
+  }
   var h = "";
   for (var i=0;i<ROWS.length;i++) h += rowHtml(ROWS[i], i);
   $("tbody").innerHTML = h;
@@ -773,6 +863,7 @@ function renderTable(){
       select(c); DET = null; DETCODE = ""; switchView("detail");
     };
   }
+  renderRowStat();
 }
 
 /* ---------------- 市场条 ---------------- */
@@ -1121,11 +1212,12 @@ function loadShell(){
 function loadRows(){
   var codes = (SH && SH.pool) ? SH.pool.join(",") : "";
   if (!codes){
-    ROWS = []; renderTable(); return Promise.resolve();
+    ROWS0 = []; ROWS = []; renderGrp(); renderTable(); return Promise.resolve();
   }
   return get("/api/rows?codes=" + codes).then(function(d){
-    ROWS = d.rows || [];
-    if (!SEL && ROWS.length) SEL = ROWS[0].code;
+    ROWS0 = d.rows || [];
+    if (!SEL && ROWS0.length) SEL = ROWS0[0].code;
+    renderGrp();
     renderTable();
     if (SEL) select(SEL, true);
   }).catch(function(e){

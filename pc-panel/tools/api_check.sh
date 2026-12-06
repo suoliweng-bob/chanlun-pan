@@ -229,6 +229,13 @@ grep -q '\-\-cols' "$IDX" && ok "列宽走 CSS 变量 --cols" || bad "列宽没�
 grep -q 'function bindColResize' "$IDX" && ok "表头列宽拖动已绑定" || bad "列宽拖动丢了"
 grep -q 'function applyLayout' "$IDX" && ok "布局应用函数在（列序/列宽/字号/行高）" || bad "applyLayout 丢了"
 
+echo "== 5f 页面静态（T-11 排序/过滤/统计）"
+grep -q 'sortKey = null' "$IDX" && ok "表头三态排序（第三次取消回原序）" || bad "三态排序丢了"
+grep -q 'function deriveRows' "$IDX" && ok "行由原始序派生，不原地打乱" || bad "deriveRows 丢了，ROWS 会被排序污染"
+grep -q 'id="grp"' "$IDX" && grep -q 'GRPS' "$IDX" && ok "可做度过滤 chip 在" || bad "可做度过滤丢了"
+grep -q 'function renderRowStat' "$IDX" && ok "行统计（显示数/涨跌家数/均涨）在" || bad "renderRowStat 丢了"
+grep -q '空值恒排末尾' "$IDX" && ok "空值排序口径已注释固定" || bad "空值排序口径注释丢了"
+
 echo "== 6 缓存丢失可重建"
 kill $SPID 2>/dev/null; sleep 1
 POOL_BEFORE=$(echo "$SH" | python3 -c 'import sys,json;print(",".join(json.load(sys.stdin).get("pool",[])))')
