@@ -1532,6 +1532,11 @@ window.__nt = { state: function(){ return NT; }, rows: function(){ return ROWS0;
                 check: checkNotify, toggle: toggleNotify };
 
 /* ---------------- SSE ---------------- */
+// 最后一次收到 SSE 任何消息（含 15 秒心跳）的时刻；挂到 window 上是给自动化测试用的
+// （页面脚本整个在 IIFE 里，CDP 的 Runtime.evaluate 够不着闭包变量）
+var SSE = {last: 0, gap: 45000, hits: 0};  // gap = 3 个心跳周期没动静就认定假死；hits 是判死次数
+window.__sse = SSE;
+
 function openStream(){
   // 截图/无头环境不连 SSE：长连接会让 headless 永远等不到"网络空闲"
   if (location.search.indexOf("nosse") >= 0) return;
@@ -1542,11 +1547,18 @@ function openStream(){
     $("led").className = "led off"; $("live-txt").textContent = "SSE 不可用";
     return;
   }
+  // EventSource 自己没有心跳超时：连接半开（笔记本合盖再打开、网线拔了又插、
+  // 中间设备把长时间空闲的连接悄悄丢掉）时，浏览器以为还连着呢，onerror 不触发，
+  // 于是指示灯一直是"实时"，实际一条消息都收不到——这就是休眠唤醒后的假活（T-27）。
+  // 服务端每 15 秒发一次带 data 的心跳，这里只负责记时间，断了就自己拆了重连。
+  SSE.last = Date.now();
   EV.onopen = function(){
+    SSE.last = Date.now();
     $("led").className = "led on"; $("live-txt").textContent = "实时";
   };
   var lastV = (SH && SH.v!=null) ? SH.v : -1;
   EV.onmessage = function(ev){
+    SSE.last = Date.now();
     try {
       var d = JSON.parse(ev.data);
       if (d.v != null && d.v !== lastV){
@@ -1560,6 +1572,23 @@ function openStream(){
   EV.onerror = function(){
     $("led").className = "led off"; $("live-txt").textContent = "断线重连…";
   };
+  // 看门狗：浏览器不报错也可能是死连接，只能靠"多久没收到东西"来判断
+  if (!window.__sseDog){
+    window.__sseDog = setInterval(function(){
+      if (!EV || location.search.indexOf("nosse") >= 0) return;
+      if (!SSE.last) return;
+      if (Date.now() - SSE.last > SSE.gap){
+        var was = $("live-txt").textContent;
+        SSE.hits++;
+        $("led").className = "led off";
+        $("live-txt").textContent = "连接假死·重连中";
+        try { EV.close(); } catch(e){}
+        SSE.last = Date.now();          // 别让看门狗在重连期间连发
+        openStream();
+        if (was === "实时") console.warn("SSE 超过 " + (SSE.gap/1000) + " 秒无消息，判定假死并重连");
+      }
+    }, 5000);
+  }
 }
 
 /* ---------------- 选股工作区（T-16） ---------------- */

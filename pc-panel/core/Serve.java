@@ -1474,8 +1474,13 @@ public class Serve {
                     o.flush();
                     lastPing = System.currentTimeMillis();
                 } else if (System.currentTimeMillis() - lastPing >= 15000) {
-                    // 15 秒没话说也要写一下：既是保活，也是唯一可靠的"对面还在不在"探测
-                    o.write(": ping\n\n".getBytes(StandardCharsets.UTF_8));
+                    // 15 秒没话说也要写一下：既是保活，也是唯一可靠的"对面还在不在"探测。
+                    // 这里必须是带 data 的事件，不能是 ": ping" 注释行——浏览器收到注释不会
+                    // 触发 onmessage，前端的看门狗就永远不知道"对面还活着"，休眠唤醒后
+                    // 半开连接会一直显示绿灯（T-27）。
+                    // 顺带捎上当前版本号：假活期间丢掉的更新，下一次心跳就能补上。
+                    o.write(("data: {\"ping\":1,\"v\":" + nv + ",\"cycle\":" + CYCLE + "}\n\n")
+                            .getBytes(StandardCharsets.UTF_8));
                     o.flush();
                     lastPing = System.currentTimeMillis();
                 }

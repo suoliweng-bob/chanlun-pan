@@ -402,6 +402,21 @@ print("OK" if isinstance(v,list) and all(isinstance(x,str) for x in v) else "NO:
 ' > /tmp/_fail.txt
 [ "$(cat /tmp/_fail.txt)" = "OK" ] && ok "feed.failed 是字符串数组（本轮 0 项也是合法空数组）" || bad "feed.failed 类型不对：$(cat /tmp/_fail.txt)"
 
+echo "== 5m SSE 假活：保活必须是带 data 的心跳 + 前端要有看门狗"
+grep -q 'o.write(": ping' core/Serve.java && bad "保活还是注释行 \": ping\"，前端收不到 onmessage" || ok "保活已改成带 data 的事件"
+grep -qF '\"ping\":1' core/Serve.java && ok "心跳里带 ping:1 与当前版本号（丢了更新能补）" || bad "心跳没带 ping 标记"
+grep -q 'window.__sse = SSE' "$IDX" && ok "前端把 SSE 状态挂到 window（供自动化断言）" || bad "SSE 状态够不着，没法测"
+grep -q 'SSE.hits++' "$IDX" && ok "看门狗有判死计数" || bad "没有看门狗"
+grep -q 'Date.now() - SSE.last > SSE.gap' "$IDX" && ok "按\"多久没收到东西\"判断假死" || bad "假死判定口径缺失"
+[ "$(python3 - "$IDX" <<'PYEOF'
+import io,sys
+s=io.open(sys.argv[1],encoding="utf-8").read()
+i=s.find("SSE.hits++;")
+seg=s[i:i+700] if i>=0 else ""
+print("OK" if ("EV.close()" in seg and "openStream()" in seg) else "NO")
+PYEOF
+)" = "OK" ] && ok "判死后主动 close 再重连（不靠浏览器自己醒）" || bad "判死后没有主动重连"
+
 echo "== 6 缓存丢失可重建"
 kill $SPID 2>/dev/null; sleep 1
 POOL_BEFORE=$(echo "$SH" | python3 -c 'import sys,json;print(",".join(json.load(sys.stdin).get("pool",[])))')
