@@ -296,8 +296,19 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 .rhead .cd{color:var(--t3);font-size:11.5px}
 .rhead .px{margin-left:auto;font-size:14px;font-weight:600}
 .kbox{flex:1 1 auto;min-height:240px;display:flex;flex-direction:column;padding:6px 8px 0}
-#kcanvas{display:block;width:100%;flex:1 1 auto;min-height:200px}
-.klabel{display:flex;gap:8px;font-size:10.5px;color:var(--t3);padding:2px 4px 4px}
+.kwrap{position:relative;flex:1 1 auto;min-height:200px;display:flex}
+#kcanvas{display:block;width:100%;height:100%}
+/* 光标层单独一张画布：鼠标一动只重画这一层，K 线那层走离屏缓存不动 */
+#kcursor{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none}
+.ktip{
+  position:absolute;top:2px;left:2px;z-index:3;pointer-events:none;
+  background:rgba(10,14,19,.92);border:1px solid var(--line2);border-radius:3px;
+  padding:3px 6px;font-size:10px;line-height:1.5;color:var(--t2);
+  font-variant-numeric:tabular-nums;white-space:nowrap;
+}
+.ktip b{color:var(--t1);font-weight:500}
+.klabel{display:flex;flex-wrap:wrap;gap:2px 8px;font-size:10.5px;color:var(--t3);padding:2px 4px 4px}
+#kbench{display:none;flex-basis:100%;color:#C8AA5A;line-height:1.6;white-space:normal}
 .klabel span{display:inline-flex;align-items:center;gap:4px}
 .dot{width:6px;height:6px;border-radius:1px;display:inline-block}
 
@@ -384,12 +395,17 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
         <span class="px" id="rprice"></span>
       </div>
       <div class="kbox">
-        <canvas id="kcanvas"></canvas>
+        <div class="kwrap">
+          <canvas id="kcanvas"></canvas>
+          <canvas id="kcursor"></canvas>
+          <div class="ktip" id="ktip" hidden></div>
+        </div>
         <div class="klabel">
           <span><i class="dot" style="background:#F04A4F"></i>涨</span>
           <span><i class="dot" style="background:#1FBF87"></i>跌</span>
           <span><i class="dot" style="background:#D9A441"></i>笔</span>
           <span><i class="dot" style="background:rgba(62,143,224,.5)"></i>中枢</span>
+          <span id="kbench" style="color:#C8AA5A"></span>
         </div>
       </div>
       <div class="sec">
@@ -841,25 +857,56 @@ function renderRight(r){
 }
 
 /* ---------------- K 线 ---------------- */
-function drawK(){
+var QN = Number((location.search.match(/[?&]n=(\d+)/) || [])[1]) || 250;   // 主图取多少根
+var QBENCH = /[?&]bench=1/.test(location.search);
+var KCACHE = null, KKEY = "", KVIEW = null;   // 离屏缓存 / 缓存键 / 本帧坐标映射
+
+/**
+ * 主图分两层：
+ *   底层（#kcanvas）画网格/中枢/蜡烛/笔，结果缓存进离屏 canvas，只在数据或尺寸变了才重画；
+ *   顶层（#kcursor）画十字光标和浮窗，鼠标一动只清这一层。
+ * 不分层的话，鼠标划过一次就要重画 500 根蜡烛，这是"卡"的唯一来源。
+ */
+function drawK(force){
   var cv = $("kcanvas");
   if (!cv) return;
   var dpr = window.devicePixelRatio || 1;
   var W = cv.clientWidth || 380, H = cv.clientHeight || 260;
-  if (cv.width !== Math.round(W*dpr) || cv.height !== Math.round(H*dpr)){
-    cv.width = Math.round(W*dpr); cv.height = Math.round(H*dpr);
-  }
+  if (W < 40 || H < 40) return;
+  var pw = Math.round(W*dpr), ph = Math.round(H*dpr);
+  if (cv.width !== pw || cv.height !== ph){ cv.width = pw; cv.height = ph; }
+
   var g = cv.getContext("2d");
+  g.setTransform(1,0,0,1,0,0);
+  g.clearRect(0,0,pw,ph);
   g.setTransform(dpr,0,0,dpr,0,0);
-  g.clearRect(0,0,W,H);
 
   if (!K || !K.bars || !K.bars.length){
     g.fillStyle = "#5F6E7E";
     g.font = "11.5px 'Microsoft YaHei',sans-serif";
     g.textAlign = "center";
     g.fillText(SEL ? "K 线加载中…" : "选一只票", W/2, H/2);
+    KVIEW = null; KCACHE = null; KKEY = "";
+    drawCursor(null);
     return;
   }
+
+  var key = [SEL, K.bars.length, K.etag || "", K.from == null ? "" : K.from,
+             pw, ph, (K.zs || []).length, (K.bi || []).length].join("|");
+  if (force || key !== KKEY || !KCACHE){
+    KCACHE = renderStatic(W, H, dpr);
+    KKEY = key;
+  }
+  if (KCACHE) g.drawImage(KCACHE, 0, 0, W, H);
+}
+
+/** 把静态层画进离屏 canvas */
+function renderStatic(W, H, dpr){
+  var off = document.createElement("canvas");
+  off.width = Math.round(W*dpr); off.height = Math.round(H*dpr);
+  var g = off.getContext("2d");
+  g.setTransform(dpr,0,0,dpr,0,0);
+
   var bars = K.bars, n = bars.length;
   var padL = 4, padR = 46, padT = 10, padB = 16;
   var iw = W - padL - padR, ih = H - padT - padB;
@@ -869,15 +916,19 @@ function drawK(){
     if (bars[i].h > hi) hi = bars[i].h;
     if (bars[i].l < lo) lo = bars[i].l;
   }
-  if (hi <= lo) { hi = lo + 1; }
+  if (hi <= lo) hi = lo + 1;
   var span = hi - lo;
   hi += span*0.06; lo -= span*0.06;
+  if (hi - lo <= 0) hi = lo + 1;
 
-  var X = function(i){ return padL + (i + 0.5) * (iw / n); };
+  var step = iw / n;
+  var X = function(i){ return padL + (i + 0.5) * step; };
   var Y = function(v){ return padT + (hi - v) / (hi - lo) * ih; };
-  var bw = Math.max(1, Math.min(9, (iw / n) * 0.62));
 
-  // 网格 + 右侧价格标签
+  KVIEW = {padL:padL, padT:padT, padR:padR, padB:padB, iw:iw, ih:ih,
+           n:n, step:step, hi:hi, lo:lo, W:W, H:H, X:X, Y:Y};
+
+  // 网格 + 右侧价格
   g.strokeStyle = "#1A232E"; g.lineWidth = 1;
   g.font = "9.5px 'Segoe UI',sans-serif"; g.textAlign = "left";
   for (var t=0;t<=4;t++){
@@ -888,7 +939,7 @@ function drawK(){
     g.fillText(yv.toFixed(2), padL+iw+4, yy+3);
   }
 
-  // 中枢带（在蜡烛之下画，避免压住）
+  // 中枢带
   if (K.zs && K.zs.length){
     for (var z=0; z<K.zs.length; z++){
       var zz = K.zs[z];
@@ -903,20 +954,32 @@ function drawK(){
     }
   }
 
-  // 蜡烛
-  for (var b=0;b<n;b++){
-    var k = bars[b];
-    var up = k.c >= k.o;
-    var col = up ? "#F04A4F" : "#1FBF87";
-    var cx = X(b);
-    g.strokeStyle = col; g.fillStyle = col; g.lineWidth = 1;
-    g.beginPath(); g.moveTo(cx, Y(k.h)); g.lineTo(cx, Y(k.l)); g.stroke();
-    var y1 = Y(Math.max(k.o,k.c)), y2 = Y(Math.min(k.o,k.c));
-    var hgt = Math.max(1, y2-y1);
-    if (up){
-      g.fillRect(cx-bw/2, y1, bw, hgt);
-    } else {
-      g.fillRect(cx-bw/2, y1, bw, hgt);
+  // 蜡烛：每根窄于 1.4px 时改画单线，省一半绘制调用，肉眼也分不出实体和影线
+  var bw = Math.max(0.6, Math.min(9, step * 0.62));
+  var thin = bw < 1.4;
+  if (thin){
+    g.lineWidth = 1;
+    for (var pass=0; pass<2; pass++){
+      g.strokeStyle = pass === 0 ? "#F04A4F" : "#1FBF87";
+      g.beginPath();
+      for (var a=0;a<n;a++){
+        var ka = bars[a];
+        var upa = (ka.c >= ka.o) === (pass === 0);
+        if (!upa) continue;
+        var xa = X(a);
+        g.moveTo(xa, Y(ka.h)); g.lineTo(xa, Y(ka.l));
+      }
+      g.stroke();
+    }
+  } else {
+    for (var b=0;b<n;b++){
+      var k = bars[b];
+      var col = k.c >= k.o ? "#F04A4F" : "#1FBF87";
+      var cx = X(b);
+      g.strokeStyle = col; g.fillStyle = col; g.lineWidth = 1;
+      g.beginPath(); g.moveTo(cx, Y(k.h)); g.lineTo(cx, Y(k.l)); g.stroke();
+      var y1 = Y(Math.max(k.o,k.c)), y2 = Y(Math.min(k.o,k.c));
+      g.fillRect(cx-bw/2, y1, bw, Math.max(1, y2-y1));
     }
   }
 
@@ -925,10 +988,10 @@ function drawK(){
     g.strokeStyle = "#D9A441"; g.lineWidth = 1.4; g.beginPath();
     var started = false;
     for (var q=0;q<K.bi.length;q++){
-      var s = K.bi[q].s - K.from, e = K.bi[q].e - K.from;
-      if (e < 0 || s > n-1) continue;
-      var sx = X(Math.max(0, Math.min(n-1, s))), sy = Y(K.bi[q].sx);
-      var ex = X(Math.max(0, Math.min(n-1, e))), ey = Y(K.bi[q].ex);
+      var sb = K.bi[q].s - K.from, eb = K.bi[q].e - K.from;
+      if (eb < 0 || sb > n-1) continue;
+      var sx = X(Math.max(0, Math.min(n-1, sb))), sy = Y(K.bi[q].sx);
+      var ex = X(Math.max(0, Math.min(n-1, eb))), ey = Y(K.bi[q].ex);
       if (!started){ g.moveTo(sx, sy); started = true; }
       g.lineTo(ex, ey);
     }
@@ -939,6 +1002,96 @@ function drawK(){
   g.fillStyle = "#5F6E7E"; g.font = "9.5px 'Segoe UI',sans-serif";
   g.textAlign = "left";  g.fillText(bars[0].d, padL, H-4);
   g.textAlign = "right"; g.fillText(bars[n-1].d, padL+iw, H-4);
+  return off;
+}
+
+/** 光标层：只清这一层，K 线那层纹丝不动 */
+function drawCursorAt(mx, my){
+  var cv = $("kcursor");
+  if (!cv) return;
+  var dpr = window.devicePixelRatio || 1;
+  var W = cv.clientWidth || 0, H = cv.clientHeight || 0;
+  if (W < 10 || H < 10) return;
+  var pw = Math.round(W*dpr), ph = Math.round(H*dpr);
+  if (cv.width !== pw || cv.height !== ph){ cv.width = pw; cv.height = ph; }
+  var g = cv.getContext("2d");
+  g.setTransform(1,0,0,1,0,0);
+  g.clearRect(0,0,pw,ph);
+  var tip = $("ktip");
+  if (tip) tip.hidden = true;
+  if (!KVIEW || !K || !K.bars || !K.bars.length) return;
+  if (mx == null || my == null) return;
+
+  var v = KVIEW;
+  g.setTransform(dpr,0,0,dpr,0,0);
+  if (mx < v.padL || mx > v.padL + v.iw || my < v.padT || my > v.padT + v.ih) return;
+
+  var idx = Math.floor((mx - v.padL) / v.step);
+  if (idx < 0) idx = 0;
+  if (idx > v.n - 1) idx = v.n - 1;
+  var bar = K.bars[idx];
+  if (!bar) return;
+
+  var cx = v.X(idx);
+  g.strokeStyle = "rgba(160,175,190,0.55)"; g.lineWidth = 1;
+  g.setLineDash([3,3]);
+  g.beginPath(); g.moveTo(cx+0.5, v.padT); g.lineTo(cx+0.5, v.padT + v.ih); g.stroke();
+  g.beginPath(); g.moveTo(v.padL, my+0.5); g.lineTo(v.padL + v.iw, my+0.5); g.stroke();
+  g.setLineDash([]);
+
+  // 右侧价格小标
+  var pv = v.hi - (my - v.padT) / v.ih * (v.hi - v.lo);
+  g.fillStyle = "#0B1016";
+  g.fillRect(v.padL + v.iw + 1, my - 7, 44, 14);
+  g.fillStyle = "#C8AA5A"; g.font = "9.5px 'Segoe UI',sans-serif"; g.textAlign = "left";
+  g.fillText(pv.toFixed(2), v.padL + v.iw + 4, my + 3);
+
+  if (tip){
+    var chg = (bar.o > 0) ? (bar.c - bar.o) / bar.o * 100 : 0;
+    var col = chg >= 0 ? "#F04A4F" : "#1FBF87";
+    tip.innerHTML = '<b>' + esc(bar.d) + '</b>　开 ' + Number(bar.o).toFixed(2)
+      + '　高 ' + Number(bar.h).toFixed(2) + '　低 ' + Number(bar.l).toFixed(2)
+      + '　收 <b>' + Number(bar.c).toFixed(2) + '</b>　'
+      + '<span style="color:' + col + '">' + (chg>=0?"+":"") + chg.toFixed(2) + '%</span>';
+    tip.hidden = false;
+    // 跟随鼠标，右侧/下方放不下就翻到另一侧，别盖住光标本身
+    var tw = tip.offsetWidth, th = tip.offsetHeight;
+    var tx = mx + 14, ty = my + 14;
+    if (tx + tw > v.W - 2) tx = mx - tw - 14;
+    if (ty + th > v.H - 2) ty = my - th - 14;
+    if (tx < 2) tx = 2;
+    if (ty < 2) ty = 2;
+    tip.style.left = tx + "px";
+    tip.style.top = ty + "px";
+  }
+}
+
+var CURPEND = null, CURRAF = 0;
+
+/** 鼠标事件比屏幕刷新密，节流到一帧一次，省掉一半以上的无效重画 */
+function drawCursor(ev){
+  if (!ev){
+    CURPEND = null;
+    if (CURRAF){ cancelAnimationFrame(CURRAF); CURRAF = 0; }
+    var cv = $("kcursor");
+    if (cv && cv.getContext){
+      var g = cv.getContext("2d");
+      g.setTransform(1,0,0,1,0,0);
+      g.clearRect(0,0,cv.width,cv.height);
+    }
+    var tip = $("ktip");
+    if (tip) tip.hidden = true;
+    return;
+  }
+  CURPEND = {x: ev.clientX, y: ev.clientY};
+  if (CURRAF) return;
+  CURRAF = requestAnimationFrame(function(){
+    CURRAF = 0;
+    var e = CURPEND;
+    if (!e) return;
+    var r = $("kcursor").getBoundingClientRect();
+    drawCursorAt(e.x - r.left, e.y - r.top);
+  });
 }
 
 /* ---------------- 数据 ---------------- */
@@ -1000,7 +1153,7 @@ function select(code, force){
   if (r) $("rname").textContent = r.name || "—";
 
   K = null; drawK();
-  get("/api/kline/" + code + "?n=120").then(function(d){
+  get("/api/kline/" + code + "?n=" + QN).then(function(d){
     if (SEL !== code) return;
     K = d; drawK();
   }).catch(function(e){
@@ -1224,7 +1377,14 @@ function bind(){
       drawDetail();
     };
   }
-  window.addEventListener("resize", function(){ drawK(); drawDetail(); });
+  var kc = $("kcursor");
+  if (kc){
+    kc.style.pointerEvents = "none";
+    var kw = kc.parentNode;
+    kw.addEventListener("mousemove", drawCursor);
+    kw.addEventListener("mouseleave", function(){ drawCursor(null); });
+  }
+  window.addEventListener("resize", function(){ drawK(true); drawDetail(); });
 }
 
 
@@ -1836,6 +1996,67 @@ function bindSet(){
   };
 }
 
+
+/* ---------------- 性能自测（T-17） ---------------- */
+function benchOnce(barsLabel){
+  var N = 30, i;
+  drawK(true);
+  var t0 = performance.now();
+  for (i=0;i<N;i++) drawK(true);
+  var tFull = (performance.now() - t0) / N;
+  var t1 = performance.now();
+  for (i=0;i<N;i++) drawK(false);
+  var tHit = (performance.now() - t1) / N;
+  var v = KVIEW, t2 = performance.now();
+  for (i=0;i<N;i++) drawCursorAt(v.padL + v.iw*0.5, v.padT + v.ih*0.5);
+  var tCur = (performance.now() - t2) / N;
+  drawCursor(null);
+  // 顺手证明这一帧真的画出了东西，不是尺寸为 0 的空转
+  var cvx = $("kcanvas"), cover = 0;
+  try {
+    var d = cvx.getContext("2d").getImageData(0, 0, cvx.width, cvx.height).data;
+    var nz = 0;
+    for (var q=3;q<d.length;q+=4) if (d[q]) nz++;
+    cover = nz / (d.length / 4);
+  } catch (e) { cover = -1; }
+  return {label:barsLabel, n:K.bars.length, full:tFull, hit:tHit, cursor:tCur,
+          cover: +cover.toFixed(3)};
+}
+
+/** 造一段 500 根的假行情：只用来量渲染成本，不参与任何判断 */
+function synthBars(n){
+  var b = [], p = 10;
+  for (var i=0;i<n;i++){
+    var o = p, c = o * (1 + (Math.sin(i*0.7)*0.9 + Math.sin(i*2.3)*0.4) / 100);
+    var h = Math.max(o,c) * (1 + 0.004 + Math.abs(Math.sin(i*1.7))*0.008);
+    var l = Math.min(o,c) * (1 - 0.004 - Math.abs(Math.cos(i*1.3))*0.008);
+    b.push({d:"B" + i, o:+o.toFixed(2), h:+h.toFixed(2), l:+l.toFixed(2), c:+c.toFixed(2), v:1000});
+    p = c;
+  }
+  return b;
+}
+
+function runBench(){
+  if (!K || !K.bars || !K.bars.length){ setTimeout(runBench, 200); return; }
+  var res = [benchOnce("real")];
+  var keep = K;
+  if (keep.bars.length < 500){
+    K = {bars: synthBars(500), bi: [], zs: [], from: 0, etag: "bench500"};
+    res.push(benchOnce("synth500"));
+    K = keep; drawK(true);
+  }
+  var el = $("kbench");
+  if (el){
+    el.style.display = "block";
+    el.innerHTML = res.map(function(r){
+      return r.n + " 根　全量 " + r.full.toFixed(2) + "ms　缓存 " + r.hit.toFixed(2)
+        + "ms　光标 " + r.cursor.toFixed(2) + "ms";
+    }).join("<br>");
+  }
+  window.__bench = res;
+  document.title = "BENCH " + JSON.stringify(res);
+}
+
 /* ---------------- 启动 ---------------- */
 function boot(){
   loadLayout();
@@ -1852,6 +2073,7 @@ function boot(){
     if (qp && PERIODS[qp]) { setPeriod(qp); }
     var hv = (location.hash || "").replace("#","");
     if (!hv && LAY.start && LAY.start !== "watch") hv = LAY.start;
+    if (QBENCH) runBench();
     if (hv === "pick") switchView("pick");
     else if (hv === "detail") switchView("detail");
     else if (hv === "review") switchView("review");
