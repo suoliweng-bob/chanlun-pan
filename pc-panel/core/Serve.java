@@ -21,6 +21,8 @@ import java.util.concurrent.TimeUnit;
 public class Serve {
 
     static final Object LK = new Object();
+    // 版本变了就叫醒 SSE 线程，别让它等下一次 sleep 到点
+    static final Object VCHG = new Object();
     static volatile int V = 0;          // 数据版本号，前端靠它判断要不要重拉
     static volatile int CYCLE = 0;      // 已成功跑过几轮
     static volatile int NEXT = 0;       // 距下一轮还有几秒（-1 = 不自动跑）
@@ -234,6 +236,7 @@ public class Serve {
             }
             synchronized (LK) {
                 V++;
+                synchronized (VCHG) { VCHG.notifyAll(); }
                 // 以事实源为准，不用计数器自增：Runner 那边可能被别处并发调过，
                 // 内存里 +1 会与 journal 的实际末号对不上
                 CYCLE = Math.max(CYCLE + 1, lastJournalCycle());
@@ -1439,14 +1442,26 @@ public class Serve {
             o.flush();
             long lastPing = System.currentTimeMillis();
             while (!STOP) {
-                Thread.sleep(500);
+                // 原来是 sleep(500) 轮询版本号：数据变了最多还要再等半秒才推出去，
+                // 这半秒会算进用户感知的"更新有多快"里。改成等通知，变了立刻醒；
+                // 15 秒到点没变化就醒一次发保活，既是 ping 也是唯一可靠的断线探测。
+                synchronized (VCHG) {
+                    if (V == seen) {
+                        // 按"离保活还差多久"来等，不要固定 15 秒：
+                        // 正好等满 15000ms 醒过来时差值是 14999/15000 这种边界，
+                        // 一判不准就白等第二轮，保活变成 30 秒（本轮实测踩到了）
+                        long remain = 15000 - (System.currentTimeMillis() - lastPing);
+                        if (remain < 200) remain = 200;
+                        try { VCHG.wait(remain); } catch (InterruptedException ie) { break; }
+                    }
+                }
                 int nv = V;
                 if (nv != seen) {
                     seen = nv;
                     o.write(("data: {\"v\":" + nv + ",\"cycle\":" + CYCLE + "}\n\n").getBytes(StandardCharsets.UTF_8));
                     o.flush();
                     lastPing = System.currentTimeMillis();
-                } else if (System.currentTimeMillis() - lastPing > 15000) {
+                } else if (System.currentTimeMillis() - lastPing >= 15000) {
                     // 15 秒没话说也要写一下：既是保活，也是唯一可靠的"对面还在不在"探测
                     o.write(": ping\n\n".getBytes(StandardCharsets.UTF_8));
                     o.flush();
