@@ -174,6 +174,25 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 }
 .bdgrid>div{padding:2px 6px;line-height:1.42;border-bottom:1px solid #12181F;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .bdgrid .hd{color:var(--t3);font-size:10.5px;background:#0E1319;position:sticky;top:0;z-index:1}
+.sec[hidden],.sixbox[hidden]{display:none}
+.bdgrid>div.rowb{cursor:pointer}
+.bdgrid>div.rowb:hover{background:#141B23}
+.bdgrid>div.rowb.on{background:#141B23;box-shadow:inset 2px 0 0 var(--gold)}
+/* 成分展开带：跨满 12 列，自己带内边距，不继承单元格的 nowrap */
+.bw{grid-column:1/-1;background:#0B1015;border-bottom:1px solid #1A232D;padding:7px 10px 9px;white-space:normal}
+.bwh{display:flex;align-items:center;gap:12px;font-size:11px;color:var(--t3);margin-bottom:6px}
+.bwh b{color:var(--t1);font-size:12px}
+.bwh .x{margin-left:auto;cursor:pointer;color:var(--t3)}
+.bwh .x:hover{color:var(--t1)}
+.bwg{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:3px 8px}
+.bc{display:flex;align-items:baseline;gap:6px;padding:2px 5px;border-radius:3px;cursor:pointer;
+    font-size:11.5px;line-height:1.5;overflow:hidden}
+.bc:hover{background:#18212B}
+.bc .c{color:var(--t3);font-family:var(--mono,monospace);font-size:10.5px}
+.bc .n{color:var(--t1);flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bc .p{font-variant-numeric:tabular-nums}
+.bc .p.up{color:var(--up)} .bc .p.dn{color:var(--dn)} .bc .p.fl{color:var(--t3)}
+.bc.nop .n{color:var(--t3)}
 .bdgrid .hd.sortable{cursor:pointer}
 .bdgrid .hd.sortable:hover{color:var(--gold)}
 .bdgrid .hd.on{color:var(--gold)}
@@ -282,6 +301,13 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
   border:1px solid transparent;
 }
 .pbtn:hover{background:var(--panel3);color:var(--t1)}
+.pbtn:disabled{opacity:.32;cursor:not-allowed}
+.pbtn:disabled:hover{background:transparent;color:var(--t2)}
+.dind{font-size:11.5px;color:var(--t2);border:1px solid var(--line);border-radius:9px;
+  padding:1px 7px;cursor:pointer;white-space:nowrap}
+.dind:hover{color:var(--gold);border-color:var(--line2);background:var(--panel3)}
+.rowb.hit{animation:rwflash 1.6s ease-out 1}
+@keyframes rwflash{0%{background:#2A2416}100%{background:transparent}}
 .pbtn.on{color:var(--gold);border-color:var(--line2);background:var(--panel3)}
 .dbody{flex:1;display:flex;min-height:0}
 .dleft{flex:1;display:flex;flex-direction:column;min-width:0;padding:8px 12px 0}
@@ -640,6 +666,7 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
           <button class="pbtn" data-p="min1">分时</button>
         </div>
         <div class="grow"></div>
+        <span class="dind" id="d-ind" hidden title="去板块看这个板块今天谁在涨"></span>
         <span class="meta" id="d-src"></span>
       </div>
       <div class="dbody">
@@ -1593,6 +1620,10 @@ function switchView(v){
 function bind(){
   $("refresh").onclick = function(){ refreshAll(); if (VIEWCUR==="pick") loadCand(); };
   if ($("bell")) $("bell").onclick = toggleNotify;
+  if ($("d-ind")) $("d-ind").onclick = function(){
+    var ind = this.getAttribute("data-ind");
+    if (ind) openBoardOf(ind);
+  };
   var tabs = document.querySelectorAll(".tab[data-v]");
   for (var ti=0;ti<tabs.length;ti++){
     tabs[ti].onclick = function(){ switchView(this.getAttribute("data-v")); };
@@ -1718,6 +1749,31 @@ var DET = null, DETCODE = "", DP = "day", DETSEQ = 0;
 
 var PERIODS = {day:"k", week:"kw", h60:"k60", m30:"k30", min1:"kmin"};
 
+/* 非池子票的"lite"态：只有行情和 K 线，没有判定。
+   为什么不给它算一份判定：判定要跑整条产线（K 线 → 笔 → 中枢 → 闸门），
+   那是 Runner 的活，接口现算一次要几秒还会和当轮 journal 对不上。
+   不如明说"不在池子里"，看走势就够了。 */
+var LITE = false, LITENM = "";
+
+function setLite(on){
+  LITE = on;
+  var six = document.querySelector("#view-detail .sixbox");
+  if (six) six.hidden = on;
+  var secs = document.querySelectorAll("#view-detail .dright .sec");
+  for (var i=0;i<secs.length;i++){
+    var h4 = secs[i].querySelector("h4");
+    var isJudge = h4 && h4.textContent === "判定";
+    secs[i].hidden = on && !isJudge;
+  }
+  var pb = document.querySelectorAll("#view-detail .pbtn");
+  for (var j=0;j<pb.length;j++){
+    var isDay = pb[j].getAttribute("data-p") === "day";
+    pb[j].disabled = on && !isDay;
+    pb[j].classList.toggle("on", on ? isDay : pb[j].classList.contains("on"));
+  }
+  if (on) DP = "day";
+}
+
 function loadDetail(code){
   if (!code) return;
   if (DETCODE === code && DET){ renderDetail(); return; }
@@ -1725,16 +1781,75 @@ function loadDetail(code){
   $("d-name").textContent = "加载中…";
   get("/api/detail/" + code).then(function(d){
     if (seq !== DETSEQ) return;
+    setLite(false);
     DET = d.row || null; DETCODE = code;
     renderDetail();
   }).catch(function(e){
     if (seq !== DETSEQ) return;
+    // 404 不是错误，是"这票不在今日池子"。退回 lite：取日线画图，判定栏写清楚
+    if (/\b404\b/.test(String(e.message || ""))){ loadDetailLite(code, seq); return; }
     DET = null; DETCODE = code;
     $("d-name").textContent = "取数失败";
     $("d-code").textContent = code;
     $("d-src").textContent = e.message;
     drawDetail();
   });
+}
+
+function loadDetailLite(code, seq){
+  $("d-name").textContent = LITENM || "取 K 线…";
+  $("d-code").textContent = code;
+  $("d-src").textContent = "不在今日池子";
+  get("/api/kline/" + code + "?p=day&n=140").then(function(d){
+    if (seq !== DETSEQ) return;
+    var bs = d.bars || [];
+    var last = bs.length ? bs[bs.length-1] : null;
+    var prev = bs.length > 1 ? bs[bs.length-2] : null;
+    // t 是横轴刻度（drawCandles 要用），真 K 线接口带，这里自己拼 MM-DD
+    var k = { d: "", t: [], c: [], o: [], h: [], l: [], v: [] };
+    for (var i=0;i<bs.length;i++){
+      k.c.push(bs[i].c); k.o.push(bs[i].o); k.h.push(bs[i].h); k.l.push(bs[i].l);
+      k.v.push(bs[i].v == null ? 0 : bs[i].v);
+      k.t.push(String(bs[i].d || "").slice(4,6) + "-" + String(bs[i].d || "").slice(6,8));
+    }
+    k.d = last ? last.d : "";
+    DET = {
+      code: code, name: LITENM || "",
+      price: last ? last.c : null,
+      chgp: (last && prev && prev.c) ? (last.c / prev.c - 1) * 100 : null,
+      k: k
+    };
+    DETCODE = code;
+    renderDetailLite();
+  }).catch(function(e){
+    if (seq !== DETSEQ) return;
+    DET = null; DETCODE = code;
+    setLite(false);
+    $("d-name").textContent = "取 K 线失败";
+    $("d-code").textContent = code;
+    $("d-src").textContent = e.message;
+    drawDetail();
+  });
+}
+
+function renderDetailLite(){
+  if (!DET) return;
+  setLite(true);
+  var r = DET;
+  $("d-name").textContent = r.name || "—";
+  $("d-code").textContent = r.code;
+  $("d-price").innerHTML = (r.price == null) ? "—"
+    : '<span class="'+cls(r.chgp)+'">'+fmt2(r.price)
+      + ' <span style="font-size:11.5px">'+pct(r.chgp)+'</span></span>';
+  $("d-src").textContent = (r.k && r.k.d ? d8(r.k.d) : "") + " · 不在今日池子";
+  $("d-ind").hidden = true;
+  $("d-judge").innerHTML = '<div class="rvempty">该票不在今日池子里。<br>'
+    + '没有判定、中枢、价位和公告——那些要跑整条产线才算得出来。<br>'
+    + '这里只有行情和日线，看走势够用。</div>';
+  $("d-zs3").innerHTML = ""; $("d-price5").innerHTML = "";
+  $("d-ann").innerHTML = ""; $("d-dtx").textContent = "";
+  // 画图出错不该把页面打回"取 K 线失败"——数据和文案都已经就位，图只是缺一块
+  try { drawDetail(); } catch (err) { console.warn("lite draw", err); }
 }
 
 function renderDetail(){
@@ -1746,6 +1861,9 @@ function renderDetail(){
     + ' <span style="font-size:11.5px">'+pct(r.chgp)+'</span></span>';
   var kd = (r.k && r.k.d) || (r.kw && r.kw.d) || "";
   $("d-src").textContent = (kd ? d8(kd) : "") + (r.reg ? " · " + r.reg : "");
+  var di = $("d-ind");
+  if (r.ind){ di.hidden = false; di.setAttribute("data-ind", r.ind); di.textContent = r.ind + " 板块 ›"; }
+  else { di.hidden = true; di.removeAttribute("data-ind"); }
 
   renderSix(r.six);
   renderDJudge(r);
@@ -1878,7 +1996,8 @@ function drawDetail(){
   if (!src){ g.fillStyle = "#5F6E7E"; g.textAlign="center"; g.fillText("该周期无数据", W/2, H/2); return; }
 
   if (DP === "min1") drawMinute(g, src, W, H);
-  else drawCandles(g, src, W, H, DP === "day" ? [DET.zg, DET.zd] : null);
+  else drawCandles(g, src, W, H,
+      (DP === "day" && DET.zg != null && DET.zd != null) ? [DET.zg, DET.zd] : null);
 }
 
 function drawCandles(g, K, W, H, zs){
@@ -1935,8 +2054,9 @@ function drawCandles(g, K, W, H, zs){
 
   // 时间轴
   g.fillStyle = "#5F6E7E"; g.font = "9.5px 'Segoe UI',sans-serif";
-  g.textAlign = "left";  g.fillText(K.t[0] || "", padL, H-4);
-  g.textAlign = "right"; g.fillText(K.t[n-1] || "", padL+iw, H-4);
+  var tt = K.t || [];
+  g.textAlign = "left";  g.fillText(tt[0] || "", padL, H-4);
+  g.textAlign = "right"; g.fillText(tt[n-1] || "", padL+iw, H-4);
   // 最新价标线
   var lastC = K.c[n-1];
   if (lastC > 0){
@@ -2285,15 +2405,135 @@ function renderLedger(){
 /* ---------------- 板块（T-19） ---------------- */
 var BD = null, BDT = "all", BDS = "s";
 
+var BD_P = null;     // 同一个请求别打两次（switchView 和 openBoardOf 都会调 loadBoard）
 function loadBoard(){
-  if (BD){ renderBoard(); return; }
-  get("/api/board").then(function(d){
+  if (BD){ renderBoard(); return Promise.resolve(); }
+  if (BD_P) return BD_P;
+  BD_P = get("/api/board").then(function(d){
     BD = d;
     renderBoard();
   }).catch(function(e){
+    BD_P = null;
     $("bd-head").textContent = "取数失败：" + e.message;
   });
+  return BD_P;
 }
+
+/* 从个股跳到它所在的板块（FR-154 的另一半：板块 → 个股上去，个股 → 板块下来）。
+   行业名来自 row.ind，是 board.json 的 397 个行业之一；板块榜只有上榜的 189 个，
+   命中不了就模糊找（"光伏设备" ↔ "光伏电池组件"这类名字相近的），还找不到就说明一句。 */
+function openBoardOf(ind){
+  if (!ind) return;
+  switchView("board");
+  return loadBoard().then(function(){
+    if (!BD) return;
+    var hit = null, bs = BD.boards || [];
+    for (var i=0;i<bs.length;i++) if (bs[i].n === ind){ hit = bs[i].n; break; }
+    if (!hit){
+      // 名字相近的兜底：包含关系取成分最少的那个（越具体越对得上）
+      var best = null;
+      for (var j=0;j<bs.length;j++){
+        var n = bs[j].n || "";
+        if (!n) continue;
+        if (n.indexOf(ind) >= 0 || ind.indexOf(n) >= 0){
+          if (!best || Number(bs[j].c||0) < Number(best.c||0)) best = bs[j];
+        }
+      }
+      if (best) hit = best.n;
+    }
+    if (!hit){
+      var old = $("bd-head").textContent;
+      $("bd-head").textContent = "「" + ind + "」不在今天上榜的 189 个板块里（全市场 397 个行业，只有上榜单的能展开成分）";
+      setTimeout(function(){ if (BD) $("bd-head").textContent = BD.head || old; }, 3200);
+      return;
+    }
+    if (BDT !== "all"){ BDT = "all"; }
+    BEXP = null;
+    renderBoard();
+    var row = document.querySelector('#bd-rows .rowb[data-b="' + hit.replace(/"/g, '\\"') + '"]');
+    if (row){
+      row.classList.add("hit");
+      if (row.scrollIntoView) row.scrollIntoView({block:"center"});
+      setTimeout(function(){ row.classList.remove("hit"); }, 1700);
+    }
+    toggleComps(hit);
+  });
+}
+
+/* ---------------- 板块成分（T-19 剩最后 1/3） ---------------- */
+// 成分表是静态的（assets/board.json 反查），行情是点开才现取的（腾讯批量，60 只一组）。
+// 取不到价不是错：停牌该显示"—"，不能显示 0。
+var BEXP = null;     // 当前展开的板块名
+var BCM = {};        // 板块名 -> /api/bcomps 结果（接口自己也有 60s 缓存，这里再留一份省一次往返）
+
+function compsHtml(b){
+  var d = BCM[b.n];
+  var h = '<div class="bw">';
+  h += '<div class="bwh"><b>' + esc(b.n) + '</b>';
+  if (!d){
+    h += '<span>取成分股…</span>';
+  } else {
+    h += '<span>' + (d.n || 0) + ' 只 · 有价 ' + (d.got || 0) + '</span>';
+    if (d.qt && d.qt.length >= 12){
+      h += '<span>行情 ' + d.qt.slice(4,6) + '-' + d.qt.slice(6,8) + ' '
+         + d.qt.slice(8,10) + ':' + d.qt.slice(10,12) + '</span>';
+    }
+    h += '<span>按涨幅降序 · 无价的沉底</span>';
+    if (d.err) h += '<span class="warn">' + esc(d.err) + '</span>';
+  }
+  h += '<span class="x">收起 ✕</span></div>';
+  if (d && d.rows && d.rows.length){
+    h += '<div class="bwg">';
+    for (var i=0;i<d.rows.length;i++){
+      var r = d.rows[i], noP = (r.p == null);
+      h += '<div class="bc' + (noP ? ' nop' : '') + '" data-code="' + esc(r.c) + '" data-nm="' + esc(r.n || '') + '">'
+         + '<span class="c">' + esc(r.c) + '</span>'
+         + '<span class="n">' + esc(r.n || '无名称') + '</span>'
+         + '<span class="p ' + (noP ? 'fl' : cls(r.chgp)) + '">' + (noP ? '—' : pct(r.chgp)) + '</span>'
+         + '</div>';
+    }
+    h += '</div>';
+  } else if (d){
+    h += '<div class="rvempty">这个板块没有取到成分行情</div>';
+  }
+  h += '</div>';
+  return h;
+}
+
+function toggleComps(name){
+  if (!name) return;
+  if (BEXP === name){ BEXP = null; renderBoard(); return; }
+  BEXP = name;
+  if (BCM[name]){ renderBoard(); return; }
+  renderBoard();                      // 先把"取成分股…"摆出来，别让人以为点了没反应
+  get("/api/bcomps?b=" + encodeURIComponent(name)).then(function(d){
+    BCM[name] = d;
+    if (BEXP === name) renderBoard();
+  }).catch(function(e){
+    BCM[name] = { n: 0, got: 0, rows: [], err: "取不到：" + e.message };
+    if (BEXP === name) renderBoard();
+  });
+}
+
+/* 从任何地方跳到个股工作区。不在今日池子的票也放进去——只有行情和 K 线，没有判定，
+   页面会明说。这比"点了没反应"或者"导出 404"好。 */
+function openStock(code, name){
+  if (!code) return;
+  SEL = code;
+  LITENM = name || "";
+  DET = null; DETCODE = "";
+  switchView("detail");
+}
+
+// 给 tools/ui_board.py 留的钩子：整个页面在一个 IIFE 里，CDP 的 Runtime.evaluate 够不着
+// 闭包内的 setLite / BEXP。和 window.__nt、window.__bench 同性质，正式逻辑不依赖。
+window.__bd = {
+  state: function(){ return { exp: BEXP, lite: LITE, nm: LITENM, got: Object.keys(BCM) }; },
+  setLite: function(v){ setLite(v); },
+  open: function(code, name){ openStock(code, name); },
+  toggle: function(name){ toggleComps(name); },
+  openBoardOf: function(ind){ return openBoardOf(ind); }
+};
 
 function renderBoard(){
   if (!BD) return;
@@ -2342,7 +2582,9 @@ function renderBoard(){
     // 单票标签只在净额够大时才有意义：2 亿以下本来就一只票就能翻转，标了满屏都是
     var sole = (b.t1 != null && Number(b.t1) >= 0.6 && Math.abs(Number(b.mf||0)) >= 5)
       ? '<span class="tiny" title="单只票贡献了 ≥60% 的板块净额，这个名次不是板块整体的">单票</span>' : '';
-    g += '<div title="'+esc(b.n||"")+'">'+esc(b.n||"")+'</div>'
+    var isOn = (BEXP === b.n);
+    g += '<div class="rowb'+(isOn?" on":"")+'" data-b="'+esc(b.n||"")+'" title="点开看成分股">'
+       + esc(b.n||"") + (isOn?' <span class="tiny">▲</span>':'') + '</div>'
       + '<div class="r'+(BDS==="s"?" ":"")+'">'+(b.s==null?"—":Number(b.s).toFixed(1))+'</div>'
       + '<div class="r '+cls(b.m1)+'">'+pct(b.m1)+'</div>'
       + '<div class="r">'+(b.u==null?"—":Number(b.u).toFixed(0)+"%")+'</div>'
@@ -2354,10 +2596,24 @@ function renderBoard(){
       + '<div class="r">'+(b.c==null?"—":b.c)+'</div>'
       + '<div class="r">'+(b.cn==null?0:b.cn)+'</div>'
       + '<div></div>';
+    if (isOn) g += compsHtml(b);
   }
   if (!lbs.length) g += '<div style="grid-column:1/-1;color:#5F6E7E;padding:16px 6px">该主题下没有板块数据</div>';
   $("bd-rows").innerHTML = g;
   $("bd-rows").scrollTop = 0;
+
+  var rbs = $("bd-rows").querySelectorAll(".rowb");
+  for (var w=0;w<rbs.length;w++){
+    rbs[w].onclick = function(){ toggleComps(this.getAttribute("data-b")); };
+  }
+  var xb = $("bd-rows").querySelectorAll(".bw .x");
+  for (var x=0;x<xb.length;x++){
+    xb[x].onclick = function(ev){ ev.stopPropagation(); BEXP = null; renderBoard(); };
+  }
+  var cbs = $("bd-rows").querySelectorAll(".bc");
+  for (var y=0;y<cbs.length;y++){
+    cbs[y].onclick = function(){ openStock(this.getAttribute("data-code"), this.getAttribute("data-nm")); };
+  }
 
   var ths = $("bd-themes").querySelectorAll(".th");
   for (var q=0;q<ths.length;q++){

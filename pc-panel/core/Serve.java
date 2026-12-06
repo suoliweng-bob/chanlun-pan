@@ -352,6 +352,11 @@ public class Serve {
                 send(s, r[0], "application/json; charset=utf-8", r[1].getBytes(StandardCharsets.UTF_8));
                 return;
             }
+            if (path.startsWith("/api/bcomps")) {
+                String[] r = bcompsJson(qs);
+                send(s, r[0], "application/json; charset=utf-8", r[1].getBytes(StandardCharsets.UTF_8));
+                return;
+            }
             if (path.startsWith("/api/ledger")) {
                 String[] r = ledgerJson(qs);
                 send(s, r[0], "application/json; charset=utf-8", r[1].getBytes(StandardCharsets.UTF_8));
@@ -572,6 +577,162 @@ public class Serve {
         o.put("n", days.length());
         o.put("days", days);
         return new String[]{"200 OK", o.toString()};
+    }
+
+    /* ---------------- /api/bcomps（板块成分，契约 4e） ---------------- */
+
+    /**
+     * 板块 → 成分股。T-19 剩的最后一段。
+     *
+     * 数据从哪来：assets/board.json 是"代码 → 行业名"的静态表（5194 只 / 397 个行业），
+     * 反向就是"行业 → 代码"。189 个板块名与这张表逐个对得上，成分数与 view.json 的 c 一致
+     * （食品饮料 43=43、零食 8=8），所以不需要新的数据源。
+     *
+     * 行情从哪来：view.json 只有池子里那几只，覆盖不了成分股。这里现取腾讯批量
+     * （qt.gtimg.cn，60 只一组，和 Universe 同一口径），**点开才取**，缓存 60 秒。
+     * 为什么不在 PC 端预取全市场：5194 只 = 87 批，纯浪费；用户一天点不了几个板块。
+     *
+     * 取不到价不算错：rows 里只有代码，got=0，页面显示"行情未取到"。
+     * 别把没价格写成 0——那会让"停牌"和"跌停"看起来一样。
+     */
+    static Map<String, java.util.List<String>> BKIX = null;      // 板块名 → codes（升序）
+    static final java.util.concurrent.ConcurrentHashMap<String, Object[]> BCCACHE =
+            new java.util.concurrent.ConcurrentHashMap<String, Object[]>();
+    static final long BCC_TTL = 60_000L;
+
+    static synchronized Map<String, java.util.List<String>> bkIndex() throws Exception {
+        if (BKIX != null) return BKIX;
+        Map<String, java.util.List<String>> rev = new HashMap<String, java.util.List<String>>();
+        File f = assets.resolve("board.json").toFile();
+        if (f.isFile()) {
+            String raw = new String(Files.readAllBytes(f.toPath()), StandardCharsets.UTF_8);
+            org.json.JSONObject o = new org.json.JSONObject(raw);
+            java.util.Iterator<?> it = o.keys();
+            while (it.hasNext()) {
+                String code = String.valueOf(it.next()).trim();
+                String ind = o.optString(code, "").trim();
+                if (code.length() != 6 || ind.isEmpty()) continue;
+                java.util.List<String> a = rev.get(ind);
+                if (a == null) { a = new java.util.ArrayList<String>(); rev.put(ind, a); }
+                a.add(code);
+            }
+            for (java.util.List<String> a : rev.values()) java.util.Collections.sort(a);
+        }
+        BKIX = rev;
+        return BKIX;
+    }
+
+    static String[] bcompsJson(String qs) {
+        String b = null;
+        for (String kv : (qs == null ? "" : qs).split("&")) {
+            int e = kv.indexOf('=');
+            if (e < 0) continue;
+            if ("b".equals(kv.substring(0, e))) {
+                try { b = java.net.URLDecoder.decode(kv.substring(e + 1), "UTF-8").trim(); }
+                catch (Throwable t) { b = kv.substring(e + 1).trim(); }
+            }
+        }
+        if (b == null || b.isEmpty())
+            return new String[]{"400 Bad Request", "{\"schema\":1,\"err\":\"缺 b 参数（板块名）\"}"};
+        try {
+            Map<String, java.util.List<String>> ix = bkIndex();
+            java.util.List<String> codes = ix.get(b);
+            if (codes == null || codes.isEmpty())
+                return new String[]{"404 Not Found", "{\"schema\":1,\"err\":\"没有这个板块：\""
+                        + b.replace("\"", "'") + "（board.json 里共 " + ix.size() + " 个）\"}"};
+
+            Object[] hit = BCCACHE.get(b);
+            if (hit != null && System.currentTimeMillis() - ((Long) hit[0]) < BCC_TTL) {
+                org.json.JSONObject old = new org.json.JSONObject((String) hit[1]);
+                old.put("cached", true);
+                return new String[]{"200 OK", old.toString()};
+            }
+
+            // 腾讯批量，60 只一组
+            Map<String, String[]> q = new HashMap<String, String[]>();
+            int netErr = 0;
+            for (int s0 = 0; s0 < codes.size(); s0 += 60) {
+                StringBuilder u = new StringBuilder("https://qt.gtimg.cn/q=");
+                int e = Math.min(s0 + 60, codes.size());
+                for (int i = s0; i < e; i++) {
+                    if (i > s0) u.append(",");
+                    u.append(Data.mkt(codes.get(i))).append(codes.get(i));
+                }
+                try {
+                    String t = Data.http(u.toString(), null, "GBK", 3000, 5000);
+                    for (String line : t.split(";")) {
+                        line = line.trim();
+                        if (!line.startsWith("v_")) continue;
+                        int eq = line.indexOf('=');
+                        if (eq < 0) continue;
+                        String[] f = line.substring(eq + 1).replace("\"", "").split("~");
+                        if (f.length > 49) q.put(line.substring(2, eq), f);
+                    }
+                } catch (Throwable te) {
+                    netErr++;
+                }
+            }
+
+            org.json.JSONArray rows = new org.json.JSONArray();
+            String qtTime = null;      // 腾讯的行情时点 f[30]，如 20261204161448；收盘后就是最后一笔
+            for (String c : codes) {
+                String[] f = q.get(Data.mkt(c) + c);
+                org.json.JSONObject r = new org.json.JSONObject();
+                r.put("c", c);
+                if (f == null) {
+                    r.put("n", "");
+                } else {
+                    String nm = f[1] == null ? "" : f[1].trim();
+                    r.put("n", nm);
+                    if (qtTime == null && f[30] != null && f[30].trim().length() >= 14) qtTime = f[30].trim();
+                    double px = Fmt.num(f[3]);
+                    // 停牌时腾讯给 0，别当成"跌到 0"：价 0 就整行不给价
+                    if (px > 0) {
+                        r.put("p", round2(px));
+                        r.put("chgp", round2(Fmt.num(f[32])));
+                        r.put("turn", round2(Fmt.num(f[38])));
+                        r.put("vr", round2(Fmt.num(f[49])));
+                        r.put("amt", round2(Fmt.num(f[37]) / 1e4));   // 万元 → 亿
+                    }
+                }
+                rows.put(r);
+            }
+            // 有涨幅的排前面、降序；没价的沉底但保留（停牌也是信息）
+            java.util.List<org.json.JSONObject> list = new java.util.ArrayList<org.json.JSONObject>();
+            for (int i = 0; i < rows.length(); i++) list.add(rows.optJSONObject(i));
+            java.util.Collections.sort(list, new java.util.Comparator<org.json.JSONObject>() {
+                public int compare(org.json.JSONObject a, org.json.JSONObject b2) {
+                    boolean ha = a.has("chgp"), hb = b2.has("chgp");
+                    if (ha != hb) return ha ? -1 : 1;
+                    if (!ha) return a.optString("c").compareTo(b2.optString("c"));
+                    return Double.compare(b2.optDouble("chgp"), a.optDouble("chgp"));
+                }
+            });
+            org.json.JSONArray outRows = new org.json.JSONArray();
+            for (org.json.JSONObject x : list) outRows.put(x);
+
+            int got = 0;
+            for (int i = 0; i < outRows.length(); i++)
+                if (outRows.optJSONObject(i).has("p")) got++;
+
+            org.json.JSONObject o = new org.json.JSONObject();
+            o.put("schema", 1);
+            o.put("b", b);
+            o.put("n", codes.size());
+            o.put("got", got);
+            o.put("ts", System.currentTimeMillis() / 1000);
+            // ts 是"什么时候取的"，qt 是"这笔价是什么时候的"。周末点开两者能差两天，
+            // 页面必须显示 qt，否则用户会把周五收盘价当成现在的。
+            if (qtTime != null) o.put("qt", qtTime);
+            o.put("cached", false);
+            if (netErr > 0) o.put("err", "有 " + netErr + " 批行情没取到，缺价的显示为—");
+            o.put("rows", outRows);
+            BCCACHE.put(b, new Object[]{System.currentTimeMillis(), o.toString()});
+            return new String[]{"200 OK", o.toString()};
+        } catch (Throwable t) {
+            return new String[]{"500 Internal Server Error", "{\"schema\":1,\"err\":\""
+                    + String.valueOf(t).replace("\"", "'") + "\"}"};
+        }
     }
 
     /* ---------------- /api/bt + /api/ledger（复盘：回测与台账，契约 6b） ---------------- */

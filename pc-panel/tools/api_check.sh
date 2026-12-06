@@ -275,6 +275,46 @@ LGF=$(curl -s "$B/api/ledger?from=20260101&to=20261231" | python3 -c 'import sys
 grep -q 'switchRvTab' "$IDX" && ok "复盘三页签切换在" || bad "复盘页签丢了"
 grep -q 'function aggDo' "$IDX" && grep -q 'function aggDay' "$IDX" && ok "两种加权口径分开实现（笔/日）" || bad "加权口径没分开"
 
+echo "== 5i 板块成分联动 /api/bcomps（T-19 剩余 1/3）"
+# 这条接口会打外部行情（腾讯批量 60 只一组），是"点开才取"的按需路径，
+# 不是页面首屏依赖。网络不通时应表现为 got=0（有壳无价），不能 500。
+BC=$(curl -s "$B/api/bcomps?b=%E9%A3%9F%E5%93%81%E9%A5%AE%E6%96%99")
+BCN=$(printf %s "$BC" | wc -c)
+[ "$BCN" -gt 200 ] && [ "$BCN" -lt 40000 ] && ok "bcomps 体积 ${BCN}B（43 只 <40KB）" || bad "bcomps 体积异常 ${BCN}B"
+printf %s "$BC" | python3 -c '
+import sys,json
+d=json.load(sys.stdin)
+rows=d.get("rows") or []
+prob=[]
+if d.get("schema")!=1: prob.append("schema")
+if d.get("b")!="食品饮料": prob.append("b")
+if d.get("n")!=43: prob.append("n=%s"%d.get("n"))
+if d.get("got")!=len(rows): prob.append("got")
+if len(str(d.get("qt") or ""))<8: prob.append("qt")
+# 每行必须齐 c/n，可选字段允许缺（停牌无价），但键得在
+for r in rows[:5]:
+    for k in ("c","n","p","chgp","turn","vr","amt"):
+        if k not in r: prob.append("key:"+k); break
+# 降序：有价的按 chgp 降序，无价的沉底
+vals=[r["chgp"] for r in rows if r.get("p")]
+if vals != sorted(vals, reverse=True): prob.append("order")
+print("OK" if not prob else "NO "+",".join(prob))
+' > /tmp/_bc.txt
+[ "$(cat /tmp/_bc.txt)" = "OK" ] && ok "bcomps 43 只 / 字段齐 / 涨幅降序 / qt 有效" || bad "bcomps 结构异常 $(cat /tmp/_bc.txt)"
+BCGOT=$(printf %s "$BC" | python3 -c 'import sys,json;d=json.load(sys.stdin);print(1 if d["got"]>0 else 0)')
+eq "bcomps 取到价（外网可用）" "$BCGOT" "1"
+BCC2=$(curl -s "$B/api/bcomps?b=%E9%A3%9F%E5%93%81%E9%A5%AE%E6%96%99" | python3 -c 'import sys,json;print(json.load(sys.stdin).get("cached"))')
+eq "bcomps 60 秒内二次请求走缓存" "$BCC2" "True"
+eq "bcomps 缺 b → 400" "$(curl -s -o /dev/null -w '%{http_code}' "$B/api/bcomps")" "400"
+eq "bcomps 板块不存在 → 404" "$(curl -s -o /dev/null -w '%{http_code}' "$B/api/bcomps?b=%E4%B8%8D%E5%AD%98%E5%9C%A8%E7%9A%84%E6%9D%BF%E5%9D%97")" "404"
+grep -q 'function compsHtml' "$IDX" && grep -q 'function toggleComps' "$IDX" && ok "板块行展开/收起在" || bad "成分展开丢了"
+grep -q 'function openStock' "$IDX" && ok "成分格可跳个股工作区" || bad "openStock 丢了"
+grep -q 'function loadDetailLite' "$IDX" && grep -q 'function setLite' "$IDX" && ok "非池子票 lite 态在" || bad "lite 态丢了"
+grep -q '不在今日池子' "$IDX" && ok "lite 态明说不在池子，不装判定" || bad "lite 态说明丢了"
+grep -q 'BCC_TTL' core/Serve.java && ok "bcomps 服务端 60s 缓存" || bad "bcomps 缓存常量丢了"
+grep -q 'function openBoardOf' "$IDX" && grep -q 'id="d-ind"' "$IDX" && ok "个股 → 板块 入口在（FR-154 另一半）" || bad "个股到板块的入口丢了"
+grep -q 'var BD_P = null' "$IDX" && ok "板块榜请求复用（switchView 与跳转不重复打）" || bad "BD_P 请求复用丢了"
+
 echo "== 6 缓存丢失可重建"
 kill $SPID 2>/dev/null; sleep 1
 POOL_BEFORE=$(echo "$SH" | python3 -c 'import sys,json;print(",".join(json.load(sys.stdin).get("pool",[])))')
