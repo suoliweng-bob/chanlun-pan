@@ -337,6 +337,11 @@ public class Serve {
                 send(s, r[0], "application/json; charset=utf-8", r[1].getBytes(StandardCharsets.UTF_8));
                 return;
             }
+            if (path.startsWith("/api/journal")) {
+                String[] r = journalJson(qs);
+                send(s, r[0], "application/json; charset=utf-8", r[1].getBytes(StandardCharsets.UTF_8));
+                return;
+            }
             if (path.startsWith("/api/detail/")) {
                 String[] r = detailJson(path.substring("/api/detail/".length()));
                 send(s, r[0], "application/json; charset=utf-8", r[1].getBytes(StandardCharsets.UTF_8));
@@ -387,6 +392,107 @@ public class Serve {
             } catch (IOException ignored) {
             }
         }
+    }
+
+    /* ---------------- /api/journal（复盘/台账，契约 6） ---------------- */
+
+    /**
+     * 区间内的每日判定快照。一天一个文件、一文件多轮，只回最后一轮（或指定 cycle）。
+     *
+     * 为什么不做分页：一天 31 轮里只有末轮有意义的场景是"今天收在哪"，
+     * 90 天 × 1 轮 × 3 只票也就十几 KB，分页反而让前端多写一层状态机。
+     */
+    static String[] journalJson(String qs) {
+        String from = null, to = null, code = null;
+        int wantCyc = -1;
+        for (String kv : (qs == null ? "" : qs).split("&")) {
+            int e = kv.indexOf('=');
+            if (e < 0) continue;
+            String k = kv.substring(0, e), v = kv.substring(e + 1).trim();
+            if ("from".equals(k)) from = v;
+            else if ("to".equals(k)) to = v;
+            else if ("code".equals(k)) code = v;
+            else if ("cycle".equals(k)) { try { wantCyc = Integer.parseInt(v); } catch (Throwable ignore) { } }
+        }
+        if (from == null || to == null)
+            return new String[]{"400 Bad Request", "{\"err\":\"from 与 to 必填，YYYY-MM-DD\"}"};
+        String f8 = from.replace("-", ""), t8 = to.replace("-", "");
+        if (!f8.matches("\\d{8}") || !t8.matches("\\d{8}"))
+            return new String[]{"400 Bad Request", "{\"err\":\"日期格式要 YYYY-MM-DD\"}"};
+        if (f8.compareTo(t8) > 0)
+            return new String[]{"400 Bad Request", "{\"err\":\"from 晚于 to\"}"};
+        long span = 0;
+        try {
+            span = java.time.temporal.ChronoUnit.DAYS.between(
+                    java.time.LocalDate.parse(from), java.time.LocalDate.parse(to));
+        } catch (Throwable t) {
+            return new String[]{"400 Bad Request", "{\"err\":\"日期解析失败\"}"};
+        }
+        if (span > 90)
+            return new String[]{"400 Bad Request", "{\"err\":\"区间最大 90 天，超过请分段\"}"};
+
+        java.io.File dir = Journal.dirOf(dataDir.toFile());
+        java.io.File[] fs = dir.listFiles();
+        java.util.TreeMap<String, java.io.File> pick = new java.util.TreeMap<String, java.io.File>();
+        if (fs != null) {
+            for (java.io.File f : fs) {
+                String nm = f.getName();
+                if (!nm.matches("\\d{8}\\.jsonl")) continue;
+                String ymd = nm.substring(0, 8);
+                if (ymd.compareTo(f8) >= 0 && ymd.compareTo(t8) <= 0) pick.put(ymd, f);
+            }
+        }
+
+        org.json.JSONArray days = new org.json.JSONArray();
+        for (java.util.Map.Entry<String, java.io.File> en : pick.entrySet()) {
+            try {
+                java.util.List<String> lines = java.nio.file.Files.readAllLines(
+                        en.getValue().toPath(), StandardCharsets.UTF_8);
+                java.util.ArrayList<org.json.JSONObject> os = new java.util.ArrayList<org.json.JSONObject>();
+                for (String ln : lines) {
+                    ln = ln.trim();
+                    if (ln.isEmpty()) continue;
+                    try { os.add(new org.json.JSONObject(ln)); } catch (Throwable ignore) { }
+                }
+                if (os.isEmpty()) continue;
+                org.json.JSONObject j = null;
+                if (wantCyc > 0) {
+                    for (org.json.JSONObject o : os) if (o.optInt("cycle", -1) == wantCyc) j = o;
+                }
+                if (j == null) j = os.get(os.size() - 1);
+
+                String ymd = en.getKey();
+                org.json.JSONObject d = new org.json.JSONObject();
+                d.put("date", ymd.substring(0, 4) + "-" + ymd.substring(4, 6) + "-" + ymd.substring(6, 8));
+                d.put("cycles", os.size());
+                d.put("cycle", j.optInt("cycle", 0));
+                d.put("ts", j.optLong("ts", 0));
+                d.put("fp", j.optString("fp", ""));
+                d.put("param_ver", j.optString("param_ver", Journal.PARAM_VER));
+                d.put("env", j.optJSONObject("env") != null ? j.optJSONObject("env") : new org.json.JSONObject());
+                d.put("market", j.optJSONObject("market") != null ? j.optJSONObject("market") : new org.json.JSONObject());
+                d.put("cost", j.optJSONObject("cost") != null ? j.optJSONObject("cost") : new org.json.JSONObject());
+                org.json.JSONArray rows = j.optJSONArray("rows");
+                if (code != null && !code.isEmpty() && rows != null) {
+                    org.json.JSONArray fl = new org.json.JSONArray();
+                    for (int i = 0; i < rows.length(); i++) {
+                        org.json.JSONObject r = rows.optJSONObject(i);
+                        if (r != null && code.equals(r.optString("code", ""))) fl.put(r);
+                    }
+                    rows = fl;
+                }
+                d.put("rows", rows != null ? rows : new org.json.JSONArray());
+                days.put(d);
+            } catch (Throwable ignore) { }
+        }
+
+        org.json.JSONObject o = new org.json.JSONObject();
+        o.put("schema", 1);
+        o.put("from", from);
+        o.put("to", to);
+        o.put("n", days.length());
+        o.put("days", days);
+        return new String[]{"200 OK", o.toString()};
     }
 
     /* ---------------- /api/detail/{code}（个股工作区，契约 3b） ---------------- */

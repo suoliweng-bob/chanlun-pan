@@ -106,6 +106,30 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 .ptbody::-webkit-scrollbar-thumb{background:var(--line2);border-radius:4px}
 .prow{height:25px;border-bottom:1px solid #12181F;font-size:11.5px}
 .prow:hover{background:var(--panel3)}
+/* ---------- 复盘 ---------- */
+#view-review{flex-direction:column}
+.rvbar{
+  height:38px;flex:0 0 38px;display:flex;align-items:center;gap:10px;padding:0 12px;
+  background:var(--panel2);border-bottom:1px solid var(--line);font-size:11.5px;color:var(--t2);
+}
+.rvbar select{
+  height:22px;background:var(--panel3);color:var(--t1);border:1px solid var(--line2);
+  border-radius:3px;font-size:11.5px;padding:0 4px;
+}
+.rvlist{flex:1;overflow-y:auto;padding:10px 12px 20px}
+.rvday{margin-bottom:14px;border:1px solid var(--line);border-radius:4px;overflow:hidden}
+.rvhead{
+  display:flex;align-items:center;gap:12px;height:30px;padding:0 10px;
+  background:var(--panel2);font-size:11.5px;color:var(--t2);border-bottom:1px solid var(--line);
+}
+.rvhead b{color:var(--t1);font-size:12.5px}
+.rvgrid{display:grid;grid-template-columns:76px minmax(96px,300px) 66px 66px 64px 50px 104px 74px 70px 70px 104px 1fr;
+  font-size:11.5px}
+.rvgrid>div{padding:3px 6px;border-bottom:1px solid #12181F;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rvgrid .hd{color:var(--t3);font-size:10.5px;background:#0E1319}
+.rvgrid .r{text-align:right}
+.rvempty{color:#5F6E7E;font-size:11.5px;padding:20px 6px}
+
 /* ---------- 个股工作区 ---------- */
 #view-detail{flex-direction:column}
 .dhead{
@@ -259,7 +283,7 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
     <div class="tab" data-v="detail">个股</div>
     <div class="tab" data-v="pick">选股</div>
     <div class="tab dis" title="待 T-19">板块</div>
-    <div class="tab dis" title="待 T-20">复盘</div>
+    <div class="tab" data-v="review">复盘</div>
     <div class="tab dis" title="待 T-21">设置</div>
     <input class="search" id="q" placeholder="代码 / 名称 定位…" autocomplete="off">
     <div class="grow"></div>
@@ -321,6 +345,22 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
         <div class="concl" id="r-concl"></div>
       </div>
     </aside>
+    </div>
+
+    <!-- 复盘（T-20） -->
+    <div class="view" id="view-review" hidden>
+      <div class="rvbar">
+        <span>区间</span>
+        <select id="rv-span">
+          <option value="7">最近 7 天</option>
+          <option value="30" selected>最近 30 天</option>
+          <option value="90">最近 90 天</option>
+        </select>
+        <span id="rv-meta"></span>
+        <div class="grow"></div>
+        <span style="color:#5F6E7E;font-size:10.5px">每天取最后一轮的判定快照；轮数指当天跑过几轮</span>
+      </div>
+      <div class="rvlist" id="rvlist"></div>
     </div>
 
     <!-- 个股工作区（T-15） -->
@@ -935,6 +975,8 @@ function switchView(v){
   $("view-watch").hidden = (v !== "watch");
   $("view-detail").hidden = (v !== "detail");
   $("view-pick").hidden  = (v !== "pick");
+  $("view-review").hidden = (v !== "review");
+  if (v === "review") loadReview();
   if (v === "pick") loadCand();
   if (v === "detail"){
     loadDetail(SEL);
@@ -984,6 +1026,7 @@ function bind(){
     }
     if (e.key === "/"){ e.preventDefault(); $("q").focus(); }
   });
+  if ($("rv-span")) $("rv-span").onchange = function(){ if (VIEWCUR==="review") loadReview(); };
   var pbs = document.querySelectorAll(".pbtn");
   if (DP !== "day") setPeriod(DP);
   for (var pi=0;pi<pbs.length;pi++){
@@ -1286,6 +1329,77 @@ function drawMinute(g, M, W, H){
   g.textAlign="right"; g.fillText(t[n-1]||"", padL+iw, H-4);
 }
 
+
+/* ---------------- 复盘（T-20） ---------------- */
+function ymdOf(d){
+  var p2 = function(n){ return (n<10?"0":"")+n; };
+  return d.getFullYear()+"-"+p2(d.getMonth()+1)+"-"+p2(d.getDate());
+}
+
+function loadReview(){
+  var n = Number($("rv-span").value) || 30;
+  var to = new Date(), from = new Date(to.getTime() - (n-1)*864e5);
+  $("rv-meta").textContent = "加载中…";
+  get("/api/journal?from=" + ymdOf(from) + "&to=" + ymdOf(to)).then(function(d){
+    $("rv-meta").textContent = "共 " + (d.n||0) + " 个交易日";
+    renderReview(d.days || []);
+  }).catch(function(e){
+    $("rv-meta").textContent = "取数失败";
+    $("rvlist").innerHTML = '<div class="rvempty">' + esc(e.message) + '</div>';
+  });
+}
+
+function renderReview(days){
+  var box = $("rvlist");
+  if (!days.length){
+    box.innerHTML = '<div class="rvempty">区间内没有 journal 记录<br>'
+      + '<span style="color:#4A5866">每天跑完一轮才会落一个分区文件，没跑过就没有</span></div>';
+    return;
+  }
+  var h = "";
+  for (var i=days.length-1;i>=0;i--){          // 新的在上，翻历史不用先滚到底
+    var d = days[i], env = d.env || {}, mk = d.market || {}, rows = d.rows || [];
+    var zt = (mk.zt != null) ? mk.zt : mk.up_limit;
+    h += '<div class="rvday">';
+    h += '<div class="rvhead"><b>' + esc(d.date) + '</b>'
+       + '<span>' + d.cycles + ' 轮</span>'
+       + '<span>' + esc(env.temp || "—")
+       + (env.score==null ? "" : ' ' + (env.score>0?"+":"") + env.score) + '</span>'
+       + '<span>仓位上限 ' + (env.pos_cap==null ? "—" : env.pos_cap + "%") + '</span>'
+       + '<span>池子 ' + rows.length + '</span>'
+       + '<span>涨 ' + (mk.up==null?"—":mk.up) + ' / 跌 ' + (mk.down==null?"—":mk.down)
+       + ' · 涨停 ' + (zt==null?"—":zt) + '</span>'
+       + '<div class="grow"></div>'
+       + '<span style="color:#5F6E7E">' + esc(d.param_ver||"") + ' · fp ' + esc(d.fp||"") + '</span>'
+       + '</div>';
+
+    if (!rows.length){
+      h += '<div class="rvempty">当天池子为空</div>';
+    } else {
+      h += '<div class="rvgrid">'
+        + '<div class="hd">代码</div><div class="hd">名称</div><div class="hd r">现价</div><div class="hd r">涨幅</div>'
+        + '<div class="hd">档位</div><div class="hd r">评分</div><div class="hd">买入信号</div>'
+        + '<div class="hd r">止损</div><div class="hd r">ZG</div><div class="hd r">ZD</div><div class="hd">位置</div><div class="hd"></div>';
+      for (var j=0;j<rows.length;j++){
+        var r = rows[j] || {}, t = TIER[r.tier] || [r.tier||"—",""];
+        h += '<div>' + esc(r.code) + '</div><div>' + esc(r.name||"") + '</div>'
+          + '<div class="r">' + fmt2(r.price) + '</div>'
+          + '<div class="r ' + cls(r.chgp) + '">' + pct(r.chgp) + '</div>'
+          + '<div><span class="tag ' + t[1] + '">' + esc(t[0]) + '</span></div>'
+          + '<div class="r">' + (r.score==null?"—":r.score) + '</div>'
+          + '<div>' + esc(r.buy||"—") + '</div>'
+          + '<div class="r">' + fmt2(r.stop) + '</div>'
+          + '<div class="r">' + fmt2(r.zg) + '</div>'
+          + '<div class="r">' + fmt2(r.zd) + '</div>'
+          + '<div>' + esc(r.dpos||"—") + '</div><div></div>';
+      }
+      h += '</div>';
+    }
+    h += '</div>';
+  }
+  box.innerHTML = h;
+}
+
 /* ---------------- 启动 ---------------- */
 function boot(){
   buildHead();
@@ -1299,6 +1413,7 @@ function boot(){
     var hv = (location.hash || "").replace("#","");
     if (hv === "pick") switchView("pick");
     else if (hv === "detail") switchView("detail");
+    else if (hv === "review") switchView("review");
   });
 }
 

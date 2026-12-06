@@ -188,6 +188,21 @@ echo "$DET" | grep -q '"dtx":"【结构】' && ok "读法 dtx 三段在" || bad 
 eq "detail 非 6 位 → 400" "$(curl -s -o /dev/null -w '%{http_code}' "$B/api/detail/abc")" "400"
 eq "detail 池外 → 404"    "$(curl -s -o /dev/null -w '%{http_code}' "$B/api/detail/000001")" "404"
 
+echo "== 5c 复盘 /api/journal（T-20）"
+JR=$(curl -s "$B/api/journal?from=2026-11-01&to=2026-12-06")
+printf %s "$JR" | python3 -c '
+import sys,json
+d=json.load(sys.stdin)
+ds=d.get("days") or []
+okd = all(isinstance(x.get("cycles"),int) and "rows" in x and "env" in x for x in ds)
+print("OK" if okd else "NO")
+' > /tmp/_jr.txt
+[ "$(cat /tmp/_jr.txt)" = "OK" ] && ok "journal 结构完整（$(( $(printf %s "$JR"|wc -c) ))B，$(echo "$JR"|python3 -c 'import sys,json;print(json.load(sys.stdin)["n"])') 天）" || bad "journal 结构异常"
+eq "journal 缺 from/to → 400" "$(curl -s -o /dev/null -w '%{http_code}' "$B/api/journal")" "400"
+eq "journal 超 90 天 → 400"   "$(curl -s -o /dev/null -w '%{http_code}' "$B/api/journal?from=2026-01-01&to=2026-12-06")" "400"
+JCODE=$(curl -s "$B/api/journal?from=2026-12-04&to=2026-12-04&code=600519" | python3 -c 'import sys,json;d=json.load(sys.stdin);print(len(d["days"][0]["rows"]) if d.get("days") else "x")')
+eq "journal code 过滤生效" "$JCODE" "1"
+
 echo "== 6 缓存丢失可重建"
 kill $SPID 2>/dev/null; sleep 1
 POOL_BEFORE=$(echo "$SH" | python3 -c 'import sys,json;print(",".join(json.load(sys.stdin).get("pool",[])))')
