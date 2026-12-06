@@ -248,7 +248,19 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 .right{
   width:var(--rightw);flex:0 0 var(--rightw);display:flex;flex-direction:column;
   background:var(--panel);border-left:1px solid var(--line);min-height:0;
+  /* 窄屏（150% 缩放下可用高度只有 672）时右栏内容会高过容器，
+     不给滚动条就会压到状态栏上、底部几行永远看不见 */
+  overflow-y:auto;overflow-x:hidden;
 }
+/* 右栏的各个块一律不参与收缩，只让 K 线那块吃掉剩余高度。
+   不加这条，容器一变矮 flex 会把判定卡和五价位压扁，文字就叠在一起了。 */
+/* 细滚动条：让"下面还有内容"这件事看得见，又不抢 15px 的默认宽度 */
+.right::-webkit-scrollbar{width:6px}
+.right::-webkit-scrollbar-track{background:transparent}
+.right::-webkit-scrollbar-thumb{background:#2b313d;border-radius:3px}
+.right::-webkit-scrollbar-thumb:hover{background:#3c4453}
+.right > *{flex:0 0 auto}
+.right > .kbox{flex:1 0 auto;min-height:200px}
 
 /* ---------- 表格 ---------- */
 .grid{
@@ -302,7 +314,7 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 .rhead .nm{font-size:14px;font-weight:600}
 .rhead .cd{color:var(--t3);font-size:11.5px}
 .rhead .px{margin-left:auto;font-size:14px;font-weight:600}
-.kbox{flex:1 1 auto;min-height:240px;display:flex;flex-direction:column;padding:6px 8px 0}
+.kbox{flex:1 0 auto;min-height:200px;display:flex;flex-direction:column;padding:6px 8px 0}
 .kwrap{position:relative;flex:1 1 auto;min-height:200px;display:flex}
 #kcanvas{display:block;width:100%;height:100%}
 /* 光标层单独一张画布：鼠标一动只重画这一层，K 线那层走离屏缓存不动 */
@@ -350,8 +362,21 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 .led.off{background:var(--red)}
 
 .empty{padding:40px 16px;text-align:center;color:var(--t3);font-size:11.5px;line-height:1.8}
+/* 右栏逐级收窄，别一上来就整个藏掉。
+   1920×1080 开 150% 缩放时，可用 CSS 宽正好 1280 —— 老断点卡在这个数上，
+   等于这台机器永远看不到右栏 K 线。现在收到 1040 才隐藏，1280 给 320px。 */
+@media (max-width:1600px){ :root{--rightw:380px} }
 @media (max-width:1480px){ :root{--rightw:360px} }
-@media (max-width:1280px){ .right{display:none} }
+@media (max-width:1360px){ :root{--rightw:320px} }
+@media (max-width:1180px){ :root{--rightw:300px} }
+@media (max-width:1040px){ .right{display:none} }
+/* 矮屏（1920×1080 开 150% 后可用高度只有 672）：
+   右栏一屏装不下"判定+五价位+胜率"三块，先把 K 线让出 40px，别让用户一进来就得滚 */
+@media (max-height:780px){
+  .right > .kbox{min-height:160px}
+  .kwrap{min-height:160px}
+  .sec{padding:4px 12px}
+}
 </style>
 </head>
 <body>
