@@ -22,7 +22,7 @@ body{
   font-variant-numeric:tabular-nums;
 }
 button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
-.app{display:flex;flex-direction:column;height:100vh;min-width:1180px}
+.app{display:flex;flex-direction:column;height:100vh;min-width:0}
 
 /* ---------- 顶栏 40 ---------- */
 .topbar{
@@ -1796,7 +1796,20 @@ function bind(){
     kw.addEventListener("mousemove", drawCursor);
     kw.addEventListener("mouseleave", function(){ drawCursor(null); });
   }
-  window.addEventListener("resize", function(){ drawK(true); drawDetail(); });
+  // 缩放/改窗口后重画。CDP 改 dpr、系统缩放切换、把窗口拖到另一块屏，
+  // 都不一定按"布局先稳、再发 resize"的顺序来，实测过只靠一条 resize 会漏重绘
+  // （dpr=1.25 首档就是这样漏掉的，位图停在 dpr=1 的尺寸上）。所以三手都上：
+  // 立即一次、下一帧一次、布局稳定后再一次；再加一个低位巡检兜住"根本不发 resize"。
+  var _kFix = function(){ requestAnimationFrame(function(){ drawK(true); drawDetail(); }); };
+  window.addEventListener("resize", function(){
+    drawK(true); drawDetail(); _kFix();
+    setTimeout(function(){ drawK(true); drawDetail(); }, 180);
+  });
+  setInterval(function(){
+    var c = $("kcanvas"); if (!c || !c.clientWidth) return;
+    var d = window.devicePixelRatio || 1;
+    if (Math.abs(c.width - Math.round(c.clientWidth * d)) > 2) drawK(true);
+  }, 800);
 }
 
 
