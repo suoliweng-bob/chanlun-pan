@@ -43,6 +43,7 @@ echo "== 1 version"
 V=$(curl -s "$B/api/version")
 echo "$V" | grep -q '"v"' && ok "/api/version 有 v" || bad "/api/version 缺 v"
 echo "$V" | grep -q '"cycle"' && ok "/api/version 有 cycle" || bad "/api/version 缺 cycle"
+echo "$V" | grep -q '"host"' && ok "/api/version 有 host（每域名峰值/请求数）" || bad "/api/version 缺 host"
 
 echo "== 2 shell"
 T0=$(date +%s%N)

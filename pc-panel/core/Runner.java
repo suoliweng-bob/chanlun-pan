@@ -108,6 +108,9 @@ public class Runner {
             System.err.println("CACHE 失败: " + t);
         }
 
+        // 每域名并发峰值只算本轮。必须在取数之前清——T_NET=0 那一句在 refresh 之后，
+        // 第一次接在这个位置，统计刚跑完就被自己抹掉了，白测一轮。
+        Data.hostReset();
         long t0 = System.currentTimeMillis();
         String json = null;
         String err = null;
@@ -173,6 +176,7 @@ public class Runner {
                     + " fp=" + rec.optString("fp") + " rows=" + rec.optJSONArray("rows").length()
                     + " cost=" + cp.optLong("total") + "ms(refresh=" + Data.LAST_MS + " par=" + Data.PAR + " board=" + T_BOARD
                     + " money=" + T_MONEY + " write=" + (tPanel + tView) + ")");
+            System.out.println("HOST peak/req " + Data.hostStat());
         } catch (Throwable t) {
             System.err.println("JOURNAL 失败（本轮不出事实源，页面照常）: " + t);
         }

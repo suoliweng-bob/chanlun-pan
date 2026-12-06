@@ -328,6 +328,9 @@ public class Serve {
                 // fp 一起带上：前端状态栏直接显示，不必为一行摘要再打一次 /api/fp
                 String js = "{\"v\":" + V + ",\"cycle\":" + CYCLE + ",\"next\":" + NEXT
                         + ",\"err\":" + J(ERR) + ",\"ms\":" + LAST_MS
+                        // 上一轮每一跳打到的站点、各自的峰值并发与请求数（T-28）。
+                        // 想确认"是不是被上游限速了"不用翻 serve.log，一条 curl 就能看。
+                        + ",\"host\":" + J(Data.hostStat())
                         + ",\"fp\":\"" + Journal.fp() + "\"}";
                 send(s, "200 OK", "application/json; charset=utf-8", js.getBytes(StandardCharsets.UTF_8));
                 return;

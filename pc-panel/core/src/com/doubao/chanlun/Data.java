@@ -206,7 +206,84 @@ public class Data {
      *  fetch/struct 那套分解不再自洽，journal 改记这个和并行度。 */
     public static long LAST_MS = 0;
 
+    /* ---------------- 每域名并发观测（T-28） ----------------
+     * PAR=8 是"总并发"，不是"单站并发"。8 个 worker 在同一时刻很可能都卡在同一步
+     * （比如都在拉 K 线），那就是对同一个站点 8 路并发。POC-01 只验过单域名 8 线程，
+     * 现在一轮里混着 qt.gtimg.cn / push2.eastmoney.com / d.10jqka.com.cn 三家，
+     * 各家能承受多少、会不会被限速，从来没量过。
+     * 这里只做观测：每域名记「当前在飞」「历史峰值」「本轮请求数」，一轮结束打一行日志。
+     * 有了这条数据再谈要不要按域名分别限流——没量的限流只是拍脑袋。
+     */
+    static final java.util.concurrent.ConcurrentHashMap<String, java.util.concurrent.atomic.AtomicInteger>
+            H_NOW = new java.util.concurrent.ConcurrentHashMap<String, java.util.concurrent.atomic.AtomicInteger>();
+    static final java.util.concurrent.ConcurrentHashMap<String, java.util.concurrent.atomic.AtomicInteger>
+            H_PEAK = new java.util.concurrent.ConcurrentHashMap<String, java.util.concurrent.atomic.AtomicInteger>();
+    static final java.util.concurrent.ConcurrentHashMap<String, java.util.concurrent.atomic.AtomicInteger>
+            H_N = new java.util.concurrent.ConcurrentHashMap<String, java.util.concurrent.atomic.AtomicInteger>();
+
+    /** 每轮开跑前清一次，否则峰值是"开机以来"的，看不出单轮压力 */
+    public static void hostReset() { H_NOW.clear(); H_PEAK.clear(); H_N.clear(); }
+
+    /** 从 URL 里抠主机名，不抛异常（http0 一进来就要用，不能因为解析失败把请求也搭进去） */
+    static String hostOf(String url) {
+        if (url == null) return "?";
+        int a = url.indexOf("://");
+        int s = a < 0 ? 0 : a + 3;
+        int e = url.indexOf('/', s);
+        if (e < 0) e = url.length();
+        return s >= e ? "?" : url.substring(s, e);
+    }
+
+    static java.util.concurrent.atomic.AtomicInteger hBump(
+            java.util.concurrent.ConcurrentHashMap<String, java.util.concurrent.atomic.AtomicInteger> m, String k) {
+        java.util.concurrent.atomic.AtomicInteger v = m.get(k);
+        if (v == null) {
+            m.putIfAbsent(k, new java.util.concurrent.atomic.AtomicInteger());
+            v = m.get(k);
+        }
+        return v;
+    }
+
+    /** 峰值只升不降：CAS 循环，避免两个线程同时抬高时把大的那个写丢 */
+    static void hPeak(String k, int v) {
+        java.util.concurrent.atomic.AtomicInteger p = H_PEAK.get(k);
+        if (p == null) {
+            H_PEAK.putIfAbsent(k, new java.util.concurrent.atomic.AtomicInteger(v));
+            p = H_PEAK.get(k);
+        }
+        int old;
+        do {
+            old = p.get();
+            if (v <= old) return;
+        } while (!p.compareAndSet(old, v));
+    }
+
+    /** 一行摘要，按峰值降序：qt.gtimg.cn=8/412 push2.eastmoney.com=8/180 … */
+    public static String hostStat() {
+        java.util.List<String> ks = new java.util.ArrayList<String>(H_PEAK.keySet());
+        final java.util.concurrent.ConcurrentHashMap<String, java.util.concurrent.atomic.AtomicInteger> peak = H_PEAK;
+        java.util.Collections.sort(ks, new java.util.Comparator<String>() {
+            public int compare(String x, String y) {
+                return peak.get(y).get() - peak.get(x).get();
+            }
+        });
+        StringBuilder b = new StringBuilder();
+        for (int i = 0; i < ks.size() && i < 6; i++) {
+            String k = ks.get(i);
+            if (b.length() > 0) b.append(' ');
+            b.append(k).append('=').append(H_PEAK.get(k).get())
+             .append('/').append(hBump(H_N, k).get());
+        }
+        return b.toString();
+    }
+
     private static String http0(String url, String referer, String charset, int connMs, int readMs) throws Exception {
+        String _h = hostOf(url);
+        java.util.concurrent.atomic.AtomicInteger _now = hBump(H_NOW, _h);
+        int _cur = _now.incrementAndGet();
+        hPeak(_h, _cur);
+        hBump(H_N, _h).incrementAndGet();
+        try {
         HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
         c.setConnectTimeout(connMs);
         c.setReadTimeout(readMs);
@@ -225,6 +302,9 @@ public class Data {
         in.close();
         c.disconnect();
         return bo.toString(charset == null ? "UTF-8" : charset);
+        } finally {
+            _now.decrementAndGet();   // 抛异常也要还回去，否则计数只涨不落，峰值失真
+        }
     }
 
     /**
