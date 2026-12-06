@@ -58,8 +58,12 @@ public class Journal {
 
     /** 当天最后一行（用于取 cycle）；没有返回 null */
     public static String lastLine(File base, String ymd) {
-        File f = target(base, ymd);
-        if (!f.exists() || f.length() == 0) return null;
+        return tailLine(target(base, ymd));
+    }
+
+    /** 读某个文件的最后一行；文件不存在、空、或读失败都返回 null */
+    static String tailLine(File f) {
+        if (f == null || !f.exists() || f.length() == 0) return null;
         try (RandomAccessFile r = new RandomAccessFile(f, "r")) {
             long pos = r.length() - 1;
             // 跳过末尾换行
@@ -84,6 +88,61 @@ public class Journal {
         } catch (Throwable t) {
             return null;
         }
+    }
+
+    /**
+     * 最近一份 journal 的最后一条；没有返回 null。
+     *
+     * 要跨文件找，因为两件事同时成立：文件按交易日分区（周六开机时最新的是周五那个），
+     * 单日超 5MB 还会按小时滚动（`20261204-14.jsonl`）。所以「今天」和「最新」不是一回事。
+     */
+    public static JSONObject lastRec(File base) {
+        String ymd = latestYmd(base);
+        if (ymd == null) return null;
+        File d = dirOf(base);
+        File[] fs = d.listFiles();
+        File best = null;
+        if (fs != null) {
+            for (File f : fs) {
+                String n = f.getName();
+                if (!n.endsWith(".jsonl")) continue;
+                if (!n.equals(ymd + ".jsonl") && !n.startsWith(ymd + "-")) continue;
+                if (best == null || n.compareTo(best.getName()) > 0) best = f;
+            }
+        }
+        String s = tailLine(best);
+        if (s == null) return null;
+        try {
+            return new JSONObject(s);
+        } catch (Throwable t) {
+            return null;
+        }
+    }
+
+    /**
+     * 两条记录是不是「同一份数据」：指纹一样、大盘计数一样、池子里每票的价格一样。
+     *
+     * 只有一个用途：收盘后（以及凌晨、周末）反复跑轮时，别把同一份收盘数据一行行灌进事实源。
+     * 只比这几项是有意的——它们动了就说明盘面真变了，该写；没动就说明这一轮什么都没发生。
+     * 盘中的连轮即使数值相同也照写（调用方加了时段条件），保证「一分钟一轮」的语义不破。
+     */
+    public static boolean sameData(JSONObject prev, JSONObject cur) {
+        if (prev == null || cur == null) return false;
+        if (!prev.optString("fp").equals(cur.optString("fp"))) return false;
+        JSONObject m0 = prev.optJSONObject("market"), m1 = cur.optJSONObject("market");
+        if (m0 == null || m1 == null) return false;
+        if (!m0.toString().equals(m1.toString())) return false;
+        JSONArray a = prev.optJSONArray("rows"), b = cur.optJSONArray("rows");
+        if (a == null || b == null || a.length() != b.length()) return false;
+        for (int i = 0; i < b.length(); i++) {
+            JSONObject x = a.optJSONObject(i), y = b.optJSONObject(i);
+            if (x == null || y == null) return false;
+            if (!x.optString("code").equals(y.optString("code"))) return false;
+            double p0 = x.optDouble("price", Double.NaN), p1 = y.optDouble("price", Double.NaN);
+            if (Double.isNaN(p0) != Double.isNaN(p1)) return false;
+            if (!Double.isNaN(p0) && Math.abs(p0 - p1) > 1e-9) return false;
+        }
+        return true;
     }
 
     /**

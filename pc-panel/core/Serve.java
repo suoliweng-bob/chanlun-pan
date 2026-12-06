@@ -181,12 +181,24 @@ public class Serve {
         }
     }
 
+    /**
+     * 非交易时段的轮次间隔（秒）。
+     *
+     * 收盘后价格不动，60 秒一轮等于一分钟白打一次全市场：一天多出上千轮请求，
+     * 还会把上千条一模一样的记录写进 journal（T-30 之前就是这个状态）。
+     * 半小时一轮够保持 view.json 新鲜，白天收盘后点开页面也不会看到隔夜数据。
+     */
+    static int idleInterval = 1800;
+
     static void worker() {
         while (!STOP) {
             long t0 = System.currentTimeMillis();
             boolean ok = runOnce();
             LAST_MS = System.currentTimeMillis() - t0;
             int wait = ok ? interval : Math.min(10, interval);
+            // 交易时段内按 interval 跑；收市后（含凌晨、周末）降到 idleInterval
+            boolean live = Data.isTradingSession();
+            if (!live) wait = Math.max(wait, idleInterval);
             NEXT = wait;
             for (int i = 0; i < wait && !STOP; i++) {
                 try {

@@ -170,8 +170,14 @@ public class Runner {
             // cycle 由 append 在锁内重新分配（并写回 rec），这里传 1 只是占位；
             // 日志读 rec 里的真实值，别用本地算的那个
             JSONObject rec = Journal.record(json, ms, 1, ymd, pick, cp);
-            boolean wrote = Journal.append(base, rec);
-            System.out.println("JOURNAL " + (wrote ? "append" : "skip（同 cycle）")
+            // T-30：收盘后别把同一份收盘数据一行行灌进事实源。
+            // 判据是「非交易时段 + 跟上一轮完全一样」，两个条件都要满足：
+            // 盘中就算某分钟数值没变也照写，保住「一分钟一轮」的语义；
+            // 收盘后有变化（比如 15:10 拿到定版价）照样写。
+            boolean dup = !com.doubao.chanlun.Data.isTradingSession()
+                    && Journal.sameData(Journal.lastRec(base), rec);
+            boolean wrote = dup ? false : Journal.append(base, rec);
+            System.out.println("JOURNAL " + (dup ? "skip（非交易时段·数据未变）" : wrote ? "append" : "skip（同 cycle）")
                     + " cycle=" + rec.optInt("cycle") + " date=" + rec.optString("date")
                     + " fp=" + rec.optString("fp") + " rows=" + rec.optJSONArray("rows").length()
                     + " cost=" + cp.optLong("total") + "ms(refresh=" + Data.LAST_MS + " par=" + Data.PAR + " board=" + T_BOARD

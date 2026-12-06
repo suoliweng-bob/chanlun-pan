@@ -461,6 +461,13 @@ DG_TIER=$(echo "$DGIDX" | python3 -c 'import sys,json;r=json.load(sys.stdin)["ro
 [ -n "$DG_TIER" ] && ok "降级行仍带判定（tier=$DG_TIER）" || bad "降级行丢了判定"
 mv /tmp/_view_keep.json data/view.json 2>/dev/null
 
+echo "== 5n 收盘后不重复写事实源（T-30 静态面；行为面在 tools/dedup_check.sh）"
+# 这里只保证接线没被拆掉：真正跑两轮验行为的是 dedup_check.sh（它要起 Runner，慢）
+grep -q 'Journal.sameData(Journal.lastRec(base), rec)' core/Runner.java \
+  && ok "Runner 写账前做了同数据判断" || bad "Runner 的 sameData 判断被拆了"
+grep -q 'idleInterval' core/Serve.java && grep -q 'isTradingSession' core/Serve.java \
+  && ok "Serve 非交易时段降频（idleInterval）还在" || bad "Serve 的时段降频被拆了"
+
 echo
 echo "===== $PASS 通过 / $FAIL 失败 ====="
 [ "$FAIL" -eq 0 ] || exit 1
