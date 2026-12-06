@@ -1,0 +1,130 @@
+#!/usr/bin/env bash
+# 接口级验收（Gate 1 第 2~4 条）。
+# 为什么要这个脚本：单测能证明"函数算得对"，证明不了"服务开着的时候接口说得对"。
+# 这里起一个真服务、打真请求、断言真响应，跑完自己关掉。
+#
+#   bash tools/api_check.sh          # 用 8897 端口，避免和常驻的 8898 打架
+#   PORT=9001 bash tools/api_check.sh
+set -u
+cd "$(dirname "$0")/.." || exit 1
+
+PORT="${PORT:-8897}"
+
+# --- 找 JDK（同 pre-push 的逻辑：JAVA_HOME 优先，否则常见位置） ---
+JDK=""
+for c in "${JAVA_HOME:-}" /home/user/android/jdk-17.0.9+9 /usr/lib/jvm/java-17-openjdk-amd64; do
+  if [ -n "$c" ] && [ -x "$c/bin/java" ] && [ -x "$c/bin/javac" ]; then JDK="$c"; break; fi
+done
+if [ -z "$JDK" ]; then echo "x 找不到带 javac 的 JDK"; exit 1; fi
+
+PASS=0
+FAIL=0
+ok()   { echo "  ok   $1"; PASS=$((PASS+1)); }
+bad()  { echo "  FAIL $1"; FAIL=$((FAIL+1)); }
+# 断言：把实际值、期望值一起打出来，失败时不用再猜
+eq()   { if [ "$2" = "$3" ]; then ok "$1 = $3"; else bad "$1（要 $3 实 $2）"; fi; }
+
+echo "== 编译"
+"$JDK/bin/javac" -encoding UTF-8 -nowarn -cp core/json.jar -d core/out \
+  $(find core/src core/stub core/aux -name '*.java') $(find core -maxdepth 1 -name '*.java') || exit 1
+
+echo "== 起服务 :$PORT（norun，只看快照，不跑轮）"
+"$JDK/bin/java" -cp "core/out:core/json.jar" com.doubao.chanlun.Serve . 9999 "$PORT" norun >/tmp/api_check_serve.log 2>&1 &
+SPID=$!
+trap 'kill $SPID 2>/dev/null' EXIT
+for i in $(seq 1 40); do
+  curl -s -o /dev/null "http://127.0.0.1:$PORT/api/version" && break
+  sleep 0.25
+done
+
+B="http://127.0.0.1:$PORT"
+
+echo "== 1 version"
+V=$(curl -s "$B/api/version")
+echo "$V" | grep -q '"v"' && ok "/api/version 有 v" || bad "/api/version 缺 v"
+echo "$V" | grep -q '"cycle"' && ok "/api/version 有 cycle" || bad "/api/version 缺 cycle"
+
+echo "== 2 shell"
+T0=$(date +%s%N)
+SH=$(curl -s "$B/api/shell")
+T1=$(date +%s%N)
+SH_MS=$(( (T1-T0)/1000000 ))
+echo "$SH" | python3 -c '
+import sys,json
+d=json.load(sys.stdin)
+need=["schema","v","cycle","date","quote","env","market","pool","groups","pick","bt","feed"]
+miss=[k for k in need if k not in d]
+print("MISS:"+",".join(miss))
+print("DATE:"+d.get("date",""))
+print("ENV:"+str(d.get("env",{}).get("score")))
+' > /tmp/_sh.txt
+MISS=$(grep '^MISS:' /tmp/_sh.txt | cut -d: -f2)
+eq "shell 必需字段齐" "$MISS" ""
+SDATE=$(grep '^DATE:' /tmp/_sh.txt | cut -d: -f2)
+echo "$SDATE" | grep -Eq '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' && ok "shell.date 是日期格式（$SDATE）" || bad "shell.date 异常（$SDATE）"
+SH_BYTES=$(printf '%s' "$SH" | wc -c)
+[ "$SH_BYTES" -lt 8192 ] && ok "shell 体积 ${SH_BYTES}B < 8KB" || bad "shell 体积 ${SH_BYTES}B 超 8KB"
+[ "$SH_MS" -lt 200 ] && ok "shell 耗时 ${SH_MS}ms < 200ms" || bad "shell 耗时 ${SH_MS}ms 超 200ms"
+
+echo "== 3 rows"
+T2=$(date +%s%N)
+R1=$(curl -s "$B/api/rows?codes=600519,300118")
+T3=$(date +%s%N)
+R_MS=$(( (T3-T2)/1000000 ))
+echo "$R1" | python3 -c '
+import sys,json
+d=json.load(sys.stdin)
+print("ORDER:"+",".join(r["code"] for r in d["rows"]))
+print("NULLKEYS:"+str(sum(1 for r in d["rows"] for v in r.values() if v is None)))
+' > /tmp/_r.txt
+ORDER=$(grep '^ORDER:' /tmp/_r.txt | cut -d: -f2)
+eq "rows 顺序与请求一致" "$ORDER" "600519,300118"
+R2=$(curl -s "$B/api/rows?codes=600519,999999")
+echo "$R2" | python3 -c '
+import sys,json
+d=json.load(sys.stdin); raise SystemExit(0 if [r["code"] for r in d["rows"]]==["600519"] else 1)
+' && ok "不存在的代码被跳过，不占位" || bad "不存在的代码没被跳过"
+R3=$(curl -s "$B/api/rows")
+echo "$R3" | grep -q '"rows":\[\]' && ok "codes 为空返回空数组" || bad "codes 为空返回异常"
+C201=$(python3 -c "print(','.join(['600519']*201))")
+CODE=$(curl -s -o /dev/null -w '%{http_code}' "$B/api/rows?codes=$C201")
+eq "201 个 codes 返回 400" "$CODE" "400"
+[ "$R_MS" -lt 300 ] && ok "rows 耗时 ${R_MS}ms < 300ms" || bad "rows 耗时 ${R_MS}ms 超 300ms"
+TOT=$((SH_MS+R_MS))
+[ "$TOT" -lt 500 ] && ok "shell+rows 合计 ${TOT}ms < 500ms" || bad "shell+rows 合计 ${TOT}ms 超 500ms"
+
+echo "== 4 stream"
+FIRST=$(timeout 3 curl -sN "$B/api/stream" | head -3 | tr '\n' ' ')
+echo "$FIRST" | grep -q 'data:.*"v"' && ok "SSE 首帧带版本" || bad "SSE 首帧异常（$FIRST）"
+
+echo "== 5 panel 兜底"
+PCODE=$(curl -s -o /dev/null -w '%{http_code}' "$B/api/panel")
+eq "/api/panel 仍可用（P0 期间不删）" "$PCODE" "200"
+
+echo "== 6 缓存丢失可重建"
+kill $SPID 2>/dev/null; sleep 1
+POOL_BEFORE=$(echo "$SH" | python3 -c 'import sys,json;print(",".join(json.load(sys.stdin).get("pool",[])))')
+mv data/view.json /tmp/_view_keep.json 2>/dev/null
+"$JDK/bin/java" -cp "core/out:core/json.jar" com.doubao.chanlun.Serve . 9999 "$PORT" norun >>/tmp/api_check_serve.log 2>&1 &
+SPID=$!
+for i in $(seq 1 40); do curl -s -o /dev/null "$B/api/version" && break; sleep 0.25; done
+DG=$(curl -s "$B/api/shell")
+echo "$DG" | python3 -c '
+import sys,json
+d=json.load(sys.stdin)
+ok = d.get("degraded") is True and len(d.get("pool",[]))>0
+print("OK" if ok else "NO")
+' > /tmp/_dg.txt
+[ "$(cat /tmp/_dg.txt)" = "OK" ] && ok "删 view.json 后 shell 由 journal 重建（degraded=true）" || bad "删 view.json 后无法重建"
+# 降级不能"重建出一个空壳"：池子和判定必须和删之前一模一样，K 线/板块/指数另说
+POOL_AFTER=$(echo "$DG" | python3 -c 'import sys,json;print(",".join(json.load(sys.stdin).get("pool",[])))')
+eq "降级前后池子一致" "$POOL_AFTER" "$POOL_BEFORE"
+DGIDX=$(curl -s "$B/api/rows?codes=600519")
+echo "$DGIDX" | grep -q '"degraded":true' && ok "rows 也走 journal 降级" || bad "rows 未降级"
+DG_TIER=$(echo "$DGIDX" | python3 -c 'import sys,json;r=json.load(sys.stdin)["rows"];print(r[0]["tier"] if r else "")')
+[ -n "$DG_TIER" ] && ok "降级行仍带判定（tier=$DG_TIER）" || bad "降级行丢了判定"
+mv /tmp/_view_keep.json data/view.json 2>/dev/null
+
+echo
+echo "===== $PASS 通过 / $FAIL 失败 ====="
+[ "$FAIL" -eq 0 ] || exit 1

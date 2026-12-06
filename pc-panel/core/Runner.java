@@ -166,10 +166,12 @@ public class Runner {
             cp.put("money", T_MONEY);
             cp.put("write", tPanel + tView);
             String ymd = new java.text.SimpleDateFormat("yyyyMMdd").format(new Date());
-            int cyc = Journal.lastCycle(base, ymd) + 1;
-            JSONObject rec = Journal.record(json, ms, cyc, ymd, pick, cp);
+            // cycle 由 append 在锁内重新分配（并写回 rec），这里传 1 只是占位；
+            // 日志读 rec 里的真实值，别用本地算的那个
+            JSONObject rec = Journal.record(json, ms, 1, ymd, pick, cp);
             boolean wrote = Journal.append(base, rec);
-            System.out.println("JOURNAL " + (wrote ? "append" : "skip（同 cycle）") + " cycle=" + cyc
+            System.out.println("JOURNAL " + (wrote ? "append" : "skip（同 cycle）")
+                    + " cycle=" + rec.optInt("cycle") + " date=" + rec.optString("date")
                     + " fp=" + rec.optString("fp") + " rows=" + rec.optJSONArray("rows").length()
                     + " cost=" + cp.optLong("total") + "ms(fetch=" + netMs + " board=" + T_BOARD
                     + " money=" + T_MONEY + " write=" + (tPanel + tView) + ")");

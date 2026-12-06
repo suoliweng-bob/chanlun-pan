@@ -80,6 +80,28 @@ public class Journal {
         }
     }
 
+    /**
+     * 最新的一个交易日分区（YYYYMMDD），没有返回 null。
+     *
+     * 为什么要扫而不是取"今天"：文件按**交易日**命名，周六开机时最新的是周五那个文件。
+     * 按今天找会找不到——而"找不到"在这里等于"没有事实源"，页面直接空白。
+     */
+    public static String latestYmd(File base) {
+        File d = dirOf(base);
+        File[] fs = d.listFiles();
+        String best = null;
+        if (fs != null) {
+            for (File f : fs) {
+                String n = f.getName();
+                if (n.length() < 12 || !n.endsWith(".jsonl")) continue;
+                String y = n.substring(0, 8);
+                if (!y.matches("\\d{8}")) continue;   // 跳过 .lock 之类
+                if (best == null || y.compareTo(best) > 0) best = y;
+            }
+        }
+        return best;
+    }
+
     /** 当天最后一条的 cycle；没有文件或解析失败返回 0 */
     public static int lastCycle(File base, String ymd) {
         String s = lastLine(base, ymd);
@@ -142,6 +164,12 @@ public class Journal {
 
         long ts = System.currentTimeMillis() / 1000L;
         rec.put("ts", ts);
+        // date 是**交易日**，不是写入日。
+        // 周末/收盘后跑，行情还是上个交易日的；按写入日记的话，周六这一轮会被写进
+        // 20261206.jsonl，下周一的记录又进 20261207，同一天的行情碎在两个文件里，
+        // 事后按日复盘等于按"哪天开的机"复盘。ts 里已经有真实写入时刻，不冲突。
+        String qtm = panel.optString("quote_time", "");
+        if (qtm.length() >= 8) ymd = qtm.substring(0, 8);
         rec.put("date", ymd);
         rec.put("cycle", cycle);
         rec.put("fp", fp());

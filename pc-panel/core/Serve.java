@@ -249,10 +249,24 @@ public class Serve {
         }
     }
 
+    /** 今天 journal 末行；没有就是 null。缓存丢了的时候，页面靠它还能出表。 */
+    static org.json.JSONObject lastJournal() {
+        try {
+            // 按最新交易日分区找，不按"今天"——周末开机时今天根本没有文件
+            String ymd = Journal.latestYmd(dataDir.toFile());
+            if (ymd == null) return null;
+            String ln = Journal.lastLine(dataDir.toFile(), ymd);
+            return ln == null ? null : new org.json.JSONObject(ln);
+        } catch (Throwable t) {
+            return null;
+        }
+    }
+
     /** 今天 journal 末行的 cycle；没有就是 0。服务重启后接着往下数，不归零。 */
     static int lastJournalCycle() {
         try {
-            String ymd = new java.text.SimpleDateFormat("yyyyMMdd").format(new Date());
+            String ymd = Journal.latestYmd(dataDir.toFile());
+            if (ymd == null) return 0;
             return Journal.lastCycle(dataDir.toFile(), ymd);
         } catch (Throwable t) {
             return 0;
@@ -378,17 +392,68 @@ public class Serve {
         }
     }
 
+    /**
+     * 视图源：有缓存用缓存，缓存没了就从 journal 末行拼一份。
+     *
+     * 这是"journal 是唯一事实源、view 是可重建缓存"的实际落地：
+     * 删掉 view.json、甚至换台机器只带 journal，页面仍然能出一张带判定的表，
+     * 只是没有 K 线/板块/指数——那些本来就是另取的，不属于事实。
+     */
+    static org.json.JSONObject viewOrJournal() {
+        org.json.JSONObject v = viewObj();
+        if (v != null) return v;
+        org.json.JSONObject j = lastJournal();
+        if (j == null) return null;
+        try {
+            org.json.JSONObject f = new org.json.JSONObject();
+            String d = j.optString("date", "");
+            f.put("date", d.length() == 8 ? d.substring(0, 4) + "-" + d.substring(4, 6) + "-" + d.substring(6, 8) : d);
+            f.put("quote_time", "");
+            org.json.JSONObject env = j.optJSONObject("env");
+            f.put("temp", env == null ? "" : env.optString("temp", ""));
+            f.put("rows", j.optJSONArray("rows") != null ? j.optJSONArray("rows") : new org.json.JSONArray());
+            org.json.JSONObject pk = new org.json.JSONObject();
+            if (env != null) {
+                pk.put("env_sc", env.has("score") ? env.get("score") : org.json.JSONObject.NULL);
+                pk.put("pos_cap", env.optInt("pos_cap", 0));
+                pk.put("state", env.optString("state", ""));
+            }
+            f.put("pick", pk);
+            // journal 的 market 用的是 up_limit 这个名字，view 里叫 zt，这里对齐，下游不用分叉
+            org.json.JSONObject mkj = j.optJSONObject("market");
+            org.json.JSONObject mk = new org.json.JSONObject();
+            if (mkj != null) {
+                mk.put("up", mkj.optInt("up", 0));
+                mk.put("down", mkj.optInt("down", 0));
+                mk.put("flat", mkj.optInt("flat", 0));
+                mk.put("dt", mkj.optInt("dt", 0));
+                mk.put("zt", mkj.optInt("up_limit", 0));
+            }
+            f.put("market", mk);
+            f.put("idx", new org.json.JSONArray());
+            org.json.JSONObject fd = new org.json.JSONObject();
+            fd.put("msg", "缓存丢失，本页由 journal 重建（无 K 线 / 板块 / 指数）");
+            fd.put("age", 0);
+            f.put("feed", fd);
+            f.put("_degraded", true);
+            return f;
+        } catch (Throwable t) {
+            return null;
+        }
+    }
+
     /** 骨架：一次请求画完整个框架。字段口径见 docs/开发/接口契约.md 第 2 节。 */
     static String shellJson() {
         org.json.JSONObject o = new org.json.JSONObject();
         o.put("schema", 1);
         o.put("v", V);
         o.put("cycle", CYCLE);
-        org.json.JSONObject v = viewObj();
+        org.json.JSONObject v = viewOrJournal();
         if (v == null) {
-            o.put("err", "还没跑完第一轮");
+            o.put("err", "还没跑完第一轮，journal 里也没有今天的记录");
             return o.toString();
         }
+        if (v.optBoolean("_degraded", false)) o.put("degraded", true);
         o.put("date", v.optString("date", ""));
 
         org.json.JSONObject fd = v.optJSONObject("feed");
@@ -515,8 +580,9 @@ public class Serve {
                 "res30", "sup30", "dir30", "ind", "amt", "turn", "vr", "mainr", "g", "hold",
                 "mcap", "pe", "pb", "lb", "gap", "atr"};
         org.json.JSONArray out = new org.json.JSONArray();
-        org.json.JSONObject v = viewObj();
+        org.json.JSONObject v = viewOrJournal();
         if (v != null) {
+            if (v.optBoolean("_degraded", false)) o.put("degraded", true);
             Map<String, org.json.JSONObject> by = new HashMap<String, org.json.JSONObject>();
             org.json.JSONArray rows = v.optJSONArray("rows");
             if (rows != null) {
