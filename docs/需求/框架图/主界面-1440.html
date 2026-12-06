@@ -1,0 +1,498 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<title>缠论盯盘 · PC 框架稿</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+:root{
+--bg:#0A0E13; --panel:#0F151C; --panel2:#121A23; --panel3:#151E28;
+--line:#1A232E; --line2:#243040;
+--t1:#E6EDF5; --t2:#9BA9B8; --t3:#5F6E7E;
+--up:#F04A4F; --dn:#1FBF87; --gold:#D9A441; --blue:#3E8FE0; --orange:#E07B4A; --pur:#9A7BD0;
+--mono:"JetBrains Mono","Consolas","Cascadia Mono",monospace;
+}
+html,body{height:100%;width:100%;min-width:1180px;overflow:hidden;background:var(--bg);
+font-family:"Microsoft YaHei UI","Microsoft YaHei","PingFang SC",sans-serif;
+color:var(--t1);font-size:12px;-webkit-font-smoothing:antialiased}
+.app{display:flex;flex-direction:column;height:100%}
+
+/* ── 顶栏 ── */
+.topbar{height:40px;display:flex;align-items:center;gap:0;background:linear-gradient(180deg,#131C26,#0E151C);
+border-bottom:1px solid var(--line);padding:0 10px;flex:0 0 40px}
+.logo{display:flex;align-items:center;gap:7px;padding-right:14px;border-right:1px solid var(--line);height:22px}
+.logo b{font-size:13px;letter-spacing:.5px;font-weight:600}
+.logo i{width:3px;height:15px;background:var(--gold);display:block;border-radius:1px}
+.logo span{font-size:9.5px;color:var(--t3);font-family:var(--mono);letter-spacing:.5px}
+.menu{display:flex;gap:1px;margin-left:12px}
+.menu a{padding:5px 10px;font-size:12px;color:var(--t2);border-radius:3px;text-decoration:none}
+.menu a.on{background:#1C2836;color:var(--t1)}
+.menu a .k{font-size:9px;color:var(--t3);margin-left:3px}
+.sbox{margin-left:18px;display:flex;align-items:center;height:24px;border:1px solid var(--line2);
+border-radius:3px;background:#0A0F15;width:196px;padding:0 7px;gap:6px}
+.sbox svg{opacity:.45}
+.sbox input{background:none;border:0;outline:0;color:var(--t2);font-size:11.5px;width:100%;font-family:var(--mono)}
+.sbox .hint{font-size:10px;color:var(--t3);white-space:nowrap}
+.per{margin-left:10px;display:flex;border:1px solid var(--line2);border-radius:3px;overflow:hidden}
+.per i{font-style:normal;font-size:11px;padding:3px 9px;color:var(--t2);border-right:1px solid var(--line)}
+.per i:last-child{border:0}
+.per i.on{background:#1C2836;color:var(--gold)}
+.topr{margin-left:auto;display:flex;align-items:center;gap:14px}
+.clock{font-family:var(--mono);font-size:11px;color:var(--t2)}
+.conn{display:flex;align-items:center;gap:5px;font-size:10.5px;color:var(--t3)}
+.dot{width:5px;height:5px;border-radius:50%;background:var(--dn);box-shadow:0 0 5px var(--dn)}
+.ico{width:24px;height:24px;display:flex;align-items:center;justify-content:center;border-radius:3px;color:var(--t2)}
+.ico:hover{background:#1C2836}
+.badge{position:absolute;margin:-9px 0 0 11px;background:var(--up);color:#fff;font-size:8px;
+border-radius:6px;padding:0 3px;line-height:11px}
+
+/* ── 市场温度条 ── */
+.marketbar{height:24px;flex:0 0 24px;display:flex;align-items:center;gap:0;
+background:#0C1218;border-bottom:1px solid var(--line);padding:0 10px;font-size:11px;overflow:hidden}
+.mb{display:flex;align-items:center;gap:5px;padding:0 11px;border-right:1px solid #161F28;height:24px;white-space:nowrap}
+.mb:first-child{padding-left:0}
+.mb .lb{color:var(--t3);font-size:10px}
+.mb .v{font-family:var(--mono);font-size:11.5px}
+.mb .v.up{color:var(--up)} .mb .v.dn{color:var(--dn)} .mb .v.gold{color:var(--gold)}
+.bar{width:78px;height:5px;border-radius:2px;overflow:hidden;display:flex;background:#1B2A34}
+.bar i{display:block;height:100%}
+.mb .tag{font-size:10px;padding:1px 6px;border-radius:2px;background:#2A2118;color:var(--gold);border:1px solid #3A2E1E}
+
+/* ── 工具条 ── */
+.toolbar{height:34px;flex:0 0 34px;display:flex;align-items:center;padding:0 10px;
+background:var(--panel);border-bottom:1px solid var(--line);gap:0}
+.tabs{display:flex;height:34px;align-items:stretch}
+.tab{display:flex;align-items:center;gap:6px;padding:0 13px;font-size:12.5px;color:var(--t2);
+border-bottom:2px solid transparent;cursor:pointer}
+.tab.on{color:var(--t1);border-bottom-color:var(--gold);background:#121A23}
+.tab em{font-style:normal;font-family:var(--mono);font-size:10px;color:var(--t3);
+background:#1B2733;border-radius:8px;padding:0 5px;line-height:13px}
+.tab.on em{background:#332915;color:var(--gold)}
+.tsep{width:1px;height:16px;background:var(--line2);margin:0 10px}
+.chips{display:flex;gap:4px}
+.chip{font-size:11px;padding:3px 9px;border:1px solid var(--line2);border-radius:2px;color:var(--t2)}
+.chip.on{background:#1C2836;color:var(--t1);border-color:#2E3D4D}
+.chip b{font-family:var(--mono);font-size:10px;color:var(--t3);margin-left:4px;font-weight:400}
+.tright{margin-left:auto;display:flex;align-items:center;gap:7px}
+.btn{display:flex;align-items:center;gap:5px;height:23px;padding:0 10px;border:1px solid var(--line2);
+border-radius:3px;font-size:11.5px;color:var(--t2);background:#121A23}
+.btn.gold{border-color:#3E3018;background:#221B10;color:var(--gold)}
+.ftxt{font-size:10.5px;color:var(--t3);font-family:var(--mono)}
+
+/* ── 主体 ── */
+.main{flex:1;display:flex;min-height:0}
+.gridwrap{flex:1;display:flex;flex-direction:column;min-width:0;background:var(--bg)}
+
+/* 表头 */
+.ghead{height:27px;flex:0 0 27px;display:flex;background:#0D141B;border-bottom:1px solid var(--line2);
+font-size:10.5px;color:var(--t3);align-items:stretch;overflow:hidden}
+.ghead .c,.gbody .c{display:flex;align-items:center;padding:0 6px;flex:0 0 auto;overflow:hidden;white-space:nowrap}
+.ghead .c{border-right:1px solid #131C25;justify-content:flex-end;font-weight:400}
+.ghead .c.l{justify-content:flex-start}
+.ghead .c.sort{color:var(--t2)}
+.ghead .c.sort:after{content:"↓";margin-left:3px;color:var(--gold);font-size:8px}
+.gbody .c{font-family:var(--mono);font-size:11.5px;border-right:1px solid #0F161D;justify-content:flex-end}
+.gbody .c.l{font-family:inherit;justify-content:flex-start}
+
+/* 行 */
+.gbody{flex:1;overflow:hidden}
+.row{height:25px;display:flex;align-items:stretch;border-bottom:1px solid #101820;position:relative}
+.row:nth-child(even){background:#0C121A}
+.row.sel{background:#152134!important}
+.row.sel:before{content:"";position:absolute;left:0;top:0;bottom:0;width:2px;background:var(--gold)}
+.row.grp{height:22px;background:#0B1116!important;border-bottom:1px solid var(--line)}
+.row.grp .c{font-family:inherit;font-size:10.5px;color:var(--t3);justify-content:flex-start;padding-left:10px}
+.row:hover{background:#111B25}
+.idx{color:var(--t3);font-size:10px}
+.nm{color:var(--t1)}
+.px{font-weight:500}
+.up{color:var(--up)} .dn{color:var(--dn)}
+.dim{color:#3A4753}
+.tierA{color:var(--gold)} .tierB{color:var(--blue)} .tierC{color:var(--t3)} .tierR{color:var(--up)}
+.bp{font-size:10.5px;padding:1px 5px;border-radius:2px;line-height:15px;display:inline-block}
+.bp.buy{background:#3A1518;color:#FF7B80;border:1px solid #4E1D22}
+.bp.warn{background:#3A2A14;color:#F0A85A;border:1px solid #4E3A1E}
+.bp.sell{background:#0F3328;color:#45D9A4;border:1px solid #17453A}
+.bp.none{color:var(--t3);background:none;border:0;padding:0}
+.win{font-size:10.5px}
+.st{font-size:10px;padding:1px 5px;border-radius:2px;background:#1A2833;color:var(--t2)}
+.st.hold{background:#332915;color:var(--gold)}
+.st.watch{background:#152A3A;color:#69B4E8}
+
+/* 横向滚动提示 */
+.scrollhint{position:absolute;right:0;top:0;bottom:0;width:22px;
+background:linear-gradient(90deg,rgba(10,14,19,0),var(--bg) 55%);pointer-events:none}
+
+/* 底部统计 */
+.gfoot{height:24px;flex:0 0 24px;display:flex;align-items:center;gap:16px;padding:0 10px;
+background:#0C1218;border-top:1px solid var(--line);font-size:10.5px;color:var(--t3);font-family:var(--mono)}
+.gfoot b{color:var(--t2);font-weight:400}
+
+/* ── 右栏 ── */
+.side{width:420px;flex:0 0 420px;border-left:1px solid var(--line2);display:flex;flex-direction:column;
+background:var(--panel)}
+.shead{height:44px;flex:0 0 44px;display:flex;align-items:center;padding:0 12px;gap:9px;border-bottom:1px solid var(--line);
+background:linear-gradient(180deg,#131C26,#0F161E)}
+.shead .nm2{font-size:14px;font-weight:600}
+.shead .cd{font-family:var(--mono);font-size:10.5px;color:var(--t3);margin-top:1px}
+.shead .pr{margin-left:auto;text-align:right}
+.shead .p1{font-family:var(--mono);font-size:19px;font-weight:600;line-height:1.05}
+.shead .p2{font-family:var(--mono);font-size:11px}
+.kbox{height:272px;flex:0 0 272px;border-bottom:1px solid var(--line);position:relative;padding:2px 0 0 0}
+.ktabs{position:absolute;left:8px;top:5px;display:flex;gap:2px;z-index:2}
+.ktabs i{font-style:normal;font-size:9.5px;padding:1px 6px;color:var(--t3);border-radius:2px;font-family:var(--mono)}
+.ktabs i.on{background:#1C2836;color:var(--t2)}
+.legend{position:absolute;left:6px;top:20px;display:flex;gap:9px;font-size:9px;color:#6E7D8D;z-index:2;font-family:var(--mono);background:rgba(10,14,19,.78);padding:1px 5px;border-radius:2px}
+.legend b{font-weight:400}
+
+/* 读法区 */
+.read{flex:1;overflow:hidden;padding:10px 12px 0}
+.rsec{border-bottom:1px solid #131C25;padding-bottom:9px;margin-bottom:9px}
+.rsec:last-child{border:0}
+.rtitle{display:flex;align-items:center;gap:6px;font-size:10.5px;color:var(--t3);margin-bottom:6px}
+.rtitle:before{content:"";width:2px;height:9px;background:var(--gold);display:block}
+.oneshot{font-size:12px;line-height:1.72;color:var(--t2)}
+.oneshot em{font-style:normal;color:var(--t1)}
+.oneshot .num{font-family:var(--mono);color:var(--gold)}
+.prices{display:grid;grid-template-columns:1fr 1fr 1fr;gap:1px;background:var(--line);border:1px solid var(--line)}
+.pcell{background:#0D141B;padding:5px 7px}
+.pcell .pl{font-size:9.5px;color:var(--t3);margin-bottom:2px}
+.pcell .pv{font-family:var(--mono);font-size:12.5px;color:var(--t1)}
+.pcell .pd{font-size:9px;color:var(--t3);font-family:var(--mono)}
+.wtable{width:100%;border-collapse:collapse;font-family:var(--mono);font-size:10.5px}
+.wtable th{color:var(--t3);font-weight:400;text-align:right;padding:2px 0;font-size:9.5px}
+.wtable td{text-align:right;padding:2px 0;color:var(--t2)}
+.wtable th:first-child,.wtable td:first-child{text-align:left;font-family:inherit;font-size:10.5px}
+.wtable td.hi{color:var(--gold)}
+
+/* ── 状态栏 ── */
+.statusbar{height:24px;flex:0 0 24px;display:flex;align-items:center;padding:0 10px;gap:0;
+background:#080C10;border-top:1px solid var(--line);font-size:10px;color:var(--t3);font-family:var(--mono)}
+.sb{display:flex;align-items:center;gap:5px;padding:0 10px;border-right:1px solid #141B22;height:24px}
+.sb:first-child{padding-left:0}
+.sb kbd{font-family:var(--mono);font-size:9px;background:#1A242E;border:1px solid #26313D;border-radius:2px;
+padding:0 4px;color:var(--t2);line-height:12px}
+.sb .ok{color:var(--dn)}
+.sbright{margin-left:auto;display:flex;gap:14px;align-items:center}
+@media (max-width:1279px){ .side{display:none} }
+</style></head><body>
+<div class="app">
+
+  <!-- 顶栏 -->
+  <div class="topbar">
+    <div class="logo"><i></i><b>缠论盯盘</b><span>PC 8.3.2</span></div>
+    <div class="menu">
+      <a class="on" href="#">行情<span class="k">Alt+1</span></a>
+      <a href="#">选股<span class="k">Alt+2</span></a>
+      <a href="#">板块<span class="k">Alt+3</span></a>
+      <a href="#">复盘<span class="k">Alt+4</span></a>
+      <a href="#">工具</a><a href="#">帮助<span class="k">F1</span></a>
+    </div>
+    <div class="sbox">
+      <svg width="11" height="11" viewBox="0 0 16 16" fill="none"><circle cx="7" cy="7" r="4.6" stroke="#9BA9B8" stroke-width="1.4"/><path d="M10.6 10.6L14 14" stroke="#9BA9B8" stroke-width="1.4"/></svg>
+      <input value="" placeholder="代码 / 拼音首字母"><span class="hint">Ctrl+K</span>
+    </div>
+    <div class="per"><i class="on">日</i><i>60</i><i>30</i><i>周</i><i>分时</i></div>
+    <div class="topr">
+      <div class="clock">12-04 16:14:27</div>
+      <div class="conn"><span class="dot"></span>本地服务 8898</div>
+      <div class="ico"><svg width="14" height="14" viewBox="0 0 16 16" fill="none"><path d="M8 2a4 4 0 00-4 4v3l-1 2h10l-1-2V6a4 4 0 00-4-4z" stroke="currentColor" stroke-width="1.2"/><path d="M6.5 13a1.5 1.5 0 003 0" stroke="currentColor" stroke-width="1.2"/></svg></div>
+      <div class="ico"><svg width="14" height="14" viewBox="0 0 16 16" fill="none"><circle cx="8" cy="8" r="2.2" stroke="currentColor" stroke-width="1.2"/><path d="M8 1.6v1.6M8 12.8v1.6M1.6 8h1.6M12.8 8h1.6M3.5 3.5l1.1 1.1M11.4 11.4l1.1 1.1M12.5 3.5l-1.1 1.1M4.6 11.4l-1.1 1.1" stroke="currentColor" stroke-width="1.2"/></svg></div>
+    </div>
+  </div>
+
+  <!-- 市场温度条 -->
+  <div class="marketbar" id="mbar"></div>
+
+  <!-- 工具条 -->
+  <div class="toolbar">
+    <div class="tabs">
+      <div class="tab on">自选池<em>3</em></div>
+      <div class="tab">候选池<em>60</em></div>
+      <div class="tab">板块<em>189</em></div>
+      <div class="tab">复盘</div>
+    </div>
+    <div class="tsep"></div>
+    <div class="chips">
+      <div class="chip on">全部<b>3</b></div><div class="chip">观察<b>1</b></div><div class="chip">主线<b>2</b></div>
+    </div>
+    <div class="tsep"></div>
+    <div class="ftxt">筛选：可做 0 · 等回踩 0 · 不做 3 ｜ 买点 0</div>
+    <div class="tright">
+      <div class="btn">列设置</div>
+      <div class="btn">深刷</div>
+      <div class="btn gold">刷新 F5</div>
+    </div>
+  </div>
+
+  <!-- 主体 -->
+  <div class="main">
+    <div class="gridwrap">
+      <div class="ghead" id="gh"></div>
+      <div class="gbody" id="gb"></div>
+      <div class="gfoot">
+        <span>共 <b>3</b> 只 ｜ 上涨 <b class="dn">1</b> 下跌 <b class="up">2</b></span>
+        <span>均涨幅 <b class="up">-2.68%</b></span>
+        <span>持仓 <b>0</b> ｜ 观察 <b>1</b> ｜ 主线 <b>2</b></span>
+        <span style="margin-left:auto">← → 横向滚动 ｜ 表头右键可调列</span>
+      </div>
+    </div>
+
+    <div class="side">
+      <div class="shead">
+        <div>
+          <div class="nm2">东方日升</div>
+          <div class="cd">300118 · 光伏电池组件 · 观察</div>
+        </div>
+        <div class="pr">
+          <div class="p1 dn">7.26</div>
+          <div class="p2 dn">-6.44%　-0.50</div>
+        </div>
+      </div>
+      <div class="kbox">
+        <div class="ktabs"><i>分时</i><i class="on">30分</i><i>日</i><i>周</i></div>
+        <div class="legend"><span>MA5 <b style="color:#D9A441">7.42</b></span><span>MA10 <b style="color:#3E8FE0">7.55</b></span><span>MA20 <b style="color:#9A7BD0">7.71</b></span></div>
+        <div id="kchart"></div>
+      </div>
+      <div class="read">
+        <div class="rsec">
+          <div class="rtitle">一句话读法</div>
+          <div class="oneshot">
+            <em>回避</em>：结构分 <span class="num">0</span>，已跌破中枢下沿 <span class="num">7.51</span>，距失效 <span class="num">+9.3%</span><br>
+            加分 <span class="num">0/5</span>：5日主力<span class="dn">未中</span>｜纳指<span class="dn">未中</span>｜量比<span class="dn">未中</span>｜涨幅<span class="dn">未中</span>｜板块<span class="dn">未中</span><br>
+            结论：<em>不做</em>。有仓的，反弹到 <span class="num">7.51</span>（ZD）或 <span class="num">7.42</span>（MA5）走，别等回本。
+          </div>
+        </div>
+        <div class="rsec">
+          <div class="rtitle">五价位</div>
+          <div class="prices">
+            <div class="pcell"><div class="pl">买 · 回踩支撑</div><div class="pv">6.97</div><div class="pd">-4.0%</div></div>
+            <div class="pcell"><div class="pl">加 · 站上 ZG</div><div class="pv">7.78</div><div class="pd">+7.2%</div></div>
+            <div class="pcell"><div class="pl">减 · 破 MA5</div><div class="pv">7.42</div><div class="pd">+2.2%</div></div>
+            <div class="pcell"><div class="pl">清 · 日线 ZD</div><div class="pv up">7.51</div><div class="pd">已破</div></div>
+            <div class="pcell"><div class="pl">目标 · 下一压力</div><div class="pv">8.05</div><div class="pd">+10.9%</div></div>
+            <div class="pcell"><div class="pl">短线失效 · 30ZD</div><div class="pv">7.33</div><div class="pd">-0.9%</div></div>
+          </div>
+        </div>
+        <div class="rsec">
+          <div class="rtitle">历史胜率（同组 186,149 条）</div>
+          <table class="wtable">
+            <tr><th>结构档 · 加分</th><th>T+1</th><th>T+2</th><th>T+3</th><th>T+4</th></tr>
+            <tr><td>C · 0/5</td><td class="hi">48.2%</td><td>47.5%</td><td>47.9%</td><td>47.5%</td></tr>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 状态栏 -->
+  <div class="statusbar">
+    <div class="sb">行情 <span style="color:#9BA9B8">2026-12-04 16:14:27</span></div>
+    <div class="sb"><span class="ok">●</span> 服务正常 · 计算 16.6s</div>
+    <div class="sb">下次刷新 <span style="color:#9BA9B8">53s</span></div>
+    <div class="sb">温度 <span style="color:#D9A441">偏冷 −3</span></div>
+    <div class="sbright">
+      <span><kbd>↑</kbd><kbd>↓</kbd> 选股</span>
+      <span><kbd>Enter</kbd> 详情</span>
+      <span><kbd>F5</kbd> 刷新</span>
+      <span><kbd>F1</kbd> 帮助</span>
+    </div>
+  </div>
+</div>
+
+<script>
+const D = {"rows": [{"code": "300118", "name": "东方日升", "price": 7.26, "chgp": -6.44, "bonus": 0, "tier": "回避", "score": 0, "buy": "背驰预警", "t1w": 48.2, "dpos": "已破下沿", "zg": 7.78, "zd": 7.51, "stop": 6.64, "ind": "光伏电池组件", "amt": 4.4899, "turn": 6.47, "vr": 0.96, "g": "watch", "adv": "不做"}, {"code": "002129", "name": "TCL中环", "price": 7.71, "chgp": -3.5, "bonus": 0, "tier": "回避", "score": 0, "buy": "背驰预警", "t1w": 48.2, "dpos": "中枢中段", "zg": 7.97, "zd": 7.28, "stop": 7.29, "ind": "光伏设备", "amt": 5.3864, "turn": 1.7, "vr": 0.73, "g": "main", "adv": "不做"}, {"code": "600519", "name": "贵州茅台", "price": 1513, "chgp": 1.89, "bonus": 1, "tier": "谨慎·不加", "score": 45, "buy": "超跌反弹", "t1w": 47.4, "dpos": "上沿之上", "zg": 1480.6, "zd": 1388.11, "stop": 1481.21, "ind": "食品饮料", "amt": 86.5815, "turn": 0.46, "vr": 1.57, "g": "main", "adv": "T+1"}], "cand": [["300003", "乐普医疗", 11.02, -1.69, 1.29, 2.27, "成交 2.27亿 · 量比 1.0 · π 33%", "医疗器械"], ["300452", "山河药辅", 11.07, 0, 2.31, 0.51, "成交 0.51亿 · 量比 1.7 · π 33%", "原料药"], ["300999", "金龙鱼", 24.42, -1.13, 1.56, 2.07, "成交 2.07亿 · 量比 1.2 · π 33%", "农林牧渔"], ["300475", "香农芯创", 101.4, 3.51, 13.92, 65.19, "成交 65.19亿 · 量比 1.6 · π 31%", "其他电子Ⅲ"], ["300511", "雪榕生物", 4.02, 3.61, 6.65, 1.53, "成交 1.53亿 · 量比 2.9 · π 31%", "食用菌"], ["300520", "科大国创", 26.59, 3.1, 25.68, 19.83, "成交 19.83亿 · 量比 3.1 · π 31%", "软件开发"], ["300659", "中孚信息", 10.91, -2.85, 17.92, 3.8, "成交 3.80亿 · 量比 2.2 · π 31%", "其他计算机设备"], ["301392", "汇成真空", 140.85, 2.07, 18.02, 10.48, "成交 10.48亿 · 量比 1.4 · π 31%", "其他专用设备"], ["300287", "飞利信", 4.5, 0.22, 16.63, 9.94, "成交 9.94亿 · 量比 1.1 · π 31%", "IT服务Ⅲ"], ["301606", "绿联科技", 61.76, 0.92, 3.81, 3.98, "成交 3.98亿 · 量比 1.3 · π 31%", "品牌消费电子"], ["000788", "北大医药", 5.01, -2.34, 6.88, 2.1, "成交 2.10亿 · 量比 2.4 · π 31%", "化学制剂"], ["000802", "北京文化", 3.65, 3.69, 17.33, 4.52, "成交 4.52亿 · 量比 2.1 · π 31%", "影视动漫制作"], ["001215", "千味央厨", 25.63, -2.81, 2.38, 0.61, "成交 0.61亿 · 量比 1.4 · π 31%", "预加工食品"], ["002345", "潮宏基", 7.89, -1.62, 1.98, 1.36, "成交 1.36亿 · 量比 1.0 · π 31%", "纺织服饰"], ["002366", "融发核电", 4.84, -1.43, 2.36, 2.16, "成交 2.16亿 · 量比 1.6 · π 31%", "其他电源设备Ⅲ"], ["002541", "鸿路钢构", 16.79, -2.16, 1.16, 1.11, "成交 1.11亿 · 量比 1.0 · π 31%", "钢结构"], ["002555", "三七互娱", 13.84, -1.21, 2.75, 6.32, "成交 6.32亿 · 量比 1.5 · π 31%", "传媒"], ["002578", "闽发铝业", 4.13, 2.48, 21.02, 7.62, "成交 7.62亿 · 量比 1.6 · π 31%", "铝"], ["002626", "金达威", 15.12, -0.79, 1.7, 1.59, "成交 1.59亿 · 量比 1.0 · π 31%", "食品饮料"], ["002840", "华统股份", 6.98, -1.27, 3.14, 1.79, "成交 1.79亿 · 量比 1.5 · π 31%", "肉制品"], ["002900", "哈三联", 10.69, 3.59, 15.89, 3.3, "成交 3.30亿 · 量比 1.1 · π 31%", "化学制药"], ["002941", "新疆交建", 9.21, -2.13, 1.36, 0.93, "成交 0.93亿 · 量比 1.0 · π 31%", "基建市政工程"], ["600108", "亚盛集团", 3.06, -2.55, 4.81, 2.94, "成交 2.94亿 · 量比 1.1 · π 31%", "农林牧渔"], ["600173", "卧龙新能", 4.56, -1.08, 2.1, 0.68, "成交 0.68亿 · 量比 1.6 · π 31%", "房地产开发"], ["600199", "金种子酒", 6.92, 1.17, 6.08, 2.79, "成交 2.79亿 · 量比 1.2 · π 31%", "白酒Ⅲ"], ["600268", "国电南自", 9.02, 0.11, 1.88, 1.75, "成交 1.75亿 · 量比 1.7 · π 31%", "电网设备"]], "market": {"date": "2026-12-06", "kcc": -1.6, "down": 4926, "dt": 57, "det": "涨 439 / 跌 4926 / 平 20 ｜ 涨停 37 / 跌停 57 ｜ 最高 3 板 ｜ 上证 -1.24% 创 -4.48% ｜ 近两周(5日) 0.3% 退潮 ｜ 外围 纳 -2.4 道 -0.8 标 -1.5 恒 -1.2 A50 0.0", "sh": 3618.69, "flat": 20, "kc": 1361.08, "cybc": -4.48, "up": 439, "ok": true, "szc": -3.03, "nas": -2.366445431360409, "dji": -0.7742459614906161, "sz": 10701.06, "dn5": 3032, "cyb": 2354.09, "shc": -1.24, "market": 0, "maxlb": 3, "mom5": 0.33833478396012584, "zt": 37, "spx": -1.4705683785265378, "up5": 92, "a50": 0, "ts": 1796539884309, "hsi": -1.1718661082214643}, "k": {"o": [7.43, 7.25, 7.16, 7.11, 7.43, 7.26, 7.32, 7.3, 7.21, 7.22, 7.09, 7.07, 7.17, 6.97, 7, 7.03, 7.12, 7.5, 7.57, 7.55, 7.6, 7.85, 7.72, 7.8, 7.91, 7.94, 7.93, 8.01, 7.86, 7.69, 7.68, 7.7, 7.62, 7.55, 7.56, 7.55, 7.67, 8.2, 7.95, 7.9, 7.95, 7.97, 7.98, 8.01, 7.85, 7.84, 7.81, 7.81, 7.83, 7.74, 7.74, 7.78, 7.72, 7.7, 7.58, 7.44, 7.45, 7.35, 7.29, 7.33], "h": [7.44, 7.28, 7.21, 7.13, 7.55, 7.33, 7.33, 7.31, 7.29, 7.22, 7.12, 7.12, 7.18, 7.05, 7.11, 7.14, 7.55, 7.66, 7.62, 7.64, 7.87, 7.85, 7.83, 7.94, 8.03, 7.98, 8.05, 8.02, 7.89, 7.8, 7.75, 7.75, 7.63, 7.59, 7.63, 7.55, 8.22, 8.22, 8, 7.95, 8, 8.05, 8.02, 8.02, 7.92, 7.89, 7.86, 7.87, 7.86, 7.77, 7.8, 7.78, 7.78, 7.7, 7.59, 7.45, 7.46, 7.37, 7.37, 7.33], "l": [7.22, 7.16, 7.05, 6.99, 7.21, 7.17, 7.25, 7.19, 7.21, 7.07, 7, 7.06, 6.85, 6.95, 7, 7.02, 7.11, 7.45, 7.44, 7.54, 7.58, 7.68, 7.68, 7.78, 7.84, 7.9, 7.93, 7.97, 7.64, 7.68, 7.66, 7.62, 7.51, 7.53, 7.53, 7.51, 7.66, 7.87, 7.88, 7.88, 7.91, 7.96, 7.96, 7.98, 7.71, 7.8, 7.78, 7.78, 7.73, 7.71, 7.71, 7.74, 7.64, 7.58, 7.4, 7.31, 7.33, 7.28, 7.27, 7.25], "c": [7.25, 7.16, 7.11, 6.99, 7.27, 7.32, 7.31, 7.21, 7.21, 7.1, 7.07, 7.11, 6.97, 7, 7.02, 7.11, 7.5, 7.56, 7.55, 7.63, 7.85, 7.71, 7.8, 7.91, 7.93, 7.93, 8.01, 7.97, 7.7, 7.68, 7.7, 7.62, 7.55, 7.55, 7.54, 7.51, 8.21, 7.95, 7.89, 7.94, 7.96, 7.98, 8.01, 8.02, 7.85, 7.81, 7.8, 7.83, 7.75, 7.74, 7.78, 7.76, 7.71, 7.58, 7.43, 7.44, 7.34, 7.3, 7.32, 7.26]}};
+
+/* ── 市场条 ── */
+const m = D.market;
+const breadth = m.up / (m.up + m.down) * 100;
+document.getElementById('mbar').innerHTML = `
+  <div class="mb"><span class="lb">涨跌</span>
+    <span class="v up">${m.up}</span><span class="lb">/</span><span class="v dn">${m.down}</span>
+    <span class="bar"><i style="width:${breadth.toFixed(0)}%;background:#F04A4F"></i><i style="flex:1;background:#1FBF87"></i></span>
+    <span class="lb">${breadth.toFixed(0)}%</span></div>
+  <div class="mb"><span class="lb">涨停</span><span class="v up">65</span>
+    <span class="lb">跌停</span><span class="v dn">${m.dt}</span>
+    <span class="lb">最高连板</span><span class="v">3</span></div>
+  <div class="mb"><span class="lb">上证</span><span class="v up">${m.sh}</span><span class="v up">-1.24%</span></div>
+  <div class="mb"><span class="lb">创业板</span><span class="v up">2354.09</span><span class="v up">${m.cybc}%</span></div>
+  <div class="mb"><span class="lb">沪深300</span><span class="v up">4005.79</span><span class="v up">-1.33%</span></div>
+  <div class="mb"><span class="lb">纳指</span><span class="v up">-1.05%</span></div>
+  <div class="mb"><span class="lb">A50</span><span class="v up">-0.62%</span></div>
+  <div class="mb" style="margin-left:auto;border:0">
+    <span class="tag">温度 偏冷</span>
+    <span class="v gold">环境分 −3</span>
+    <span class="lb">仓位上限 50%</span></div>
+`;
+
+/* ── 表格列定义 ── */
+const COLS = [
+  {k:'idx',  t:'#',       w:26,  l:1},
+  {k:'code', t:'代码',     w:54,  l:1},
+  {k:'name', t:'名称',     w:74,  l:1},
+  {k:'price',t:'现价',     w:64},
+  {k:'chg',  t:'涨幅',     w:62,  sort:1},
+  {k:'tier', t:'可做',     w:40},
+  {k:'bonus',t:'加分',     w:40},
+  {k:'score',t:'结构分',   w:48,  sort:1},
+  {k:'buy',  t:'买卖点',   w:78,  l:1},
+  {k:'adv',  t:'建议',     w:44},
+  {k:'win',  t:'胜率',     w:46},
+  {k:'zg',   t:'ZG',      w:54},
+  {k:'zd',   t:'ZD',      w:54},
+  {k:'stop', t:'清位',     w:54},
+  {k:'ind',  t:'板块',     w:88,  l:1},
+  {k:'vol',  t:'成交·换手·量比', w:104, l:1},
+  {k:'k30',  t:'30m',     w:46},
+  {k:'hold', t:'状态',     w:52},
+];
+const gh = document.getElementById('gh');
+gh.innerHTML = COLS.map(c=>`<div class="c ${c.l?'l':''} ${c.sort?'sort':''}" style="width:${c.w}px">${c.t}</div>`).join('');
+
+const f2 = v => (v===undefined||v===null||v==='')?'—':Number(v).toFixed(2);
+const pct = v => { if(v===undefined||v===null||v==='')return '—';
+  const s = v>0?'+':''; return s+Number(v).toFixed(2)+'%'; };
+const cls = v => v>0?'up':(v<0?'dn':'');
+
+function tierCell(r){
+  if(!r.tier) return '<span class="dim">—</span>';
+  const map={'可做':'A','等回踩':'B','不做':'C','回避':'R'};
+  const lv = map[r.tier]||'C';
+  const color = {A:'tierA',B:'tierB',C:'tierC',R:'tierR'}[lv];
+  return `<span class="${color}">${lv}</span>`;
+}
+function buyCell(r){
+  if(!r.buy) return '<span class="bp none">—</span>';
+  const b=r.buy;
+  const k = b.includes('买')?'buy':(b.includes('背驰')?'warn':(b.includes('卖')||b.includes('破')?'sell':'warn'));
+  return `<span class="bp ${k}">${b}</span>`;
+}
+
+let html='';
+// 分组标题
+html += `<div class="row grp"><div class="c" style="width:100%">自选池 · 3 只　（↑↓ 选择，Enter 打开详情）</div></div>`;
+D.rows.forEach((r,i)=>{
+  html += `<div class="row ${i===0?'sel':''}">` + COLS.map(c=>{
+    const w = `width:${c.w}px`, l = c.l?'l':'';
+    switch(c.k){
+      case 'idx': return `<div class="c ${l}" style="${w}"><span class="idx">${i+1}</span></div>`;
+      case 'code': return `<div class="c ${l}" style="${w}">${r.code}</div>`;
+      case 'name': return `<div class="c ${l}" style="${w}"><span class="nm">${r.name}</span></div>`;
+      case 'price':return `<div class="c" style="${w}"><span class="px ${cls(r.chgp)}">${f2(r.price)}</span></div>`;
+      case 'chg':  return `<div class="c" style="${w}"><span class="${cls(r.chgp)}">${pct(r.chgp)}</span></div>`;
+      case 'tier': return `<div class="c" style="${w}">${tierCell(r)}</div>`;
+      case 'bonus':return `<div class="c" style="${w}"><span class="${r.bonus>=3?'tierA':(r.bonus>0?'':'dim')}">${r.bonus}/5</span></div>`;
+      case 'score':return `<div class="c" style="${w}"><span class="${r.score>=55?'tierA':(r.score>0?'':'dim')}">${r.score}</span></div>`;
+      case 'buy':  return `<div class="c ${l}" style="${w}">${buyCell(r)}</div>`;
+      case 'adv':  return `<div class="c" style="${w}"><span class="${r.bonus>=3?'tierA':'dim'}">${r.adv}</span></div>`;
+      case 'win':  return `<div class="c" style="${w}"><span class="win ${r.t1w>=50?'tierA':'dim'}">${r.t1w?r.t1w.toFixed(1):'—'}</span></div>`;
+      case 'zg':   return `<div class="c" style="${w}">${f2(r.zg)}</div>`;
+      case 'zd':   return `<div class="c" style="${w}"><span class="${r.price<r.zd?'up':''}">${f2(r.zd)}</span></div>`;
+      case 'stop': return `<div class="c" style="${w}">${f2(r.stop)}</div>`;
+      case 'ind':  return `<div class="c ${l}" style="${w}"><span style="color:#7D8FA3;font-size:11px">${r.ind||'—'}</span></div>`;
+      case 'vol':  return `<div class="c ${l}" style="${w}"><span style="font-size:10.5px;color:#8A99A8">${(r.amt?r.amt.toFixed(1):'—')}亿·${(r.turn?r.turn.toFixed(1):'—')}%·${f2(r.vr)}</span></div>`;
+      case 'k30':  return `<div class="c" style="${w}"><span style="font-size:10.5px;color:#8A99A8">${r.dpos==='已破下沿'?'破位':(r.dpos==='上沿之上'?'踩上':'震荡')}</span></div>`;
+      case 'hold': return `<div class="c" style="${w}"><span class="st ${r.g==='watch'?'watch':'hold'}">${r.g==='watch'?'观察':'主线'}</span></div>`;
+    }
+    return `<div class="c" style="${w}"></div>`;
+  }).join('') + `</div>`;
+});
+
+// 候选池
+html += `<div class="row grp"><div class="c" style="width:100%">候选池 · 今日扫出 60 只　（未算缠论结构，双击加入自选后计算）</div></div>`;
+D.cand.forEach((c,i)=>{
+  const [code,name,price,chgp,amt,vr,note,ind] = c;
+  const cells = COLS.map(col=>{
+    const w=`width:${col.w}px`, l=col.l?'l':'';
+    switch(col.k){
+      case 'idx': return `<div class="c ${l}" style="${w}"><span class="idx">${i+1}</span></div>`;
+      case 'code': return `<div class="c ${l}" style="${w}">${code}</div>`;
+      case 'name': return `<div class="c ${l}" style="${w}"><span style="color:#B9C6D3">${name}</span></div>`;
+      case 'price':return `<div class="c" style="${w}"><span class="${cls(chgp)}">${price.toFixed(2)}</span></div>`;
+      case 'chg':  return `<div class="c" style="${w}"><span class="${cls(chgp)}">${pct(chgp)}</span></div>`;
+      case 'ind':  return `<div class="c ${l}" style="${w}"><span style="color:#7D8FA3;font-size:11px">${ind}</span></div>`;
+      case 'vol':  return `<div class="c ${l}" style="${w}"><span style="font-size:10.5px;color:#8A99A8">${amt.toFixed(1)}亿·—·${vr.toFixed(1)}</span></div>`;
+      default: return `<div class="c" style="${w}"></div>`;
+    }
+  }).join('');
+  html += `<div class="row">${cells}</div>`;
+});
+document.getElementById('gb').innerHTML = html;
+
+/* ── K 线 ── */
+(function(){
+  const k = D.k;           // {o,h,l,c}
+  const W=420, H=276;
+  const padL=6, padR=44, padB=16;
+  const mainH=150, volY=158, volH=38, macY=204, macH=52;
+  const n=k.c.length;
+  const bw = (W-padL-padR)/n;
+  let hi=Math.max(...k.h), lo=Math.min(...k.l);
+  const pad=(hi-lo)*0.08; hi+=pad; lo-=pad;
+  const py = v => mainH - (v-lo)/(hi-lo)*mainH;
+
+  // EMA/MACD
+  const ema=(arr,p)=>{let e=arr[0],out=[e];for(let i=1;i<arr.length;i++){e=arr[i]*2/(p+1)+e*(1-2/(p+1));out.push(e);}return out;};
+  const e12=ema(k.c,12), e26=ema(k.c,26);
+  const dif=e12.map((v,i)=>v-e26[i]);
+  const dea=ema(dif,9);
+  const mac=dif.map((v,i)=>(v-dea[i])*2);
+  const mmax=Math.max(...mac.map(Math.abs),0.01);
+
+  let s=`<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" style="display:block">`;
+  // 网格
+  for(let i=0;i<=4;i++){const y=mainH/4*i;
+    s+=`<line x1="${padL}" y1="${y}" x2="${W-padR}" y2="${y}" stroke="#151E27" stroke-width="1"/>`;
+    const v=hi-(hi-lo)/4*i;
+    s+=`<text x="${W-padR+4}" y="${y+3}" fill="#4A5764" font-size="9" font-family="Consolas,monospace">${v.toFixed(2)}</text>`;
+  }
+  // ZG / ZD 标线
+  const zg=7.78, zd=7.51;
+  s+=`<line x1="${padL}" y1="${py(zg)}" x2="${W-padR}" y2="${py(zg)}" stroke="#D9A441" stroke-width="1" stroke-dasharray="4 3" opacity=".75"/>`;
+  s+=`<rect x="${padL}" y="${py(zg)-11}" width="52" height="12" fill="#D9A441" opacity=".14"/>`;
+  s+=`<text x="${padL+3}" y="${py(zg)-2}" fill="#D9A441" font-size="9" font-family="Consolas,monospace">ZG 7.78</text>`;
+  s+=`<line x1="${padL}" y1="${py(zd)}" x2="${W-padR}" y2="${py(zd)}" stroke="#3E8FE0" stroke-width="1" stroke-dasharray="4 3" opacity=".7"/>`;
+  s+=`<text x="${padL+3}" y="${py(zd)+10}" fill="#3E8FE0" font-size="9" font-family="Consolas,monospace">ZD 7.51</text>`;
+  // 中枢区域
+  s+=`<rect x="${padL}" y="${py(zg)}" width="${W-padL-padR}" height="${py(zd)-py(zg)}" fill="#3E8FE0" opacity=".05"/>`;
+
+  // K 线
+  k.c.forEach((c,i)=>{
+    const x=padL+bw*i+bw/2, o=k.o[i], h=k.h[i], l=k.l[i];
+    const upc = c>=o;
+    const col = upc?'#F04A4F':'#1FBF87';
+    s+=`<line x1="${x}" y1="${py(h)}" x2="${x}" y2="${py(l)}" stroke="${col}" stroke-width="1"/>`;
+    const y1=py(Math.max(o,c)), y2=py(Math.min(o,c));
+    s+=`<rect x="${x-bw*0.32}" y="${y1}" width="${bw*0.64}" height="${Math.max(y2-y1,1)}" fill="${upc?'none':col}" stroke="${col}" stroke-width="1"/>`;
+  });
+  // MA5
+  const ma=(arr,p)=>arr.map((_,i)=>{ if(i<p-1) return null; let t=0; for(let j=0;j<p;j++)t+=arr[i-j]; return t/p; });
+  [[5,'#D9A441'],[10,'#3E8FE0'],[20,'#9A7BD0']].forEach(([p,col])=>{
+    const a=ma(k.c,p); let d='';
+    a.forEach((v,i)=>{ if(v===null)return; const x=padL+bw*i+bw/2, y=py(v); d+=(d?'L':'M')+x.toFixed(1)+' '+y.toFixed(1); });
+    s+=`<path d="${d}" fill="none" stroke="${col}" stroke-width="1" opacity=".85"/>`;
+  });
+  // 量
+  const vmax=Math.max(...k.h.map((h,i)=>h-k.l[i]));
+  k.c.forEach((c,i)=>{
+    const h=k.h[i]-k.l[i], bh=Math.max(h/vmax*volH,1);
+    const x=padL+bw*i+bw/2;
+    s+=`<rect x="${x-bw*0.3}" y="${volY+volH-bh}" width="${bw*0.6}" height="${bh}" fill="${c>=k.o[i]?'#F04A4F':'#1FBF87'}" opacity=".55"/>`;
+  });
+  s+=`<text x="${padL}" y="${volY-3}" fill="#4A5764" font-size="8.5" font-family="Consolas,monospace" style="paint-order:stroke" stroke="#0A0E13" stroke-width="3">VOL</text>`;
+  // MACD
+  s+=`<line x1="${padL}" y1="${macY+macH/2}" x2="${W-padR}" y2="${macY+macH/2}" stroke="#1B242E" stroke-width="1"/>`;
+  mac.forEach((v,i)=>{
+    const x=padL+bw*i+bw/2, h=Math.abs(v)/mmax*(macH/2-3);
+    s+=`<rect x="${x-bw*0.3}" y="${v>=0?macY+macH/2-h:macY+macH/2}" width="${bw*0.6}" height="${Math.max(h,0.8)}" fill="${v>=0?'#F04A4F':'#1FBF87'}" opacity=".7"/>`;
+  });
+  s+=`<text x="${padL}" y="${macY-3}" fill="#4A5764" font-size="8.5" font-family="Consolas,monospace" style="paint-order:stroke" stroke="#0A0E13" stroke-width="3">MACD(12,26,9)</text>`;
+  // 十字光标示意
+  s+=`<line x1="${W-padR-96}" y1="0" x2="${W-padR-96}" y2="${macY+macH}" stroke="#5A6876" stroke-width="1" stroke-dasharray="2 3" opacity=".5"/>`;
+  s+=`<rect x="${padL}" y="${H-padB}" width="${W-padL-padR}" height="${padB}" fill="#0C1218"/>`;
+  ['11-25','11-30','12-02','12-04'].forEach((t,i)=>{
+    s+=`<text x="${padL+(W-padL-padR)*(i/3.4)}" y="${H-4}" fill="#4A5764" font-size="9" font-family="Consolas,monospace">${t}</text>`;
+  });
+  s+=`</svg>`;
+  document.getElementById('kchart').innerHTML=s;
+})();
+</script>
+</body></html>

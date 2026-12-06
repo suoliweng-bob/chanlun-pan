@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8"><title>架构图 v4.0</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{width:1440px;height:852px;overflow:hidden;background:#080B10;
+font-family:"Microsoft YaHei UI","Microsoft YaHei","PingFang SC",sans-serif;color:#E6EDF5}
+.wrap{padding:20px 28px 14px;height:852px;display:flex;flex-direction:column}
+h1{font-size:17px;font-weight:600;letter-spacing:.5px;display:flex;align-items:center;gap:9px}
+h1 i{width:3px;height:16px;background:#D9A441;display:block;border-radius:1px}
+h1 em{font-style:normal;font-size:11px;color:#5F6E7E;font-family:Consolas,monospace;font-weight:400;margin-left:4px}
+.sub{font-size:11px;color:#6B7887;margin:6px 0 14px 12px;line-height:1.5}
+
+.body{display:flex;gap:16px;flex:1;min-height:0}
+.left{flex:1;display:flex;flex-direction:column;min-height:0}
+
+.layer{position:relative;border:1px solid;border-radius:4px;padding:12px 14px 13px;background:#0D1319;
+display:flex;flex-direction:column;justify-content:center;flex:1;min-height:0}
+.layer .top{display:flex;align-items:center;gap:10px;margin-bottom:10px}
+.layer .nm{font-size:14px;font-weight:600}
+.layer .path{font-size:10.5px;color:#7D8FA3;font-family:Consolas,monospace}
+.layer .hint{font-size:10.5px;color:#6B7887;margin-left:auto;font-family:Consolas,monospace}
+.tag{font-size:10px;padding:3px 9px;border-radius:3px;font-weight:600;letter-spacing:.5px;flex:none}
+
+.p1{border-color:#2A4C6E;background:linear-gradient(135deg,#0F1B27,#0C141B)}
+.p1 .tag{background:#2A4C6E;color:#9FCBFF}
+.p2{border-color:#1C5545;background:linear-gradient(135deg,#0D1F19,#0C141B)}
+.p2 .tag{background:#1C5545;color:#7FE8BE}
+.p3{border-color:#5A4620;background:linear-gradient(135deg,#221A0F,#0C141B)}
+.p3 .tag{background:#5A4620;color:#F3C775}
+.p4{border-color:#4A2F5E;background:linear-gradient(135deg,#1B1226,#0C141B)}
+.p4 .tag{background:#4A2F5E;color:#CFA9F0}
+
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.chip{font-size:11px;padding:4px 9px;border-radius:3px;background:#131D26;border:1px solid #22303D;color:#A8B7C6;font-family:Consolas,monospace}
+.chip.on{background:#1B2B3A;border-color:#31506B;color:#CFE4FA}
+.chip.gold{background:#2C2314;border-color:#5A4620;color:#F3C775}
+.chip.green{background:#10291F;border-color:#1C5545;color:#7FE8BE}
+.chip.pur{background:#241A30;border-color:#4A2F5E;color:#CFA9F0}
+.chip.red{background:#2C1518;border-color:#5A2328;color:#FF9298}
+
+.arrow{height:30px;display:flex;align-items:center;justify-content:center;position:relative;flex:none}
+.arrow .txt{font-size:10px;color:#6B7887;font-family:Consolas,monospace;white-space:nowrap;
+background:#080B10;padding:0 8px;position:relative;z-index:2}
+.arrow:before,.arrow:after{content:"";position:absolute;top:50%;height:1px;background:#1B2530;width:calc(50% - 130px)}
+.arrow:before{left:0}.arrow:after{right:0}
+
+.right{width:392px;display:flex;flex-direction:column;gap:11px;justify-content:flex-start;min-height:0}
+.card{border:1px solid #1F2933;border-radius:4px;background:#0D1319;padding:9px 14px;flex:none}
+.note{font-size:10px;color:#5F6E7E;margin-top:7px;line-height:1.55}
+.card h3{font-size:11.5px;color:#93A1B0;font-weight:600;display:flex;align-items:center;gap:7px;margin-bottom:7px}
+.card h3:before{content:"";width:2px;height:10px;background:#D9A441}
+.kv{display:flex;justify-content:space-between;font-size:10.5px;padding:2.5px 0;border-bottom:1px solid #141C25;line-height:1.45}
+.kv:last-child{border:0}
+.kv span{color:#6B7887}
+.kv b{font-family:Consolas,monospace;font-weight:400;color:#C9D6E3}
+.kv b.up{color:#F04A4F}.kv b.good{color:#1FBF87}.kv b.gold{color:#D9A441}
+
+.seq{font-family:Consolas,monospace;font-size:10.1px;color:#8A99A8;line-height:1.78}
+.seq .t{color:#D9A441}
+.seq .g{color:#1FBF87}
+.seq .b{color:#3E8FE0}
+
+.foot{margin-top:14px;display:flex;gap:12px;align-items:center;font-size:10px;color:#5F6E7E;font-family:Consolas,monospace;flex:none}
+.foot .dotline{flex:1;height:1px;background:#161F28}
+</style></head><body>
+<div class="wrap">
+  <h1><i></i>缠论盯盘 PC · 架构 v4.0<em>事件溯源 + 计算展示解耦</em></h1>
+  <div class="sub">左边四层是运行时结构，右边是横切保障与启动时序。核心一句话：journal 是事实，view.json 是缓存。</div>
+
+  <div class="body">
+    <div class="left">
+
+      <div class="layer p1">
+        <div class="top"><div class="tag">表现层</div><div class="nm">web/ 面板对象</div>
+          <div class="path">app.js · panels.js · chart.js</div>
+          <div class="hint">局部更新 · 键鼠双通道</div></div>
+        <div class="chips">
+          <div class="chip on">shell 骨架</div><div class="chip on">grid 表格</div><div class="chip">market 市场条</div>
+          <div class="chip">chart 图表</div><div class="chip">read 读法</div><div class="chip">status 状态栏</div>
+          <div class="chip gold">陈旧标记</div><div class="chip gold">布局记忆</div>
+        </div>
+      </div>
+
+      <div class="arrow"><div class="txt">SSE 推变更集 ↑　　REST 按需 ↓　　token 校验</div></div>
+
+      <div class="layer p2">
+        <div class="top"><div class="tag">服务层</div><div class="nm">core/Serve.java</div>
+          <div class="path">手写 HTTP · 只绑 127.0.0.1</div>
+          <div class="hint">单写多读 · 版本号只增</div></div>
+        <div class="chips">
+          <div class="chip green">/api/shell 8KB</div><div class="chip green">/api/rows 2KB/10只</div>
+          <div class="chip green">/api/kline ETag</div><div class="chip green">/api/stream SSE</div>
+          <div class="chip green">/api/journal</div><div class="chip">/api/version 降级</div>
+          <div class="chip">静态文件 · 防穿越</div>
+        </div>
+      </div>
+
+      <div class="arrow"><div class="txt">子进程（算崩页面不挂）</div></div>
+
+      <div class="layer p3">
+        <div class="top"><div class="tag">计算层</div><div class="nm">core/Runner.java</div>
+          <div class="path">一轮 14~17s · 热轮 ≤8s</div>
+          <div class="hint">纯净层禁止 android.*</div></div>
+        <div class="chips">
+          <div class="chip gold">取数层 L1~L5 分级 TTL</div><div class="chip gold">pure/ 纯计算</div>
+          <div class="chip gold">io/ 取数与存储</div><div class="chip">stub/ Android 桩</div>
+          <div class="chip red">耗时分解</div><div class="chip red">数据血缘 src</div>
+        </div>
+      </div>
+
+      <div class="arrow"><div class="txt">追加（只增不改）　+　覆盖（可重建）</div></div>
+
+      <div class="layer p4">
+        <div class="top"><div class="tag">数据层</div><div class="nm">data/</div>
+          <div class="path">journal 是唯一事实来源</div>
+          <div class="hint">删了缓存能重建</div></div>
+        <div class="chips">
+          <div class="chip pur">journal/*.jsonl 事实</div><div class="chip pur">view.json 物化视图</div>
+          <div class="chip pur">track.json 派生</div><div class="chip">kline/ minute/ ann/ hist/ 缓存</div>
+        </div>
+      </div>
+
+      <div class="foot">
+        <span>判断 → 执行 → 验证：三条链路都落在 journal 上</span><div class="dotline"></div><span>v4.0 · 2026-12-06</span>
+      </div>
+    </div>
+
+    <div class="right">
+      <div class="card">
+        <h3>三道闸：保证"同源"</h3>
+        <div class="kv"><span>① 纯净层断言</span><b>grep "import android" = 0</b></div>
+        <div class="kv"><span>② 黄金样本</span><b>sha256 == baseline</b></div>
+        <div class="kv"><span>③ 参数指纹 fp</span><b class="gold">写入 journal 每行</b></div>
+        <div class="note">代码变了 ① 拦，判定变了 ② 拦，参数变了 ③ 留痕。</div>
+      </div>
+
+      <div class="card">
+        <h3>启动时序：不再白屏 17 秒</h3>
+        <div class="seq">
+          <span class="t">0.00s</span>  Serve 起 → 读上次 view.json<br>
+          <span class="t">0.20s</span>  <span class="b">/api/shell</span> → 骨架出<br>
+          <span class="t">0.35s</span>  <span class="b">/api/rows</span> → 表格出<br>
+          <span class="t">0.48s</span>  <span class="b">/api/kline</span> → 图出 <span style="color:#D9A441">截至 15:32</span><br>
+          <span class="t">0.50s</span>  <span class="g">可交互</span> ← 用户已能看盘<br>
+          <span class="t">+17s </span>  算完 → 写 journal<br>
+          <span class="t">+0.3s</span>  <span class="g">SSE version</span> → 只更新变更行<br>
+          <span class="t">　</span>     <span style="color:#D9A441">角标变 截至 16:14</span>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>量化变化</h3>
+        <div class="kv"><span>首屏可见</span><b class="good">17s → 0.5s</b></div>
+        <div class="kv"><span>刷新延迟</span><b class="good">0~3s → 0</b></div>
+        <div class="kv"><span>请求数/小时</span><b>1200 → 1</b></div>
+        <div class="kv"><span>单次传输</span><b>236KB → 2KB</b></div>
+        <div class="kv"><span>回测/台账数据</span><b class="up">0 天 → 每天累积</b></div>
+      </div>
+
+      <div class="card">
+        <h3>四期落地 · 约 25 天</h3>
+        <div class="kv"><span>P0 地基</span><b>4 天 · 不动界面</b></div>
+        <div class="kv"><span>M1 盯盘台</span><b>5 天 · 表格+右栏+exe</b></div>
+        <div class="kv"><span>M2 详情/选股</span><b>6 天 · Canvas 主图</b></div>
+        <div class="kv"><span>M3 板块/复盘</span><b>6 天 · 读 journal</b></div>
+        <div class="kv"><span>M4 壳与打磨</span><b>4 天 · WebView2</b></div>
+      </div>
+    </div>
+  </div>
+</div>
+</body></html>
