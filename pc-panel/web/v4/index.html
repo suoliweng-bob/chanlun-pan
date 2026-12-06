@@ -1057,8 +1057,20 @@ function renderChrome(){
     + " · 候选 " + ((SH.pick&&SH.pick.n_cand)||0)
     + " · 跳过 " + ((SH.pick&&SH.pick.n_skip)||0);
   var failed = f.failed || [];
-  $("fail").innerHTML = failed.length
-    ? '<b style="color:#E07B4A">失败 '+failed.length+' 项</b>' : "";
+  // 以前这里只写"失败 N 项"，看不出来是哪几项，而且服务端永远回空数组，所以从来没出现过。
+  // 现在真的带上清单了：hover 列明细，点一下把清单复制到剪贴板（排错时要贴给别人看）。
+  if (failed.length){
+    var fe2 = $("fail");
+    fe2.innerHTML = '<b style="color:#E07B4A;cursor:help">失败 ' + failed.length + ' 项</b>';
+    fe2.title = failed.join("\n");
+    fe2.onclick = function(){
+      var t = "失败 " + failed.length + " 项：" + failed.join("、");
+      if (navigator.clipboard) navigator.clipboard.writeText(t).catch(function(){});
+    };
+  } else {
+    $("fail").innerHTML = "";
+    $("fail").title = "";
+  }
 }
 
 /* ---------------- 右栏 ---------------- */

@@ -1358,7 +1358,11 @@ public class Serve {
         f2.put("ann", "eastmoney");
         f2.put("seat", "lhb");
         f2.put("ts", v.optString("quote_time", ""));
-        f2.put("failed", new org.json.JSONArray());
+        // 失败清单来自本轮 Runner 写进 view.json 的 feed.failed。
+        // 以前这里直接 new 一个空数组，契约写着"失败的代码列表"却永远为空。
+        org.json.JSONObject pfd = v.optJSONObject("feed");
+        org.json.JSONArray pfa = pfd == null ? null : pfd.optJSONArray("failed");
+        f2.put("failed", pfa == null ? new org.json.JSONArray() : pfa);
         // msg/level 必须**现在**算，不能搬 view.json 里那份。
         // 那份是"上一轮跑的时候"的判断，跑完就冻住了：周日跑的一轮写死"非交易日（周末）"，
         // 周一凌晨打开还显示这句；盘中"3 分钟未更新"也不会随时间走。

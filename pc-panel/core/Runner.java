@@ -217,6 +217,7 @@ public class Runner {
             }
         } catch (Throwable e) {
             System.err.println("PICK 失败: " + e);
+            fail("选股");
             return null;
         }
         long pms = System.currentTimeMillis() - t;
@@ -349,6 +350,7 @@ public class Runner {
             return o;
         } catch (Throwable e) {
             System.err.println("BOARD 失败: " + e);
+            fail("板块表");
             return null;
         }
     }
@@ -415,6 +417,7 @@ public class Runner {
             return o;
         } catch (Throwable e) {
             System.err.println("MONEY 失败: " + e);
+            fail("资金/龙虎榜");
             return null;
         }
     }
@@ -592,6 +595,7 @@ public class Runner {
             return c;
         } catch (Throwable e) {
             System.err.println("ANN " + code + " 失败: " + e);
+            fail("公告 " + code);
             return old;
         }
     }
@@ -670,6 +674,7 @@ public class Runner {
             return c;
         } catch (Throwable e) {
             System.err.println("MIN " + code + " 失败: " + e);
+            fail("分时 " + code);
             return old;
         }
     }
@@ -720,6 +725,7 @@ public class Runner {
             return c;
         } catch (Throwable e) {
             System.err.println("KLINE " + code + " 失败: " + e);
+            fail("K线 " + code);
             return old;
         }
     }
@@ -743,6 +749,22 @@ public class Runner {
      * 三种情况最容易被误读：周末看（正常，但要说明）、盘中断了（危险，要红）、
      * 收盘后仍是上一交易日（最常见，节假日可忽略）。所以分级而不是一刀切。
      */
+    /**
+     * 本轮取数失败清单。契约里 feed.failed 一直写着"失败的代码列表"，但服务端从来只回空数组——
+     * 也就是说断网时前端那句"失败 N 项"永远不会出现。这里真的记一下。
+     *
+     * 只记"整段没拿到"和"某只票某类数据没拿到"两类，上限 12 条：
+     * 60 只票全失败时列 60 条没人看，退化成 "等 48 项" 反而更清楚。
+     */
+    static final java.util.List<String> FAILS = new java.util.concurrent.CopyOnWriteArrayList<>();
+    static void fail(String tag) {
+        if (tag == null || tag.isEmpty()) return;
+        if (FAILS.contains(tag)) return;
+        if (FAILS.size() >= 12) { FAILS.add("还有更多"); return; }
+        FAILS.add(tag);
+    }
+    static void clearFails() { FAILS.clear(); }
+
     static JSONObject buildFeed(String qt, String mdate) {
         JSONObject o = new JSONObject();
         try {
@@ -838,7 +860,11 @@ public class Runner {
         out.put("date", date);
         String qtime = src.optString("quote_time", "");
         out.put("quote_time", qtime);
-        out.put("feed", buildFeed(qtime, date));
+        JSONObject fd = buildFeed(qtime, date);
+        JSONArray fa = new JSONArray();
+        for (String t : FAILS) fa.put(t);
+        fd.put("failed", fa);
+        out.put("feed", fd);
         out.put("temp", src.optString("temp", ""));
         out.put("market", mk != null ? mk : new JSONObject());
         out.put("idx", src.optJSONArray("idx") != null ? src.optJSONArray("idx") : new JSONArray());
@@ -959,6 +985,7 @@ public class Runner {
             return o;
         } catch (Throwable t) {
             System.err.println("CAND 失败: " + t);
+            fail("候选池");
             if (cached != null) { cached.put("stale", 1); return cached; }
             return null;
         }
@@ -1080,6 +1107,7 @@ public class Runner {
             return o;
         } catch (Throwable t) {
             System.err.println("BT 失败: " + t);
+            fail("回测统计");
             return null;
         }
     }

@@ -387,6 +387,20 @@ grep -q 'Runner.buildFeed(v.optString("quote_time"' core/Serve.java && ok "shell
 grep -q 'ZoneId.of("Asia/Shanghai")' core/Runner.java && ok "feed 时段判断固定东八区（不跟机器时区走）" || bad "feed 仍用机器默认时区"
 grep -q 'id="feed"' "$IDX" && grep -q 'fe.className = "feed " + lv' "$IDX" && ok "状态栏显示 feed.msg 并按级别着色" || bad "前端没显示 feed.msg"
 
+echo "== 5l 取数失败可见性 feed.failed（契约写了很久，一直是硬写的空数组）"
+grep -q 'static final java.util.List<String> FAILS' core/Runner.java && ok "Runner 有失败清单容器" || bad "没有失败清单容器"
+NF=$(grep -c 'fail("' core/Runner.java)
+[ "$NF" -ge 6 ] && ok "失败登记点 $NF 处（公告/分时/K线/板块/资金/候选/选股/回测）" || bad "失败登记点只有 $NF 处"
+grep -q 'out.put("feed", buildFeed' core/Runner.java && bad "feed 还是裸 buildFeed，没塞 failed" || ok "view.json 的 feed 带 failed"
+grep -q 'f2.put("failed", new org.json.JSONArray())' core/Serve.java && bad "shell 仍硬写空数组" || ok "shell 透传 view 的 failed"
+grep -q 'fe2.title = failed.join' "$IDX" && ok "前端 hover 列失败明细" || bad "前端只显示条数，没明细"
+echo "$SH" | python3 -c '
+import sys,json
+d=json.load(sys.stdin); f=d.get("feed") or {}; v=f.get("failed")
+print("OK" if isinstance(v,list) and all(isinstance(x,str) for x in v) else "NO:%r"%(v,))
+' > /tmp/_fail.txt
+[ "$(cat /tmp/_fail.txt)" = "OK" ] && ok "feed.failed 是字符串数组（本轮 0 项也是合法空数组）" || bad "feed.failed 类型不对：$(cat /tmp/_fail.txt)"
+
 echo "== 6 缓存丢失可重建"
 kill $SPID 2>/dev/null; sleep 1
 POOL_BEFORE=$(echo "$SH" | python3 -c 'import sys,json;print(",".join(json.load(sys.stdin).get("pool",[])))')
