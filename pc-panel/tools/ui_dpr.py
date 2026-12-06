@@ -141,6 +141,11 @@ try:
             chk("dpr=%s 主图位图按 dpr 放大（高）%s" % (tag, " [N/A 右栏隐藏]" if na else ""),
                 na or abs(bitmap["h"] - want_h) <= 2, True)
 
+        # 顶栏右侧按钮必须还在视口里：960 断点下顶栏换行，别把"刷新"挤出屏幕
+        rb = ev("(function(){var e=document.getElementById('refresh');if(!e)return null;var r=e.getBoundingClientRect();return {right:Math.round(r.right), top:Math.round(r.top)};})()")
+        chk("dpr=%s 顶栏刷新按钮在视口内" % tag,
+            bool(rb) and rb["right"] <= ev("window.innerWidth") + 1, True)
+
         sb = ev("(function(){var e=document.querySelector('.statusbar');if(!e)return null;var r=e.getBoundingClientRect();return {bottom:Math.round(r.bottom), top:Math.round(r.top)};})()")
         chk("dpr=%s 状态栏在视口内" % tag,
             bool(sb) and sb["bottom"] <= vh + 1 and sb["top"] > 0, True)

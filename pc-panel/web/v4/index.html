@@ -464,7 +464,18 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 @media (max-width:1480px){ :root{--rightw:360px} }
 @media (max-width:1360px){ :root{--rightw:320px} }
 @media (max-width:1180px){ :root{--rightw:300px} }
-@media (max-width:1040px){ .right{display:none} }
+@media (max-width:1040px){
+  /* 200% 缩放时一块 1920 屏的可用 CSS 宽只剩 960，右栏在这里收起来。
+     但收完右栏还不够：顶栏、市场条、状态栏原来都是单行不换行，
+     960 下它们自己就把页面撑出横向滚动条，右边的"刷新""提醒"点不到。
+     所以这三行在这个断点下允许换行（高度自适应），市场条自己横滚。 */
+  .right{display:none}
+  .topbar{height:auto;flex:0 0 auto;min-height:40px;flex-wrap:wrap;padding:4px 10px;row-gap:4px}
+  .mktbar{overflow-x:auto;overflow-y:hidden}
+  .statusbar{height:auto;flex:0 0 auto;min-height:24px;flex-wrap:wrap;padding:3px 10px;row-gap:2px}
+  .statusbar > *{flex:0 0 auto}
+  .toolbar{overflow-x:auto;overflow-y:hidden}
+}
 /* 矮屏（1920×1080 开 150% 后可用高度只有 672）：
    右栏一屏装不下"判定+五价位+胜率"三块，先把 K 线让出 40px，别让用户一进来就得滚 */
 @media (max-height:780px){
