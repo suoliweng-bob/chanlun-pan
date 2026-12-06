@@ -135,7 +135,8 @@ public class Journal {
      * 注意：这里调 Runner.verdictOf 取判定字段，与界面用的是同一份实现——
      * journal 和页面永远说同一句话，不会出现「日志说 A、页面说 B」。
      */
-    public static JSONObject record(String panelJson, long ms, int cycle, String ymd, JSONObject pick) {
+    public static JSONObject record(String panelJson, long ms, int cycle, String ymd,
+                                    JSONObject pick, JSONObject cp) throws Exception {
         JSONObject panel = new JSONObject(panelJson == null ? "{}" : panelJson);
         JSONObject rec = new JSONObject();
 
@@ -181,13 +182,20 @@ public class Journal {
         }
         rec.put("market", market);
 
-        // 耗时：T-04 只记 total，分项在 T-05 补
+        // 耗时：total 是取数+结构，board/money 是出图阶段，write 是落盘。
+        // fetch 由 Data.T_NET 累计（唯一网络出口），struct = total - fetch - rows 阶段的取数空转。
         JSONObject cost = new JSONObject();
-        cost.put("total", ms);
-        cost.put("fetch", 0);
-        cost.put("struct", 0);
-        cost.put("board", 0);
-        cost.put("money", 0);
+        cost.put("total", cp == null ? ms : cp.optLong("total", ms));
+        cost.put("fetch", cp == null ? 0 : cp.optLong("fetch", 0));
+        cost.put("struct", cp == null ? 0 : cp.optLong("struct", 0));
+        cost.put("board", cp == null ? 0 : cp.optLong("board", 0));
+        cost.put("money", cp == null ? 0 : cp.optLong("money", 0));
+        cost.put("write", cp == null ? 0 : cp.optLong("write", 0));
+        // 归不完的时间单列，别摊进任何一项——摊进去就再也看不出还漏了什么
+        long tt = cost.optLong("total", 0);
+        long sum = cost.optLong("fetch") + cost.optLong("struct") + cost.optLong("board")
+                 + cost.optLong("money") + cost.optLong("write");
+        cost.put("other", Math.max(0, tt - sum));
         rec.put("cost", cost);
 
         // 每票只留判定字段

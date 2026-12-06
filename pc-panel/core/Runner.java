@@ -31,6 +31,9 @@ import java.util.Date;
  */
 public class Runner {
 
+    /** T-05：出图阶段各段耗时，buildViewObj 里写，main 里读进 journal.cost */
+    static long T_ROWS, T_CAND, T_BOARD, T_MONEY, T_BT;
+
     /** 前端用得到的字段，要和 panel_lib.py 的 KEEP 保持一致 */
     private static final String[] KEEP = {
         "code", "name", "price", "prev", "chgp", "high", "low", "amt", "turn",
@@ -115,43 +118,63 @@ public class Runner {
             t.printStackTrace();
         }
         long ms = System.currentTimeMillis() - t0;
+        // 取数阶段结束，把「等网络」的总时长定格下来；之后出图阶段的联网另算，不混进 fetch
+        long netMs = Data.T_NET;
+        Data.T_NET = 0;
 
         if (json == null) {
             System.err.println("FAIL " + err + " ms=" + ms);
             System.exit(1);
         }
 
+        long tw0 = System.currentTimeMillis();
         File out = new File(base, "panel.json");
         try (Writer w = new OutputStreamWriter(new FileOutputStream(out), "UTF-8")) {
             w.write(json);
         }
+        long tPanel = System.currentTimeMillis() - tw0;
         System.out.println("OK ms=" + ms + " bytes=" + json.length() + " -> " + out.getAbsolutePath());
 
         // 选股：一天算一次，结果落 data/pick.json；行情轮询不必每轮重算
         JSONObject pick = loadOrRunPick(base, ctx, pickMode);
-
-        // 事实源：一行 = 一轮完整结果。放在出图之前——后面任何一步崩了，这一轮的判断也已经留住。
-        // 写失败不影响出图：缺一轮可以补，脏一行会污染所有复盘。
-        try {
-            String ymd = new java.text.SimpleDateFormat("yyyyMMdd").format(new Date());
-            int cyc = Journal.lastCycle(base, ymd) + 1;
-            JSONObject rec = Journal.record(json, ms, cyc, ymd, pick);
-            boolean wrote = Journal.append(base, rec);
-            System.out.println("JOURNAL " + (wrote ? "append" : "skip（同 cycle）") + " cycle=" + cyc
-                    + " fp=" + rec.optString("fp") + " rows=" + rec.optJSONArray("rows").length());
-        } catch (Throwable t) {
-            System.err.println("JOURNAL 失败（本轮不出事实源，页面照常）: " + t);
-        }
 
         JSONObject track = trackUpdate(base, pick, json);
         JSONObject view = buildViewObj(base, json, ms, pick, ctx);
         if (track != null) view.put("track", track);
         saveHist(base, view);
         // 同一份视图也落盘：serve.py 直接把它当 /api/panel 返回，保证"页面直出"与"服务模式"是同一份数据
+        long tw1 = System.currentTimeMillis();
         try {
             writeUtf8(new File(base, "view.json"), view.toString());
         } catch (Throwable t) {
             System.err.println("view.json 失败: " + t);
+        }
+        long tView = System.currentTimeMillis() - tw1;
+
+        // 事实源：一行 = 一轮完整结果。放在最后——因为 cost 要含出图阶段的耗时；
+        // 也因为一轮没走到这里就说明它没成，规范要求「失败不写」，这样天然对齐。
+        // 写失败不影响已经出好的页面：缺一轮可以补，脏一行会污染所有复盘。
+        try {
+            // total 用真实墙钟，不自洽成"各项和"——那样恒等，等于什么都没说。
+            // 六项归不完的部分（选股复用判断、追踪、出页面）会落进 Journal 里算的 other。
+            long wall = System.currentTimeMillis() - t0;
+            JSONObject cp = new JSONObject();
+            cp.put("total", wall);
+            cp.put("fetch", netMs);
+            cp.put("struct", Math.max(0, ms - netMs));
+            cp.put("board", T_BOARD);
+            cp.put("money", T_MONEY);
+            cp.put("write", tPanel + tView);
+            String ymd = new java.text.SimpleDateFormat("yyyyMMdd").format(new Date());
+            int cyc = Journal.lastCycle(base, ymd) + 1;
+            JSONObject rec = Journal.record(json, ms, cyc, ymd, pick, cp);
+            boolean wrote = Journal.append(base, rec);
+            System.out.println("JOURNAL " + (wrote ? "append" : "skip（同 cycle）") + " cycle=" + cyc
+                    + " fp=" + rec.optString("fp") + " rows=" + rec.optJSONArray("rows").length()
+                    + " cost=" + cp.optLong("total") + "ms(fetch=" + netMs + " board=" + T_BOARD
+                    + " money=" + T_MONEY + " write=" + (tPanel + tView) + ")");
+        } catch (Throwable t) {
+            System.err.println("JOURNAL 失败（本轮不出事实源，页面照常）: " + t);
         }
 
         // 顺手出页面：Windows 侧只装 JDK 就能跑，不需要 Python
@@ -813,6 +836,7 @@ public class Runner {
         out.put("market", mk != null ? mk : new JSONObject());
         out.put("idx", src.optJSONArray("idx") != null ? src.optJSONArray("idx") : new JSONArray());
 
+        long tr = System.currentTimeMillis();
         JSONArray rows = src.optJSONArray("rows");
         JSONArray slim = new JSONArray();
         if (rows != null) {
@@ -838,17 +862,26 @@ public class Runner {
             }
         }
         out.put("rows", slim);
+        T_ROWS = System.currentTimeMillis() - tr;
         out.put("cost_ms", ms);
         if (pick != null) out.put("pick", slimPick(pick));
         // 候选先跑：板块行要读 cand.json 算"这个板块今天有几只进了候选"
+        long tc = System.currentTimeMillis();
         JSONObject cd = buildCand(base, ctx, false);
         if (cd != null) out.put("cand", cd);
+        T_CAND = System.currentTimeMillis() - tc;
+        long tb = System.currentTimeMillis();
         JSONObject bd = buildBoards(base, ctx);
         if (bd != null) out.put("board", bd);
+        T_BOARD = System.currentTimeMillis() - tb;
+        long tm = System.currentTimeMillis();
         JSONObject mn = buildMoney(ctx);
         if (mn != null) out.put("money", mn);
+        T_MONEY = System.currentTimeMillis() - tm;
+        long tt = System.currentTimeMillis();
         JSONObject bt = buildBT(ctx);
         if (bt != null) out.put("bt", bt);
+        T_BT = System.currentTimeMillis() - tt;
         return out;
     }
 

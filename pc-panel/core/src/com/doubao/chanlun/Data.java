@@ -176,6 +176,22 @@ public class Data {
 
     /** 8.40.13：超时可指定——多源轮询时不能每跳都吃满 8+10 秒，否则一轮就把 30 秒轻刷档挤爆 */
     static String http(String url, String referer, String charset, int connMs, int readMs) throws Exception {
+        long ta = System.currentTimeMillis();
+        try {
+            return http0(url, referer, charset, connMs, readMs);
+        } finally {
+            T_NET += System.currentTimeMillis() - ta;
+        }
+    }
+
+    /**
+     * 累计网络等待毫秒。唯一出口是 http()，所有 K 线/分时/资金/公告都从这里过，
+     * 于是「一轮里有多少时间在等网络」可以直接读它，不用逐处埋点。
+     * 每轮开跑前由 Runner 清零。
+     */
+    public static long T_NET = 0;
+
+    private static String http0(String url, String referer, String charset, int connMs, int readMs) throws Exception {
         HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
         c.setConnectTimeout(connMs);
         c.setReadTimeout(readMs);
