@@ -2876,10 +2876,13 @@ function boot(){
       switchRvTab(hv.slice(7));
     }
     else if (hv === "set") switchView("set");
-    else if (hv === "board"){
+    // #board/食品饮料：直接打开并展开这个板块（收藏夹/截图/贴给人看都能用）
+    else if (hv === "board" || hv.indexOf("board/") === 0){
       var qt = (location.search.match(/[?&]t=([a-zA-Z0-9_\-]+)/) || [])[1];
       if (qt) BDT = qt;
       switchView("board");
+      var bn = hv.indexOf("board/") === 0 ? decodeURIComponent(hv.slice(6)) : "";
+      if (bn) setTimeout(function(){ openBoardOf(bn); }, 60);
     }
   });
 }

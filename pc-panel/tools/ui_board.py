@@ -175,6 +175,19 @@ try:
       return n;
     })()"""), 5)
 
+    # #board/<板块名> 直达：收藏夹/截图/贴给人看都能用
+    # 只改 hash 不会重新 boot，必须真刷新一次
+    call("Page.navigate", {"url": "http://127.0.0.1:8897/v4/index.html?nosse=1#board/%E9%A3%9F%E5%93%81%E9%A5%AE%E6%96%99"})
+    time.sleep(0.3)
+    call("Page.reload", {"ignoreCache": False})
+    t1 = time.time()
+    while time.time() - t1 < 25:
+        if ev("document.querySelectorAll('#bd-rows .bw .bc').length"): break
+        time.sleep(0.3)
+    time.sleep(0.3)
+    chk("直达链接自动展开该板块", ev("window.__bd.state().exp"), "食品饮料")
+    chk("直达后成分已就位", ev("document.querySelectorAll('#bd-rows .bw .bc').length"), 43)
+
     bad = [r for r in res if not r[1]]
     print("\n%d 通过 / %d 失败" % (len(res) - len(bad), len(bad)))
     sys.exit(1 if bad else 0)

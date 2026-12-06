@@ -314,6 +314,7 @@ grep -q '不在今日池子' "$IDX" && ok "lite 态明说不在池子，不装�
 grep -q 'BCC_TTL' core/Serve.java && ok "bcomps 服务端 60s 缓存" || bad "bcomps 缓存常量丢了"
 grep -q 'function openBoardOf' "$IDX" && grep -q 'id="d-ind"' "$IDX" && ok "个股 → 板块 入口在（FR-154 另一半）" || bad "个股到板块的入口丢了"
 grep -q 'var BD_P = null' "$IDX" && ok "板块榜请求复用（switchView 与跳转不重复打）" || bad "BD_P 请求复用丢了"
+grep -q 'hv.indexOf("board/") === 0' "$IDX" && ok "#board/<板块名> 直达（收藏夹可用）" || bad "板块直达链接丢了"
 
 echo "== 6 缓存丢失可重建"
 kill $SPID 2>/dev/null; sleep 1
