@@ -191,6 +191,20 @@ public class Runner {
                 System.err.println("HTML 生成失败: " + t);
             }
         }
+
+        // 出图阶段会再对同一批票取一次 K 线/分时（HTML 里要画小图）。这一步在 view.json
+        // 落盘之后才跑，它的失败清单原本会被丢掉——"失败 N 项"就永远只报前半段。
+        // 它失败不影响盯盘，但这一轮确实没取齐，补回去更诚实。
+        if (!FAILS.isEmpty()) {
+            JSONObject vf = view.optJSONObject("feed");
+            if (vf != null) {
+                JSONArray fa = new JSONArray();
+                for (String t : FAILS) fa.put(t);
+                vf.put("failed", fa);
+                try { writeUtf8(new File(base, "view.json"), view.toString()); }
+                catch (Throwable ignore) { }
+            }
+        }
     }
 
     /** 当天没算过就现算，算过直接复用 data/pick.json；skip 只读不跑（文件在就用，哪怕不是今天） */

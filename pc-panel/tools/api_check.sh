@@ -394,6 +394,7 @@ NF=$(grep -c 'fail("' core/Runner.java)
 grep -q 'out.put("feed", buildFeed' core/Runner.java && bad "feed 还是裸 buildFeed，没塞 failed" || ok "view.json 的 feed 带 failed"
 grep -q 'f2.put("failed", new org.json.JSONArray())' core/Serve.java && bad "shell 仍硬写空数组" || ok "shell 透传 view 的 failed"
 grep -q 'fe2.title = failed.join' "$IDX" && ok "前端 hover 列失败明细" || bad "前端只显示条数，没明细"
+grep -q 'if (!FAILS.isEmpty())' core/Runner.java && ok "出图阶段的失败也回填进 view（否则只报前半段）" || bad "出图阶段失败被丢弃"
 echo "$SH" | python3 -c '
 import sys,json
 d=json.load(sys.stdin); f=d.get("feed") or {}; v=f.get("failed")
