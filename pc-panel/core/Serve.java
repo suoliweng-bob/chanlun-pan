@@ -318,6 +318,10 @@ public class Serve {
                 send(s, r[0], "application/json; charset=utf-8", r[1].getBytes(StandardCharsets.UTF_8));
                 return;
             }
+            if ("/api/stream".equals(path)) {
+                stream(s);
+                return;
+            }
             if ("/api/panel".equals(path)) {
                 byte[] d = DATA;
                 if (d == null) {
@@ -538,6 +542,48 @@ public class Serve {
         }
         o.put("rows", out);
         return new String[]{"200 OK", o.toString()};
+    }
+
+    /**
+     * SSE：只推"版本变了"，不推数据本身。
+     * 前端收到后自己决定拉哪些（shell 全量 / rows 指定代码），服务端不关心页面要看什么。
+     * 这样一条连接可以服务任意多个视图，也不用为"谁在订阅什么"维护状态。
+     */
+    static void stream(Socket s) {
+        try {
+            s.setSoTimeout(0);
+            s.setTcpNoDelay(true);
+            OutputStream o = s.getOutputStream();
+            o.write(("HTTP/1.1 200 OK\r\n"
+                    + "Content-Type: text/event-stream; charset=utf-8\r\n"
+                    + "Cache-Control: no-cache\r\n"
+                    + "Connection: keep-alive\r\n"
+                    + "X-Accel-Buffering: no\r\n\r\n").getBytes(StandardCharsets.UTF_8));
+            o.flush();
+            // 断线 3 秒重连；浏览器原生 EventSource 认这个字段
+            o.write("retry: 3000\n\n".getBytes(StandardCharsets.UTF_8));
+            int seen = V;
+            o.write(("data: {\"v\":" + seen + ",\"cycle\":" + CYCLE + "}\n\n").getBytes(StandardCharsets.UTF_8));
+            o.flush();
+            long lastPing = System.currentTimeMillis();
+            while (!STOP) {
+                Thread.sleep(500);
+                int nv = V;
+                if (nv != seen) {
+                    seen = nv;
+                    o.write(("data: {\"v\":" + nv + ",\"cycle\":" + CYCLE + "}\n\n").getBytes(StandardCharsets.UTF_8));
+                    o.flush();
+                    lastPing = System.currentTimeMillis();
+                } else if (System.currentTimeMillis() - lastPing > 15000) {
+                    // 15 秒没话说也要写一下：既是保活，也是唯一可靠的"对面还在不在"探测
+                    o.write(": ping\n\n".getBytes(StandardCharsets.UTF_8));
+                    o.flush();
+                    lastPing = System.currentTimeMillis();
+                }
+            }
+        } catch (Throwable ignore) {
+            // 客户端关页面就会走到这里，是正常路径，不记日志
+        }
     }
 
     static String ctype(String name) {
