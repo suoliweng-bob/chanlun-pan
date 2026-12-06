@@ -350,6 +350,15 @@ VF=$(curl -s "$B/api/version" | python3 -c 'import sys,json;print(json.load(sys.
 [ ${#VF} -eq 8 ] && ok "version 带 8 位 fp（状态栏不用另打一次 /api/fp）" || bad "version 缺 fp（$VF）"
 eq "version.fp 与 /api/fp 一致" "$VF" "$(printf %s "$FPJ" | python3 -c 'import sys,json;print(json.load(sys.stdin)["fp"])')"
 grep -q 'id="fp"' "$IDX" && grep -q 'd.fp || "—"' "$IDX" && ok "状态栏显示参数指纹（hover 有解释）" || bad "状态栏 fp 显示丢了"
+# 区间上限 90 天，别贪心拉到全年（会被 400 挡掉，断言就变成假阴性）
+JFPV=$(curl -s "$B/api/journal?from=2026-12-01&to=2026-12-06" | python3 -c '
+import sys,json
+d=json.load(sys.stdin); ds=d.get("days") or []
+print("ok" if ds and isinstance(ds[0].get("fpv"),int) else "no")
+' 2>/dev/null)
+eq "journal 带 fpv（旧记录=0，前端据此标旧）" "$JFPV" "ok"
+grep -q 'function fpHtml' "$IDX" && grep -q 'class="fpold"' "$IDX" && ok "复盘页区分旧指纹并给 hover 解释" || bad "旧指纹标记丢了"
+grep -q 'rec.put("fpv", FP_V)' core/Journal.java && ok "新记录落盘 fpv" || bad "新记录没记 fpv"
 
 echo "== 6 缓存丢失可重建"
 kill $SPID 2>/dev/null; sleep 1

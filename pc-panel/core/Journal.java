@@ -29,8 +29,9 @@ public class Journal {
      *  20261206b：fp 从 8 项扩到 18 项（补背驰/中枢/活跃档），指纹算法换代，故升版；
      *  这之前的 journal 记录 fp 是旧算法，不能与新记录直接比字符串。 */
     public static final String PARAM_VER = "PV-20261206b";
-    /** 指纹算法版本（进 fp 明文首项）：它变了 = 比的不是同一套指纹，别拿旧 fp 当基线 */
-    public static final String FP_V = "2";
+    /** 指纹算法版本（进 fp 明文首项，也落进 journal）：它变了 = 比的不是同一套指纹，别拿旧 fp 当基线。
+     *  落盘是为了让复盘页能分别对待：fpv 缺省/小于当前值的记录，是换代前的旧码，不能与现在的码直接比。 */
+    public static final int FP_V = 2;
 
     /** journal 里每票只留判定相关字段，其余交给 view（见规范「为什么不存全量」） */
     static final String[] ROW_KEYS = {
@@ -178,6 +179,7 @@ public class Journal {
         rec.put("date", ymd);
         rec.put("cycle", cycle);
         rec.put("fp", fp());
+        rec.put("fpv", FP_V);
         rec.put("param_ver", PARAM_VER);
 
         // 环境：温度 + 环境分 + 仓位上限 + 状态
@@ -279,7 +281,7 @@ public class Journal {
      */
     public static java.util.LinkedHashMap<String, String> fpParts() {
         java.util.LinkedHashMap<String, String> m = new java.util.LinkedHashMap<>();
-        m.put("fpv", FP_V);
+        m.put("fpv", String.valueOf(FP_V));
         m.put("atrStop", String.valueOf(Data.ATR_STOP_MUL));
         m.put("costPct", String.valueOf(Data.COST_PCT));
         m.put("chgMin", String.valueOf(Opt.D_CHG_MIN));

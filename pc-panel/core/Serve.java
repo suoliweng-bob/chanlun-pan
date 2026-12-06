@@ -569,6 +569,8 @@ public class Serve {
                 d.put("cycle", j.optInt("cycle", 0));
                 d.put("ts", j.optLong("ts", 0));
                 d.put("fp", j.optString("fp", ""));
+                // 0 = 这条记录写在指纹换代之前（没有 fpv 字段），前端据此标"旧"
+                d.put("fpv", j.optInt("fpv", 0));
                 d.put("param_ver", j.optString("param_ver", Journal.PARAM_VER));
                 d.put("env", j.optJSONObject("env") != null ? j.optJSONObject("env") : new org.json.JSONObject());
                 d.put("market", j.optJSONObject("market") != null ? j.optJSONObject("market") : new org.json.JSONObject());

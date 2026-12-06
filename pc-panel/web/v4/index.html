@@ -303,6 +303,8 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 .pbtn:hover{background:var(--panel3);color:var(--t1)}
 .pbtn:disabled{opacity:.32;cursor:not-allowed}
 .pbtn:disabled:hover{background:transparent;color:var(--t2)}
+.fpold{font-style:normal;font-size:10px;color:#C9A227;border:1px solid rgba(201,162,39,.42);
+  border-radius:3px;padding:0 3px;margin-left:3px;vertical-align:1px}
 .dind{font-size:11.5px;color:var(--t2);border:1px solid var(--line);border-radius:9px;
   padding:1px 7px;cursor:pointer;white-space:nowrap}
 .dind:hover{color:var(--gold);border-color:var(--line2);background:var(--panel3)}
@@ -2162,7 +2164,7 @@ function renderReview(days){
        + '<span>涨 ' + (mk.up==null?"—":mk.up) + ' / 跌 ' + (mk.down==null?"—":mk.down)
        + ' · 涨停 ' + (zt==null?"—":zt) + '</span>'
        + '<div class="grow"></div>'
-       + '<span style="color:#5F6E7E">' + esc(d.param_ver||"") + ' · fp ' + esc(d.fp||"") + '</span>'
+       + fpHtml(d)
        + '</div>';
 
     if (!rows.length){
@@ -2200,6 +2202,18 @@ var BT = null, BTG = "y";        // 粒度 y/m/d
 var LG = null, LGF = "all";      // 台账筛选 all/pend/set
 
 var RVTAB = "snap";
+/* 复盘页那一行的指纹：换代前的旧记录单独标"旧"。
+   为什么要标：fp 只有 8 位，用户看到"状态栏 7c8e3f1b、这天记录 1db1b29f"会以为出了 bug。
+   其实那是换代前的算法算的码（fpv<2），本来就不该比。不标清楚，这个功能就是在制造疑问。 */
+function fpHtml(d){
+  var old = !(d.fpv >= 2);
+  var tip = old
+    ? "这轮记录写在指纹换代前（fpv<2），码值与当前状态栏不同是正常的，不能直接比"
+    : "同一套指纹口径，与状态栏的码可直接比；不同就说明这天之后参数动过";
+  return '<span style="color:#5F6E7E" title="' + esc(tip) + '">' + esc(d.param_ver||"")
+    + ' · fp ' + esc(d.fp||"—") + (old ? ' <i class="fpold">旧</i>' : '') + '</span>';
+}
+
 function switchRvTab(t){
   t = t || "snap"; RVTAB = t;
   var tabs = document.querySelectorAll(".rvtab");
