@@ -22,7 +22,7 @@ JV="$JDK/bin/java"
 
 cd pc-panel || exit 1
 "$JC" -encoding UTF-8 -nowarn -cp core/json.jar -d core/out \
-  $(find core/src core/stub core/aux -name '*.java') core/Runner.java core/Serve.java core/GoldenTest.java 2>/dev/null || {
+  $(find core/src core/stub core/aux -name '*.java') $(find core -maxdepth 1 -name '*.java') 2>/dev/null || {
   echo "[pre-push] x 编译失败"; exit 1; }
 
 "$JV" -cp "core/out:core/json.jar" com.doubao.chanlun.GoldenTest test/golden/20261204 || {
