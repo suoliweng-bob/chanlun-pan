@@ -2588,7 +2588,9 @@ public class Data {
      *  6% 阈值口径各档季均都在 0 附近波动（0.30→-0.05%、0.50→-0.02%、0.80→-0.01%），
      *  抬门槛不改善，故保持 0.30 不动；且台账 net 上限 +0.78%，设到 0.8 以上名单必为空
      */
-    static int actOn() { return BID == 1 ? 50 : ACT_ON; }
+    /** 复牌/异常段的降档门槛（原字面量 50，同样进 fp） */
+    static final int ACT_ON_BID1 = 50;
+    static int actOn() { return BID == 1 ? ACT_ON_BID1 : ACT_ON; }
     static String actOnTxt() { return BID == 1 ? "0.50" : "0.66"; }
 
     /** 机械止损的 ATR 倍数（8.9.0 锁定）：379 条名单 / 344 可用 / 299 票复校后定为 1.0。
@@ -2596,6 +2598,20 @@ public class Data {
      *  与旧口径 27.3% 基本重合，同时把旧口径 0.29~6.62 的离散收成固定值。
      *  这是基线锁定值，要改必须走人工标注，自动优化不得回滚。 */
     static final double ATR_STOP_MUL = 1.0;
+
+    // ---- 判定阈值（这几项直接决定"背驰/中枢"怎么认，改数值等于改口径）----
+    // Journal.fp() 会把下面每一项都算进参数指纹：只要有人动了数字，fp 立刻变，
+    // 复盘时一眼能看出"这一轮的判定和上一轮不是同一套口径"。
+    /** 面积缩 ≥25%（后段/前段 < 0.75）且价创新极值 → 认背驰 */
+    static final double DIV_STRONG = 0.75;
+    /** 面积缩 10%~25%（< 0.90）→ 认弱背驰；再大就不算背驰 */
+    static final double DIV_WEAK = 0.90;
+    /** 比面积的两段各自跨度下限（根）：低于这个长度，一根柱子的噪声就能翻转结论 */
+    static final int DIV_MIN_SPAN = 3;
+    /** 中枢基准段数：最近 3 段笔的交集。三买门槛、止损位都用这个数，延伸段只标注不改判定 */
+    static final int ZS_SEG = 3;
+    /** 日线「已确认中枢」的最小宽度（÷现价）：窄于 1.2% 不画，否则 0.3% 也成一条带子 */
+    static final double ZS_WIDTH_MIN = 0.012;
 
 
     /** 涨跌幅位置 {当日涨幅, 近5日涨幅（0.01%）, 标签 -1超跌/0正常/+1冲高, 净期望修正（0.01%）}；日线不够返回 null */
@@ -3449,7 +3465,7 @@ public class Data {
             // 只标不改判定：三买门槛、止损位一律仍用最近 3 段。实测 796 只：
             // 3 段 92.6% / 4~6 段 3.5% / ≥9 段 0 只——6% 的笔一旦离开中枢就断，
             // 「把延伸很久的中枢当成刚形成」这条担心在本参数下基本不成立，所以不做「升级」。
-            int zsN = 3;
+            int zsN = ZS_SEG;
             if (!extend) {
                 for (int k = pts.size() - 5; k >= 0; k--) {
                     double a0 = pts.get(k)[2], b0 = pts.get(k + 1)[2];
@@ -3459,7 +3475,7 @@ public class Data {
             }
             r.zsN = extend ? 0 : zsN;
             r.zs = String.format("ZG %.2f / ZD %.2f%s%s", zg, zd,
-                    extend ? " 笔延伸" : "", zsN > 3 ? "，延伸" + zsN + "段" : "");
+                    extend ? " 笔延伸" : "", zsN > ZS_SEG ? "，延伸" + zsN + "段" : "");
             r.zg = Tech.round2(zg);
             r.zd = Tech.round2(zd);
         }
@@ -3472,7 +3488,7 @@ public class Data {
                      c2 = pts.get(pts.size() - 3), c3 = pts.get(pts.size() - 2);
             double zdC = Math.max(Math.min(c0[2], c1[2]), Math.max(Math.min(c1[2], c2[2]), Math.min(c2[2], c3[2])));
             double zgC = Math.min(Math.max(c0[2], c1[2]), Math.min(Math.max(c1[2], c2[2]), Math.max(c2[2], c3[2])));
-            if (zgC > zdC && r.price > 0 && (zgC - zdC) / r.price >= 0.012) {
+            if (zgC > zdC && r.price > 0 && (zgC - zdC) / r.price >= ZS_WIDTH_MIN) {
                 r.zgC = Tech.round2(zgC);
                 r.zdC = Tech.round2(zdC);
             }
@@ -3712,11 +3728,11 @@ public class Data {
         if (n < 5) { r.div = "无（笔不足）"; return; }
         int k2 = -1;
         for (int k = n - 2; k >= 1; k--) {
-            if (pts.get(k + 1)[0] - pts.get(k)[0] >= 3) { k2 = k; break; }
+            if (pts.get(k + 1)[0] - pts.get(k)[0] >= DIV_MIN_SPAN) { k2 = k; break; }
         }
         int k1 = -1;
         for (int k = k2 - 2; k >= 1; k -= 2) {
-            if (pts.get(k + 1)[0] - pts.get(k)[0] >= 3) { k1 = k; break; }
+            if (pts.get(k + 1)[0] - pts.get(k)[0] >= DIV_MIN_SPAN) { k1 = k; break; }
         }
         if (k1 < 0 || k2 < 0) { r.div = "无（无有效同向笔）"; return; }
         boolean down = pts.get(k2)[1] == 1;   // 顶->底 为向下段
@@ -3739,9 +3755,9 @@ public class Data {
                 : pts.get(k2 + 1)[2] > pts.get(k1 + 1)[2];
         int cut = (int) ((1 - r.divr) * 100);
         // 9.7.7（P2）：把判定线写进文案，别让人猜「%」是相对什么
-        if (r.divr < 0.75 && newExtreme) r.div = (down ? "底背驰" : "顶背驰") + " 面积缩" + cut + "%（判据：缩≥25% 且创新极值）";
-        else if (r.divr < 0.9 && newExtreme) r.div = (down ? "底背驰(弱)" : "顶背驰(弱)") + " 面积缩" + cut + "%（判据：缩10%~25%，弱）";
-        else if (r.divr < 0.9) r.div = "面积缩 " + cut + "%（价未创新极值，不认背驰）";
+        if (r.divr < DIV_STRONG && newExtreme) r.div = (down ? "底背驰" : "顶背驰") + " 面积缩" + cut + "%（判据：缩≥25% 且创新极值）";
+        else if (r.divr < DIV_WEAK && newExtreme) r.div = (down ? "底背驰(弱)" : "顶背驰(弱)") + " 面积缩" + cut + "%（判据：缩10%~25%，弱）";
+        else if (r.divr < DIV_WEAK) r.div = "面积缩 " + cut + "%（价未创新极值，不认背驰）";
         else r.div = "无（后段更强）";
     }
 

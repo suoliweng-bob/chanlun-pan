@@ -322,8 +322,25 @@ public class Serve {
                 return;
             }
             if ("/api/version".equals(path)) {
+                // fp 一起带上：前端状态栏直接显示，不必为一行摘要再打一次 /api/fp
                 String js = "{\"v\":" + V + ",\"cycle\":" + CYCLE + ",\"next\":" + NEXT
-                        + ",\"err\":" + J(ERR) + ",\"ms\":" + LAST_MS + "}";
+                        + ",\"err\":" + J(ERR) + ",\"ms\":" + LAST_MS
+                        + ",\"fp\":\"" + Journal.fp() + "\"}";
+                send(s, "200 OK", "application/json; charset=utf-8", js.getBytes(StandardCharsets.UTF_8));
+                return;
+            }
+            if ("/api/fp".equals(path)) {
+                // 调试用：把指纹拆开给前端/脚本看，出问题能定位到哪一项变了。
+                // journal 里只存 8 位 hash（省体积），明文不外泄也不落盘。
+                java.util.LinkedHashMap<String, String> pm = Journal.fpParts();
+                StringBuilder pb = new StringBuilder("{");
+                for (java.util.Map.Entry<String, String> e : pm.entrySet()) {
+                    if (pb.length() > 1) pb.append(',');
+                    pb.append(J(e.getKey())).append(':').append(J(e.getValue()));
+                }
+                pb.append('}');
+                String js = "{\"schema\":\"fp/1\",\"fp\":\"" + Journal.fp() + "\",\"n\":" + pm.size()
+                        + ",\"raw\":" + J(Journal.fpRaw()) + ",\"parts\":" + pb + "}";
                 send(s, "200 OK", "application/json; charset=utf-8", js.getBytes(StandardCharsets.UTF_8));
                 return;
             }

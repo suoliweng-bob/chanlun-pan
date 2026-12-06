@@ -716,6 +716,7 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
     <span class="live"><i class="led" id="led"></i><b id="live-txt">连接中</b></span>
     <span>数据源 <b id="src">—</b></span>
     <span>刷新 <b id="ms">—</b></span>
+    <span title="参数指纹：判定相关阈值（背驰/中枢/达线/配额等 40+ 项）一起算的 8 位摘要。值变了＝判定口径变过，跨轮比结果要当心">参数 <b id="fp">—</b></span>
     <span id="rowstat"></span>
     <span id="fail"></span>
     <div class="spacer" style="flex:1"></div>
@@ -1314,6 +1315,7 @@ function loadVer(){
   return get("/api/version").then(function(d){
     MS_LAST = (d.ms==null || d.ms<=0) ? null : d.ms;   // 0 = 还没跑过一轮，不是真耗时
     if ($("ms")) $("ms").textContent = (MS_LAST==null?"—":MS_LAST+"ms");
+    if ($("fp")) $("fp").textContent = d.fp || "—";
   }).catch(function(){});
 }
 

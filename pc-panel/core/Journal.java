@@ -25,7 +25,12 @@ public class Journal {
     static final long MAX_BYTES = 5L * 1024 * 1024;
 
     /** 参数版本：参数表还没收口，先用日期标记；接上正式参数表后由参数表提供 */
-    public static final String PARAM_VER = "PV-20261206";
+    /** 参数表版本。改的是"哪些阈值算可调参数"（口径本身），不是数值——数值变由 fp 反映。
+     *  20261206b：fp 从 8 项扩到 18 项（补背驰/中枢/活跃档），指纹算法换代，故升版；
+     *  这之前的 journal 记录 fp 是旧算法，不能与新记录直接比字符串。 */
+    public static final String PARAM_VER = "PV-20261206b";
+    /** 指纹算法版本（进 fp 明文首项）：它变了 = 比的不是同一套指纹，别拿旧 fp 当基线 */
+    public static final String FP_V = "2";
 
     /** journal 里每票只留判定相关字段，其余交给 view（见规范「为什么不存全量」） */
     static final String[] ROW_KEYS = {
@@ -255,23 +260,91 @@ public class Journal {
     /**
      * 参数指纹：判定相关常量变了，fp 就变。
      *
-     * 目前覆盖 8 项（ATR 止损倍数、双边成本、扫描六阈值、加分门槛）。
-     * **未收口**：背驰阈值、中枢延伸阈值等散在 Data 里的常量还没纳进来，
-     * 接上正式参数表后要一起扩。所以 fp 现在能回答"这 8 项变了没"，不能回答"所有参数变了没"。
+     * 覆盖 43 项，分七组：
+     *   仓位与成本 —— ATR 止损倍数、双边成本
+     *   扫描门槛   —— 涨跌幅上下限、换手上下限、成交额、加分门槛
+     *   判定阈值   —— 背驰强/弱线、比面积的跨度下限、中枢基准段数、中枢最小宽度
+     *   活跃与修正 —— 达线门槛（正常档/复牌档）、振幅修正上下限、修正封顶
+     *   股性与量能 —— 股性收缩/封顶、量能倍数上下限与收缩、漂移归零系数
+     *   结构与池子 —— 笔的幅度阈值与最少根数、候选六门槛与池子容量、五日位置最少根数
+     *   名单配额   —— 扣分权重、每战法/总数配额、同行业上限、战法达线
+     *
+     * 为什么把后一组补进来：这两类阈值原来散在 Data 的判定函数里写死，
+     * golden 只锁 3 只票的输出，改一个阈值如果恰好没让这 3 只翻档，就一点痕迹都不留。
+     * 补进 fp 后，任何一次调阈值都会在 journal 的 fp 上留印——查"这轮判定为什么和上周不一样"时，
+     * 先看 fp 有没有变，能一步排掉"口径被改了但没人说"。
+     *
+     * 仍然不收口的部分：各类历史统计表（HI_NET、MF、MKT18 等）是回测结论快照，
+     * 不是可调阈值；它们变了属于"重跑过研究"，不在 fp 的职责里。
      */
-    public static String fp() {
+    public static java.util.LinkedHashMap<String, String> fpParts() {
+        java.util.LinkedHashMap<String, String> m = new java.util.LinkedHashMap<>();
+        m.put("fpv", FP_V);
+        m.put("atrStop", String.valueOf(Data.ATR_STOP_MUL));
+        m.put("costPct", String.valueOf(Data.COST_PCT));
+        m.put("chgMin", String.valueOf(Opt.D_CHG_MIN));
+        m.put("chgMax", String.valueOf(Opt.D_CHG_MAX));
+        m.put("turnMin", String.valueOf(Opt.D_TURN_MIN));
+        m.put("turnMax", String.valueOf(Opt.D_TURN_MAX));
+        m.put("amt", String.valueOf(Opt.D_AMT));
+        m.put("bonusMin", String.valueOf(Opt.D_BONUS));
+        m.put("divStrong", String.valueOf(Data.DIV_STRONG));
+        m.put("divWeak", String.valueOf(Data.DIV_WEAK));
+        m.put("divSpan", String.valueOf(Data.DIV_MIN_SPAN));
+        m.put("zsSeg", String.valueOf(Data.ZS_SEG));
+        m.put("zsWidth", String.valueOf(Data.ZS_WIDTH_MIN));
+        m.put("costBp", String.valueOf(Data.COST));
+        m.put("charShrink", String.valueOf(Data.CHAR_SHRINK));
+        m.put("charCap", String.valueOf(Data.CHAR_CAP));
+        m.put("volCapLo", String.valueOf(Data.VOL_CAP_LO));
+        m.put("volCapHi", String.valueOf(Data.VOL_CAP_HI));
+        m.put("volShrink", String.valueOf(Data.VOL_SHRINK));
+        m.put("driftLam", String.valueOf(Data.DRIFT_LAM));
+        m.put("actOn", String.valueOf(Data.ACT_ON));
+        m.put("actOnBid1", String.valueOf(Data.ACT_ON_BID1));
+        m.put("ampUp", String.valueOf(Data.AMP_UP));
+        m.put("ampDn", String.valueOf(Data.AMP_DN));
+        m.put("adjCap", String.valueOf(Data.ADJ_CAP));
+        // 笔划分：6% 的幅度阈值决定"什么算一笔"，改它整张结构图都换，是最该锁的一项
+        m.put("biPct", String.valueOf(BiEngine.ZzBiEngine.PCT));
+        m.put("biNeed", String.valueOf(BiEngine.StBiEngine.NEED));
+        // 候选池门槛：不达标连池子都进不来，自然进不了判定
+        m.put("acChgLo", String.valueOf(AutoCand.CHG_LO));
+        m.put("acChgHi", String.valueOf(AutoCand.CHG_HI));
+        m.put("acTurnLo", String.valueOf(AutoCand.TURN_LO));
+        m.put("acTurnHi", String.valueOf(AutoCand.TURN_HI));
+        m.put("acAmtMin", String.format(java.util.Locale.ROOT, "%.0f", AutoCand.AMT_MIN));
+        m.put("acVrMin", String.valueOf(AutoCand.VR_MIN));
+        m.put("acPages", String.valueOf(AutoCand.SNAP_PAGES));
+        m.put("acPoolMax", String.valueOf(AutoCand.POOL_MAX));
+        m.put("acKeepMax", String.valueOf(AutoCand.KEEP_MAX));
+        // 五日位置统计的最少根数：不足就退回缺值，等于判定降级
+        m.put("p5MinRows", String.valueOf(DataPrev.P5_MIN_ROWS));
+        // 名单配额与扣分权重：决定"留谁、排第几"，改了一样换名单
+        m.put("wGb", String.valueOf(PickLocal.W_GB));
+        m.put("wHb", String.valueOf(PickLocal.W_HB));
+        m.put("perTac", String.valueOf(PickLocal.PER_TAC));
+        m.put("quota", String.valueOf(PickLocal.TOTAL));
+        m.put("indCap", String.valueOf(PickLocal.IND_CAP));
+        m.put("tacLine", String.valueOf(PickLocal.TAC_LINE));
+        return m;
+    }
+
+    /** fpParts 的明文串（排查用，不写进 journal） */
+    public static String fpRaw() {
         StringBuilder sb = new StringBuilder();
-        sb.append("atrStop=").append(Data.ATR_STOP_MUL);
-        sb.append(";cost=").append(Data.COST_PCT);
-        sb.append(";chgMin=").append(Opt.D_CHG_MIN);
-        sb.append(";chgMax=").append(Opt.D_CHG_MAX);
-        sb.append(";turnMin=").append(Opt.D_TURN_MIN);
-        sb.append(";turnMax=").append(Opt.D_TURN_MAX);
-        sb.append(";amt=").append(Opt.D_AMT);
-        sb.append(";bonusMin=").append(Opt.D_BONUS);
+        for (java.util.Map.Entry<String, String> e : fpParts().entrySet()) {
+            if (sb.length() > 0) sb.append(';');
+            sb.append(e.getKey()).append('=').append(e.getValue());
+        }
+        return sb.toString();
+    }
+
+    /** 写进 journal 的 8 位指纹 */
+    public static String fp() {
         try {
             MessageDigest md = MessageDigest.getInstance("SHA-256");
-            byte[] d = md.digest(sb.toString().getBytes(StandardCharsets.UTF_8));
+            byte[] d = md.digest(fpRaw().getBytes(StandardCharsets.UTF_8));
             StringBuilder hex = new StringBuilder();
             for (int i = 0; i < 4; i++) hex.append(String.format("%02x", d[i]));
             return hex.toString();

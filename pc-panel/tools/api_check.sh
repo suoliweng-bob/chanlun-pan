@@ -316,6 +316,41 @@ grep -q 'function openBoardOf' "$IDX" && grep -q 'id="d-ind"' "$IDX" && ok "个�
 grep -q 'var BD_P = null' "$IDX" && ok "板块榜请求复用（switchView 与跳转不重复打）" || bad "BD_P 请求复用丢了"
 grep -q 'hv.indexOf("board/") === 0' "$IDX" && ok "#board/<板块名> 直达（收藏夹可用）" || bad "板块直达链接丢了"
 
+echo "== 5j 参数指纹 /api/fp（口径收口：阈值改了 fp 必须变）"
+FPJ=$(curl -s "$B/api/fp")
+FPN=$(printf %s "$FPJ" | wc -c)
+[ "$FPN" -gt 200 ] && [ "$FPN" -lt 4000 ] && ok "fp 体积 ${FPN}B" || bad "fp 体积异常 ${FPN}B"
+printf %s "$FPJ" | python3 -c '
+import sys,json,hashlib
+d=json.load(sys.stdin)
+prob=[]
+if d.get("schema")!="fp/1": prob.append("schema")
+parts=d.get("parts") or {}
+raw=d.get("raw") or ""
+if d.get("n")!=len(parts): prob.append("n")
+if len(parts)<40: prob.append("items=%d"%len(parts))
+if len(d.get("fp") or "")!=8: prob.append("fp_len")
+ks=[x.split("=")[0] for x in raw.split(";") if x]
+if len(ks)!=len(set(ks)): prob.append("dupkey")
+if hashlib.sha256(raw.encode()).hexdigest()[:8]!=d.get("fp"): prob.append("rehash")
+for k in ("divStrong","divWeak","divSpan","zsSeg","zsWidth","biPct","actOn","tacLine","indCap"):
+    if k not in parts: prob.append("miss:"+k)
+print("OK" if not prob else "NO "+",".join(prob))
+' > /tmp/_fp.txt
+[ "$(cat /tmp/_fp.txt)" = "OK" ] && ok "fp 44 项 / 键唯一 / 明文可复算 / 判定项齐" || bad "fp 结构异常 $(cat /tmp/_fp.txt)"
+FPPV=$(printf %s "$FPJ" | python3 -c 'import sys,json;print(json.load(sys.stdin)["parts"].get("fpv"))')
+eq "fp 带算法版本（扩项后旧 fp 不能当基线）" "$FPPV" "2"
+FPH0=$(printf %s "$FPJ" | python3 -c 'import sys,json;print(json.load(sys.stdin).get("raw","").split(";")[0])')
+eq "明文首项是 fpv" "$FPH0" "fpv=2"
+python3 tools/fp_audit.py > /tmp/_fpa.txt 2>&1 && ok "静态审计：判定常量无漏项" || bad "静态审计有漏项：$(tail -3 /tmp/_fpa.txt | tr '\n' ' ')"
+grep -q 'r.divr < DIV_STRONG' core/src/com/doubao/chanlun/Data.java && ok "背驰判定实际读常量（不是只声明不用）" || bad "背驰判定仍在用字面量"
+grep -q 'zsN = ZS_SEG' core/src/com/doubao/chanlun/Data.java && ok "中枢段数读常量" || bad "中枢段数仍是字面量"
+grep -q 'DIV_MIN_SPAN' core/src/com/doubao/chanlun/Data.java && ok "比面积的跨度下限读常量" || bad "跨度下限仍是字面量"
+VF=$(curl -s "$B/api/version" | python3 -c 'import sys,json;print(json.load(sys.stdin).get("fp") or "")')
+[ ${#VF} -eq 8 ] && ok "version 带 8 位 fp（状态栏不用另打一次 /api/fp）" || bad "version 缺 fp（$VF）"
+eq "version.fp 与 /api/fp 一致" "$VF" "$(printf %s "$FPJ" | python3 -c 'import sys,json;print(json.load(sys.stdin)["fp"])')"
+grep -q 'id="fp"' "$IDX" && grep -q 'd.fp || "—"' "$IDX" && ok "状态栏显示参数指纹（hover 有解释）" || bad "状态栏 fp 显示丢了"
+
 echo "== 6 缓存丢失可重建"
 kill $SPID 2>/dev/null; sleep 1
 POOL_BEFORE=$(echo "$SH" | python3 -c 'import sys,json;print(",".join(json.load(sys.stdin).get("pool",[])))')
