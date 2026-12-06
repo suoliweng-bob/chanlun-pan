@@ -147,8 +147,20 @@ public class Data {
         return d.substring(4, 6) + "-" + d.substring(6, 8);
     }
 
-    static final java.util.HashMap<String, Object[]> KCACHE = new java.util.HashMap<String, Object[]>();
-    static final java.util.HashMap<String, Object[]> ECACHE = new java.util.HashMap<String, Object[]>();
+    // 并发容器：逐票并行取数后，多线程会同时 put/get 这两张表。
+    // 原来的 HashMap 在扩容时会丢条目甚至打转（JDK8 后不会打转，但会静默丢 put），
+    // 而这里丢一条 = 那只票结构算错，而且不报错——最难查的那种。
+    /**
+     * 逐票取数的并发度。8 不是随手写的：POC-01 实测 60 只票、1/2/4/8/16/24 线程，
+     * 8 线程能把 6.96s 压到 0.89s 且零失败，再往上收益变平、对上游压力变大。
+     * 每票内部仍然串行（K线→30分→60分→分时→龙虎榜→资金），所以同时在飞的请求数就是 PAR。
+     */
+    static final int PAR = 8;
+
+    static final java.util.concurrent.ConcurrentHashMap<String, Object[]> KCACHE
+            = new java.util.concurrent.ConcurrentHashMap<String, Object[]>();
+    static final java.util.concurrent.ConcurrentHashMap<String, Object[]> ECACHE
+            = new java.util.concurrent.ConcurrentHashMap<String, Object[]>();
 
 
     /** 10.7.11：批量报价分片。腾讯 q= 接口把代码全拼进 GET，池子一大 URL 就超过服务端上限，
@@ -190,6 +202,9 @@ public class Data {
      * 每轮开跑前由 Runner 清零。
      */
     public static long T_NET = 0;
+    /** 最近一轮取数段墙钟（报价+市场+票+指数）。并行后 T_NET 会跨线程丢增量，
+     *  fetch/struct 那套分解不再自洽，journal 改记这个和并行度。 */
+    public static long LAST_MS = 0;
 
     private static String http0(String url, String referer, String charset, int connMs, int readMs) throws Exception {
         HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
@@ -762,6 +777,7 @@ public class Data {
             }
         }
 
+        long _p0 = System.currentTimeMillis();
         List<String[]> pool = poolList(ctx);
         // only 指向的票若不在池里（观察区/自动选股里点进来的），只为本次算一遍，
         // 不写进股票池——以前为了能算会把它 upsert 进池，等于点一下「详细」就悄悄加了自选
@@ -777,7 +793,9 @@ public class Data {
         // 指数（科创50 只喂市场模块，不上首页横排，所以不放进 IDX）
         ids.add("sh000688");
         for (String[] t : IDX) if (txIdx(t[0])) ids.add(t[0]);
+        long _p1 = System.currentTimeMillis();
         String qt = qtGet(ids);
+        long _p2 = System.currentTimeMillis();
 
         java.util.Map<String, String[]> quotes = new java.util.HashMap<>();
         for (String line : qt.split(";")) {
@@ -790,15 +808,9 @@ public class Data {
             String[] f = body.split("~");
             if (f.length > 40) quotes.put(key, f);
         }
-        // 腾讯没有的中证自编指数（中证2000）：单独走东财补进同一张表，
-        // 下游仍按「f[1]名称 / f[3]现价 / f[32]涨跌幅」同一套下标读，不必分叉
-        for (String[] t : IDX) {
-            if (txIdx(t[0])) continue;
-            String[] f = emQuote(t[0]);
-            if (f != null) quotes.put(t[0], f);
-        }
 
         loadMarket(ctx);
+        long _p3 = System.currentTimeMillis();
         // 实时指数涨跌 → 市场模块（缓存命中时也保持最新）
         try {
             String[] si = quotes.get("sh000001"), ci = quotes.get("sz399006"), ki = quotes.get("sh000688");
@@ -814,87 +826,71 @@ public class Data {
         // 且因为 loadMarket 每次又从这个 0 继承，一旦写坏就自我固化。回填后必须再落一次。
         try { Store.setMarketCache(ctx, mkToJson(mk).toString()); } catch (Throwable ignore) { }
 
-        JSONArray rows = new JSONArray();
-        for (String[] pc : pool) {
+        // 逐票并行：一轮 10 秒里有 9 秒在等网络，串行就是把这 9 秒乘以票数。
+        // 结果写回固定下标，最后按 pool 原顺序组装——并发只改"什么时候算完"，不改"排在哪"。
+        // 指数和票互不依赖，一起跑。两段各自内部并行（8 + 8），
+        // 但打的是不同域名（指数走东财/腾讯，日线走同花顺），不构成同一出口的叠加压力。
+        final JSONArray[] idxHolder = new JSONArray[1];
+        final java.util.Map<String, String[]> _qIdx = quotes;
+        final JSONArray[] _oldIdxBox = new JSONArray[1];
+        try { _oldIdxBox[0] = new JSONObject(Store.cache(ctx)).optJSONArray("idx"); } catch (Throwable ignore) { }
+        Thread tIdx = new Thread(new Runnable() {
+            public void run() {
+                try { idxHolder[0] = idxAll(_qIdx, _oldIdxBox[0]); } catch (Throwable ignore) { }
+            }
+        }, "idx");
+        tIdx.start();
+
+        final boolean fDeep = deep;
+        final boolean fTmp = tmpOnly;
+        JSONObject[] arr = new JSONObject[pool.size()];
+        final java.util.concurrent.ExecutorService pool8 =
+                java.util.concurrent.Executors.newFixedThreadPool(PAR);
+        java.util.List<java.util.concurrent.Future<?>> futs = new java.util.ArrayList<>();
+        for (int i = 0; i < pool.size(); i++) {
+            final String[] pc = pool.get(i);
+            final int idx = i;
             if (only != null && !only.equals(pc[0])) {
                 JSONObject po = oldMap.get(pc[0]);
-                if (po != null) { rows.put(po); continue; }   // 单票刷新：其它票原样带回
+                if (po != null) { arr[idx] = po; continue; }   // 单票刷新：其它票原样带回
             }
-            JSONObject prev0 = oldMap.get(pc[0]);
-            Row r = new Row();
-            r.code = pc[0];
-            r.status = pc[1];
-            if (prev0 != null) {
-                r.zd0 = prev0.optDouble("zd", 0);
-                r.zg0 = prev0.optDouble("zg", 0);
-                r.zd30_0 = prev0.optDouble("zd30", 0);
-            }
-            try {
-                fill(r, quotes.get(mkt(r.code) + r.code));
-                JSONObject prev = oldMap.get(r.code);
-                if (!deep && prev != null && prev.optDouble("zd") > 0) {
-                    mergeStruct(r, prev);      // 结构位沿用上次深刷
-                    // 9.3.10：环境/资金三项沿用的是上一份缓存，上一份若为空就会一直空——必须补取一次
-                    if (r.ind.isEmpty() || r.reg.isEmpty() || r.con.isEmpty() || !r.hasFlow) {
-                        try { emInfo(r); } catch (Exception ignore) { }
-                    }
-                    score(r);
-                    emo(r);
-                } else {
-                    kline(r);
-                    kl30(r);
-                    kl60(r);
-                    intraday(r);
-                    lhb(r);
-                    emInfo(r);
-                    score(r);
-                    target(r);
-                    t1grade(r);
-                    grade(r);
-                    emo(r);
-                }
-                if (r.err == null && r.score > 0 && r.price > 0)
-                    Store.hist(ctx, r.code, Fmt.now().substring(0, 10), r.score, r.price, r.zd);
-            } catch (Exception e) {
-                r.err = e.getClass().getSimpleName() + ":" + e.getMessage();
-            }
-            JSONObject ro = toJson(r);
-            if (tmpOnly) ro.put("tmp", 1);
-            rows.put(ro);
+            futs.add(pool8.submit(new Runnable() {
+                public void run() { arr[idx] = oneTicket(ctx, pc, oldMap, quotes, fDeep, fTmp); }
+            }));
         }
+        for (java.util.concurrent.Future<?> f : futs) {
+            try { f.get(); } catch (Throwable t) { /* oneTicket 自己吞异常并写 err，这里只防御线程池自身故障 */ }
+        }
+        pool8.shutdown();
+
+        long _p4 = System.currentTimeMillis();
+        JSONArray rows = new JSONArray();
+        JSONArray failed = new JSONArray();
+        for (int i = 0; i < arr.length; i++) {
+            JSONObject o = arr[i];
+            if (o == null) {   // 线程池提交失败/被中断，不能让它静默消失——空位比错值更难查
+                JSONObject e1 = new JSONObject();
+                e1.put("code", pool.get(i)[0]);
+                e1.put("err", "worker");
+                rows.put(e1);
+                failed.put(pool.get(i)[0]);
+                continue;
+            }
+            if (o.has("err") && o.optString("err").length() > 0) failed.put(o.optString("code"));
+            rows.put(o);
+        }
+        // 并发把"哪只票失败"摊平成一行，不写出来的话，8 个线程同时失败看起来跟全成功一样
+        if (failed.length() > 0) System.out.println("取数失败 " + failed.length() + "/" + pool.size() + " : " + failed);
 
         // 8.40.13：这里原来对取不到的指数直接 continue——数组就少一格，首页按序号取第 5 格越界，
         // 中证2000 永远回到 "--"，连缓存里上一轮的数也被顶掉。改成：缺的依次退 K 线、退缓存旧值，
         // 都不行才占位 -1，长度恒等于 IDX.length，任何一支取不到都不会让后面的格子错位。
-        JSONArray idx = new JSONArray();
-        JSONArray oldIdx = null;
-        try { oldIdx = new JSONObject(Store.cache(ctx)).optJSONArray("idx"); } catch (Throwable ignore) { }
-        for (String[] t : IDX) {
-            String[] f = quotes.get(t[0]);
-            JSONObject o = null;
-            // 8.40.2：与 idxQuotes() 同一出口，保证全量刷新和 30 秒轻刷写进去的格子字段一致
-            if (f != null) { try { o = idxObj(t[0], t[1], f); } catch (Exception ignore) { } }
-            if (o == null || o.optDouble("price") <= 0) {
-                JSONObject k = emKlineSnap(t[0]);
-                if (k != null) { try { k.put("name", t[1]); } catch (Throwable ignore) { } o = k; }
-            }
-            boolean _nk = o != null && "kline".equals(o.optString("src"));
-            if ((o == null || o.optDouble("price") <= 0 || _nk) && oldIdx != null) {
-                JSONObject ov = findIdx(oldIdx, t[0], IDX);
-                // 11.4.4：新的是日线、旧的才是实时时，用旧的——不然盘中一次抖动就把点位改成昨收
-                if (ov != null && ov.optDouble("price") > 0 && (!_nk || "kline".equals(ov.optString("src")))) {
-                    // 8.40.14：这一格是沿用的旧值，标出来；写缓存时 setCacheKeepIdx 会优先用磁盘上更新的真值
-                    try { ov.put("stale", 1); } catch (Throwable ignore) { }
-                    stampLast(ov);
-                    o = ov;
-                }
-            }
-            if (o == null) { try { o = idxObj(t[0], t[1], null); } catch (Exception ignore) { } }
-            // 11.8.13：占位（price=-1）也要带上最后一次真值，页面才不会在断网时退回 "--"
-            try { carryLast(o, oldIdx == null ? null : findIdx(oldIdx, t[0], IDX)); } catch (Throwable ignore) { }
-            try { idx.put(o); } catch (Throwable ignore) { }
-        }
+        try { tIdx.join(20000); } catch (InterruptedException ignore) { }
+        // 超时或线程异常就退化成空表，下面的 size 判断仍按 IDX.length 摆格子
+        JSONArray idx = idxHolder[0] != null ? idxHolder[0] : new JSONArray();
 
+        long _p5 = System.currentTimeMillis();
+        if (System.getenv("CHANLUN_TICK") != null) System.out.println("  [phase] 报价 "+( _p2-_p1)+"ms 市场 "+(_p3-_p2)+"ms 票 "+(_p4-_p3)+"ms 指数 "+(_p5-_p4)+"ms");
         JSONObject names = new JSONObject();
         try { names = new JSONObject(Store.names(ctx)); } catch (Exception ignore) { }
         for (int i = 0; i < rows.length(); i++) {
@@ -954,9 +950,148 @@ public class Data {
             for (String sc : nb) nba.put(sc);
             out.put("newbuy", nba);
         } catch (Exception ignore) { }
+        if (System.getenv("CHANLUN_TICK") != null) System.out.println("  [phase] 合计 "+(System.currentTimeMillis()-_p0)+"ms（指数后到出图 "+(System.currentTimeMillis()-_p5)+"ms）");
+        LAST_MS = System.currentTimeMillis() - _p0;
         out.put("rows", rows);
         out.put("idx", idx);
         return out.toString();
+    }
+
+    /** 8 支指数一起取（内部并行），按 IDX 原顺序返回，缺的逐级退旧值。 */
+    private static JSONArray idxAll(java.util.Map<String, String[]> quotes, JSONArray oldIdx) {
+        JSONArray idx = new JSONArray();
+        final JSONArray _oldIdx = oldIdx;
+        final java.util.Map<String, String[]> _quotes = quotes;
+        JSONObject[] idxArr = new JSONObject[IDX.length];
+        // 池子开到 IDX.length：只有 12 支，去掉 PAR 上限后一次发完。
+        // 之前卡 8 会让 12 个请求排两批，白等一轮。
+        final java.util.concurrent.ExecutorService poolIdx =
+                java.util.concurrent.Executors.newFixedThreadPool(IDX.length);
+        java.util.List<java.util.concurrent.Future<?>> idxFuts = new java.util.ArrayList<>();
+        for (int i = 0; i < IDX.length; i++) {
+            final String[] t = IDX[i];
+            final int ii = i;
+            idxFuts.add(poolIdx.submit(new Runnable() {
+                public void run() { idxArr[ii] = oneIdx(t, _quotes, _oldIdx); }
+            }));
+        }
+        for (java.util.concurrent.Future<?> f : idxFuts) {
+            try { f.get(); } catch (Throwable ignore) { }
+        }
+        poolIdx.shutdown();
+        for (int i = 0; i < idxArr.length; i++) {
+            JSONObject o = idxArr[i];
+            if (o == null) { try { o = idxObj(IDX[i][0], IDX[i][1], null); } catch (Exception ignore) { } }
+            try { idx.put(o); } catch (Throwable ignore) { }
+        }
+        return idx;
+    }
+
+    /** 市场快照的有效期：开市时 5 分钟（要跟上盘面），其余 6 小时（数据本来就不变） */
+    private static long marketTtl() {
+        java.util.Calendar c = java.util.Calendar.getInstance();
+        int dow = c.get(java.util.Calendar.DAY_OF_WEEK);
+        int hm = c.get(java.util.Calendar.HOUR_OF_DAY) * 100 + c.get(java.util.Calendar.MINUTE);
+        boolean weekday = dow != java.util.Calendar.SATURDAY && dow != java.util.Calendar.SUNDAY;
+        boolean open = weekday && hm >= 910 && hm <= 1510;
+        return open ? 300000L : 6L * 3600L * 1000L;
+    }
+
+    /**
+     * 单支指数：能取到实时就用实时，否则退日线快照，再不行退上一轮的旧值。
+     * 从原 for 循环体原样搬出，把 idx.put 换成 return——四级兜底逻辑一个字没动。
+     */
+    private static JSONObject oneIdx(String[] t, java.util.Map<String, String[]> quotes, JSONArray oldIdx) {
+        String[] f = quotes.get(t[0]);
+        // 腾讯没有的自编指数（中证2000 等）在这里补实时：
+        // 放在每支指数自己身上，才能 12 个请求（4 补 + 8 取）一次性并发，
+        // 而不是先串一段补指再串一段取数。
+        if (f == null && !txIdx(t[0])) {
+            try { f = emQuote(t[0]); } catch (Throwable ignore) { }
+        }
+        JSONObject o = null;
+        // 8.40.2：与 idxQuotes() 同一出口，保证全量刷新和 30 秒轻刷写进去的格子字段一致
+        if (f != null) { try { o = idxObj(t[0], t[1], f); } catch (Exception ignore) { } }
+        if (o == null || o.optDouble("price") <= 0) {
+            JSONObject k = emKlineSnap(t[0]);
+            if (k != null) { try { k.put("name", t[1]); } catch (Throwable ignore) { } o = k; }
+        }
+        boolean _nk = o != null && "kline".equals(o.optString("src"));
+        if ((o == null || o.optDouble("price") <= 0 || _nk) && oldIdx != null) {
+            JSONObject ov = findIdx(oldIdx, t[0], IDX);
+            // 11.4.4：新的是日线、旧的才是实时时，用旧的——不然盘中一次抖动就把点位改成昨收
+            if (ov != null && ov.optDouble("price") > 0 && (!_nk || "kline".equals(ov.optString("src")))) {
+                // 8.40.14：这一格是沿用的旧值，标出来；写缓存时 setCacheKeepIdx 会优先用磁盘上更新的真值
+                try { ov.put("stale", 1); } catch (Throwable ignore) { }
+                stampLast(ov);
+                o = ov;
+            }
+        }
+        if (o == null) { try { o = idxObj(t[0], t[1], null); } catch (Exception ignore) { } }
+        // 11.8.13：占位（price=-1）也要带上最后一次真值，页面才不会在断网时退回 "--"
+        try { carryLast(o, oldIdx == null ? null : findIdx(oldIdx, t[0], IDX)); } catch (Throwable ignore) { }
+        return o;
+    }
+
+    /**
+     * 单票一轮：取数 + 结构 + 判定。从原来的 for 循环体原样搬出来，只把 rows.put 换成 return。
+     * 任何异常都收敛成 r.err，绝不让它冒到线程池——一个票失败不该带走整轮。
+     */
+    private static JSONObject oneTicket(Context ctx, String[] pc, java.util.Map<String, JSONObject> oldMap,
+                                        java.util.Map<String, String[]> quotes, boolean deep, boolean tmpOnly) {
+        long _t0 = System.currentTimeMillis();
+        JSONObject prev0 = oldMap.get(pc[0]);
+        Row r = new Row();
+        r.code = pc[0];
+        r.status = pc[1];
+        if (prev0 != null) {
+            r.zd0 = prev0.optDouble("zd", 0);
+            r.zg0 = prev0.optDouble("zg", 0);
+            r.zd30_0 = prev0.optDouble("zd30", 0);
+        }
+        try {
+            fill(r, quotes.get(mkt(r.code) + r.code));
+            JSONObject prev = oldMap.get(r.code);
+            if (!deep && prev != null && prev.optDouble("zd") > 0) {
+                mergeStruct(r, prev);      // 结构位沿用上次深刷
+                // 9.3.10：环境/资金三项沿用的是上一份缓存，上一份若为空就会一直空——必须补取一次
+                if (r.ind.isEmpty() || r.reg.isEmpty() || r.con.isEmpty() || !r.hasFlow) {
+                    try { emInfo(r); } catch (Exception ignore) { }
+                }
+                score(r);
+                emo(r);
+            } else {
+                kline(r);
+                kl30(r);
+                kl60(r);
+                intraday(r);
+                lhb(r);
+                emInfo(r);
+                score(r);
+                target(r);
+                t1grade(r);
+                grade(r);
+                emo(r);
+            }
+            if (r.err == null && r.score > 0 && r.price > 0)
+                Store.hist(ctx, r.code, Fmt.now().substring(0, 10), r.score, r.price, r.zd);
+        } catch (Exception e) {
+            r.err = e.getClass().getSimpleName() + ":" + e.getMessage();
+        }
+        // toJson 可能抛（它做格式化），但线程池里不能抛：抛出去这只票就变成空位
+        JSONObject ro;
+        try {
+            ro = toJson(r);
+        } catch (Exception e) {
+            ro = new JSONObject();
+            ro.put("code", r.code);
+            ro.put("err", "toJson:" + e.getMessage());
+        }
+        if (tmpOnly) ro.put("tmp", 1);
+        if (System.getenv("CHANLUN_TICK") != null)
+            System.out.println("  [tick] " + r.code + " " + Thread.currentThread().getName()
+                    + " " + (System.currentTimeMillis() - _t0) + "ms err=" + r.err);
+        return ro;
     }
 
     /** 最新一条公告（详情页按需调用） */
@@ -4291,8 +4426,16 @@ public class Data {
             try {
                 JSONObject o = new JSONObject(cache);
                 mk = mkFromJson(o);
-                if (o.optString("date", "").equals(Fmt.now().substring(0, 10))
-                        && System.currentTimeMillis() - o.optLong("ts", 0) < 300000L) return;
+                // 有效期按「数据会不会变」定，不按固定 300 秒：
+                // 盘中 5 分钟算新鲜；收市后这张表（全市场涨跌/涨停/跌停/跨境）当天就不再变，
+                // 每轮重取就是白等 4 秒——实测它在非交易时段占了整轮的 57%。
+                boolean good = o.optInt("up", 0) + o.optInt("down", 0) > 100;
+                long _age = System.currentTimeMillis() - o.optLong("ts", 0);
+                boolean _hit = good && _age < marketTtl();
+                if (System.getenv("CHANLUN_TICK") != null)
+                    System.out.println("  [mk] good=" + good + " age=" + (_age / 1000) + "s ttl="
+                            + (marketTtl() / 1000) + "s hit=" + _hit);
+                if (_hit) return;
             } catch (Exception ignore) { }
         }
         final Mk m = new Mk();

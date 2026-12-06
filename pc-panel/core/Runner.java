@@ -118,9 +118,7 @@ public class Runner {
             t.printStackTrace();
         }
         long ms = System.currentTimeMillis() - t0;
-        // 取数阶段结束，把「等网络」的总时长定格下来；之后出图阶段的联网另算，不混进 fetch
-        long netMs = Data.T_NET;
-        Data.T_NET = 0;
+        Data.T_NET = 0;   // 只清零，不再读：并行下这个累加值会丢增量，墙钟改用 Data.LAST_MS
 
         if (json == null) {
             System.err.println("FAIL " + err + " ms=" + ms);
@@ -160,8 +158,8 @@ public class Runner {
             long wall = System.currentTimeMillis() - t0;
             JSONObject cp = new JSONObject();
             cp.put("total", wall);
-            cp.put("fetch", netMs);
-            cp.put("struct", Math.max(0, ms - netMs));
+            cp.put("refresh", Data.LAST_MS);
+            cp.put("par", Data.PAR);
             cp.put("board", T_BOARD);
             cp.put("money", T_MONEY);
             cp.put("write", tPanel + tView);
@@ -173,7 +171,7 @@ public class Runner {
             System.out.println("JOURNAL " + (wrote ? "append" : "skip（同 cycle）")
                     + " cycle=" + rec.optInt("cycle") + " date=" + rec.optString("date")
                     + " fp=" + rec.optString("fp") + " rows=" + rec.optJSONArray("rows").length()
-                    + " cost=" + cp.optLong("total") + "ms(fetch=" + netMs + " board=" + T_BOARD
+                    + " cost=" + cp.optLong("total") + "ms(refresh=" + Data.LAST_MS + " par=" + Data.PAR + " board=" + T_BOARD
                     + " money=" + T_MONEY + " write=" + (tPanel + tView) + ")");
         } catch (Throwable t) {
             System.err.println("JOURNAL 失败（本轮不出事实源，页面照常）: " + t);
