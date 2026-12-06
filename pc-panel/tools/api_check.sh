@@ -135,6 +135,36 @@ eq "p=week 暂不支持返回 400" "$PW" "400"
 KC=$(curl -s -o /dev/null -w '%{http_code}' "$B/api/kline/abc")
 eq "code 非法返回 400" "$KC" "400"
 
+echo "== 5b cand（T-16）"
+CD=$(curl -s "$B/api/cand")
+echo "$CD" | python3 -c '
+import sys,json
+d=json.load(sys.stdin)
+p=d.get("pick") or {}
+rs=d.get("rows") or []
+print("LEN:%d" % len(rs))
+print("BASE:%d" % d.get("base",0))
+print("LIVE:%d" % d.get("live",0))
+print("N:%d" % d.get("n",-1))
+print("NPICK:%d" % (p.get("n_pick", -1) if p.get("n_pick") is not None else -1))
+ok = (d.get("live",0) <= d.get("base",0) and len(rs) == d.get("n",-2) and len(rs) > 0)
+print("CHAIN:" + ("OK" if ok else "NO"))
+' > /tmp/_cd.txt
+CLEN=$(grep '^LEN:' /tmp/_cd.txt | cut -d: -f2)
+CBASE=$(grep '^BASE:' /tmp/_cd.txt | cut -d: -f2)
+CLIVE=$(grep '^LIVE:' /tmp/_cd.txt | cut -d: -f2)
+CN=$(grep '^N:' /tmp/_cd.txt | cut -d: -f2)
+CNP=$(grep '^NPICK:' /tmp/_cd.txt | cut -d: -f2)
+CCHAIN=$(grep '^CHAIN:' /tmp/_cd.txt | cut -d: -f2)
+eq "cand 行数等于 cand.n" "$CLEN" "$CN"
+eq "漏斗自洽（base>=live>=n>=pick）" "$CCHAIN" "OK"
+[ "$CBASE" -ge "$CLIVE" ] && ok "漏斗 base $CBASE >= live $CLIVE" || bad "漏斗 base $CBASE < live $CLIVE"
+[ "$CLIVE" -ge "$CN" ] && ok "漏斗 live $CLIVE >= deep $CN" || bad "漏斗 live $CLIVE < deep $CN"
+[ "$CNP" -ge 0 ] && ok "cand 带 pick.n_pick = $CNP" || bad "cand 缺 pick.n_pick"
+CD_BYTES=$(printf '%s' "$CD" | wc -c)
+[ "$CD_BYTES" -lt 30720 ] && ok "cand 体积 ${CD_BYTES}B < 30KB" || bad "cand 体积 ${CD_BYTES}B 超 30KB"
+echo "$CD" | grep -q '"tactics"' && ok "cand 带战法表" || bad "cand 缺战法表"
+
 echo "== 5 panel 兜底"
 PCODE=$(curl -s -o /dev/null -w '%{http_code}' "$B/api/panel")
 eq "/api/panel 仍可用（P0 期间不删）" "$PCODE" "200"

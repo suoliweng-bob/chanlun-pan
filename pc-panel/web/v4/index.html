@@ -78,6 +78,41 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 
 /* ---------- 主体 ---------- */
 .body{flex:1;display:flex;min-height:0}
+.view{flex:1;display:flex;min-height:0;min-width:0}
+#view-pick{flex-direction:column}   /* 漏斗在上、表在下；watch 是左右并排，两者方向不同 */
+.view[hidden]{display:none}
+
+/* ---------- 选股工作区 ---------- */
+.funnel{
+  height:64px;flex:0 0 64px;display:flex;align-items:center;padding:0 12px;
+  background:var(--panel2);border-bottom:1px solid var(--line);
+}
+.fstep{display:flex;flex-direction:column;justify-content:center;min-width:118px}
+.fstep b{font-size:19px;font-weight:600;line-height:1.15}
+.fstep span{font-size:10.5px;color:var(--t3)}
+.farrow{width:56px;text-align:center;color:var(--line2);font-size:14px;position:relative}
+.farrow i{position:absolute;left:0;right:0;top:-9px;font-size:9.5px;color:var(--orange);font-style:normal}
+.pickbody{flex:1;display:flex;min-height:0}
+.pickleft{flex:1;display:flex;flex-direction:column;min-width:0;background:var(--panel)}
+.pgrid{display:grid;grid-template-columns:34px 60px 92px 68px 66px 112px 1fr}
+.pthead{
+  height:27px;flex:0 0 27px;background:var(--panel2);border-bottom:1px solid var(--line2);
+  font-size:10.5px;color:var(--t2);
+}
+.pthead>div,.prow>div{padding:0 6px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pthead>div.r,.prow>div.r{text-align:right}
+.ptbody{flex:1;overflow-y:auto}
+.ptbody::-webkit-scrollbar{width:8px}
+.ptbody::-webkit-scrollbar-thumb{background:var(--line2);border-radius:4px}
+.prow{height:25px;border-bottom:1px solid #12181F;font-size:11.5px}
+.prow:hover{background:var(--panel3)}
+.pickright{width:320px;flex:0 0 320px;border-left:1px solid var(--line);overflow-y:auto;background:var(--panel)}
+.pickright::-webkit-scrollbar{width:8px}
+.pickright::-webkit-scrollbar-thumb{background:var(--line2);border-radius:4px}
+.trow{display:grid;grid-template-columns:1fr 44px 52px;gap:8px;font-size:11px;padding:3px 0}
+.trow .tn{color:var(--t2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.trow .tv{text-align:right;color:var(--t1)}
+.trow .tw{text-align:right;color:var(--t3)}
 .left{flex:1;display:flex;flex-direction:column;min-width:0;background:var(--panel)}
 .right{
   width:var(--rightw);flex:0 0 var(--rightw);display:flex;flex-direction:column;
@@ -189,8 +224,8 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 
   <!-- 工具条 -->
   <div class="toolbar">
-    <div class="tab on">盯盘台</div>
-    <div class="tab dis" title="待 T-16">选股</div>
+    <div class="tab on" data-v="watch">盯盘台</div>
+    <div class="tab" data-v="pick">选股</div>
     <div class="tab dis" title="待 T-19">板块</div>
     <div class="tab dis" title="待 T-20">复盘</div>
     <div class="tab dis" title="待 T-21">设置</div>
@@ -201,6 +236,7 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 
   <!-- 主体 -->
   <main class="body">
+    <div class="view" id="view-watch">
     <section class="left">
       <div class="theaddummy"></div>
       <div class="thead grid" id="thead"></div>
@@ -253,6 +289,28 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
         <div class="concl" id="r-concl"></div>
       </div>
     </aside>
+    </div>
+
+    <!-- 选股工作区（T-16） -->
+    <div class="view" id="view-pick" hidden>
+      <div class="funnel" id="funnel"></div>
+      <div class="pickbody">
+        <div class="pickleft">
+          <div class="pthead pgrid">
+            <div class="r">#</div><div>代码</div><div>名称</div>
+            <div class="r">现价</div><div class="r">涨幅</div>
+            <div>板块</div><div>说明</div>
+          </div>
+          <div class="ptbody" id="cand-rows"></div>
+        </div>
+        <aside class="pickright" id="pickinfo">
+          <div class="sec"><h4>本轮参数</h4><div id="pk-params"></div></div>
+          <div class="sec"><h4>跳过统计</h4><div id="pk-skip"></div></div>
+          <div class="sec"><h4>战法表</h4><div id="pk-tac"></div></div>
+          <div class="sec"><h4>结论</h4><div class="concl" id="pk-concl"></div></div>
+        </aside>
+      </div>
+    </div>
   </main>
 
   <!-- 状态栏 -->
@@ -699,9 +757,122 @@ function openStream(){
   };
 }
 
+/* ---------------- 选股工作区（T-16） ---------------- */
+var CAND = null, VIEWCUR = "watch";
+
+function kv(k, v, c){
+  return '<div class="kv"><span class="k">'+k+'</span><span class="v '+(c||'')+'">'+esc(v)+'</span></div>';
+}
+
+function loadCand(){
+  return get("/api/cand").then(function(d){
+    CAND = d; renderPick();
+  }).catch(function(e){
+    $("cand-rows").innerHTML = '<div class="empty">候选接口失败<br>'+esc(e.message)+'</div>';
+  });
+}
+
+function renderPick(){
+  if (!CAND) return;
+  var d = CAND, p = d.pick || {};
+
+  // 漏斗：四个数全部来自 cand/pick 自己算完写下的值，页面不重估
+  var steps = [
+    ["内置 π 候选", d.base],
+    ["实时硬过滤", d.live],
+    ["进深度分析", d.n],
+    ["过闸门入选", (p.n_pick == null ? 0 : p.n_pick)]
+  ];
+  var colors = ["var(--t2)","var(--t2)","var(--blue)","var(--gold)"];
+  var h = "";
+  for (var i=0;i<steps.length;i++){
+    if (i > 0){
+      var drop = steps[i-1][1] - steps[i][1];
+      h += '<div class="farrow">→<i>'+(drop > 0 ? "-"+drop : "")+'</i></div>';
+    }
+    h += '<div class="fstep"><b style="color:'+colors[i]+'">'+steps[i][1]+'</b>'
+       + '<span>'+steps[i][0]+'</span></div>';
+  }
+  $("funnel").innerHTML = h;
+
+  // 候选表
+  var rs = d.rows || [];
+  if (!rs.length){
+    $("cand-rows").innerHTML = '<div class="empty">候选为空<br>'
+      + '<span style="color:#5F6E7E">跑一轮选股后这里会出现今日雷达扫到的票</span></div>';
+  } else {
+    var t = "";
+    for (var j=0;j<rs.length;j++){
+      var r = rs[j];
+      t += '<div class="prow pgrid">'
+        + '<div class="r num">'+(j+1)+'</div>'
+        + '<div class="code">'+esc(r.code)+'</div>'
+        + '<div class="name">'+esc(r.name)+'</div>'
+        + '<div class="r '+cls(r.chgp)+'">'+fmt2(r.price)+'</div>'
+        + '<div class="r '+cls(r.chgp)+'">'+pct(r.chgp)+'</div>'
+        + '<div class="dim">'+esc(r.ind||"—")+'</div>'
+        + '<div class="dim">'+esc(r.desc||"—")+'</div>'
+        + '</div>';
+    }
+    $("cand-rows").innerHTML = t;
+  }
+
+  // 右栏参数
+  var envSc = (SH && SH.env) ? SH.env.score : null;
+  var prm = "";
+  prm += kv("市场状态", p.state || "—");
+  prm += kv("仓位上限", p.pos_cap==null ? "—" : p.pos_cap + "%");
+  prm += kv("行动阈值", p.act_on==null ? "—" : Number(p.act_on).toFixed(2));
+  prm += kv("环境分", envSc==null ? "—" : envSc, envSc>0?"up":(envSc<0?"dn":""));
+  prm += kv("候选 / 入选", (p.n_cand==null?"—":p.n_cand) + " / " + (p.n_pick==null?"—":p.n_pick));
+  prm += kv("跳过", p.n_skip==null ? "—" : p.n_skip);
+  $("pk-params").innerHTML = prm;
+
+  var ss = p.skip_stat || {}, sh = "";
+  var keys = Object.keys(ss);
+  if (!keys.length) sh = '<div class="concl">无</div>';
+  else for (var k=0;k<keys.length;k++) sh += kv(keys[k], ss[keys[k]]);
+  $("pk-skip").innerHTML = sh;
+
+  var ta = p.tactics || [], th = "";
+  if (!ta.length) th = '<div class="concl">战法表为空</div>';
+  else {
+    for (var q=0;q<ta.length;q++){
+      var x = ta[q];
+      th += '<div class="trow"><span class="tn">'+esc(x.name||"—")+'</span>'
+          + '<span class="tv '+(Number(x.avg)>0?"up":"dn")+'">'+(x.avg==null?"—":(Number(x.avg)>0?"+":"")+Number(x.avg).toFixed(2))+'</span>'
+          + '<span class="tw">'+(x.wr==null?"—":Number(x.wr).toFixed(0)+"%")+'</span></div>';
+    }
+  }
+  $("pk-tac").innerHTML = th;
+
+  var cc = [];
+  if (p.banner) cc.push(p.banner);
+  if (p.concl) cc.push(p.concl);
+  if (p.note) cc.push(p.note);
+  if (p.only_sig) cc.push(p.only_sig);
+  $("pk-concl").textContent = cc.join("\n");
+}
+
+function switchView(v){
+  VIEWCUR = v;
+  var tabs = document.querySelectorAll(".tab[data-v]");
+  for (var i=0;i<tabs.length;i++){
+    tabs[i].classList.toggle("on", tabs[i].getAttribute("data-v") === v);
+  }
+  $("view-watch").hidden = (v !== "watch");
+  $("view-pick").hidden  = (v !== "pick");
+  if (v === "pick") loadCand();
+  if (v === "watch") setTimeout(drawK, 30);
+}
+
 /* ---------------- 交互 ---------------- */
 function bind(){
-  $("refresh").onclick = function(){ refreshAll(); };
+  $("refresh").onclick = function(){ refreshAll(); if (VIEWCUR==="pick") loadCand(); };
+  var tabs = document.querySelectorAll(".tab[data-v]");
+  for (var ti=0;ti<tabs.length;ti++){
+    tabs[ti].onclick = function(){ switchView(this.getAttribute("data-v")); };
+  }
   $("q").oninput = function(){
     var v = this.value.trim().toUpperCase();
     if (!v) return;
@@ -745,6 +916,9 @@ function boot(){
   refreshAll().then(function(){
     openStream();
     drawK();
+    // #pick 直接进选股页：截图和"打开就到选股"都靠它，省得再点一次
+    var hv = (location.hash || "").replace("#","");
+    if (hv === "pick") switchView("pick");
   });
 }
 

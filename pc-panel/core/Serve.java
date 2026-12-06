@@ -337,6 +337,11 @@ public class Serve {
                 send(s, r[0], "application/json; charset=utf-8", r[1].getBytes(StandardCharsets.UTF_8));
                 return;
             }
+            if ("/api/cand".equals(path)) {
+                String[] r = candJson();
+                send(s, r[0], "application/json; charset=utf-8", r[1].getBytes(StandardCharsets.UTF_8));
+                return;
+            }
             if (path.startsWith("/api/kline/")) {
                 String[] r = klineJson(path.substring("/api/kline/".length()), qs, inm);
                 send(s, r[0], "application/json; charset=utf-8", r[1].getBytes(StandardCharsets.UTF_8));
@@ -377,6 +382,66 @@ public class Serve {
             } catch (IOException ignored) {
             }
         }
+    }
+
+    /* ---------------- /api/cand（选股工作区，契约 4b） ---------------- */
+
+    /**
+     * 今日候选池（观察区）+ 漏斗四级。
+     *
+     * 漏斗不是画出来好看的，每一级都是 Universe.pool 里真实的一步：
+     * base（内置 π 候选 800）→ live（腾讯批量实时价后硬过滤）→ deep（取头部进深度分析）
+     * → pick（过闸门真正入选）。四个数都取自 cand/pick 自己算完写下的值，
+     * 页面不许自己再估一遍——估出来的漏斗第一轮就对不上。
+     */
+    static String[] candJson() {
+        org.json.JSONObject v = viewOrJournal();
+        if (v == null) return new String[]{"503 Service Unavailable", "{\"err\":\"还没跑完第一轮\"}"};
+
+        org.json.JSONObject o = new org.json.JSONObject();
+        o.put("schema", 1);
+        o.put("v", V);
+        if (v.optBoolean("_degraded", false)) o.put("degraded", true);
+
+        org.json.JSONObject cd = v.optJSONObject("cand");
+        org.json.JSONObject pk = v.optJSONObject("pick");
+        org.json.JSONArray rows = new org.json.JSONArray();
+        if (cd != null) {
+            org.json.JSONArray d = cd.optJSONArray("d");
+            if (d != null) {
+                for (int i = 0; i < d.length(); i++) {
+                    org.json.JSONArray a = d.optJSONArray(i);
+                    if (a == null || a.length() < 3) continue;
+                    org.json.JSONObject r = new org.json.JSONObject();
+                    r.put("code", a.optString(0));
+                    r.put("name", a.optString(1));
+                    r.put("price", a.optDouble(2, 0));
+                    r.put("chgp", a.optDouble(3, 0));
+                    // 第 5、6 位在原管线里是"换手/成交额"的中间量，语义不稳定，
+                    // 页面能用的都在第 7 位的说明串里，所以只透传说明串本身。
+                    r.put("desc", a.optString(6));
+                    r.put("ind", a.optString(7));
+                    rows.put(r);
+                }
+            }
+        }
+        o.put("rows", rows);
+        o.put("base", cd == null ? 0 : cd.optInt("base", 0));
+        o.put("live", cd == null ? 0 : cd.optInt("live", 0));
+        o.put("n", cd == null ? 0 : cd.optInt("n", rows.length()));
+        o.put("day", cd == null ? v.optString("date", "") : cd.optString("day", ""));
+
+        if (pk != null) {
+            org.json.JSONObject p = new org.json.JSONObject();
+            String[] keep = {"state", "pos_cap", "act_on", "n_cand", "n_pick", "n_skip", "n_broke",
+                    "freeze", "zt", "maxlb", "banner", "note", "concl", "only_sig", "tac_ver", "ver"};
+            for (String k : keep) if (pk.has(k) && !pk.isNull(k)) p.put(k, pk.get(k));
+            p.put("skip_stat", pk.optJSONObject("skip_stat"));
+            p.put("tactics", pk.optJSONArray("tactics") != null ? pk.optJSONArray("tactics") : new org.json.JSONArray());
+            p.put("picks", pk.optJSONArray("picks") != null ? pk.optJSONArray("picks") : new org.json.JSONArray());
+            o.put("pick", p);
+        }
+        return new String[]{"200 OK", o.toString()};
     }
 
     /* ---------------- /api/kline/{code}（契约 4） ---------------- */
