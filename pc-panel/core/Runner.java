@@ -1,0 +1,1298 @@
+package com.doubao.chanlun;
+
+import android.content.Context;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.OutputStreamWriter;
+import java.io.Writer;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.StandardCopyOption;
+import java.text.SimpleDateFormat;
+import java.time.DayOfWeek;
+import java.time.Duration;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
+import java.util.Date;
+
+/**
+ * PC 端入口：跑一次与手机完全相同的取数与判定，写出 panel.json，并顺手渲染 web/index.html。
+ *
+ * 用法：
+ *   java -cp out:json.jar com.doubao.chanlun.Runner <数据目录> <assets目录> [池子] [pick模式]
+ * 池子格式：每行 code:status:pin:group
+ * pick模式：auto（默认，当天没算过才算）/ force（强制重算）/ skip（不选股）
+ *
+ * 出 HTML 需要工作目录下有 web/template.html；没有就只出 panel.json。
+ */
+public class Runner {
+
+    /** 前端用得到的字段，要和 panel_lib.py 的 KEEP 保持一致 */
+    private static final String[] KEEP = {
+        "code", "name", "price", "prev", "chgp", "high", "low", "amt", "turn",
+        "d", "dir", "zs", "buy", "sell", "zg", "zd", "target", "stop", "atr", "hold",
+        "support", "resist", "zg30", "zd30", "ma30", "vr", "volrt",
+        "zg60", "zd60", "ma60", "buy60", "dir60", "buy30", "dir30", "sup30", "res30", "bonus",
+        "t1", "tier", "score", "score_det", "t1w", "t2w", "t3w", "t4w",
+        "main", "mainr", "bchg", "bflow", "pe", "pb", "mcap",
+        "ind", "con", "reg", "lhb", "lb", "gap", "emo", "emo_det", "err", "errMsg",
+    };
+
+    /** 代码 → 细分行业（assets/board.json），候选票补行业、板块算候选数都靠它 */
+    private static java.util.Map<String, String> BMAP = null;
+    private static java.util.Map<String, String> bmap(Context ctx) {
+        if (BMAP != null) return BMAP;
+        BMAP = new java.util.HashMap<String, String>();
+        try {
+            java.io.InputStream is = ctx.getAssets().open("board.json");
+            java.io.ByteArrayOutputStream bo = new java.io.ByteArrayOutputStream();
+            byte[] buf = new byte[8192];
+            int k;
+            while ((k = is.read(buf)) > 0) bo.write(buf, 0, k);
+            is.close();
+            JSONObject j = new JSONObject(new String(bo.toByteArray(), StandardCharsets.UTF_8));
+            java.util.Iterator<String> it = j.keys();
+            while (it.hasNext()) {
+                String c = it.next();
+                BMAP.put(c, j.optString(c, ""));
+            }
+        } catch (Throwable t) {
+            System.err.println("BMAP 失败: " + t);
+        }
+        return BMAP;
+    }
+
+    public static void main(String[] args) throws Exception {
+        File base = new File(args.length > 0 ? args[0] : "data");
+        File assets = new File(args.length > 1 ? args[1] : "assets");
+        String pool = args.length > 2 ? args[2] : "300118:observe:0\n002129:observe:0\n600519:observe:0";
+        String pickMode = args.length > 3 ? args[3] : "auto";
+
+        if (!base.exists()) base.mkdirs();
+        if (!assets.exists()) {
+            System.err.println("assets 目录不存在: " + assets.getAbsolutePath());
+            System.exit(2);
+        }
+
+        Context.init(base, assets);
+        Context ctx = new Context(base);
+        Store.setPool(ctx, pool);
+
+        // 判定表（wr_zigzag / maxexp 等）平时由手机端页面先灌；纯命令行不会自动调，
+        // 少了这步六档净期望全是空的。这里补一次，缓存优先、包内兜底。
+        try {
+            WrSync.applyCache(ctx);
+        } catch (Throwable t) {
+            System.err.println("CACHE 失败: " + t);
+        }
+
+        long t0 = System.currentTimeMillis();
+        String json = null;
+        String err = null;
+        try {
+            json = Data.refresh(ctx, true);
+        } catch (Throwable t) {
+            err = t.toString();
+            t.printStackTrace();
+        }
+        long ms = System.currentTimeMillis() - t0;
+
+        if (json == null) {
+            System.err.println("FAIL " + err + " ms=" + ms);
+            System.exit(1);
+        }
+
+        File out = new File(base, "panel.json");
+        try (Writer w = new OutputStreamWriter(new FileOutputStream(out), "UTF-8")) {
+            w.write(json);
+        }
+        System.out.println("OK ms=" + ms + " bytes=" + json.length() + " -> " + out.getAbsolutePath());
+
+        // 选股：一天算一次，结果落 data/pick.json；行情轮询不必每轮重算
+        JSONObject pick = loadOrRunPick(base, ctx, pickMode);
+
+        JSONObject track = trackUpdate(base, pick, json);
+        JSONObject view = buildViewObj(base, json, ms, pick, ctx);
+        if (track != null) view.put("track", track);
+        saveHist(base, view);
+        // 同一份视图也落盘：serve.py 直接把它当 /api/panel 返回，保证"页面直出"与"服务模式"是同一份数据
+        try {
+            writeUtf8(new File(base, "view.json"), view.toString());
+        } catch (Throwable t) {
+            System.err.println("view.json 失败: " + t);
+        }
+
+        // 顺手出页面：Windows 侧只装 JDK 就能跑，不需要 Python
+        File tpl = new File("web/template.html");
+        if (tpl.exists()) {
+            try {
+                String html = new String(Files.readAllBytes(tpl.toPath()), StandardCharsets.UTF_8)
+                        .replace("%%DATA%%", view.toString().replace("</", "<\\/"))
+                        .replace("%%HIST%%", histJs(base));
+                File page = new File("web/index.html");
+                writeUtf8(page, html);
+                System.out.println("HTML " + (int) (html.length() / 1024.0) + "KB -> " + page.getAbsolutePath());
+            } catch (Throwable t) {
+                System.err.println("HTML 生成失败: " + t);
+            }
+        }
+    }
+
+    /** 当天没算过就现算，算过直接复用 data/pick.json；skip 只读不跑（文件在就用，哪怕不是今天） */
+    private static JSONObject loadOrRunPick(File base, Context ctx, String mode) {
+        File pf = new File(base, "pick.json");
+        String today = new SimpleDateFormat("yyyy-MM-dd").format(new Date());
+        boolean skip = "skip".equals(mode);
+        try {
+            if (!"force".equals(mode) && pf.exists()) {
+                JSONObject o = new JSONObject(new String(Files.readAllBytes(pf.toPath()), StandardCharsets.UTF_8));
+                if (skip || today.equals(o.optString("day", ""))) {
+                    System.out.println("PICK 复用" + (skip ? "（skip）" : "当天结果") + " n_pick=" + o.optInt("n_pick"));
+                    return o;
+                }
+            }
+        } catch (Throwable ignore) { }
+        if (skip) { System.out.println("PICK skip：没有可复用的 pick.json"); return null; }
+
+        long t = System.currentTimeMillis();
+        try {
+            PickLocal.run(ctx, "man");
+            while (PickLocal.isRunning() && System.currentTimeMillis() - t < 300000) {
+                Thread.sleep(300);
+            }
+        } catch (Throwable e) {
+            System.err.println("PICK 失败: " + e);
+            return null;
+        }
+        long pms = System.currentTimeMillis() - t;
+        String js = Store.prefs(ctx).getString("pick_local_json", "");
+        if (js == null || js.length() < 50) {
+            System.err.println("PICK 无结果 ms=" + pms);
+            return null;
+        }
+        try {
+            JSONObject o = new JSONObject(js);
+            try (Writer w = new OutputStreamWriter(new FileOutputStream(pf), "UTF-8")) {
+                w.write(js);
+            }
+            System.out.println("PICK ms=" + pms + " n_pick=" + o.optInt("n_pick")
+                    + " n_cand=" + o.optInt("n_cand") + " state=" + o.optString("state"));
+            return o;
+        } catch (Throwable e) {
+            System.err.println("PICK 解析失败: " + e);
+            return null;
+        }
+    }
+
+    /** 选股结果 -> 前端要的字段 */
+    private static JSONObject slimPick(JSONObject p) {
+        JSONObject o = new JSONObject();
+        String[] keep = {"day", "ts", "ver", "tac_ver", "st", "state", "banner", "note", "concl",
+                         "n_cand", "n_pick", "n_skip", "n_far", "n_broke", "act_on", "pos_cap",
+                         "freeze", "zt", "maxlb", "mkt", "mktlb", "batch", "src"};
+        for (String k : keep) {
+            if (p.has(k) && !p.isNull(k)) o.put(k, p.get(k));
+        }
+        if (p.has("skip_stat")) o.put("skip_stat", p.get("skip_stat"));
+        JSONArray ta = p.optJSONArray("tactics");
+        o.put("tactics", ta != null ? ta : new JSONArray());
+        JSONArray pa = p.optJSONArray("picks");
+        o.put("picks", pa != null ? pa : new JSONArray());
+        return o;
+    }
+
+    /**
+     * 板块热度 + 当日主力净额 -> 前端视图。
+     * 两份都是 assets 里的收盘快照，不联网，所以日期必须原样带出去，界面不能当实时写。
+     */
+    private static JSONObject buildBoards(File base, Context ctx) {
+        try {
+            if (!BoardHot.load(ctx)) return null;
+            BoardFlow.load(ctx);
+
+            String d = BoardHot.date();
+            String day = d.length() == 8 ? d.substring(4, 6) + "-" + d.substring(6, 8) : d;
+
+            JSONObject o = new JSONObject();
+            o.put("day", day);
+            o.put("date", d);
+            o.put("head", BoardHot.head());
+            o.put("flowDay", BoardFlow.ok() && BoardFlow.date().length() == 8
+                    ? BoardFlow.date().substring(4, 6) + "-" + BoardFlow.date().substring(6, 8) : "");
+
+            JSONArray ts = new JSONArray();
+            for (BoardHot.T t : BoardHot.themes(Words.MODE_SCORE)) {
+                JSONObject x = new JSONObject();
+                x.put("id", t.id);
+                x.put("n", t.name);
+                x.put("s", round1(t.score));
+                x.put("m1", round2(t.m1));
+                x.put("u", round1(t.up));
+                x.put("c", t.n);
+                x.put("zt", t.zt);
+                x.put("nb", t.nb);
+                BoardFlow.F f = BoardFlow.theme(t.id);
+                if (f != null) {
+                    x.put("mf", round2(f.mf));
+                    x.put("in", f.in);
+                    x.put("dn", f.n);
+                }
+                ts.put(x);
+            }
+            o.put("themes", ts);
+
+            JSONArray bs = new JSONArray();
+            java.util.List<BoardHot.B> all = new java.util.ArrayList<BoardHot.B>();
+            for (BoardHot.T t : BoardHot.themes(Words.MODE_SCORE)) {
+                all.addAll(BoardHot.boards(t.id, Words.MODE_SCORE));
+            }
+            for (BoardHot.B b : all) {
+                JSONObject x = new JSONObject();
+                x.put("n", b.name);
+                x.put("t", b.theme);
+                x.put("s", round1(b.score));
+                x.put("m1", round2(b.m1));
+                x.put("u", round1(b.up));
+                x.put("a", round2(b.amtR));
+                x.put("c", b.n);
+                x.put("zt", b.zt);
+                x.put("onb", b.onb);
+                BoardFlow.F f = BoardFlow.of(b.name);
+                if (f != null) {
+                    x.put("mf", round2(f.mf));
+                    x.put("in", f.in);
+                    x.put("dn", f.n);
+                    if (f.top1 >= 0) x.put("t1", round2(f.top1));
+                }
+                bs.put(x);
+            }
+            // 每个板块今天有几只进了候选池（读 cand.json，没有就跳过）
+            java.util.Map<String, Integer> cmap = new java.util.HashMap<String, Integer>();
+            try {
+                File cf = new File(base, "cand.json");
+                if (cf.exists()) {
+                    JSONObject cd = new JSONObject(new String(Files.readAllBytes(cf.toPath()), StandardCharsets.UTF_8));
+                    JSONArray dl = cd.optJSONArray("d");
+                    for (int i = 0; dl != null && i < dl.length(); i++) {
+                        JSONArray x = dl.optJSONArray(i);
+                        if (x == null || x.length() < 8) continue;
+                        String ind = x.optString(7, "");
+                        if (ind.isEmpty()) continue;
+                        Integer c = cmap.get(ind);
+                        cmap.put(ind, c == null ? 1 : c + 1);
+                    }
+                }
+            } catch (Throwable ignore) { }
+            for (int i = 0; i < bs.length(); i++) {
+                JSONObject x = bs.optJSONObject(i);
+                if (x == null) continue;
+                Integer c = cmap.get(x.optString("n", ""));
+                if (c != null) x.put("cn", c);
+            }
+            o.put("boards", bs);
+            return o;
+        } catch (Throwable e) {
+            System.err.println("BOARD 失败: " + e);
+            return null;
+        }
+    }
+
+    /**
+     * 龙虎榜 + 席位画像 -> 前端视图。
+     * 都是 T 日盘后发布的表，日期原样带出去，界面不能当实时。
+     */
+    private static JSONObject buildMoney(Context ctx) {
+        try {
+            if (!Lhb.load(ctx)) return null;
+            Seat.load(ctx);
+
+            String d = Lhb.date();
+            String day = d.length() == 10 ? d.substring(5) : (d.length() == 8 ? d.substring(4, 6) + "-" + d.substring(6, 8) : d);
+            String sd = Seat.date();
+            String seatDay = sd.length() == 10 ? sd.substring(5) : (sd.length() == 8 ? sd.substring(4, 6) + "-" + sd.substring(6, 8) : day);
+
+            JSONArray list = new JSONArray();
+            java.util.ArrayList<String> cs = Lhb.codes();
+            for (String code : cs) {
+                Lhb.F f = Lhb.of(code);
+                if (f == null) continue;
+                JSONObject o = new JSONObject();
+                o.put("c", code);
+                o.put("n", f.nm);
+                o.put("chg", round2(f.chg));
+                o.put("net", round1(f.net));
+                o.put("amt", round1(f.amt));
+                o.put("org", round1(f.org));
+                o.put("north", round1(f.north));
+                o.put("brk", round1(f.brk));
+                if (!Double.isNaN(f.prob)) o.put("prob", round1(f.prob));
+                if (f.lb >= 0) o.put("lb", f.lb);
+                if (!Double.isNaN(f.m20)) o.put("m20", round1(f.m20));
+                o.put("why", f.why == null ? "" : f.why);
+                o.put("b", seatArr(f.b));
+                o.put("s", seatArr(f.s));
+                list.put(o);
+            }
+
+            JSONObject seats = new JSONObject();
+            if (Seat.ok()) {
+                java.util.ArrayList<String> ns = Seat.names();
+                for (String nm : ns) {
+                    JSONObject x = new JSONObject();
+                    x.put("l", Seat.label(nm));
+                    x.put("a", Seat.line1(nm));
+                    x.put("b", Seat.line2(nm));
+                    x.put("c", Seat.line3(nm));
+                    if (Seat.channel(nm)) x.put("ch", 1);
+                    Seat.F f = Seat.get(nm);
+                    if (f != null) x.put("n", f.n);
+                    seats.put(nm, x);
+                }
+            }
+
+            JSONObject o = new JSONObject();
+            o.put("day", day);
+            o.put("seatDay", seatDay);
+            o.put("n", list.length());
+            o.put("list", list);
+            o.put("seats", seats);
+            return o;
+        } catch (Throwable e) {
+            System.err.println("MONEY 失败: " + e);
+            return null;
+        }
+    }
+
+    private static JSONArray seatArr(java.util.List<Lhb.S> src) {
+        JSONArray a = new JSONArray();
+        if (src == null) return a;
+        for (Lhb.S s : src) {
+            JSONArray one = new JSONArray();
+            one.put(s.n);
+            one.put(s.k);
+            one.put(round1(s.v));
+            a.put(one);
+        }
+        return a;
+    }
+
+
+    /**
+     * 该票所在格子的六档样本窗口净期望。
+     * 直接读判定表 wr_*.json 里的 CS 浮点原值（单位 %），不走 W6E ——
+     * W6E 是给判定用的整数容器（round 成 0.01% 整数，±0.5% 内会被抹平），展示会失真。
+     * 手机端 WinTable 也是读这份原值，这里保持同一份数字。
+     */
+    // 诊断正文的【期望】段读的是被 round 抹平的通道（hin=0 会显示"没有历史样本"），
+    // 而六档表里同一档明明有样本。这里用六档表的原值把那一句补回来——只补文字，不动判定。
+    private static String fixDtx(String dtx, JSONObject sx) {
+        if (dtx == null || sx == null || !dtx.contains("该档没有历史样本")) return dtx;
+        try {
+            JSONArray n = sx.optJSONArray("n");
+            JSONArray e = sx.optJSONArray("e");
+            if (n == null || e == null || n.length() < 5) return dtx;
+            int cnt = n.optInt(4, 0);
+            JSONArray row = e.optJSONArray(4);
+            if (cnt <= 0 || row == null || row.length() < 4) return dtx;
+            String q = (cnt < 30 ? "同类 " + cnt + " 次（样本少，仅供参考）" : "同类 " + cnt + " 次")
+              + "，近250日净期望 T+1 " + Fmt.fmt(row.optDouble(0, 0), 2) + "%"
+              + " / T+2 " + Fmt.fmt(row.optDouble(1, 0), 2) + "%"
+              + " / T+3 " + Fmt.fmt(row.optDouble(2, 0), 2) + "%"
+              + " / T+4 " + Fmt.fmt(row.optDouble(3, 0), 2) + "%"
+              + "（已扣成本；同档全部样本历史，不是这一只的）";
+            return dtx.replace("--（该档没有历史样本，不摆净期望）", q);
+        } catch (Throwable t) { return dtx; }
+    }
+
+    private static JSONObject sixOf(JSONObject r) {
+        try {
+            String cell = Data.cellOf(r);
+            if (cell == null || cell.length() < 3) return null;
+            JSONObject cw = Data.cellWin(cell);
+            JSONArray lab = Data.cellWinLabels();
+            if (cw == null || lab == null || lab.length() == 0) return null;
+
+            JSONArray e = new JSONArray(), nn = new JSONArray(), dd = new JSONArray();
+            JSONArray names = new JSONArray();
+            for (int i = 0; i < lab.length(); i++) {
+                String k = lab.optString(i);
+                names.put(Data.WIN_NAME[i < Data.WIN_NAME.length ? i : 0]);
+                JSONObject o = cw.optJSONObject(k);
+                if (o == null) {
+                    e.put(JSONObject.NULL);
+                    nn.put(0);
+                    dd.put(0);
+                    continue;
+                }
+                JSONArray src = o.optJSONArray("e");
+                JSONArray x = new JSONArray();
+                for (int j = 0; src != null && j < 4 && j < src.length(); j++) {
+                    x.put(round2(src.optDouble(j, 0)));
+                }
+                e.put(x.length() == 4 ? x : JSONObject.NULL);
+                nn.put(o.optInt("n", 0));
+                dd.put(o.optInt("d", 0));
+            }
+            JSONObject o = new JSONObject();
+            o.put("cell", cell);
+            o.put("lab", names);
+            o.put("e", e);
+            o.put("n", nn);
+            o.put("d", dd);
+            o.put("win", Data.WIN);
+            o.put("winName", Data.WIN_NAME[Math.max(0, Math.min(5, Data.WIN))]);
+            return o;
+        } catch (Throwable t) {
+            return null;
+        }
+    }
+
+    /** 日线 K 线：走 Data.bars（东财/腾讯，与手机端同一条通道），按交易日落盘缓存，同一天不重复取 */
+    /** 日线按 ISO 周聚合成周线，时间轴取该周最后一个交易日 */
+    private static JSONArray weekAgg(JSONArray day, int weeks) throws Exception {
+        if (day == null || day.length() == 0) return null;
+        java.util.LinkedHashMap<String, Object[]> m = new java.util.LinkedHashMap<String, Object[]>();
+        for (int i = 0; i < day.length(); i++) {
+            JSONObject b = day.optJSONObject(i);
+            if (b == null) continue;
+            String d = b.optString("day", "");
+            if (d.length() < 10) continue;
+            double o = b.optDouble("open", 0), h = b.optDouble("high", 0),
+                   l = b.optDouble("low", 0), c = b.optDouble("close", 0);
+            if (o <= 0 || c <= 0) continue;
+            java.time.LocalDate ld;
+            try { ld = java.time.LocalDate.parse(d.substring(0, 10)); } catch (Throwable t) { continue; }
+            String key = ld.getYear() + "-W" + String.format("%02d", ld.get(java.time.temporal.WeekFields.ISO.weekOfWeekBasedYear()));
+            Object[] a = m.get(key);
+            if (a == null) a = new Object[]{d, o, h, l, c};
+            else {
+                a[0] = d;
+                a[2] = Math.max((Double) a[2], h);
+                a[3] = Math.min((Double) a[3], l);
+                a[4] = c;
+            }
+            m.put(key, a);
+        }
+        java.util.ArrayList<Object[]> all = new java.util.ArrayList<Object[]>(m.values());
+        int s0 = Math.max(0, all.size() - weeks);
+        JSONArray out = new JSONArray();
+        for (int i = s0; i < all.size(); i++) {
+            Object[] a = all.get(i);
+            JSONObject o = new JSONObject();
+            o.put("day", a[0]);
+            o.put("open", a[1]); o.put("high", a[2]); o.put("low", a[3]); o.put("close", a[4]);
+            out.put(o);
+        }
+        return out;
+    }
+
+    /**
+     * 近 3 个交易日公告 + 前 3 条正文。跟手机端详情页读的是同一套接口（Data.annList / Data.annBody）。
+     * 一天一次落 data/ann/<code>.json，按行情日失效。
+     */
+    private static JSONObject annOf(File base, Context ctx, String code, String qday) {
+        if (code == null || code.isEmpty()) return null;
+        File dir = new File(base, "ann");
+        File f = new File(dir, code + ".json");
+        JSONObject old = null;
+        try {
+            if (f.exists()) {
+                old = new JSONObject(new String(Files.readAllBytes(f.toPath()), StandardCharsets.UTF_8));
+                if (qday.equals(old.optString("d", ""))) return old;
+            }
+        } catch (Throwable ignore) { }
+        try {
+            java.util.List<String[]> ls = Data.annList(ctx, code, 3);
+            JSONObject c = new JSONObject();
+            c.put("d", qday);
+            if (ls == null) {
+                c.put("err", 1);           // 取数失败 ≠ 没有公告
+                c.put("a", new JSONArray());
+            } else {
+                JSONArray a = new JSONArray();
+                for (int i = 0; i < ls.size(); i++) {
+                    String[] e = ls.get(i);
+                    JSONObject x = new JSONObject();
+                    x.put("day", e[0]);
+                    x.put("t", e[1]);
+                    if (e.length > 2 && e[2] != null && !e[2].isEmpty()) {
+                        x.put("art", e[2]);
+                        if (i < 3) {
+                            String b = null;
+                            try { b = Data.annBody(ctx, e[2]); } catch (Throwable ignore) { }
+                            if (b != null && !b.trim().isEmpty()) {
+                                b = b.trim();
+                                if (b.length() > 1800) b = b.substring(0, 1800) + "…";
+                                x.put("b", b);
+                            }
+                        }
+                    }
+                    a.put(x);
+                }
+                c.put("a", a);
+            }
+            if (!dir.exists()) dir.mkdirs();
+            writeUtf8(f, c.toString());
+            return c;
+        } catch (Throwable e) {
+            System.err.println("ANN " + code + " 失败: " + e);
+            return old;
+        }
+    }
+
+    /** 新浪 5 分钟线用的 symbol：跟手机端 Data.intraday 同一套前缀 */
+    private static String sinaSym(String code) {
+        if (code.startsWith("6")) return "sh" + code;
+        if (code.startsWith("8") || code.startsWith("4")) return "bj" + code;
+        return "sz" + code;
+    }
+
+    private static String httpGet(String url, String ref) throws Exception {
+        java.net.HttpURLConnection c = (java.net.HttpURLConnection) new java.net.URL(url).openConnection();
+        c.setConnectTimeout(8000);
+        c.setReadTimeout(8000);
+        c.setRequestProperty("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64)");
+        if (ref != null) c.setRequestProperty("Referer", ref);
+        java.io.InputStream is = c.getInputStream();
+        java.io.ByteArrayOutputStream bo = new java.io.ByteArrayOutputStream();
+        byte[] b = new byte[8192];
+        int k;
+        while ((k = is.read(b)) > 0) bo.write(b, 0, k);
+        is.close();
+        c.disconnect();
+        return new String(bo.toByteArray(), StandardCharsets.UTF_8);
+    }
+
+    /**
+     * 当日分时：新浪 5 分钟线（和手机端 Data.intraday 同一个接口、同一个 scale），
+     * 取最后一天的全部 bar，顺带累计出均价（VWAP），前端画成一条价线 + 一条均价线 + 量柱。
+     * 一天 48 根，datalen=60 正好覆盖一天多一点。
+     */
+    private static JSONObject minuteOf(File base, String code, String qday) {
+        if (code == null || code.isEmpty()) return null;
+        File dir = new File(base, "minute");
+        File f = new File(dir, code + ".json");
+        JSONObject old = null;
+        try {
+            if (f.exists()) {
+                old = new JSONObject(new String(Files.readAllBytes(f.toPath()), StandardCharsets.UTF_8));
+                if (qday.equals(old.optString("d", ""))) return old;
+            }
+        } catch (Throwable ignore) { }
+        try {
+            String u = "https://quotes.sina.cn/cn/api/json_v2.php/CN_MarketDataService.getKLineData?symbol="
+                    + sinaSym(code) + "&scale=5&ma=no&datalen=60";
+            JSONArray a = new JSONArray(httpGet(u, "https://finance.sina.com.cn/"));
+            if (a.length() < 6) return old;
+            JSONObject lastB = a.optJSONObject(a.length() - 1);
+            if (lastB == null) return old;
+            String d0 = lastB.optString("day", "");
+            if (d0.length() < 10) return old;
+            d0 = d0.substring(0, 10);
+            JSONArray t = new JSONArray(), pp = new JSONArray(), vv = new JSONArray(), av = new JSONArray();
+            double cumA = 0, cumV = 0;
+            for (int i = 0; i < a.length(); i++) {
+                JSONObject o = a.optJSONObject(i);
+                if (o == null) continue;
+                String d = o.optString("day", "");
+                if (!d.startsWith(d0)) continue;
+                double cl = o.optDouble("close", 0), vol = o.optDouble("volume", 0), am = o.optDouble("amount", 0);
+                if (cl <= 0) continue;
+                cumA += am; cumV += vol;
+                t.put(d.length() >= 16 ? d.substring(11, 16) : d);
+                pp.put(round2(cl));
+                vv.put(Math.round(vol));
+                av.put(round2(cumV > 0 ? cumA / cumV : cl));
+            }
+            if (pp.length() < 6) return old;
+            JSONObject c = new JSONObject();
+            c.put("d", qday);          // 行情日（缓存失效用）
+            c.put("day", d0);          // 这条分时属于哪一天
+            c.put("t", t); c.put("p", pp); c.put("v", vv); c.put("av", av);
+            if (!dir.exists()) dir.mkdirs();
+            writeUtf8(f, c.toString());
+            return c;
+        } catch (Throwable e) {
+            System.err.println("MIN " + code + " 失败: " + e);
+            return old;
+        }
+    }
+
+    private static JSONObject klineOf(File base, String code, String qday) { return klineOf(base, code, qday, 240); }
+
+    /** scale: 240=日 60=60分 30=30分 1000=周（日线自己聚合，不多打一次接口） */
+    private static JSONObject klineOf(File base, String code, String qday, int scale) {
+        if (code == null || code.isEmpty()) return null;
+        JSONObject old = null;
+        try {
+            File dir = new File(base, "kline");
+            int want = scale == 240 ? 60 : (scale == 1000 ? 40 : 60);
+            File f = new File(dir, code + (scale == 240 ? "" : "-" + scale) + ".json");
+            if (f.exists()) {
+                old = new JSONObject(new String(Files.readAllBytes(f.toPath()), StandardCharsets.UTF_8));
+                if (qday.equals(old.optString("d", ""))) return old;
+            }
+            JSONArray ks = scale == 1000 ? weekAgg(Data.bars(code, 240, 320), want)
+                                         : Data.bars(code, scale, want);
+            // 断网/接口挂：退回上一份缓存（前端会显示它的交易日期，不冒充今天）
+            if (ks == null || ks.length() < 5) {
+                if (old != null) { old.put("stale", 1); return old; }
+                return null;
+            }
+            JSONArray t = new JSONArray(), oo = new JSONArray(), hh = new JSONArray(),
+                      ll = new JSONArray(), cc = new JSONArray();
+            String last = "";
+            for (int i = 0; i < ks.length(); i++) {
+                JSONObject b = ks.optJSONObject(i);
+                if (b == null) continue;
+                String d = b.optString("day", "");
+                double op = b.optDouble("open", 0), hi = b.optDouble("high", 0),
+                       lo = b.optDouble("low", 0), cl = b.optDouble("close", 0);
+                if (op <= 0 || cl <= 0 || hi <= 0 || lo <= 0) continue;
+                if (scale == 240) t.put(d.length() >= 10 ? d.substring(5, 10) : d);
+                else t.put(d.length() >= 16 ? d.substring(5, 16) : d);
+                oo.put(round2(op)); hh.put(round2(hi)); ll.put(round2(lo)); cc.put(round2(cl));
+                last = d;
+            }
+            if (cc.length() < 5) { if (old != null) { old.put("stale", 1); return old; } return null; }
+            JSONObject c = new JSONObject();
+            c.put("d", qday);
+            c.put("last", last);
+            c.put("t", t); c.put("o", oo); c.put("h", hh); c.put("l", ll); c.put("c", cc);
+            if (!dir.exists()) dir.mkdirs();
+            writeUtf8(f, c.toString());
+            return c;
+        } catch (Throwable e) {
+            System.err.println("KLINE " + code + " 失败: " + e);
+            return old;
+        }
+    }
+
+    /** JSON null 在 JSONObject 里是 JSONObject.NULL，不是 java null，opt() 判不出来 */
+    private static boolean has(JSONObject o, String k) {
+        return o != null && o.has(k) && !o.isNull(k);
+    }
+
+    private static double round1(double v) {
+        return Math.round(v * 10.0) / 10.0;
+    }
+
+    private static double round2(double v) {
+        return Math.round(v * 100.0) / 100.0;
+    }
+
+    /** panel.json 全量 -> 前端要的最小视图 */
+    /**
+     * 数据新鲜度：判断"屏幕上这份数据是不是当前的"。
+     * 三种情况最容易被误读：周末看（正常，但要说明）、盘中断了（危险，要红）、
+     * 收盘后仍是上一交易日（最常见，节假日可忽略）。所以分级而不是一刀切。
+     */
+    private static JSONObject buildFeed(String qt, String mdate) {
+        JSONObject o = new JSONObject();
+        try {
+            o.put("qt", qt);
+            // 日期要说"这份数据的日期"，不是"今天跑的日子"，否则周末会写成当天
+            String md = mdate == null ? "" : mdate;
+            if (qt != null && qt.length() >= 8)
+                md = qt.substring(0, 4) + "-" + qt.substring(4, 6) + "-" + qt.substring(6, 8);
+            LocalDateTime now = LocalDateTime.now();
+            LocalDateTime t = null;
+            if (qt != null && qt.length() >= 12) {
+                try {
+                    t = LocalDateTime.parse(qt.substring(0, 12),
+                            DateTimeFormatter.ofPattern("yyyyMMddHHmm"));
+                } catch (Throwable ignore) { }
+            }
+            long age = t == null ? -1 : Duration.between(t, now).toMinutes();
+            o.put("age", age);
+            DayOfWeek dw = now.getDayOfWeek();
+            boolean weekend = dw == DayOfWeek.SATURDAY || dw == DayOfWeek.SUNDAY;
+            boolean sameDay = t != null && t.toLocalDate().equals(now.toLocalDate());
+            int hhmm = now.getHour() * 100 + now.getMinute();
+            String level, msg;
+            if (t == null) {
+                level = "warn"; msg = "没有行情时间戳，数据源可能没连上";
+            } else if (weekend) {
+                level = "info"; msg = "非交易日（周末）· 显示 " + md + " 收盘";
+            } else if (hhmm < 915) {
+                level = "info"; msg = "未开盘 · 显示 " + md + " 收盘";
+            } else if (hhmm <= 1510) {
+                if (sameDay && age >= 0 && age <= 15) { level = "ok"; msg = "盘中 · " + age + " 分钟前"; }
+                else { level = "warn"; msg = "盘中行情已 " + (age < 0 ? "取不到" : age + " 分钟未更新") + "，屏幕上不是最新价"; }
+            } else {
+                if (sameDay) { level = "ok"; msg = "今日收盘数据"; }
+                else { level = "warn"; msg = "今天没取到行情，仍是 " + md + " 的数据（若今日休市可忽略）"; }
+            }
+            o.put("level", level);
+            o.put("msg", msg);
+        } catch (Throwable e) {
+            o.put("level", "info"); o.put("msg", "");
+        }
+        return o;
+    }
+
+    private static JSONObject buildViewObj(File base, String json, long ms, JSONObject pick, Context ctx) {
+        JSONObject src = new JSONObject(json);
+        JSONObject out = new JSONObject();
+        JSONObject mk = src.optJSONObject("market");
+        String date = mk != null ? mk.optString("date", "") : "";
+        if (date.isEmpty()) date = new SimpleDateFormat("yyyy-MM-dd").format(new Date());
+        // 行情时点（YYYYMMDD）——K 线缓存按它失效，周日跑不会把周五的线存成周日
+        String qt = src.optString("quote_time", "");
+        String view_day = qt.length() >= 8 ? qt.substring(0, 8) : date.replace("-", "");
+
+        out.put("date", date);
+        String qtime = src.optString("quote_time", "");
+        out.put("quote_time", qtime);
+        out.put("feed", buildFeed(qtime, date));
+        out.put("temp", src.optString("temp", ""));
+        out.put("market", mk != null ? mk : new JSONObject());
+        out.put("idx", src.optJSONArray("idx") != null ? src.optJSONArray("idx") : new JSONArray());
+
+        JSONArray rows = src.optJSONArray("rows");
+        JSONArray slim = new JSONArray();
+        if (rows != null) {
+            for (int i = 0; i < rows.length(); i++) {
+                JSONObject r = rows.optJSONObject(i);
+                if (r == null) continue;
+                JSONObject o = new JSONObject();
+                for (String k : KEEP) {
+                    if (r.has(k) && !r.isNull(k)) o.put(k, r.get(k));
+                }
+                // 判定表里的胜率是 0.1% 单位（482 = 48.2%），统一转成 % 再给前端
+                for (String k : new String[]{"t1w", "t2w", "t3w", "t4w"}) {
+                    if (o.has(k)) o.put(k, round1(o.optDouble(k) / 10.0));
+                }
+                o.put("g", Store.group(ctx, r.optString("code", "")));
+                JSONObject sx = sixOf(r);
+                if (sx != null) o.put("six", sx);
+                String ccode = r.optString("code", "");
+                JSONObject kl = klineOf(base, ccode, view_day);
+                if (kl != null) o.put("k", kl);
+                JSONObject kw = klineOf(base, ccode, view_day, 1000);
+                if (kw != null) o.put("kw", kw);
+                JSONObject k60 = klineOf(base, ccode, view_day, 60);
+                if (k60 != null) o.put("k60", k60);
+                JSONObject k30 = klineOf(base, ccode, view_day, 30);
+                if (k30 != null) o.put("k30", k30);
+                JSONObject kmn = minuteOf(base, ccode, view_day);
+                if (kmn != null) o.put("kmin", kmn);
+                JSONObject an = annOf(base, ctx, ccode, view_day);
+                if (an != null) o.put("ann", an);
+                try {
+                    Diagnose dg = Diagnose.of(r);
+                    if (dg != null) {
+                        o.put("dv", dg.verdict == null ? "" : dg.verdict);
+                        o.put("dtx", fixDtx(dg.text, sx));
+                        o.put("dcls", dg.cls == null ? "" : dg.cls);
+                        o.put("dpos", dg.posName == null ? "" : dg.posName);
+                        if (dg.thin) o.put("dthin", 1);
+                    }
+                } catch (Throwable ignore) { }
+                slim.put(o);
+            }
+        }
+        out.put("rows", slim);
+        out.put("cost_ms", ms);
+        if (pick != null) out.put("pick", slimPick(pick));
+        // 候选先跑：板块行要读 cand.json 算"这个板块今天有几只进了候选"
+        JSONObject cd = buildCand(base, ctx, false);
+        if (cd != null) out.put("cand", cd);
+        JSONObject bd = buildBoards(base, ctx);
+        if (bd != null) out.put("board", bd);
+        JSONObject mn = buildMoney(ctx);
+        if (mn != null) out.put("money", mn);
+        JSONObject bt = buildBT(ctx);
+        if (bt != null) out.put("bt", bt);
+        return out;
+    }
+
+
+    /**
+     * 今日候选（观察区）：走手机端同一条召回漏斗 Universe.pool ——
+     * 800 只内置 π 候选 → 腾讯批量实时价 → 价格/涨幅/换手/成交额/量比 硬过滤 → 取头部 60。
+     * 这一步只说明"雷达今天扫到什么"，不代表入选；入选要过闸门，是 pick 的事。
+     * 拉一次 14 组 HTTP 约 3 秒，所以落 data/cand.json，30 分钟内复用。
+     */
+    /** 老缓存没有第 8 位行业，读到就补上并写回，省一次 3 秒的联网 */
+    private static boolean candFill(JSONObject o, Context ctx) {
+        JSONArray d = o.optJSONArray("d");
+        if (d == null) return false;
+        boolean ch = false;
+        java.util.Map<String, String> m = bmap(ctx);
+        for (int i = 0; i < d.length(); i++) {
+            JSONArray x = d.optJSONArray(i);
+            if (x == null) continue;
+            if (x.length() >= 8) continue;
+            x.put(m.getOrDefault(x.optString(0, ""), ""));
+            ch = true;
+        }
+        return ch;
+    }
+
+    private static JSONObject buildCand(File base, Context ctx, boolean force) {
+        File cf = new File(base, "cand.json");
+        JSONObject cached = null;
+        try {
+            if (cf.exists()) cached = new JSONObject(new String(Files.readAllBytes(cf.toPath()), StandardCharsets.UTF_8));
+        } catch (Throwable ignore) { }
+        String today = new SimpleDateFormat("yyyy-MM-dd").format(new Date());
+        if (!force && cached != null && today.equals(cached.optString("day", ""))) {
+            long age = System.currentTimeMillis() - cached.optLong("ms", 0);
+            if (age >= 0 && age < 30L * 60 * 1000) {
+                if (candFill(cached, ctx)) {
+                    try { writeUtf8(cf, cached.toString()); } catch (Throwable ignore) { }
+                }
+                return cached;
+            }
+        }
+        try {
+            java.util.List<String[]> list = CandBridge.pool(ctx);
+            JSONArray d = new JSONArray();
+            for (String[] r : list) {
+                JSONArray x = new JSONArray();
+                x.put(r[0]);
+                x.put(r[1]);
+                x.put(round2(Fmt.num(r[2])));
+                x.put(round2(Fmt.num(r[3])));
+                x.put(round2(Fmt.num(r[4])));
+                x.put(round2(Fmt.num(r.length > 7 ? r[7] : "0") / 1e8));
+                x.put(r.length > 6 ? r[6] : "");
+                x.put(bmap(ctx).getOrDefault(r[0], ""));
+                d.put(x);
+            }
+            JSONObject o = new JSONObject();
+            o.put("day", today);
+            o.put("ts", new SimpleDateFormat("HH:mm").format(new Date()));
+            o.put("ms", System.currentTimeMillis());
+            o.put("base", CandBridge.base());
+            o.put("live", CandBridge.live());
+            o.put("n", list.size());
+            o.put("d", d);
+            try { writeUtf8(cf, o.toString()); } catch (Throwable ignore) { }
+            System.out.println("CAND base=" + CandBridge.base() + " live=" + CandBridge.live() + " n=" + list.size());
+            return o;
+        } catch (Throwable t) {
+            System.err.println("CAND 失败: " + t);
+            if (cached != null) { cached.put("stale", 1); return cached; }
+            return null;
+        }
+    }
+
+    /**
+     * 回测工坊：手机端产线 track_full.json 压成的 assets/track_bt.json。
+     * 只做展示与聚合，不重算、不改口径——caliber 原样带出去。
+     */
+    private static JSONObject buildBT(Context ctx) {
+        try {
+            java.io.InputStream is = ctx.getAssets().open("track_bt.json");
+            java.io.ByteArrayOutputStream bo = new java.io.ByteArrayOutputStream();
+            byte[] buf = new byte[8192];
+            int k;
+            while ((k = is.read(buf)) > 0) bo.write(buf, 0, k);
+            is.close();
+            JSONObject src = new JSONObject(new String(bo.toByteArray(), StandardCharsets.UTF_8));
+            JSONArray days = src.optJSONArray("days");
+            if (days == null || days.length() == 0) return null;
+
+            JSONObject o = new JSONObject();
+            o.put("ts", src.optString("ts", ""));
+            o.put("cal", src.optString("caliber", ""));
+            o.put("from", src.optString("from", ""));
+            o.put("to", src.optString("to", ""));
+            o.put("n", src.optInt("n_days", days.length()));
+            JSONObject all = src.optJSONObject("all");
+            if (all != null) o.put("all", all);
+
+            // 按年 / 按月聚合：只用 do（入选）的逐票 T+2，基准与合格池用当天均值再平均
+            java.util.Map<String, java.util.List<Double>> yrDo = new java.util.LinkedHashMap<String, java.util.List<Double>>();
+            java.util.Map<String, java.util.List<Double>> moDo = new java.util.LinkedHashMap<String, java.util.List<Double>>();
+            java.util.Map<String, double[]> yrB = new java.util.LinkedHashMap<String, double[]>();
+            java.util.Map<String, double[]> moB = new java.util.LinkedHashMap<String, double[]>();
+            java.util.Map<String, Integer> yrPick = new java.util.LinkedHashMap<String, Integer>();
+            java.util.Map<String, Integer> moPick = new java.util.LinkedHashMap<String, Integer>();
+
+            JSONArray dl = new JSONArray();
+            for (int i = 0; i < days.length(); i++) {
+                JSONObject d = days.optJSONObject(i);
+                if (d == null) continue;
+                String day = d.optString("d", "");
+                if (day.length() < 8) continue;
+                String y = day.substring(0, 4), m = day.substring(0, 4) + "-" + day.substring(4, 6);
+
+                JSONArray rs = d.optJSONArray("rows"), rr = new JSONArray();
+                for (int j = 0; rs != null && j < rs.length(); j++) {
+                    JSONObject r = rs.optJSONObject(j);
+                    if (r == null) continue;
+                    JSONArray a = new JSONArray();
+                    a.put(r.optString("c", ""));
+                    a.put(r.optString("n", ""));
+                    a.put(r.optString("t", ""));
+                    a.put(has(r, "p") ? (Object) round2(r.optDouble("p")) : JSONObject.NULL);
+                    a.put(has(r, "t2") ? (Object) round2(r.optDouble("t2")) : JSONObject.NULL);
+                    a.put(r.optString("s", ""));
+                    rr.put(a);
+                    if ("do".equals(r.optString("t")) && has(r, "t2")) {
+                        double v = r.optDouble("t2");
+                        yrDo.computeIfAbsent(y, z -> new java.util.ArrayList<Double>()).add(v);
+                        moDo.computeIfAbsent(m, z -> new java.util.ArrayList<Double>()).add(v);
+                    }
+                }
+                double b2 = has(d, "b2") ? d.optDouble("b2") : Double.NaN;
+                if (!Double.isNaN(b2)) {
+                    double[] ab = yrB.computeIfAbsent(y, z -> new double[2]);
+                    ab[0] += b2; ab[1] += 1;
+                    double[] mb = moB.computeIfAbsent(m, z -> new double[2]);
+                    mb[0] += b2; mb[1] += 1;
+                }
+                int pk = d.optInt("pick", 0);
+                yrPick.merge(y, pk, Integer::sum);
+                moPick.merge(m, pk, Integer::sum);
+
+                JSONObject row = new JSONObject();
+                row.put("d", day);
+                row.put("mk", d.optString("mkt", ""));
+                row.put("pl", d.optInt("pool", 0));
+                row.put("ql", d.optInt("qual", 0));
+                row.put("pk", pk);
+                if (has(d, "b2")) row.put("b2", round2(d.optDouble("b2")));
+                if (has(d, "q2")) row.put("q2", round2(d.optDouble("q2")));
+                JSONObject dp = d.optJSONObject("dp");
+                if (dp != null && has(dp, "t2")) row.put("d2", round2(dp.optDouble("t2")));
+                if (rr.length() > 0) row.put("r", rr);
+                dl.put(row);
+            }
+            o.put("days", dl);
+
+            JSONArray yr = new JSONArray();
+            for (String y : yrDo.keySet()) {
+                java.util.List<Double> l = yrDo.get(y);
+                double s2 = 0; for (double v : l) s2 += v;
+                double[] ab = yrB.getOrDefault(y, new double[]{0, 0});
+                JSONObject q = new JSONObject();
+                q.put("k", y);
+                q.put("n", l.size());
+                q.put("do2", round2(s2 / l.size()));
+                q.put("pick", yrPick.getOrDefault(y, 0));
+                if (ab[1] > 0) q.put("b2", round2(ab[0] / ab[1]));
+                yr.put(q);
+            }
+            o.put("yr", yr);
+
+            JSONArray mon = new JSONArray();
+            for (String m : moDo.keySet()) {
+                java.util.List<Double> l = moDo.get(m);
+                double s2 = 0; for (double v : l) s2 += v;
+                double[] mb = moB.getOrDefault(m, new double[]{0, 0});
+                JSONObject q = new JSONObject();
+                q.put("k", m);
+                q.put("n", l.size());
+                q.put("do2", round2(s2 / l.size()));
+                if (mb[1] > 0) q.put("b2", round2(mb[0] / mb[1]));
+                mon.put(q);
+            }
+            o.put("mon", mon);
+            return o;
+        } catch (Throwable t) {
+            System.err.println("BT 失败: " + t);
+            return null;
+        }
+    }
+    // ===== 历史快照：一天一份 data/hist/<交易日>.json，同一天覆盖 =====
+    private static final int HIST_KEEP_JS = 20;
+
+    /** 先写 .tmp 再原子替换：断电/杀进程只会留个 .tmp，不会把正本写成半个文件 */
+    private static void writeUtf8(File f, String s) throws Exception {
+        File dir = f.getAbsoluteFile().getParentFile();
+        File tmp = new File(dir, f.getName() + ".tmp");
+        try (Writer w = new OutputStreamWriter(new FileOutputStream(tmp), "UTF-8")) {
+            w.write(s); w.flush();
+        }
+        try {
+            Files.move(tmp.toPath(), f.toPath(),
+                    StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+        } catch (Throwable e) {
+            Files.move(tmp.toPath(), f.toPath(), StandardCopyOption.REPLACE_EXISTING);
+        }
+    }
+
+    /**
+     * 追踪台账：入选的票往后走到底赚没赚。
+     *
+     * 不用手机端 PickTrack 的运行时报价——那套要求次日 09:31 在场记开盘价，PC 端做不到。
+     * 这里用日线自己结算：入选日收盘 = 基准，次日开盘 = 买价，T+hold 收盘 = 卖价，扣 0.15% 双边。
+     * 与手机端口径一致（它最终也是拿日线 barClose 算卖出），但不依赖"当天有没有开机"。
+     */
+    private static final Object TRK_LOCK = new Object();
+
+    private static JSONObject trackUpdate(File base, JSONObject pick, String mkJson) {
+        synchronized (TRK_LOCK) {
+            try {
+                File f = new File(base, "track.json");
+                JSONObject db = new JSONObject();
+                if (f.exists()) {
+                    try {
+                        db = new JSONObject(new String(Files.readAllBytes(f.toPath()), StandardCharsets.UTF_8));
+                    } catch (Throwable ignore) { }
+                }
+                JSONArray days = db.optJSONArray("days");
+                if (days == null) days = new JSONArray();
+
+                String qday = "";
+                try {
+                    JSONObject mk = new JSONObject(mkJson).optJSONObject("market");
+                    String qt = mk != null ? mk.optString("quote_time", "") : "";
+                    if (qt.length() >= 8) qday = qt.substring(0, 8);
+                } catch (Throwable ignore) { }
+                if (qday.isEmpty()) qday = new SimpleDateFormat("yyyyMMdd").format(new Date());
+
+                // 一、当天入选落账（同一天只记一次；只跟达线的票，与手机端 PickTrack.addDay 一致）
+                String day = pick == null ? "" : pick.optString("day", "");
+                JSONArray pl = pick == null ? null : pick.optJSONArray("picks");
+                if (day.length() >= 10 && pl != null && pl.length() > 0) {
+                    boolean has = false;
+                    for (int i = 0; i < days.length(); i++) {
+                        JSONObject d = days.optJSONObject(i);
+                        if (d != null && day.equals(d.optString("day"))) { has = true; break; }
+                    }
+                    if (!has) {
+                        JSONArray ls = new JSONArray();
+                        for (int i = 0; i < pl.length(); i++) {
+                            JSONObject p = pl.optJSONObject(i);
+                            if (p == null || p.optInt("ok", 0) != 1) continue;
+                            JSONObject x = new JSONObject();
+                            x.put("code", p.optString("code"));
+                            x.put("name", p.optString("name"));
+                            x.put("base", round2(p.optDouble("price", 0)));
+                            x.put("hold", Math.max(1, p.optInt("hold", 1)));
+                            x.put("net", round2(p.optDouble("net", 0)));
+                            x.put("b", p.optInt("b", 0));
+                            x.put("st", "待开盘");
+                            ls.put(x);
+                        }
+                        if (ls.length() > 0) {
+                            JSONObject d = new JSONObject();
+                            d.put("day", day);
+                            d.put("tac", pick.optString("tac_ver", ""));
+                            d.put("list", ls);
+                            days.put(d);
+                        }
+                    }
+                }
+
+                // 二、结算：只看最近 10 个交易日内的，更老的标"超期"不再请求
+                String today = new SimpleDateFormat("yyyy-MM-dd").format(new Date());
+                int settled = 0, open = 0, bad = 0;
+                for (int i = 0; i < days.length(); i++) {
+                    JSONObject d = days.optJSONObject(i);
+                    if (d == null) continue;
+                    String dd = d.optString("day");
+                    JSONArray ls = d.optJSONArray("list");
+                    if (ls == null) continue;
+                    long ageDays = daysBetween(dd, today);
+                    for (int k = 0; k < ls.length(); k++) {
+                        JSONObject x = ls.optJSONObject(k);
+                        if (x == null) continue;
+                        if (x.has("ret")) { settled++; continue; }
+                        if (ageDays > 20) { x.put("st", "超期未结算"); bad++; continue; }
+                        int hold = Math.max(1, x.optInt("hold", 1));
+                        JSONObject kk = klineOf(base, x.optString("code"), qday);
+                        if (kk == null || kk.optJSONArray("c") == null) { open++; continue; }
+                        JSONArray t = kk.optJSONArray("t"), o = kk.optJSONArray("o"), c = kk.optJSONArray("c");
+                        String key = dd.length() >= 10 ? dd.substring(5) : dd;
+                        int at = -1;
+                        for (int m = 0; m < t.length(); m++) if (key.equals(t.optString(m))) { at = m; break; }
+                        if (at < 0) { open++; continue; }
+                        if (at + 1 >= c.length()) { x.put("st", "待开盘"); open++; continue; }
+                        double bo = o.optDouble(at + 1, 0);
+                        if (bo <= 0) { open++; continue; }
+                        x.put("bday", t.optString(at + 1));
+                        x.put("open", round2(bo));
+                        if (at + hold >= c.length()) {
+                            x.put("st", "持有中 T+" + hold);
+                            open++;
+                            continue;
+                        }
+                        double ex = c.optDouble(at + hold, 0);
+                        if (ex <= 0) { open++; continue; }
+                        x.put("exit", round2(ex));
+                        x.put("ret", round2((ex / bo - 1) * 100 - 0.15));
+                        x.put("st", "已结算");
+                        settled++;
+                    }
+                }
+
+                // 三、统计 + 落盘
+                double sum = 0; int win = 0, n = 0;
+                for (int i = 0; i < days.length(); i++) {
+                    JSONObject d = days.optJSONObject(i);
+                    JSONArray ls = d == null ? null : d.optJSONArray("list");
+                    for (int k = 0; ls != null && k < ls.length(); k++) {
+                        JSONObject x = ls.optJSONObject(k);
+                        if (x == null || !x.has("ret")) continue;
+                        double r = x.optDouble("ret", 0);
+                        sum += r; n++;
+                        if (r > 0) win++;
+                    }
+                }
+                db.put("days", days);
+                db.put("ts", new SimpleDateFormat("yyyy-MM-dd HH:mm").format(new Date()));
+                writeUtf8(f, db.toString());
+
+                JSONObject out = new JSONObject();
+                out.put("n", n);
+                out.put("avg", n > 0 ? round2(sum / n) : 0);
+                out.put("win", n > 0 ? round1(win * 100.0 / n) : 0);
+                out.put("settled", settled);
+                out.put("open", open);
+                out.put("bad", bad);
+                out.put("days", days);
+                return out;
+            } catch (Throwable e) {
+                System.err.println("TRACK 失败: " + e);
+                return null;
+            }
+        }
+    }
+
+    private static long daysBetween(String a, String b) {
+        try {
+            SimpleDateFormat f = new SimpleDateFormat("yyyy-MM-dd");
+            return Math.round((f.parse(b).getTime() - f.parse(a).getTime()) / 86400000.0);
+        } catch (Throwable e) { return 0; }
+    }
+
+    /** 历史快照里的战法块：picks 只留展示字段（why/how 这些长文本一天几 KB，回看用不上） */
+    private static JSONObject slimHistPick(JSONObject p) {
+        try {
+            JSONObject o = new JSONObject(p.toString());
+            JSONArray pa = p.optJSONArray("picks"), out = new JSONArray();
+            for (int i = 0; pa != null && i < pa.length(); i++) {
+                JSONObject x = pa.optJSONObject(i);
+                if (x == null) continue;
+                JSONObject y = new JSONObject();
+                String[] ks = {"code", "name", "price", "ch", "net", "q", "stop", "hold", "tac_name", "far", "ok"};
+                for (String k : ks) if (x.has(k) && !x.isNull(k)) y.put(k, x.get(k));
+                out.put(y);
+            }
+            o.put("picks", out);
+            return o;
+        } catch (Throwable e) { return p; }
+    }
+
+    private static void saveHist(File base, JSONObject view) {
+        // 按"行情时点"归档，不按运行日期：周日跑出来的还是周五收盘，不能存成周日
+        String day = view.optString("date", "");
+        String qt = view.optString("quote_time", "");
+        if (qt.length() >= 8) day = qt.substring(0, 4) + "-" + qt.substring(4, 6) + "-" + qt.substring(6, 8);
+        if (day == null || day.length() < 8) return;
+        try {
+            File dir = new File(base, "hist");
+            if (!dir.exists()) dir.mkdirs();
+            JSONObject mk = view.optJSONObject("market");
+
+            // 快照 = 顶栏 + 票卡 + 战法 + 板块前五 + 龙虎榜摘要，不含席位（那 2 万字节没必要天天存）
+            JSONObject h = new JSONObject();
+            h.put("date", day);
+            h.put("ts", new SimpleDateFormat("yyyy-MM-dd HH:mm").format(new Date()));
+            h.put("temp", view.optString("temp", ""));
+            h.put("market", mk != null ? mk : new JSONObject());
+            h.put("idx", view.optJSONArray("idx") != null ? view.optJSONArray("idx") : new JSONArray());
+            h.put("rows", view.optJSONArray("rows") != null ? view.optJSONArray("rows") : new JSONArray());
+            if (view.optJSONObject("pick") != null) h.put("pick", slimHistPick(view.optJSONObject("pick")));
+
+            JSONObject bd = view.optJSONObject("board");
+            if (bd != null) {
+                JSONObject b2 = new JSONObject();
+                b2.put("date", bd.optString("date", ""));
+                b2.put("day", bd.optString("day", bd.optString("date", "")));
+                b2.put("head", bd.optString("head", ""));
+                b2.put("flowDay", bd.optString("flowDay", ""));
+                JSONArray th = bd.optJSONArray("themes"), t2 = new JSONArray();
+                for (int i = 0; th != null && i < 5 && i < th.length(); i++) t2.put(th.opt(i));
+                b2.put("themes", t2);
+                h.put("board", b2);
+            }
+
+            JSONObject mn = view.optJSONObject("money");
+            if (mn != null) {
+                JSONObject m2 = new JSONObject();
+                m2.put("day", mn.optString("day", ""));
+                m2.put("n", mn.optInt("n", 0));
+                JSONArray ls = mn.optJSONArray("list"), l2 = new JSONArray();
+                for (int i = 0; ls != null && i < ls.length(); i++) {
+                    JSONObject o = ls.optJSONObject(i);
+                    if (o == null) continue;
+                    JSONObject q = new JSONObject();
+                    for (String k : new String[]{"n", "chg", "net", "org", "north"}) if (o.has(k)) q.put(k, o.get(k));
+                    l2.put(q);
+                }
+                m2.put("list", l2);
+                h.put("money", m2);
+            }
+
+            writeUtf8(new File(dir, day + ".json"), h.toString());
+
+            File idxf = new File(dir, "index.json");
+            JSONArray old = idxf.exists()
+                    ? new JSONArray(new String(Files.readAllBytes(idxf.toPath()), StandardCharsets.UTF_8))
+                    : new JSONArray();
+            JSONObject row = new JSONObject();
+            row.put("d", day);
+            row.put("ts", h.optString("ts"));
+            row.put("temp", h.optString("temp"));
+            row.put("up", mk != null ? mk.optInt("up") : 0);
+            row.put("dn", mk != null ? mk.optInt("down") : 0);
+            row.put("zt", mk != null ? mk.optInt("zt") : 0);
+            row.put("dt", mk != null ? mk.optInt("dt") : 0);
+            row.put("rn", h.optJSONArray("rows").length());
+            row.put("pn", view.optJSONObject("pick") != null ? view.optJSONObject("pick").optInt("n_pick", -1) : -1);
+            row.put("ps", view.optJSONObject("pick") != null ? view.optJSONObject("pick").optString("state", "") : "");
+
+            java.util.List<JSONObject> ls = new java.util.ArrayList<>();
+            ls.add(row);
+            for (int i = 0; i < old.length(); i++) {
+                JSONObject o = old.optJSONObject(i);
+                if (o != null && !day.equals(o.optString("d"))) ls.add(o);
+            }
+            ls.sort((a, b) -> b.optString("d").compareTo(a.optString("d")));
+            JSONArray sorted = new JSONArray();
+            for (int i = 0; i < ls.size() && i < 500; i++) sorted.put(ls.get(i));
+            writeUtf8(idxf, sorted.toString());
+            System.out.println("HIST " + day + " rows=" + h.optJSONArray("rows").length() + " 累计 " + sorted.length() + " 天");
+        } catch (Throwable t) {
+            System.err.println("HIST 失败: " + t);
+        }
+    }
+
+    /** 内联最近 N 天快照 + 全量索引，file:// 下也能时间旅行（本地 fetch 会被 CORS 拦） */
+    private static String histJs(File base) {
+        try {
+            File dir = new File(base, "hist");
+            File idxf = new File(dir, "index.json");
+            if (!idxf.exists()) return "{\"map\":{},\"idx\":[]}";
+            JSONArray idx = new JSONArray(new String(Files.readAllBytes(idxf.toPath()), StandardCharsets.UTF_8));
+            JSONObject map = new JSONObject();
+            for (int i = 0, n = 0; i < idx.length() && n < HIST_KEEP_JS; i++) {
+                JSONObject o = idx.optJSONObject(i);
+                if (o == null) continue;
+                String d = o.optString("d", "");
+                File f = new File(dir, d + ".json");
+                if (d.isEmpty() || !f.exists()) continue;
+                map.put(d, new JSONObject(new String(Files.readAllBytes(f.toPath()), StandardCharsets.UTF_8)));
+                n++;
+            }
+            JSONObject o = new JSONObject();
+            o.put("map", map);
+            o.put("idx", idx);
+            return o.toString().replace("</", "<\\/");
+        } catch (Throwable t) {
+            System.err.println("HIST js 失败: " + t);
+            return "{\"map\":{},\"idx\":[]}";
+        }
+    }
+}

@@ -1,0 +1,782 @@
+package com.doubao.chanlun;
+
+import android.content.Context;
+import android.os.Handler;
+import android.os.Looper;
+
+/**
+ * 数据热更新：装完 APK 后也能换成新算出来的表。
+ *
+ * 8.38.0 起取数走公网：assets/cdn_map.json 内置「逻辑文件名 -> 公网完整 URL」，
+ * 手机在 4G/外网直接拉，不依赖电脑开机或同一局域网。设置里的旧电脑地址（wr_url）
+ * 仅作备用，不再是必需。
+ *
+ * 表来源优先级：本机缓存（上次拉成功的那份） > APK 内置表。
+ * 拉不到、格式不对、版本相同都不动现有表，不影响原有逻辑。
+ */
+public class WrSync {
+
+    public static final String K_URL = "wr_url";
+    public static final String K_LIVE = "wr_live";            // 6% 阈值（zigzag）那份判定表
+    public static final String K_LIVES = "wr_live_strict";    // 8.18.0 标准缠论笔那份，与上面互不影响
+    public static final String K_TRY = "wr_try";
+    /** 9.1.2：上次成功刷新的自然日（yyyyMMdd）。样本每天收盘后每票多一笔，跨日必须重拉一次 */
+    public static final String K_DAY = "wr_try_day";
+    /** 9.3.2：表（判定/净期望/画像/分桶/闸门/战法）统一的新鲜度 TTL —— 日更表，6 小时足够 */
+    static final long TTL_MS = 6L * 3600 * 1000;
+    public static final String K_PROF = "prof_live";
+    public static final String K_PROFT = "prof_try";
+    public static final String K_PICK = "pick_live";
+    public static final String K_PICKT = "pick_try";
+    public static final String K_MODEL = ModelPick.K_LIVE;      // 8.19.0 模型线（第二意见，不参与判定）
+    public static final String K_PICKS = "pick_strict_live";   // 8.10.0 严格笔那套名单，与上面互不影响
+    public static final String K_BUCKET = "bucket_live";        // 8.32.0 分桶超额表（zigzag）
+    public static final String K_BUCKETS = "bucket_strict_live"; // 8.32.0 分桶超额表（strict）
+    public static final String K_REGIME = "regime_live";        // 8.32.0 弱市闸门（两口径共用）
+    public static final String K_PROFZ = "profiles_live";       // 8.34.0 个股画像（zigzag）
+    public static final String K_PROFS = "profiles_strict_live"; // 8.34.0 个股画像（strict）
+    public static final String K_MAX = "maxexp_live";           // 8.46.9 三口径展示表（净中值/踩雷率/四天上限）
+    /** 9.2.5：连续失败次数与最后一次失败时间——弱网下按 5/15/30 分钟退避，别每切一页打一轮 */
+    public static final String K_FAILN = "wr_fail_n";
+    public static final String K_FAILTS = "wr_fail_ts";
+    /** 9.2.5：本机缓存的「文件名 -> URL」映射。指针表拉到后就落这里，优先级高于 APK 内置表 */
+    public static final String K_CDNMAP = "cdnmap_live";
+    /** 9.2.5：映射指针地址（一份同构的 cdn_map JSON）。留空＝不启用，行为与旧版完全一致 */
+    public static final String K_PTRURL = "cdnmap_url";
+    /**
+     * 9.2.5：内置的指针地址。配好一个「地址永久不变」的托管点（latest.json）后填这里，
+     * 以后换表只覆盖那份文件，不必再重打包 APK。pref 里有值则优先用 pref（便于临时改）。
+     */
+    static final String PTR_URL_DEFAULT = "";
+    /** 9.2.5：同一进程内只允许一轮在跑，避免切页时并发起多个线程把 CDN 打满 */
+    static volatile boolean RUNNING = false;
+    /** 9.2.5：本轮起始时间。线程异常退出没来得及复位时，3 分钟后自动解除，不会永久卡死刷新 */
+    static volatile long RUN_TS = 0L;
+
+    /** 10.7.39：上一轮拉表的结果回执（成功落地几张 + 名单有没有换）。
+     *  以前拉完只说「当前表 xxx」，失败与「服务端本来就这份」在界面上没法区分，等于静默 */
+    public static volatile String LAST = "";
+
+    /** 10.7.41：一键拉表的张数（不含战法表两张——它们走战法页「检查更新」，另行交代口径） */
+    static final int PULL_TOTAL = 16;
+
+    /** 10.7.41：上一轮失败明细（表名+原因码），供设置页「完整性」段显示；重启后从 pref 读回 */
+    public static volatile String LAST_FAIL = "";
+    public static final String K_LASTFAIL = "last_fail_detail";
+
+    /** 10.7.41：指纹清单。DIGEST=包内那份；DIGEST_MEM=指针带来的（优先） */
+    static org.json.JSONObject DIGEST = null, DIGEST_MEM = null;
+    public static final String K_DIGEST = "cdnmap_digest";
+
+    /** 取某张表的指纹规格：指针带来的优先，其次包内清单；都没有返回 null（降级为仅结构校验） */
+    static org.json.JSONObject specOf(Context c, String name) {
+        if (DIGEST_MEM != null) {
+            org.json.JSONObject v = DIGEST_MEM.optJSONObject(name);
+            if (v != null) return v;
+        }
+        if (DIGEST == null) DIGEST = Digest.load(c);
+        if (DIGEST == null) return null;
+        org.json.JSONObject files = DIGEST.optJSONObject("files");
+        return files == null ? null : files.optJSONObject(name);
+    }
+
+    /**
+     * 10.7.41：拉一张表并校验，四关全过才返回文本；任何一关不过返回 null 且不动任何缓存。
+     * 这是本轮唯一的取表入口——此前 12 处「非空就 putString」是「拉回来是半截/错误页也照存」的根因。
+     */
+    static String fetch(Context c, String name, String url, String[] why) {
+        why[0] = "";
+        if (url == null || url.trim().isEmpty()) { why[0] = "nourl"; return null; }
+        org.json.JSONObject spec = specOf(c, name);
+        if (spec == null) why[1] = "nospec";
+        long size = spec == null ? 0 : spec.optLong("bytes", 0);
+        boolean big = size >= 1024L * 1024L;
+        byte[] b;
+        try {
+            b = Data.httpRaw(url.trim(), big ? 6000 : 4000, big ? 25000 : 8000);
+        } catch (Throwable t) {
+            why[0] = "http";
+            return null;
+        }
+        String bad = Digest.check(name, b, spec);
+        if (!bad.isEmpty()) { why[0] = bad; return null; }
+        try {
+            return new String(b, "UTF-8").trim();
+        } catch (Throwable t) {
+            why[0] = "charset";
+            return null;
+        }
+    }
+
+    /** 表名去掉 .json 后缀，回执里省字数 */
+    static String shortName(String n) {
+        if (n == null) return "";
+        return n.endsWith(".json") ? n.substring(0, n.length() - 5) : n;
+    }
+
+    /** 失败明细拼成一行：a(md5)、b(empty) */
+    static String joinBad(java.util.List<String> l) {
+        StringBuilder b = new StringBuilder();
+        for (int i = 0; i < l.size(); i++) {
+            if (i > 0) b.append("、");
+            b.append(l.get(i));
+        }
+        return b.toString();
+    }
+
+    /** 整轮预算：超过 100 秒就把剩下的记 skip 收工，别让 RUNNING 的 3 分钟自解除先动手 */
+    static boolean timeLeft(long t0) {
+        return System.currentTimeMillis() - t0 < 100000L;
+    }
+
+    /** 8.18.0：两份判定表在内存里的副本，切口径时直接换，不用再等网络 */
+    static String LIVE_Z = null, LIVE_S = null;
+
+    /** 8.32.1：两份分桶表在内存里的副本（key 与上面的判定表同源，切口径直接换） */
+    static String BUCKET_Z = null, BUCKET_S = null;
+
+    /** 8.32.1：读 APK 内置表（assets 下那几份 json）。读不到返回 null，不影响任何既有逻辑。 */
+    static String assetTxt(Context c, String name) {
+        if (c == null || name == null || name.isEmpty()) return null;
+        java.io.InputStream in = null;
+        try {
+            in = c.getAssets().open(name);
+            java.io.ByteArrayOutputStream bo = new java.io.ByteArrayOutputStream();
+            byte[] buf = new byte[8192];
+            int n;
+            while ((n = in.read(buf)) > 0) bo.write(buf, 0, n);
+            String s = new String(bo.toByteArray(), "UTF-8");
+            return s.trim().isEmpty() ? null : s;
+        } catch (Throwable t) {
+            return null;
+        } finally {
+            if (in != null) try { in.close(); } catch (Throwable ignore) { }
+        }
+    }
+
+    /** 8.38.0：公网映射（assets/cdn_map.json），逻辑文件名 -> 公网完整 URL。
+     *  取代旧的「局域网电脑目录 + 文件名」，手机在 4G/外网也能直接拉，不依赖电脑开机。 */
+    static org.json.JSONObject CDN_MAP = null;
+
+    /** 9.2.5：失败退避 5 / 15 / 30 分钟封顶。成功一轮立刻清零。 */
+    static long failBackoff(int n) {
+        if (n <= 1) return 5L * 60 * 1000;
+        if (n == 2) return 15L * 60 * 1000;
+        return 30L * 60 * 1000;
+    }
+
+    static void loadCdnMap(Context c) {
+        if (CDN_MAP != null) return;
+        // 10.7.39：优先级改成「配了指针才用本机缓存，没配指针一律以 APK 内置为准」。
+        // 原先是缓存无条件优先：每次发版重新上传的表换了新短链，而手机里那份旧映射一直压在上面，
+        // 拉表拉回来的永远是上一批发版对应的旧表 —— 界面看上去「拉了但没更新」，其实是拉对了地址、地址是旧的。
+        // 指针（latest.json）是故意配的远程改表通道，配了才让缓存压过内置。
+        String pu = Store.prefs(c).getString(K_PTRURL, "");
+        boolean usePtr = pu != null && !pu.trim().isEmpty();
+        if (usePtr) {
+            String live = Store.prefs(c).getString(K_CDNMAP, null);
+            if (live != null && live.length() > 20) {
+                try { CDN_MAP = new org.json.JSONObject(live); return; } catch (Throwable ignore) { }
+            }
+        }
+        // 10.7.41：指针带来的指纹优先（换表不发版时也能校验）
+        String dgp = Store.prefs(c).getString(K_DIGEST, "");
+        if (dgp != null && dgp.trim().length() > 10) {
+            try { DIGEST_MEM = new org.json.JSONObject(dgp); } catch (Throwable ignore) { }
+        }
+        String s = assetTxt(c, "cdn_map.json");
+        if (s != null) {
+            try {
+                CDN_MAP = new org.json.JSONObject(s);
+                // 包内这份同步写回缓存：以后断网/指针失效时兜底用的也是当前这批短链
+                if (!usePtr) {
+                    String old = Store.prefs(c).getString(K_CDNMAP, null);
+                    if (old == null || !old.equals(s)) Store.prefs(c).edit().putString(K_CDNMAP, s).apply();
+                }
+                return;
+            } catch (Throwable t) { CDN_MAP = null; }
+        }
+        String live2 = Store.prefs(c).getString(K_CDNMAP, null);
+        if (live2 != null && live2.length() > 20) {
+            try { CDN_MAP = new org.json.JSONObject(live2); } catch (Throwable ignore) { }
+        }
+    }
+
+    /**
+     * 9.2.5：拉一次指针表。两种格式都认：
+     *   ① 扁平映射 {"pick.json":"https://…"}（与 assets/cdn_map.json 同构）
+     *   ② 带元信息 {"gen_time":…,"tables":{"pick.json":{"url":…,"md5":…}}}（产线 gen_latest.py 产物）
+     * 存下来的一律压平成 ①，loadCdnMap 只认一种形状。
+     */
+    static boolean pullPointer(Context c) {
+        String pu = Store.prefs(c).getString(K_PTRURL, "");
+        if (pu == null || pu.trim().isEmpty()) pu = PTR_URL_DEFAULT;
+        if (pu == null || pu.trim().isEmpty()) return false;
+        try {
+            String t = Data.http(pu.trim(), null, "UTF-8", 4000, 6000);
+            if (t == null || t.trim().length() < 20) return false;
+            org.json.JSONObject j = new org.json.JSONObject(t.trim());
+            org.json.JSONObject map = j.optJSONObject("tables");
+            if (map == null) map = j;
+            org.json.JSONObject flat = new org.json.JSONObject();
+            // 10.7.41：压平时原来把 md5 丢了，指针链一配，完整性校验就整轮失效。
+            // 现在 md5/bytes 另存一份（K_DIGEST），地址仍压平成老格式，loadCdnMap 不用改。
+            org.json.JSONObject dg = new org.json.JSONObject();
+            java.util.Iterator<String> it = map.keys();
+            while (it.hasNext()) {
+                String k = it.next();
+                org.json.JSONObject v = map.optJSONObject(k);
+                String u = v == null ? map.optString(k, "") : v.optString("url", "");
+                if (u != null && !u.trim().isEmpty()) flat.put(k, u.trim());
+                if (v != null && !v.optString("md5", "").trim().isEmpty()) {
+                    org.json.JSONObject one = new org.json.JSONObject();
+                    one.put("md5", v.optString("md5", "").trim());
+                    one.put("bytes", v.optLong("bytes", 0));
+                    dg.put(k, one);
+                }
+            }
+            if (flat.length() == 0) return false;
+            Store.prefs(c).edit().putString(K_CDNMAP, flat.toString()).apply();
+            if (dg.length() > 0) {
+                Store.prefs(c).edit().putString(K_DIGEST, dg.toString()).apply();
+                DIGEST_MEM = dg;
+            }
+            CDN_MAP = flat;
+            return true;
+        } catch (Throwable ignore) { return false; }
+    }
+
+    /**
+     * P1-11：数据源状态一句话。远程指针配没配、连续失败几次、最近什么时候失败。
+     * 以前这些只记在 pref 里、没有人看——失败表现就是页面「--」，和「真的没有」分不开。
+     */
+    static String statTxt(Context c) {
+        String pu = Store.prefs(c).getString(K_PTRURL, "");
+        if (pu == null || pu.trim().isEmpty()) pu = PTR_URL_DEFAULT;
+        boolean online = pu != null && !pu.trim().isEmpty();
+        int fn = Store.prefs(c).getInt(K_FAILN, 0);
+        long ft = Store.prefs(c).getLong(K_FAILTS, 0L);
+        String day = Store.prefs(c).getString(K_DAY, "");
+        StringBuilder b = new StringBuilder();
+        b.append(online ? "远程表 已配置指针" : "远程表 未配置（只用内置表，换表要重新打包）");
+        if (day != null && !day.trim().isEmpty()) b.append(" ｜ 上次拉表成功 ").append(day.trim());
+        if (fn > 0) {
+            b.append(" ｜ 连续失败 ").append(fn).append(" 次");
+            if (ft > 0) {
+                java.text.SimpleDateFormat f = new java.text.SimpleDateFormat("MM-dd HH:mm", java.util.Locale.CHINA);
+                b.append("（最近 ").append(f.format(new java.util.Date(ft))).append("）");
+            }
+        }
+        if (fn >= 3) b.append(" ｜ 数据源异常，页面数字可能不是最新");
+        return b.toString();
+    }
+
+    /** 连续失败 ≥3 次：说明页用告警色 */
+    static boolean srcBad(Context c) {
+        return Store.prefs(c).getInt(K_FAILN, 0) >= 3;
+    }
+
+    /** 按逻辑文件名查公网完整 URL；映射缺失/未加载返回空串 */
+    static String cdnUrl(Context c, String fn) {
+        loadCdnMap(c);
+        if (CDN_MAP == null) return "";
+        return CDN_MAP.optString(fn, "");
+    }
+
+    /** 8.32.1：把指定口径的分桶表灌进容器。内存副本为空就不动，容器保持原样。 */
+    static void useBucketMem(int d) {
+        String s = (d == 1) ? BUCKET_S : BUCKET_Z;
+        if (s == null || s.trim().isEmpty()) return;
+        Data.applyBucket(s);
+    }
+
+    /** 8.32.1：载入某口径的分桶表 = 本机缓存（优先） > APK 内置。成功返回 true。
+     *  以前只有网络这一条路：手机没连电脑那个 WiFi 时 BUCKET_OK 恒为 false，详情页整行不出现。 */
+    static boolean loadBucket(Context c, int d) {
+        String s = Store.prefs(c).getString(d == 1 ? K_BUCKETS : K_BUCKET, null);
+        if (s == null || s.trim().isEmpty()) s = assetTxt(c, Data.biFileFor(d, "bucket_alpha"));
+        if (d == 1) BUCKET_S = s; else BUCKET_Z = s;
+        if (s == null || s.trim().isEmpty()) return false;
+        return Data.applyBucket(s.trim());
+    }
+
+    /** 8.32.1：载入弱市闸门 = 本机缓存（优先） > APK 内置。表缺失时闸门默认放行。 */
+    static boolean loadRegime(Context c) {
+        String s = Store.prefs(c).getString(K_REGIME, null);
+        if (s == null || s.trim().isEmpty()) s = assetTxt(c, "regime.json");
+        if (s == null || s.trim().isEmpty()) return false;
+        return Data.applyRegime(s.trim());
+    }
+
+    /** 8.34.0：载入某口径的个股画像 = 本机缓存（优先） > APK 内置。760KB 级，只在第一次用到时解析。 */
+    static boolean loadProf(Context c, int d) {
+        if (Prof.ok(d)) return true;
+        String s = Store.prefs(c).getString(d == 1 ? K_PROFS : K_PROFZ, null);
+        if (s == null || s.trim().isEmpty()) s = assetTxt(c, Data.profFileFor(d));
+        if (s == null || s.trim().isEmpty()) return false;
+        return Data.applyProf(d, s.trim());
+    }
+
+    /** 8.18.0：把指定口径的判定表灌进容器。没有这份就不动，容器里的数仍标记为原来那套口径。 */
+    static void useWr(int d) {
+        String s = (d == 1) ? LIVE_S : LIVE_Z;
+        if (s == null || s.trim().isEmpty()) return;
+        Data.applyWr(s);
+    }
+
+    /** 判定表缓存 key：与文件清单同源，改 wrFileFor 一处即可 */
+    static String wrKey(int d) { return d == 1 ? K_LIVES : K_LIVE; }
+
+    /** 8.46.2：统一取表 = 本机缓存（优先） > APK 内置快照。两处都没有返回 null。
+     *  与 loadBucket/loadRegime/loadProf 同一套语义，只是这三张早就有内置兜底，
+     *  而名单/判定表/模型线/股性表一直只读缓存——首装、清缓存、断网时是空的。 */
+    static String tbl(Context c, String key, String asset) {
+        String s = Store.prefs(c).getString(key, null);
+        if (s == null || s.trim().isEmpty()) s = assetTxt(c, asset);
+        return (s == null || s.trim().isEmpty()) ? null : s.trim();
+    }
+
+    /** 8.46.2：包里那份快照的表日期（assets/snapshot_date.txt，打包时由产线写入）。
+     *  老包没有这个文件，返回空串，界面按「未知」显示。 */
+    static String snapshotDate(Context c) {
+        String s = assetTxt(c, "snapshot_date.txt");
+        return s == null ? "" : s.trim();
+    }
+
+    /** 本机缓存套上去：进页面前调用，保证用的是最新一份 */
+    public static void applyCache(Context c) {
+        Data.syncBi(c);   // 8.11.0：先把口径对齐，再灌数据，否则会把另一套的名单灌进主容器
+        Data.syncWin(c);  // 9.0.0：样本窗口也先对齐，避免首帧按全样本算完再跳档
+        // 9.1.0：按票的六档净期望（约 0.54MB/口径），本机缓存优先、包里那份兜底。
+        // 同一口径只解析一次，之后各页面直接读内存。
+        StockNet.ensure(c);
+        // 8.18.0：判定表按口径取那一份，不许拿另一套顶
+        // 8.46.2：读不到缓存时退到包里那份，不再空着
+        LIVE_Z = tbl(c, K_LIVE, "wr_zigzag.json");
+        LIVE_S = tbl(c, K_LIVES, "wr_strict.json");
+        useWr(Data.BID);
+        // 9.0.6：画像（2.9MB）不在这里解析——主线程解析会拖慢每个页面 onCreate。
+        // 改由详情页第一次要画画像时后台 loadProf：本机缓存优先，没有再用安装包内置那份。
+        String p = tbl(c, K_PROF, "prof.txt");
+        if (p != null) Data.applyProf(p);
+        String k = tbl(c, K_PICK, "pick.json");
+        if (k != null) {
+            Data.applyPick(k);
+            Data.noteSidePick(0, k);   // 8.17.0：另存一份对照，供详情页看「另一套怎么判」
+        }
+        // 8.10.0：严格笔那套，缺文件就当没有，不影响上面
+        // 8.19.0：模型线，缺文件就空着，界面自动不画
+        String mb = tbl(c, K_MODEL, "model_pick.json");
+        if (mb != null) ModelPick.apply(mb);
+        String ks = tbl(c, K_PICKS, "pick_strict.json");
+        if (ks != null) {
+            Data.applyPickStrict(ks);
+            Data.noteSidePick(1, ks);
+        }
+        // 8.32.1：分桶表两口径都备好（本机缓存优先，没有就用 APK 内置），再按当前口径灌进容器
+        loadBucket(c, 0);
+        loadBucket(c, 1);
+        useBucketMem(Data.BID);
+        // 8.32.1：弱市闸门（两口径共用同一份），同样缓存优先、内置兜底
+        loadRegime(c);
+        // 8.46.9：三口径展示表，只喂展示，不参与判定；缺表就不显示那三行
+        String mxs = tbl(c, K_MAX, "maxexp.json");
+        if (mxs != null) Data.applyMaxExp(mxs);
+    }
+
+    /** 8.38.0：股性表公网地址（prof.txt，留空即不拉） */
+    public static String profUrl(Context c) { return cdnUrl(c, "prof.txt"); }
+
+    /** 8.38.0：战法名单公网地址（pick.json） */
+    public static String pickUrl(Context c) { return cdnUrl(c, "pick.json"); }
+
+    /** 8.38.0：严格笔名单公网地址（pick_strict.json） */
+    public static String strictUrl(Context c) { return cdnUrl(c, "pick_strict.json"); }
+
+    /** 名单追踪：6% 阈值读 track.json，严格笔读 track_strict.json（8.12.0 两套台账物理隔离） */
+    public static String trackUrl(Context c) { return trackUrlOf(c, Data.BID); }
+
+    /** 8.38.0：指定口径的台账公网地址。后台刷新一次拉两份，不靠当前 BID 决定 */
+    public static String trackUrlOf(Context c, int d) {
+        return cdnUrl(c, Data.biFileFor(d, "track"));
+    }
+
+    /** 台账缓存 key：与页面里的 K() 同源，改后缀规则只改 Data.biFileFor 一处 */
+    static String trackKey(int d) { return Data.biFileFor(d, "track").replace('.', '_'); }
+
+    /** 8.38.0：判定表公网地址，按口径走 Data.wrFileFor 对照表（wr_zigzag/wr_strict.json） */
+    public static String wrUrlOf(Context c, int d) { return cdnUrl(c, Data.wrFileFor(d)); }
+
+    /** 8.46.9：三口径展示表公网地址（maxexp.json，两口径共用） */
+    public static String maxexpUrl(Context c) { return cdnUrl(c, "maxexp.json"); }
+
+    /** 8.38.0：弱市闸门公网地址（regime.json，两口径共用） */
+    public static String regimeUrl(Context c) { return cdnUrl(c, "regime.json"); }
+
+    /** 8.38.0：个股画像公网地址，按口径分两份（profiles_zigzag/profiles_strict.json） */
+    public static String profUrlOf(Context c, int d) { return cdnUrl(c, Data.profFileFor(d)); }
+
+    /** 9.1.0：按票六档净期望公网地址，按口径分两份（stock_net_zigzag/stock_net_strict.json） */
+    public static String stockNetUrlOf(Context c, int d) { return cdnUrl(c, StockNet.fileOf(d)); }
+
+    /** 8.38.0：分桶超额表公网地址，按口径走 biFileFor（bucket_alpha/_strict.json） */
+    public static String bucketUrlOf(Context c, int d) {
+        return cdnUrl(c, Data.biFileFor(d, "bucket_alpha"));
+    }
+
+    /** 8.38.0：模型线公网地址。产线文件名为 model_pick.json（旧链路写的 model.json 已弃用） */
+    public static String modelUrl(Context c) { return cdnUrl(c, "model_pick.json"); }
+
+    /** 8.38.0：战法表公网地址，按口径走 tactics.json / tactics_strict.json */
+    public static String tacUrl(Context c) {
+        return cdnUrl(c, Data.BID == 1 ? "tactics_strict.json" : "tactics.json");
+    }
+
+    public static String url(Context c) {
+        String u = Store.prefs(c).getString(K_URL, "");
+        return u == null ? "" : u.trim();
+    }
+
+    public static void setUrl(Context c, String u) {
+        Store.prefs(c).edit().putString(K_URL, u == null ? "" : u.trim()).apply();
+    }
+
+    /**
+     * 后台拉一次表（8.38.0 起走公网 cdn_map，不依赖局域网地址）。成功后写缓存并回调
+     * （主线程），失败静默、沿用旧表。同一进程内 6 小时内不重复拉，除非 force。
+     */
+    public static void refresh(final Context c, final boolean force, final Runnable done) {
+        long last = Store.prefs(c).getLong(K_TRY, 0L);
+        String today = new java.text.SimpleDateFormat("yyyyMMdd", java.util.Locale.US)
+                .format(new java.util.Date());
+        String lastDay = Store.prefs(c).getString(K_DAY, "");
+        // 9.1.2：按票净期望表的样本每天收盘后每只票多一笔 → 跨自然日必须重拉一次，
+        // 不能被 6 小时节流拖到第二天。同一天内仍按 6 小时节流，避免每次切页都打网络。
+        boolean newDay = !today.equals(lastDay);
+        long now = System.currentTimeMillis();
+        // 9.3.2：统一「表什么时候该重拉」——三档锚点，其余一律走 TTL：
+        //   ① 跨自然日：必拉（产线每天重算）
+        //   ② 23:30 之后、且今天还没在 23:30 后拉过：必拉
+        //   ③ 同一天其余时间：6 小时 TTL（表是日更，切页不该反复打网络）
+        if (!force && !newDay) {
+            java.util.Calendar c0 = java.util.Calendar.getInstance();
+            int hm = c0.get(java.util.Calendar.HOUR_OF_DAY) * 60 + c0.get(java.util.Calendar.MINUTE);
+            if (hm >= 23 * 60 + 30) {
+                c0.set(java.util.Calendar.HOUR_OF_DAY, 23);
+                c0.set(java.util.Calendar.MINUTE, 30);
+                c0.set(java.util.Calendar.SECOND, 0);
+                c0.set(java.util.Calendar.MILLISECOND, 0);
+                if (last < c0.getTimeInMillis()) newDay = true;
+            }
+        }
+        if (!force && !newDay && now - last < TTL_MS) return;
+        // 9.2.5：失败退避 + 单轮互斥
+        int failn = Store.prefs(c).getInt(K_FAILN, 0);
+        long failts = Store.prefs(c).getLong(K_FAILTS, 0L);
+        if (!force && failn > 0 && now - failts < failBackoff(failn)) return;
+        if (RUNNING && now - RUN_TS < 3L * 60 * 1000) return;
+        RUNNING = true;
+        RUN_TS = now;
+        /** 10.7.41：本轮落地张数（16 张口径，不再是「4 张核心表」） */
+        final int[] okc = {0};
+        final boolean[] pickOk = {false};         // 名单（pick）有没有真的换掉
+        final java.util.ArrayList<String> fails = new java.util.ArrayList<String>();
+        final java.util.ArrayList<String> nospec = new java.util.ArrayList<String>();
+        final long t0 = System.currentTimeMillis();
+        Store.prefs(c).edit().putLong(K_TRY, now).apply();
+        new Thread(new Runnable() {
+            @Override public void run() {
+                // 9.2.5：先把映射指针拉一遍（没配就是空转）。必须在取各表地址之前。
+                pullPointer(c);
+                // 10.7.41：口径快照。拉表途中用户在别的页切口径时，只写缓存不即时 apply，
+                // 交给 recreate()/applyCache() 统一灌，避免「一半新口径、一半旧口径」混排。
+                final int bid0 = Data.BID;
+                String[] wy = {"", ""};
+                String nm;
+
+                // ① 判定表两份（各写各的缓存，只有当前口径那份生效）
+                for (int d = 0; d < 2; d++) {
+                    nm = d == 1 ? "wr_strict.json" : "wr_zigzag.json";
+                    String wu = wrUrlOf(c, d);
+                    if (!timeLeft(t0)) { fails.add(shortName(nm) + "(skip)"); continue; }
+                    wy[0] = ""; wy[1] = "";
+                    String wb = fetch(c, nm, wu, wy);
+                    if (wb == null) { fails.add(shortName(nm) + "(" + wy[0] + ")"); continue; }
+                    if ("nospec".equals(wy[1])) nospec.add(shortName(nm));
+                    if (d == 1) LIVE_S = wb; else LIVE_Z = wb;
+                    Store.prefs(c).edit().putString(wrKey(d), wb).apply();
+                    if (d == bid0) Data.applyWr(wb);
+                    okc[0]++;
+                }
+
+                // ② 按票六档净期望两份
+                for (int d = 0; d < 2; d++) {
+                    nm = StockNet.fileOf(d);
+                    String nu = stockNetUrlOf(c, d);
+                    if (!timeLeft(t0)) { fails.add(shortName(nm) + "(skip)"); continue; }
+                    wy[0] = ""; wy[1] = "";
+                    String nb = fetch(c, nm, nu, wy);
+                    if (nb == null) { fails.add(shortName(nm) + "(" + wy[0] + ")"); continue; }
+                    if ("nospec".equals(wy[1])) nospec.add(shortName(nm));
+                    Store.prefs(c).edit().putString(d == 1 ? StockNet.K_S : StockNet.K_Z, nb).apply();
+                    if (d == bid0) StockNet.apply(nb, d);
+                    okc[0]++;
+                }
+
+                // ③ 个股画像两份（最重的表，排在判定表之后：先把「今天能不能做」的判断落地）
+                for (int d = 0; d < 2; d++) {
+                    nm = Data.profFileFor(d);
+                    String qu = profUrlOf(c, d);
+                    if (!timeLeft(t0)) { fails.add(shortName(nm) + "(skip)"); continue; }
+                    wy[0] = ""; wy[1] = "";
+                    String qb = fetch(c, nm, qu, wy);
+                    if (qb == null) { fails.add(shortName(nm) + "(" + wy[0] + ")"); continue; }
+                    if ("nospec".equals(wy[1])) nospec.add(shortName(nm));
+                    Store.prefs(c).edit().putString(d == 1 ? K_PROFS : K_PROFZ, qb).apply();
+                    if (d == bid0) Data.applyProf(d, qb);
+                    okc[0]++;
+                }
+
+                // ④ 股性表（非 JSON，第 4 关跳过解析）
+                nm = "prof.txt";
+                if (!timeLeft(t0)) { fails.add(shortName(nm) + "(skip)"); }
+                else {
+                    wy[0] = ""; wy[1] = "";
+                    String pb = fetch(c, nm, profUrl(c), wy);
+                    if (pb == null) { fails.add(nm + "(" + wy[0] + ")"); }
+                    else if (Data.applyProf(pb) <= 0) { fails.add(nm + "(apply)"); }
+                    else {
+                        if ("nospec".equals(wy[1])) nospec.add(nm);
+                        Store.prefs(c).edit().putString(K_PROF, pb).apply();
+                        okc[0]++;
+                    }
+                }
+
+                // ⑤ 战法名单（当日可做票）
+                nm = "pick.json";
+                if (!timeLeft(t0)) { fails.add(shortName(nm) + "(skip)"); }
+                else {
+                    wy[0] = ""; wy[1] = "";
+                    String kb = fetch(c, nm, pickUrl(c), wy);
+                    if (kb == null) { fails.add(shortName(nm) + "(" + wy[0] + ")"); }
+                    else if (Data.applyPick(kb) == null) { fails.add(shortName(nm) + "(apply)"); }
+                    else {
+                        if ("nospec".equals(wy[1])) nospec.add(shortName(nm));
+                        Store.prefs(c).edit().putString(K_PICK, kb).apply();
+                        Data.noteSidePick(0, kb);   // 对照副本，与主容器无关
+                        pickOk[0] = true;
+                        okc[0]++;
+                    }
+                }
+
+                // ⑥ 严格笔名单
+                nm = "pick_strict.json";
+                if (!timeLeft(t0)) { fails.add(shortName(nm) + "(skip)"); }
+                else {
+                    wy[0] = ""; wy[1] = "";
+                    String sb = fetch(c, nm, strictUrl(c), wy);
+                    if (sb == null) { fails.add(shortName(nm) + "(" + wy[0] + ")"); }
+                    else if (Data.applyPickStrict(sb) == null) { fails.add(shortName(nm) + "(apply)"); }
+                    else {
+                        if ("nospec".equals(wy[1])) nospec.add(shortName(nm));
+                        Store.prefs(c).edit().putString(K_PICKS, sb).apply();
+                        Data.noteSidePick(1, sb);
+                        okc[0]++;
+                    }
+                }
+
+                // ⑦ 模型线（第二意见，不参与判定）
+                nm = "model_pick.json";
+                if (!timeLeft(t0)) { fails.add(shortName(nm) + "(skip)"); }
+                else {
+                    wy[0] = ""; wy[1] = "";
+                    String mj = fetch(c, nm, modelUrl(c), wy);
+                    if (mj == null) { fails.add(shortName(nm) + "(" + wy[0] + ")"); }
+                    else if (!ModelPick.apply(mj)) { fails.add(shortName(nm) + "(apply)"); }
+                    else {
+                        if ("nospec".equals(wy[1])) nospec.add(shortName(nm));
+                        Store.prefs(c).edit().putString(K_MODEL, mj).apply();
+                        okc[0]++;
+                    }
+                }
+
+                // ⑧ 三口径展示表
+                nm = "maxexp.json";
+                if (!timeLeft(t0)) { fails.add(shortName(nm) + "(skip)"); }
+                else {
+                    wy[0] = ""; wy[1] = "";
+                    String xb = fetch(c, nm, maxexpUrl(c), wy);
+                    if (xb == null) { fails.add(shortName(nm) + "(" + wy[0] + ")"); }
+                    else if (!Data.applyMaxExp(xb)) { fails.add(shortName(nm) + "(apply)"); }
+                    else {
+                        if ("nospec".equals(wy[1])) nospec.add(shortName(nm));
+                        Store.prefs(c).edit().putString(K_MAX, xb).apply();
+                        okc[0]++;
+                    }
+                }
+
+                // ⑨ 台账两份（大表，独立失败互不影响）
+                for (int d = 0; d < 2; d++) {
+                    nm = Data.biFileFor(d, "track");
+                    String tu = trackUrlOf(c, d);
+                    if (!timeLeft(t0)) { fails.add(shortName(nm) + "(skip)"); continue; }
+                    wy[0] = ""; wy[1] = "";
+                    String tb = fetch(c, nm, tu, wy);
+                    if (tb == null) { fails.add(shortName(nm) + "(" + wy[0] + ")"); continue; }
+                    if ("nospec".equals(wy[1])) nospec.add(shortName(nm));
+                    Store.prefs(c).edit().putString(trackKey(d), tb).apply();
+                    okc[0]++;
+                }
+
+                // ⑩ 分桶表两份
+                for (int d = 0; d < 2; d++) {
+                    nm = Data.biFileFor(d, "bucket_alpha");
+                    String bu = bucketUrlOf(c, d);
+                    if (!timeLeft(t0)) { fails.add(shortName(nm) + "(skip)"); continue; }
+                    wy[0] = ""; wy[1] = "";
+                    String bj = fetch(c, nm, bu, wy);
+                    if (bj == null) { fails.add(shortName(nm) + "(" + wy[0] + ")"); continue; }
+                    if ("nospec".equals(wy[1])) nospec.add(shortName(nm));
+                    Store.prefs(c).edit().putString(d == 1 ? K_BUCKETS : K_BUCKET, bj).apply();
+                    if (d == 1) BUCKET_S = bj; else BUCKET_Z = bj;
+                    if (d == bid0) Data.applyBucket(bj);
+                    okc[0]++;
+                }
+
+                // ⑪ 弱市闸门（一份，两口径共用）
+                nm = "regime.json";
+                if (!timeLeft(t0)) { fails.add(shortName(nm) + "(skip)"); }
+                else {
+                    wy[0] = ""; wy[1] = "";
+                    String rg = fetch(c, nm, regimeUrl(c), wy);
+                    if (rg == null) { fails.add(shortName(nm) + "(" + wy[0] + ")"); }
+                    else if (!Data.applyRegime(rg)) { fails.add(shortName(nm) + "(apply)"); }
+                    else {
+                        if ("nospec".equals(wy[1])) nospec.add(shortName(nm));
+                        Store.prefs(c).edit().putString(K_REGIME, rg).apply();
+                        okc[0]++;
+                    }
+                }
+
+                // 9.2.5：整轮跑完再判成败。有落地就记「今天已拉」并清失败计数；
+                // 一张都没落地才记失败并退避——绝不把失败写成「今天已拉」，那会让旧值卡一整天。
+                if (okc[0] > 0) {
+                    Store.prefs(c).edit().putString(K_DAY, today).putInt(K_FAILN, 0).apply();
+                } else {
+                    Store.prefs(c).edit().putInt(K_FAILN, failn + 1)
+                            .putLong(K_FAILTS, System.currentTimeMillis()).apply();
+                }
+                // 10.7.41：回执改 16 张口径 + 逐张失败原因。以前只数 4 张，「4/4」读着像全好了
+                StringBuilder lb = new StringBuilder();
+                lb.append("落地 ").append(okc[0]).append("/").append(PULL_TOTAL);
+                if (okc[0] == PULL_TOTAL) {
+                    if (nospec.isEmpty()) lb.append(" · 指纹全对");
+                    else lb.append(" · 无指纹 ").append(nospec.size()).append("：").append(joinBad(nospec));
+                } else if (okc[0] == 0) {
+                    lb.append(" · 全部取数失败，沿用旧表");
+                    if (!fails.isEmpty()) lb.append("：").append(joinBad(fails));
+                } else {
+                    lb.append(" · 不符 ").append(fails.size()).append("：").append(joinBad(fails)).append(" · 旧表仍在用");
+                    if (!nospec.isEmpty()) lb.append(" · 未校验 ").append(nospec.size()).append("：").append(joinBad(nospec));
+                }
+                lb.append(pickOk[0] ? " · 名单已换" : " · 名单没换");
+                LAST = lb.toString();
+                LAST_FAIL = fails.isEmpty() ? "" : joinBad(fails);
+                Store.prefs(c).edit().putString(K_LASTFAIL, LAST_FAIL).apply();
+                RUNNING = false;
+                if (done != null) {
+                    new Handler(Looper.getMainLooper()).post(new Runnable() {
+                        @Override public void run() { done.run(); }
+                    });
+                }
+            }
+        }, "wr-sync").start();
+    }
+
+    /** 10.7.41：包内（或指针）指纹清单的版本串，界面用它交代「按哪一批指纹校验的」 */
+    public static String digestVer(Context c) {
+        org.json.JSONObject spec = specOf(c, "__none__");   // 仅触发一次加载
+        if (DIGEST == null) DIGEST = Digest.load(c);
+        return DIGEST == null ? "" : DIGEST.optString("ver", "");
+    }
+
+    /**
+     * 10.7.41：完整性一行（接在设置页 wrFull 末尾，不新增控件行）。
+     * 形如：完整性 16/16 · 指纹 20261204-0033 ／ 完整性 14/16 · 不符：wr_zigzag(md5)、track(empty)
+     * 什么都没拉过且无失败记录时返回空串，不占版面。
+     */
+    public static String chkLine(Context c) {
+        String last = LAST == null ? "" : LAST.trim();
+        String fail = Store.prefs(c).getString(K_LASTFAIL, "");
+        String ver = digestVer(c);
+        boolean bad = fail != null && !fail.trim().isEmpty();
+        if (last.isEmpty()) {
+            if (!bad) return "";
+            return "完整性 不符：" + fail.trim() + (ver.isEmpty() ? "" : " · 指纹 " + ver);
+        }
+        int i = last.indexOf(" · ");
+        String head = i > 0 ? last.substring(0, i).trim() : last;
+        StringBuilder b = new StringBuilder("完整性 ").append(head);
+        if (ver != null && !ver.isEmpty()) b.append(" · 指纹 ").append(ver);
+        if (bad) b.append(" · 不符：").append(fail.trim());
+        return b.toString();
+    }
+
+    /** 表状态一句话，给设置页显示 */
+    public static String status(Context c) {
+        String s = Store.prefs(c).getString(wrKey(Data.BID), null);
+        String src = (s == null || s.isEmpty()) ? "包内快照" : "公网缓存";
+        String u = url(c);
+        String note = Data.wrCalNote();
+        // 8.46.2：包里那份的日期也报出来——这样一眼能判断「是今天的表」还是「发版那天的表」，
+        // 不用去猜为什么数字跟服务器对不上。
+        String snap = snapshotDate(c);
+        // 8.39.0：前两段（哪天 / 表与口径 / 分桶 / 闸门）统一由 Fresh.line 出，
+        // 这里只补 Fresh 不管的「取数通道」细节——否则徽标和这行又会各说各的日期。
+        return Fresh.line(c)
+                + "｜" + src + "｜公网自动更新" + (u.isEmpty() ? "" : ("，备用 " + u))
+                + (snap.isEmpty() ? "" : ("｜包内快照 " + snap))
+                + "｜股性 " + Data.profSrcTxt()
+                + (note.isEmpty() ? "" : "｜" + note);
+    }
+
+    /** 8.32.1：分桶表载入状态——没载入时详情页整行不出现，这里必须能看见「为什么」 */
+    public static String bucketState(Context c) {
+        if (!Data.BUCKET_OK) return "未载入（表缺失）";
+        String v = Data.BUCKET_VER;
+        if (v == null || v.isEmpty()) v = "已载入";
+        return v.replace("BUCKET-", "");
+    }
+
+    /** 8.32.1：闸门载入状态——弱市/正常/未载入（未载入＝放行） */
+    public static String regimeState(Context c) {
+        if (!Data.REGIME_OK) return "未载入（放行）";
+        String d = Data.REGIME_DATE == null ? "" : Data.REGIME_DATE;
+        return (Data.REGIME_WEAK ? "弱市 " : "正常 ") + d;
+    }
+
+    /** 8.38.3：数据新鲜度一句话，Give 首屏一个「是不是都到最新同一版」的明确答案。
+     *  口径：判定表/分桶/闸门/名单 四类必须同日，取四者日期最大值当参照，
+     *  落后的点名列出；不猜「应该到哪一天」，只如实说现存文件是否同版。
+     *  profiles（个股画像）带 T+4 确认窗口、天然滞后一档，属正常边界，故不计入。 */
+    /**
+     * 8.39.0：数据新鲜度徽标——算法已搬进 Fresh，这里只留转发，避免又长出第二套口径。
+     * 老调用点（详情页/说明页）不必改，取到的仍是同一份事实。
+     */
+    public static String freshBadge(Context c) {
+        return Fresh.head(c);
+    }
+
+    /** 取版本串里的 8 位日期（off 为起始偏移）；不是纯数字返回空串 */
+    static String dateHead(String v, int off) {
+        if (v == null) return "";
+        String s = v.trim();
+        if (s.length() < off + 8) return "";
+        String d = s.substring(off, off + 8);
+        for (int i = 0; i < 8; i++) {
+            char ch = d.charAt(i);
+            if (ch < '0' || ch > '9') return "";
+        }
+        return d;
+    }
+}

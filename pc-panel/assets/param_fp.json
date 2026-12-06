@@ -1,0 +1,20 @@
+{
+ "pfp": "6f057df125fb",
+ "items": {
+  "act_on": "66",
+  "cost": "15",
+  "cost_pct": "0.15",
+  "atr_stop_mul": "1.0",
+  "atr_tgt_mul": "1.5",
+  "div_q": "0.75",
+  "div_weak": "0.9",
+  "act_on_def": "0.30",
+  "net_pen": "-10",
+  "net_maxgap": "30",
+  "tier_lo": "0.5",
+  "tier_hi": "3.0",
+  "tier_on": "1",
+  "skip_limit": "1"
+ },
+ "ts": "2026-12-02 19:26"
+}
