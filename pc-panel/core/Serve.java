@@ -250,8 +250,11 @@ public class Serve {
                 V++;
                 synchronized (VCHG) { VCHG.notifyAll(); }
                 // 以事实源为准，不用计数器自增：Runner 那边可能被别处并发调过，
-                // 内存里 +1 会与 journal 的实际末号对不上
-                CYCLE = Math.max(CYCLE + 1, lastJournalCycle());
+                // 内存里 +1 会与 journal 的实际末号对不上。
+                // T-30 之后还有第三种情况：收盘后数据没变，Runner 压根不落账（日志打 skip），
+                // 这时轮次不许涨——否则页面显示 33 轮、账本只有 32 条，复盘按 cycle 查会查空。
+                int jc = lastJournalCycle();
+                CYCLE = (jc > 0) ? Math.max(CYCLE, jc) : CYCLE + 1;
                 ERR = "";
             }
             System.out.println("[runner] OK " + okLine.substring(3));

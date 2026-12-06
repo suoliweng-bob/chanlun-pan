@@ -467,6 +467,9 @@ grep -q 'Journal.sameData(Journal.lastRec(base), rec)' core/Runner.java \
   && ok "Runner 写账前做了同数据判断" || bad "Runner 的 sameData 判断被拆了"
 grep -q 'idleInterval' core/Serve.java && grep -q 'isTradingSession' core/Serve.java \
   && ok "Serve 非交易时段降频（idleInterval）还在" || bad "Serve 的时段降频被拆了"
+# cycle 必须跟账本末轮走：收盘后 skip 不落账时轮次不许虚涨（否则显示 33 轮、账本 32 条）
+grep -q 'CYCLE = (jc > 0) ? Math.max(CYCLE, jc) : CYCLE + 1;' core/Serve.java \
+  && ok "Serve 的 cycle 取账本末轮（skip 不虚涨）" || bad "Serve 的 cycle 又自增了"
 
 echo
 echo "===== $PASS 通过 / $FAIL 失败 ====="
