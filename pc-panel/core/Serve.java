@@ -1265,13 +1265,16 @@ public class Serve {
         if (v.optBoolean("_degraded", false)) o.put("degraded", true);
         o.put("date", v.optString("date", ""));
 
-        org.json.JSONObject fd = v.optJSONObject("feed");
-        int age = fd == null ? 0 : fd.optInt("age", 0);
+        // 新鲜度整份现算一次，quote 和 feed 共用同一个结论，免得两处口径打架
+        org.json.JSONObject lvNow = Runner.buildFeed(v.optString("quote_time", ""), v.optString("date", ""));
+        int ageMin = lvNow.optInt("age", -1);
         org.json.JSONObject quote = new org.json.JSONObject();
         quote.put("time", v.optString("quote_time", ""));
-        quote.put("age_sec", age);
+        // 原来这个字段叫 age_sec，装的却是分钟（从 view.json 的 feed.age 直接搬的），
+        // 谁按秒用都会差 60 倍。现在真换算成秒；取不到时间戳给 null，不给 0。
+        quote.put("age_sec", ageMin < 0 ? org.json.JSONObject.NULL : ageMin * 60);
         // 盘中 2 分钟内算新鲜；周末/收盘后 age 会很大，前端据此标"显示的是收盘数据"
-        quote.put("stale", age > 120);
+        quote.put("stale", ageMin < 0 || ageMin * 60 > 120);
         o.put("quote", quote);
 
         org.json.JSONObject pk = v.optJSONObject("pick");
@@ -1356,7 +1359,12 @@ public class Serve {
         f2.put("seat", "lhb");
         f2.put("ts", v.optString("quote_time", ""));
         f2.put("failed", new org.json.JSONArray());
-        f2.put("msg", fd == null ? "" : fd.optString("msg", ""));
+        // msg/level 必须**现在**算，不能搬 view.json 里那份。
+        // 那份是"上一轮跑的时候"的判断，跑完就冻住了：周日跑的一轮写死"非交易日（周末）"，
+        // 周一凌晨打开还显示这句；盘中"3 分钟未更新"也不会随时间走。
+        f2.put("level", lvNow.optString("level", ""));
+        f2.put("msg", lvNow.optString("msg", ""));
+        f2.put("age", lvNow.opt("age"));
         o.put("feed", f2);
 
         return o.toString();

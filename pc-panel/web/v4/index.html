@@ -443,6 +443,14 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
   background:var(--panel2);border-top:1px solid var(--line);font-size:10.5px;color:var(--t3);
 }
 .statusbar b{color:var(--t2);font-weight:400}
+/* 数据新鲜度：正常状态一行灰字，warn 才给颜色。顶栏日期 chip 同步变色 */
+.feed{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:38ch}
+.feed.ok{color:var(--t3)}
+.feed.info{color:var(--t3)}
+.feed.warn{color:#E0A45A}
+.feed.warn::before{content:"●";margin-right:4px;font-size:8px;vertical-align:1px}
+.chip.stale{border-color:#7a4a22;background:rgba(224,164,90,.08)}
+.chip.stale b{color:#E0A45A}
 .live{display:inline-flex;align-items:center;gap:5px}
 .led{width:6px;height:6px;border-radius:50%;background:var(--t3)}
 .led.on{background:var(--dn);box-shadow:0 0 6px rgba(31,191,135,.6)}
@@ -474,7 +482,7 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
     <div class="logo"><i>◧</i> 缠论盯盘</div>
     <div class="chip">ver <b id="ver">—</b></div>
     <div class="chip">轮次 <b id="cycle">—</b></div>
-    <div class="chip">数据 <b id="qdate">—</b></div>
+    <div class="chip" id="qchip">数据 <b id="qdate">—</b></div>
     <div class="spacer"></div>
     <div class="meta" id="envmini"></div>
     <button class="btn" id="bell" title="新票进池时弹桌面通知（需要 http 模式打开）">提醒 —</button>
@@ -716,6 +724,7 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
   <!-- 状态栏 -->
   <footer class="statusbar">
     <span class="live"><i class="led" id="led"></i><b id="live-txt">连接中</b></span>
+    <span id="feed" class="feed" hidden></span>
     <span>数据源 <b id="src">—</b></span>
     <span>刷新 <b id="ms">—</b></span>
     <span title="参数指纹：判定相关阈值（背驰/中枢/达线/配额等 40+ 项）一起算的 8 位摘要。值变了＝判定口径变过，跨轮比结果要当心">参数 <b id="fp">—</b></span>
@@ -1029,6 +1038,19 @@ function renderChrome(){
   var d = (q.time||SH.date||"").replace(/^(\d{4})(\d{2})(\d{2}).*$/,"$1-$2-$3");
   $("qdate").textContent = d || (SH.date||"—");
   var f = SH.feed || {};
+  // 服务端早就把"屏幕上这份数据是不是当前的"分好级了（周末/未开盘/盘中过期/今天没取到），
+  // 前端一直只用了 quote/kline/ann 三个字段，level 和 msg 烂在接口里没人看。
+  // 这里把它显示出来：warn 才醒目，正常状态只留一行灰字，不抢戏。
+  var lv = f.level || "", fm = f.msg || "";
+  var fe = $("feed");
+  if (fe){
+    fe.textContent = fm;
+    fe.className = "feed " + lv;
+    fe.hidden = !fm;
+    fe.title = fm;
+  }
+  var qc = $("qchip");
+  if (qc){ qc.classList.toggle("stale", lv === "warn"); qc.title = fm || ""; }
   $("src").textContent = [f.quote, f.kline, f.ann].filter(Boolean).join(" / ") || "—";
   $("ms").textContent = (MS_LAST==null?"—":MS_LAST+"ms");
   $("sizes").textContent = "池子 " + (SH.pool?SH.pool.length:0)

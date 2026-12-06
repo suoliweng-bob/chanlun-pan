@@ -743,7 +743,7 @@ public class Runner {
      * 三种情况最容易被误读：周末看（正常，但要说明）、盘中断了（危险，要红）、
      * 收盘后仍是上一交易日（最常见，节假日可忽略）。所以分级而不是一刀切。
      */
-    private static JSONObject buildFeed(String qt, String mdate) {
+    static JSONObject buildFeed(String qt, String mdate) {
         JSONObject o = new JSONObject();
         try {
             o.put("qt", qt);
@@ -751,7 +751,10 @@ public class Runner {
             String md = mdate == null ? "" : mdate;
             if (qt != null && qt.length() >= 8)
                 md = qt.substring(0, 4) + "-" + qt.substring(4, 6) + "-" + qt.substring(6, 8);
-            LocalDateTime now = LocalDateTime.now();
+            // 固定东八区：A 股的开盘/收盘永远是北京时间。用机器默认时区的话，
+            // 云主机（UTC）或用户改过时区的机器上"现在几点"会整体偏掉，
+            // 分级就会把周一凌晨说成"周末"——这个坑本轮真踩到过。
+            LocalDateTime now = LocalDateTime.now(java.time.ZoneId.of("Asia/Shanghai"));
             LocalDateTime t = null;
             if (qt != null && qt.length() >= 12) {
                 try {

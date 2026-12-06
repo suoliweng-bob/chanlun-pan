@@ -360,6 +360,33 @@ eq "journal 带 fpv（旧记录=0，前端据此标旧）" "$JFPV" "ok"
 grep -q 'function fpHtml' "$IDX" && grep -q 'class="fpold"' "$IDX" && ok "复盘页区分旧指纹并给 hover 解释" || bad "旧指纹标记丢了"
 grep -q 'rec.put("fpv", FP_V)' core/Journal.java && ok "新记录落盘 fpv" || bad "新记录没记 fpv"
 
+echo "== 5k 数据新鲜度 feed（必须现算，不能搬 view.json 里冻住的那份）"
+FEED=$(curl -s "$B/api/shell")
+echo "$FEED" | python3 -c '
+import sys, json, datetime, zoneinfo
+d = json.load(sys.stdin); f = d.get("feed") or {}
+now = datetime.datetime.now(zoneinfo.ZoneInfo("Asia/Shanghai"))
+wd = now.weekday()
+hhmm = now.hour*100 + now.minute
+lvl, msg = f.get("level"), f.get("msg") or ""
+errs = []
+if lvl not in ("ok", "info", "warn"): errs.append("level=%r" % (lvl,))
+if not msg: errs.append("msg 空")
+if wd >= 5: want = "非交易日"
+elif hhmm < 915: want = "未开盘"
+elif hhmm <= 1510: want = "盘中"
+else: want = "收盘"
+if want not in msg and not (want == "收盘" and "没取到行情" in msg):
+    errs.append("时段关键字不符: 期望含 %s, 实际 %s" % (want, msg))
+age = f.get("age")
+if not isinstance(age, (int, float)): errs.append("age 不是数字")
+print("OK" if not errs else ";".join(errs))
+' > /tmp/_feed.txt
+[ "$(cat /tmp/_feed.txt)" = "OK" ] && ok "feed.level/msg 与当前北京时间自洽（现算，非静态）" || bad "feed 与时段不符：$(cat /tmp/_feed.txt)"
+grep -q 'Runner.buildFeed(v.optString("quote_time"' core/Serve.java && ok "shell 请求时重算 feed（不是搬 view.json）" || bad "feed 仍在搬静态值"
+grep -q 'ZoneId.of("Asia/Shanghai")' core/Runner.java && ok "feed 时段判断固定东八区（不跟机器时区走）" || bad "feed 仍用机器默认时区"
+grep -q 'id="feed"' "$IDX" && grep -q 'fe.className = "feed " + lv' "$IDX" && ok "状态栏显示 feed.msg 并按级别着色" || bad "前端没显示 feed.msg"
+
 echo "== 6 缓存丢失可重建"
 kill $SPID 2>/dev/null; sleep 1
 POOL_BEFORE=$(echo "$SH" | python3 -c 'import sys,json;print(",".join(json.load(sys.stdin).get("pool",[])))')
