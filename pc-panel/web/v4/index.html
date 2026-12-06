@@ -390,6 +390,7 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
     <div class="chip">数据 <b id="qdate">—</b></div>
     <div class="spacer"></div>
     <div class="meta" id="envmini"></div>
+    <button class="btn" id="bell" title="新票进池时弹桌面通知（需要 http 模式打开）">提醒 —</button>
     <button class="btn" id="refresh">刷新 F5</button>
   </header>
 
@@ -1245,6 +1246,7 @@ function loadRows(){
     renderGrp();
     renderTable();
     if (SEL) select(SEL, true);
+    checkNotify();
   }).catch(function(e){
     console.warn("rows", e);
     $("tbody").innerHTML = '<div class="empty">接口失败<br>' + esc(e.message) + '</div>';
@@ -1282,6 +1284,95 @@ function select(code, force){
 function refreshAll(){
   return loadVer().then(loadShell).then(loadRows);
 }
+
+/* ---------------- 提醒 ---------------- */
+// 桌面通知只在 http(s) 下给权限，file:// 打开时按钮会显示"不支持"——这是浏览器的限制。
+// 只在"池子里冒出新票"时弹，不按轮次弹：每 60 秒震一下没人受得了。
+var NT = { on:false, primed:false, seen:{} };
+var LSK_NT = "v4.notify.v1";
+
+function loadNotify(){
+  try {
+    var o = JSON.parse(localStorage.getItem(LSK_NT) || "{}");
+    NT.on = !!o.on;
+    NT.primed = !!o.primed;
+    NT.seen = o.seen || {};
+  } catch(e){}
+  renderBell();
+}
+
+function saveNotify(){
+  try { localStorage.setItem(LSK_NT, JSON.stringify(NT)); } catch(e){}
+}
+
+function renderBell(){
+  var b = $("bell"); if (!b) return;
+  if (!("Notification" in window)){ b.textContent = "提醒 不支持"; b.disabled = true; return; }
+  var p = Notification.permission;
+  if (!NT.on) b.textContent = "提醒 关";
+  else if (p === "granted") b.textContent = "提醒 开";
+  else if (p === "denied") b.textContent = "提醒 被拦";
+  else b.textContent = "提醒 待授权";
+  b.classList.toggle("on", NT.on && p === "granted");
+  b.title = (p === "denied")
+    ? "浏览器已经禁止了本站通知：设置 → Cookie 和网站权限 → 通知 → 127.0.0.1 → 允许"
+    : "新票进池时弹桌面通知";
+}
+
+function toggleNotify(){
+  if (!("Notification" in window)) return;
+  if (NT.on){ NT.on = false; saveNotify(); renderBell(); return; }
+  if (Notification.permission === "granted"){ NT.on = true; saveNotify(); renderBell(); return; }
+  if (Notification.permission === "denied"){
+    alert("浏览器已禁止本站通知。\n去 设置 → Cookie 和网站权限 → 通知 → 127.0.0.1 → 允许，再回来点一次。");
+    return;
+  }
+  Notification.requestPermission().then(function(){ NT.on = (Notification.permission === "granted"); saveNotify(); renderBell(); });
+}
+
+function notifyOne(r, day){
+  try {
+    var body = [r.price, r.pct, r.tier, r.buy].filter(function(x){ return x != null && x !== ""; }).join("｜");
+    var n = new Notification("进池 " + (r.name||"") + " " + r.code, {
+      body: body,
+      tag: "cl-" + day + "-" + r.code,   // 同一只票只留一条，不堆一屏
+      renotify: false
+    });
+    n.onclick = function(){ try{ window.focus(); }catch(e){} select(r.code); n.close(); };
+  } catch(e){}
+}
+
+function checkNotify(){
+  if (!SH || !ROWS0 || !ROWS0.length) return;
+  var day = String(SH.date || SH.qdate || "") .replace(/[^0-9]/g, "").slice(0, 8);
+  var i, r, k, fresh = [];
+  for (i = 0; i < ROWS0.length; i++){
+    r = ROWS0[i];
+    k = day + "|" + r.code;
+    if (!NT.seen[k]) fresh.push(r);
+  }
+  // 第一次装上这个功能时池子里的票不算"新进"，不然一开窗就炸一串通知
+  if (!NT.primed){
+    for (i = 0; i < ROWS0.length; i++) NT.seen[day + "|" + ROWS0[i].code] = 1;
+    NT.primed = true; saveNotify();
+    return;
+  }
+  if (!fresh.length) return;
+  for (i = 0; i < fresh.length; i++){
+    NT.seen[day + "|" + fresh[i].code] = 1;
+    if (NT.on && Notification.permission === "granted") notifyOne(fresh[i], day);
+  }
+  saveNotify();
+  // 只留当天的记录，越攒越大没意义
+  var keep = {}, pre = day + "|";
+  for (k in NT.seen) if (NT.seen.hasOwnProperty(k) && k.indexOf(pre) === 0) keep[k] = 1;
+  NT.seen = keep; saveNotify();
+}
+
+// 给 tools/ui_notify.py 留的钩子：NT 在 IIFE 闭包里，CDP 的 Runtime.evaluate 够不着。
+// 和 window.__bench 同一性质，正式逻辑一行都不依赖它。
+window.__nt = { state: function(){ return NT; }, rows: function(){ return ROWS0; },
+                check: checkNotify, toggle: toggleNotify };
 
 /* ---------------- SSE ---------------- */
 function openStream(){
@@ -1437,6 +1528,7 @@ function switchView(v){
 /* ---------------- 交互 ---------------- */
 function bind(){
   $("refresh").onclick = function(){ refreshAll(); if (VIEWCUR==="pick") loadCand(); };
+  if ($("bell")) $("bell").onclick = toggleNotify;
   var tabs = document.querySelectorAll(".tab[data-v]");
   for (var ti=0;ti<tabs.length;ti++){
     tabs[ti].onclick = function(){ switchView(this.getAttribute("data-v")); };
@@ -2214,6 +2306,7 @@ function runBench(){
 function boot(){
   loadLayout();
   applyLayout();
+  loadNotify();
   if (LAY.period && PERIODS[LAY.period]) DP = LAY.period;
   buildHead();
   bind();

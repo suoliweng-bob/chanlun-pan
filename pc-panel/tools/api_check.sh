@@ -236,6 +236,15 @@ grep -q 'id="grp"' "$IDX" && grep -q 'GRPS' "$IDX" && ok "可做度过滤 chip �
 grep -q 'function renderRowStat' "$IDX" && ok "行统计（显示数/涨跌家数/均涨）在" || bad "renderRowStat 丢了"
 grep -q '空值恒排末尾' "$IDX" && ok "空值排序口径已注释固定" || bad "空值排序口径注释丢了"
 
+echo "== 5g 页面静态（T-13 键盘 / 提醒）"
+grep -q 'VIEWORDER = \["watch","detail","pick","board","review","set"\]' "$IDX" && ok "Ctrl+1~6 工作区顺序与 tab 一致" || bad "工作区键序丢了"
+grep -q 'var PORDER = \["day","week","h60","m30","min1"\]' "$IDX" && ok "数字键周期顺序与按钮一致" || bad "周期键序丢了"
+grep -q 'e.key === "Home" || e.key === "End"' "$IDX" && ok "Home/End 跳首末行" || bad "Home/End 丢了"
+grep -q 'id="bell"' "$IDX" && ok "提醒按钮在" || bad "提醒按钮丢了"
+grep -q 'function checkNotify' "$IDX" && ok "新票检测在" || bad "checkNotify 丢了"
+grep -q 'if (!NT.primed)' "$IDX" && ok "首帧不轰炸（primed 闸）" || bad "首帧闸丢了，一开窗会弹一串"
+grep -q 'tag: "cl-" + day + "-" + r.code' "$IDX" && ok "同票通知按 tag 去重" || bad "通知 tag 丢了"
+
 echo "== 6 缓存丢失可重建"
 kill $SPID 2>/dev/null; sleep 1
 POOL_BEFORE=$(echo "$SH" | python3 -c 'import sys,json;print(",".join(json.load(sys.stdin).get("pool",[])))')
