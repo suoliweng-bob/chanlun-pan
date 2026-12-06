@@ -106,6 +106,35 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 .ptbody::-webkit-scrollbar-thumb{background:var(--line2);border-radius:4px}
 .prow{height:25px;border-bottom:1px solid #12181F;font-size:11.5px}
 .prow:hover{background:var(--panel3)}
+/* ---------- 个股工作区 ---------- */
+#view-detail{flex-direction:column}
+.dhead{
+  height:42px;flex:0 0 42px;display:flex;align-items:center;gap:10px;padding:0 12px;
+  background:var(--panel2);border-bottom:1px solid var(--line);
+}
+.dhead .nm{font-size:15px;font-weight:600}
+.dhead .cd{color:var(--t3);font-size:11.5px}
+.dhead .px{font-size:15px;font-weight:600}
+.ptabs{display:flex;gap:2px;margin-left:16px}
+.pbtn{
+  height:24px;padding:0 10px;border-radius:3px;font-size:11.5px;color:var(--t2);
+  border:1px solid transparent;
+}
+.pbtn:hover{background:var(--panel3);color:var(--t1)}
+.pbtn.on{color:var(--gold);border-color:var(--line2);background:var(--panel3)}
+.dbody{flex:1;display:flex;min-height:0}
+.dleft{flex:1;display:flex;flex-direction:column;min-width:0;padding:8px 12px 0}
+#dcanvas{display:block;width:100%;flex:1 1 auto;min-height:240px}
+.sixbox{flex:0 0 auto;padding:6px 0 10px}
+.sixtab{display:grid;grid-template-columns:96px repeat(4,minmax(0,1fr)) 66px;font-size:11px;max-width:600px}
+.sixtab>div{padding:3px 6px;border-bottom:1px solid #12181F;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sixtab .hd{color:var(--t3);font-size:10.5px;background:var(--panel2);border-bottom:1px solid var(--line2)}
+.sixtab .r{text-align:right}
+.sixtab .cur{background:#182430}
+.dright{width:344px;flex:0 0 344px;border-left:1px solid var(--line);overflow-y:auto;overflow-x:hidden;background:var(--panel)}
+.dright::-webkit-scrollbar{width:8px}
+.dright::-webkit-scrollbar-thumb{background:var(--line2);border-radius:4px}
+.dtx{font-size:10.5px;color:var(--t2);line-height:1.62;white-space:pre-wrap;word-break:break-word}
 .pickright{width:320px;flex:0 0 320px;border-left:1px solid var(--line);overflow-y:auto;background:var(--panel)}
 .pickright::-webkit-scrollbar{width:8px}
 .pickright::-webkit-scrollbar-thumb{background:var(--line2);border-radius:4px}
@@ -172,11 +201,13 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 .klabel span{display:inline-flex;align-items:center;gap:4px}
 .dot{width:6px;height:6px;border-radius:1px;display:inline-block}
 
-.sec{border-top:1px solid var(--line);padding:8px 12px}
+.sec{border-top:1px solid var(--line);padding:6px 12px}
 .sec h4{
   margin:0 0 6px;font-size:10.5px;color:var(--t3);font-weight:500;letter-spacing:.5px;
 }
-.kv{display:flex;align-items:baseline;justify-content:space-between;height:22px;font-size:11.5px}
+.kv{display:flex;align-items:baseline;justify-content:space-between;height:22px;font-size:11.5px;gap:10px}
+.kv.wrap{height:auto;align-items:flex-start;padding:2px 0}
+.kv.wrap .v{text-align:right;font-weight:400;color:#8A99A8;font-size:10.5px;line-height:1.5;flex:1 1 auto;min-width:0;word-break:break-word}
 .kv .k{color:var(--t2)}
 .kv .v{color:var(--t1)}
 .kv .v.g{color:var(--gold)}
@@ -225,6 +256,7 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
   <!-- 工具条 -->
   <div class="toolbar">
     <div class="tab on" data-v="watch">盯盘台</div>
+    <div class="tab" data-v="detail">个股</div>
     <div class="tab" data-v="pick">选股</div>
     <div class="tab dis" title="待 T-19">板块</div>
     <div class="tab dis" title="待 T-20">复盘</div>
@@ -289,6 +321,42 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
         <div class="concl" id="r-concl"></div>
       </div>
     </aside>
+    </div>
+
+    <!-- 个股工作区（T-15） -->
+    <div class="view" id="view-detail" hidden>
+      <div class="dhead">
+        <span class="nm" id="d-name">—</span>
+        <span class="cd" id="d-code"></span>
+        <span class="px" id="d-price"></span>
+        <div class="ptabs">
+          <button class="pbtn on" data-p="day">日线</button>
+          <button class="pbtn" data-p="week">周线</button>
+          <button class="pbtn" data-p="h60">60分</button>
+          <button class="pbtn" data-p="m30">30分</button>
+          <button class="pbtn" data-p="min1">分时</button>
+        </div>
+        <div class="grow"></div>
+        <span class="meta" id="d-src"></span>
+      </div>
+      <div class="dbody">
+        <div class="dleft">
+          <canvas id="dcanvas"></canvas>
+          <div class="sixbox">
+            <div class="sixlab" style="font-size:10.5px;color:#5F6E7E;padding:2px 6px 4px">
+              六档净期望（%）· 当前口径所在行为当前窗口
+            </div>
+            <div class="sixtab" id="sixtab"></div>
+          </div>
+        </div>
+        <aside class="dright">
+          <div class="sec"><h4>判定</h4><div id="d-judge"></div></div>
+          <div class="sec"><h4>三周期中枢</h4><div id="d-zs3"></div></div>
+          <div class="sec"><h4>五价位</h4><div id="d-price5"></div></div>
+          <div class="sec"><h4>公告</h4><div id="d-ann"></div></div>
+          <div class="sec"><h4>读法</h4><div class="dtx" id="d-dtx"></div></div>
+        </aside>
+      </div>
     </div>
 
     <!-- 选股工作区（T-16） -->
@@ -470,6 +538,10 @@ function renderTable(){
   var rows = $("tbody").querySelectorAll(".row");
   for (var j=0;j<rows.length;j++){
     rows[j].onclick = function(){ select(this.getAttribute("data-code")); };
+    rows[j].ondblclick = function(){
+      var c = this.getAttribute("data-code");
+      select(c); DET = null; DETCODE = ""; switchView("detail");
+    };
   }
 }
 
@@ -861,8 +933,14 @@ function switchView(v){
     tabs[i].classList.toggle("on", tabs[i].getAttribute("data-v") === v);
   }
   $("view-watch").hidden = (v !== "watch");
+  $("view-detail").hidden = (v !== "detail");
   $("view-pick").hidden  = (v !== "pick");
   if (v === "pick") loadCand();
+  if (v === "detail"){
+    loadDetail(SEL);
+    setTimeout(drawDetail, 30);
+    setTimeout(drawDetail, 160);
+  }
   if (v === "watch") setTimeout(drawK, 30);
 }
 
@@ -906,7 +984,306 @@ function bind(){
     }
     if (e.key === "/"){ e.preventDefault(); $("q").focus(); }
   });
-  window.addEventListener("resize", function(){ drawK(); });
+  var pbs = document.querySelectorAll(".pbtn");
+  if (DP !== "day") setPeriod(DP);
+  for (var pi=0;pi<pbs.length;pi++){
+    pbs[pi].onclick = function(){
+      var v = this.getAttribute("data-p");
+      if (v === DP) return;
+      setPeriod(v);
+      var kd2 = (DET && DET.k && DET.k.d) || "";
+      $("d-src").textContent = (kd2 ? d8(kd2) : "") + (DET && DET.reg ? " · " + DET.reg : "");
+      drawDetail();
+    };
+  }
+  window.addEventListener("resize", function(){ drawK(); drawDetail(); });
+}
+
+
+/* ---------------- 个股工作区（T-15） ---------------- */
+var DET = null, DETCODE = "", DP = "day", DETSEQ = 0;
+
+var PERIODS = {day:"k", week:"kw", h60:"k60", m30:"k30", min1:"kmin"};
+
+function loadDetail(code){
+  if (!code) return;
+  if (DETCODE === code && DET){ renderDetail(); return; }
+  var seq = ++DETSEQ;
+  $("d-name").textContent = "加载中…";
+  get("/api/detail/" + code).then(function(d){
+    if (seq !== DETSEQ) return;
+    DET = d.row || null; DETCODE = code;
+    renderDetail();
+  }).catch(function(e){
+    if (seq !== DETSEQ) return;
+    DET = null; DETCODE = code;
+    $("d-name").textContent = "取数失败";
+    $("d-code").textContent = code;
+    $("d-src").textContent = e.message;
+    drawDetail();
+  });
+}
+
+function renderDetail(){
+  if (!DET) return;
+  var r = DET;
+  $("d-name").textContent = r.name || "—";
+  $("d-code").textContent = r.code || "";
+  $("d-price").innerHTML = '<span class="'+cls(r.chgp)+'">'+fmt2(r.price)
+    + ' <span style="font-size:11.5px">'+pct(r.chgp)+'</span></span>';
+  var kd = (r.k && r.k.d) || (r.kw && r.kw.d) || "";
+  $("d-src").textContent = (kd ? d8(kd) : "") + (r.reg ? " · " + r.reg : "");
+
+  renderSix(r.six);
+  renderDJudge(r);
+  renderDZs(r);
+  renderDPrice5(r);
+  $("d-dtx").textContent = r.dtx || "本轮无结构读法";
+  renderDAnn(r.ann, r.lhb);
+  drawDetail();
+}
+
+/* 六档：6 个窗口 × T+1~T+4 净期望，最后一行详情来自同一张净期望表 */
+function renderSix(sx){
+  var box = $("sixtab");
+  if (!sx || !sx.e || !sx.e.length){
+    box.innerHTML = '<div class="hd" style="grid-column:1/-1">六档无数据（净期望表未加载或该格子无样本）</div>';
+    return;
+  }
+  var h = "";
+  h += '<div class="hd">窗口</div><div class="hd r">T+1</div><div class="hd r">T+2</div>'
+     + '<div class="hd r">T+3</div><div class="hd r">T+4</div><div class="hd r">样本</div>';
+  for (var i=0;i<sx.e.length;i++){
+    var cur = (i === sx.win) ? " cur" : "";
+    h += '<div class="'+cur.trim()+'">'+esc((sx.lab||[])[i] || ("窗口"+i))+'</div>';
+    var row = sx.e[i], n = (sx.n||[])[i];
+    if (!row || !row.length){
+      h += '<div class="r'+cur+'">—</div><div class="r'+cur+'">—</div>'
+         + '<div class="r'+cur+'">—</div><div class="r'+cur+'">—</div>';
+    } else {
+      for (var j=0;j<4 && j<row.length;j++){
+        var v = row[j];
+        h += '<div class="r'+cur+'" style="color:'+cls(v)+'">'
+           + (v==null?"—":(v>0?"+":"")+Number(v).toFixed(2)) + '</div>';
+      }
+    }
+    h += '<div class="r'+cur+'" style="color:#5F6E7E">'+(n==null?"—":n)+'</div>';
+  }
+  box.innerHTML = h;
+}
+
+function renderDJudge(r){
+  var t = TIER[r.tier] || [r.tier||"—",""];
+  var h = '';
+  h += kv("档位", '<span class="tag '+t[1]+'">'+esc(t[0])+'</span>');
+  h += kv("评分", (r.score==null?"—":r.score) + " + 加 " + (r.bonus==null?"—":r.bonus));
+  h += kv("建议", esc(r.buy||"—"));
+  h += kv("持有", esc(r.hold||"—") + (r.sell && r.sell!=="无" ? " · "+esc(r.sell) : ""));
+  h += kv("位置", esc(r.dpos||"—"));
+  h += kv("ATR", r.atr==null?"—":Number(r.atr).toFixed(2));
+  h += kv("评分构成", esc(r.score_det||"—"), true);
+  $("d-judge").innerHTML = h;
+}
+
+function renderDZs(r){
+  var rows = [
+    ["日线", r.zg, r.zd],
+    ["60 分", r.zg60, r.zd60],
+    ["30 分", r.zg30, r.zd30]
+  ];
+  var h = '';
+  for (var i=0;i<rows.length;i++){
+    var a = Number(rows[i][1]), b = Number(rows[i][2]);
+    h += kv(rows[i][0], (a>0 && b>0) ? (fmt2(a) + " ~ " + fmt2(b)) : '<span style="color:#5F6E7E">— 无中枢</span>');
+  }
+  h += kv("方向", esc((r.dir30||"—") + " / " + (r.dir60||"—")));
+  $("d-zs3").innerHTML = h;
+}
+
+function renderDPrice5(r){
+  var px = Number(r.price||0), st = Number(r.stop||0);
+  var gap = (px>0 && st>0) ? ((px-st)/px*100) : null;
+  var h = '';
+  h += kv("现价", fmt2(r.price) + ' <span class="'+cls(r.chgp)+'" style="font-size:10.5px">'+pct(r.chgp)+'</span>');
+  h += kv("中枢上沿", fmt2(r.zg));
+  h += kv("中枢下沿", fmt2(r.zd));
+  h += kv("止损", fmt2(r.stop) + (gap==null?"":' <span style="color:#8A99A8;font-size:10.5px">距 '+gap.toFixed(1)+'%</span>'));
+  h += kv("目标", fmt2(r.target));
+  $("d-price5").innerHTML = h;
+}
+
+function setPeriod(v){
+  DP = v;
+  var pbs = document.querySelectorAll(".pbtn");
+  for (var i=0;i<pbs.length;i++) pbs[i].classList.toggle("on", pbs[i].getAttribute("data-p") === v);
+}
+
+function d8(v){ var t=String(v||""); return t.length===8 ? t.slice(0,4)+"-"+t.slice(4,6)+"-"+t.slice(6,8) : t; }
+
+function kv(k, v, wrap){
+  return '<div class="kv'+(wrap?" wrap":"")+'"><span class="k">'+k+'</span><b class="v">'+v+'</b></div>';
+}
+
+function renderDAnn(ann, lhb){
+  var h = '';
+  if (lhb) h += '<div style="font-size:10.5px;color:#8A99A8;line-height:1.6;margin-bottom:6px">龙虎榜 '+esc(lhb)+'</div>';
+  var a = (ann && ann.a) || [];
+  if (!a.length){
+    h += '<div style="font-size:10.5px;color:#5F6E7E">'
+      + (ann && ann.err ? "公告接口本轮未取到（err=1）" : "近期无公告") + '</div>';
+  } else {
+    for (var i=0;i<a.length && i<12;i++){
+      var it = a[i] || {};
+      h += '<div style="font-size:10.5px;line-height:1.6;margin-bottom:4px">'
+        + '<span style="color:#5F6E7E">'+esc(it.d||it.date||"")+'</span> '
+        + esc(it.t||it.title||"") + '</div>';
+    }
+  }
+  $("d-ann").innerHTML = h;
+}
+
+/* ---- 画图：五周期共用一套画布逻辑，蜡烛/分时两种形态 ---- */
+function drawDetail(){
+  var cv = $("dcanvas");
+  if (!cv) return;
+  var W = cv.clientWidth | 0, H = cv.clientHeight | 0;
+  if (W < 40 || H < 40) return;            // 视图还隐着，等下一拍
+  var dpr = window.devicePixelRatio || 1;
+  if (cv.width !== Math.round(W*dpr) || cv.height !== Math.round(H*dpr)){
+    cv.width = Math.round(W*dpr); cv.height = Math.round(H*dpr);
+  }
+  var g = cv.getContext("2d");
+  g.setTransform(dpr,0,0,dpr,0,0);
+  g.clearRect(0,0,W,H);
+
+  if (!DET){
+    g.fillStyle = "#5F6E7E"; g.font = "11.5px 'Microsoft YaHei',sans-serif"; g.textAlign = "center";
+    g.fillText(DETCODE ? "取数失败" : "选一只票", W/2, H/2);
+    return;
+  }
+  var src = DET[PERIODS[DP]];
+  if (!src){ g.fillStyle = "#5F6E7E"; g.textAlign="center"; g.fillText("该周期无数据", W/2, H/2); return; }
+
+  if (DP === "min1") drawMinute(g, src, W, H);
+  else drawCandles(g, src, W, H, DP === "day" ? [DET.zg, DET.zd] : null);
+}
+
+function drawCandles(g, K, W, H, zs){
+  var n = (K.c||[]).length;
+  if (!n){ g.fillStyle="#5F6E7E"; g.textAlign="center"; g.fillText("无 K 线", W/2, H/2); return; }
+  var padL = 6, padR = 52, padT = 12, padB = 18;
+  var iw = W - padL - padR, ih = H - padT - padB;
+  var hi = -1e9, lo = 1e9;
+  for (var i=0;i<n;i++){
+    var h = K.h[i], l = K.l[i];
+    if (h > hi) hi = h;
+    if (l < lo) lo = l;
+  }
+  if (zs) for (var z=0;z<2;z++){
+    var v = Number(zs[z]);
+    if (v>0){ if (v>hi) hi = v; if (v<lo) lo = v; }
+  }
+  var sp = hi - lo; if (sp <= 0) sp = hi*0.02 || 1;
+  hi += sp*0.06; lo -= sp*0.06; sp = hi - lo;
+  var Y = function(p){ return padT + (hi - p)/sp*ih; };
+  var bw = Math.max(1, iw/n*0.68);
+
+  // 网格 + 右侧价格
+  g.strokeStyle = "#1A2029"; g.lineWidth = 1;
+  g.fillStyle = "#5F6E7E"; g.font = "9.5px 'Segoe UI',sans-serif"; g.textAlign = "left";
+  for (var q=0;q<=4;q++){
+    var y = padT + ih*q/4;
+    g.beginPath(); g.moveTo(padL, y+0.5); g.lineTo(padL+iw, y+0.5); g.stroke();
+    g.fillText((hi - sp*q/4).toFixed(2), padL+iw+4, y+3.5);
+  }
+
+  // 中枢带
+  if (zs && zs[0] && zs[1]){
+    var y1 = Y(Number(zs[0])), y2 = Y(Number(zs[1]));
+    g.fillStyle = "rgba(90,140,200,0.10)";
+    g.fillRect(padL, Math.min(y1,y2), iw, Math.abs(y2-y1));
+    g.strokeStyle = "rgba(90,140,200,0.45)"; g.setLineDash([3,3]);
+    g.beginPath(); g.moveTo(padL, y1+0.5); g.lineTo(padL+iw, y1+0.5);
+    g.moveTo(padL, y2+0.5); g.lineTo(padL+iw, y2+0.5); g.stroke();
+    g.setLineDash([]);
+  }
+
+  // 蜡烛
+  for (var i2=0;i2<n;i2++){
+    var o = K.o[i2], c = K.c[i2], hh = K.h[i2], ll = K.l[i2];
+    var up = c >= o;
+    var col = up ? "#E04B4B" : "#2FA36B";
+    var x = padL + iw*(i2+0.5)/n;
+    g.strokeStyle = col; g.fillStyle = col; g.lineWidth = 1;
+    g.beginPath(); g.moveTo(x, Y(hh)); g.lineTo(x, Y(ll)); g.stroke();
+    var yA = Y(Math.max(o,c)), yB = Y(Math.min(o,c));
+    g.fillRect(x-bw/2, yA, bw, Math.max(1, yB-yA));
+  }
+
+  // 时间轴
+  g.fillStyle = "#5F6E7E"; g.font = "9.5px 'Segoe UI',sans-serif";
+  g.textAlign = "left";  g.fillText(K.t[0] || "", padL, H-4);
+  g.textAlign = "right"; g.fillText(K.t[n-1] || "", padL+iw, H-4);
+  // 最新价标线
+  var lastC = K.c[n-1];
+  if (lastC > 0){
+    var ly = Y(lastC);
+    g.strokeStyle = "rgba(200,170,90,0.5)"; g.setLineDash([2,2]);
+    g.beginPath(); g.moveTo(padL, ly+0.5); g.lineTo(padL+iw, ly+0.5); g.stroke();
+    g.setLineDash([]);
+    g.fillStyle = "#C8AA5A"; g.textAlign = "left";
+    g.fillText(lastC.toFixed(2), padL+iw+4, ly-3);
+  }
+}
+
+function drawMinute(g, M, W, H){
+  var p = M.p || [], t = M.t || [], av = M.av || [];
+  var n = p.length;
+  if (!n){ g.fillStyle="#5F6E7E"; g.textAlign="center"; g.fillText("无分时", W/2, H/2); return; }
+  var base = Number(M.prev || DET.prev || 0);
+  if (!base) base = p[0];
+  var padL = 6, padR = 52, padT = 12, padB = 18;
+  var iw = W - padL - padR, ih = H - padT - padB;
+  var hi = -1e9, lo = 1e9;
+  for (var i=0;i<n;i++){ if (p[i]>hi) hi=p[i]; if (p[i]<lo) lo=p[i]; }
+  if (av.length) for (var j=0;j<av.length;j++){ if (av[j]>hi) hi=av[j]; if (av[j]<lo&&av[j]>0) lo=av[j]; }
+  if (base>hi) hi=base; if (base<lo) lo=base;
+  var sp = hi-lo; if (sp<=0) sp = base*0.01 || 1;
+  hi += sp*0.1; lo -= sp*0.1; sp = hi-lo;
+  var Y = function(v){ return padT + (hi-v)/sp*ih; };
+  var X = function(i){ return padL + iw*i/(n-1 || 1); };
+
+  g.strokeStyle="#1A2029"; g.lineWidth=1;
+  g.fillStyle="#5F6E7E"; g.font="9.5px 'Segoe UI',sans-serif"; g.textAlign="left";
+  for (var q=0;q<=4;q++){
+    var y = padT + ih*q/4;
+    g.beginPath(); g.moveTo(padL,y+0.5); g.lineTo(padL+iw,y+0.5); g.stroke();
+    g.fillText((hi - sp*q/4).toFixed(2), padL+iw+4, y+3.5);
+  }
+  // 昨收基准线
+  var yb = Y(base);
+  g.strokeStyle="rgba(140,150,160,0.5)"; g.setLineDash([3,3]);
+  g.beginPath(); g.moveTo(padL,yb+0.5); g.lineTo(padL+iw,yb+0.5); g.stroke();
+  g.setLineDash([]);
+
+  g.strokeStyle="#C8AA5A"; g.lineWidth=1.2;
+  g.beginPath();
+  for (var i2=0;i2<n;i2++){ var xx=X(i2), yy=Y(p[i2]); i2?g.lineTo(xx,yy):g.moveTo(xx,yy); }
+  g.stroke();
+  if (av.length){
+    g.strokeStyle="rgba(200,200,200,0.55)"; g.lineWidth=1;
+    g.beginPath();
+    var started=false;
+    for (var i3=0;i3<av.length;i3++){
+      if (!(av[i3]>0)) continue;
+      var x3=X(i3), y3=Y(av[i3]);
+      if (!started){ g.moveTo(x3,y3); started=true; } else g.lineTo(x3,y3);
+    }
+    g.stroke();
+  }
+  g.fillStyle="#5F6E7E"; g.font="9.5px 'Segoe UI',sans-serif";
+  g.textAlign="left";  g.fillText(t[0]||"", padL, H-4);
+  g.textAlign="right"; g.fillText(t[n-1]||"", padL+iw, H-4);
 }
 
 /* ---------------- 启动 ---------------- */
@@ -917,8 +1294,11 @@ function boot(){
     openStream();
     drawK();
     // #pick 直接进选股页：截图和"打开就到选股"都靠它，省得再点一次
+    var qp = (location.search.match(/[?&]p=([a-z0-9]+)/) || [])[1];
+    if (qp && PERIODS[qp]) { setPeriod(qp); }
     var hv = (location.hash || "").replace("#","");
     if (hv === "pick") switchView("pick");
+    else if (hv === "detail") switchView("detail");
   });
 }
 

@@ -169,6 +169,25 @@ echo "== 5 panel 兜底"
 PCODE=$(curl -s -o /dev/null -w '%{http_code}' "$B/api/panel")
 eq "/api/panel 仍可用（P0 期间不删）" "$PCODE" "200"
 
+echo "== 5b 个股详情 /api/detail/{code}（T-15）"
+DET=$(curl -s "$B/api/detail/600519")
+DEN=$(printf %s "$DET" | wc -c)
+[ "$DEN" -gt 8000 ] && [ "$DEN" -lt 32000 ] && ok "detail 单票 ${DEN}B（8~32KB，不塞进 rows）" || bad "detail 体积异常 ${DEN}B"
+printf %s "$DET" | python3 -c '
+import sys,json
+d=json.load(sys.stdin); r=d.get("row") or {}
+per=[k for k in ("k","kw","k60","k30","kmin") if isinstance(r.get(k),dict) and r[k]]
+six=r.get("six") or {}
+e=six.get("e") or []
+okp = len(per)==5
+oks = len(e)==6 and all(len(x)==4 for x in e if x)
+print("OK" if (okp and oks) else "NO %s %s" % (per, len(e)))
+' > /tmp/_det.txt
+[ "$(cat /tmp/_det.txt)" = "OK" ] && ok "五周期齐全 + 六档 6×4" || bad "detail 结构异常 $(cat /tmp/_det.txt)"
+echo "$DET" | grep -q '"dtx":"【结构】' && ok "读法 dtx 三段在" || bad "detail 缺读法"
+eq "detail 非 6 位 → 400" "$(curl -s -o /dev/null -w '%{http_code}' "$B/api/detail/abc")" "400"
+eq "detail 池外 → 404"    "$(curl -s -o /dev/null -w '%{http_code}' "$B/api/detail/000001")" "404"
+
 echo "== 6 缓存丢失可重建"
 kill $SPID 2>/dev/null; sleep 1
 POOL_BEFORE=$(echo "$SH" | python3 -c 'import sys,json;print(",".join(json.load(sys.stdin).get("pool",[])))')

@@ -337,6 +337,11 @@ public class Serve {
                 send(s, r[0], "application/json; charset=utf-8", r[1].getBytes(StandardCharsets.UTF_8));
                 return;
             }
+            if (path.startsWith("/api/detail/")) {
+                String[] r = detailJson(path.substring("/api/detail/".length()));
+                send(s, r[0], "application/json; charset=utf-8", r[1].getBytes(StandardCharsets.UTF_8));
+                return;
+            }
             if ("/api/cand".equals(path)) {
                 String[] r = candJson();
                 send(s, r[0], "application/json; charset=utf-8", r[1].getBytes(StandardCharsets.UTF_8));
@@ -382,6 +387,39 @@ public class Serve {
             } catch (IOException ignored) {
             }
         }
+    }
+
+    /* ---------------- /api/detail/{code}（个股工作区，契约 3b） ---------------- */
+
+    /**
+     * 单票全量详情：五个周期 K 线 + 六档净期望 + 判定 + 五价位 + 公告 + 读法。
+     *
+     * 为什么不塞进 /api/rows：一只票的完整行约 15KB，五个周期各 60 根就占 12KB，
+     * 60 只一起给就是 900KB。表格要的是 33 个轻字段，详情要的是这几坨重数据，
+     * 两个接口分开，谁也不用迁就谁。
+     */
+    static String[] detailJson(String code) {
+        code = code == null ? "" : code.replace("/", "").trim();
+        if (!code.matches("\\d{6}"))
+            return new String[]{"400 Bad Request", "{\"err\":\"code 需要 6 位数字\"}"};
+        org.json.JSONObject v = viewOrJournal();
+        if (v == null) return new String[]{"503 Service Unavailable", "{\"err\":\"还没跑完第一轮\"}"};
+        org.json.JSONArray rows = v.optJSONArray("rows");
+        org.json.JSONObject hit = null;
+        if (rows != null) {
+            for (int i = 0; i < rows.length(); i++) {
+                org.json.JSONObject r = rows.optJSONObject(i);
+                if (r != null && code.equals(r.optString("code", ""))) { hit = r; break; }
+            }
+        }
+        if (hit == null) return new String[]{"404 Not Found", "{\"err\":\"该票不在当前池子里\"}"};
+        // 原样返回，不裁字段：详情页要的就是完整那一份，裁了反而要再开接口
+        org.json.JSONObject o = new org.json.JSONObject();
+        o.put("schema", 1);
+        o.put("v", V);
+        if (v.optBoolean("_degraded", false)) o.put("degraded", true);
+        o.put("row", hit);
+        return new String[]{"200 OK", o.toString()};
     }
 
     /* ---------------- /api/cand（选股工作区，契约 4b） ---------------- */
