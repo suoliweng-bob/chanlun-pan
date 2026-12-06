@@ -1,0 +1,28 @@
+#!/bin/sh
+# 缠论盯盘 · pre-commit（轻量静态检查，目标 <1 秒）
+# 启用：git config core.hooksPath tools/git-hooks
+CHANGED=$(git diff --cached --name-only | grep -E '^pc-panel/(core|web)/' || true)
+[ -z "$CHANGED" ] && exit 0
+
+# 1. 纯净层断言：pure/ 下不许出现 android 依赖
+if grep -rq "import android" pc-panel/core/src/pure/ 2>/dev/null; then
+  echo "[pre-commit] x 纯净层混入 android 依赖："
+  grep -rn "import android" pc-panel/core/src/pure/ | head -5
+  exit 1
+fi
+
+# 2. 黄金样本基线被改动时提示
+if git diff --cached --name-only | grep -q "test/golden/.*expect.sha256"; then
+  echo "[pre-commit] ! 你正在修改黄金样本基线"
+  echo "  必须同时更新 expect.json，并在提交信息里说明「判定为何变化」"
+fi
+
+# 3. 前端不许引外链（离线可用是硬要求）
+if echo "$CHANGED" | grep -qE '^pc-panel/web/.*\.(html|css|js)$'; then
+  if git diff --cached -- pc-panel/web/ | grep -qE '^\+.*(src|href)=["'\'']https?://'; then
+    echo "[pre-commit] x 前端引入外链资源，破坏离线可用"
+    exit 1
+  fi
+fi
+
+exit 0

@@ -79,3 +79,37 @@ Thumbs.db
 *.tar.gz
 *.zip
 *.asset-bak-*
+
+# ═══════════════════════════════════════════════════════
+# PC 端 · pc-panel
+# 原则：只收「不可再生」的——源码、journal、黄金样本、资产数据
+#       可编译 / 可重建 / 可下载的一律不收
+# ═══════════════════════════════════════════════════════
+
+# 编译产物（可 javac 重建）
+pc-panel/core/out/
+pc-panel/**/*.class
+pc-panel/__pycache__/
+
+# 编译依赖，必须收（jar 总规则是忽略的，这里开例外）
+!pc-panel/core/json.jar
+
+# 运行时数据：journal 是唯一事实来源，必须收；其余全部可重建
+pc-panel/data/*
+!pc-panel/data/journal/
+!pc-panel/data/journal/**
+!pc-panel/data/panel.json
+
+# 前端产物（template.html + 注入脚本重建）与调试截图
+pc-panel/web/index.html
+pc-panel/web/index-*.html
+pc-panel/web/shot-*.png
+pc-panel/web/*.bak
+pc-panel/**/*.bak
+
+# 运行时环境与分发产物
+pc-panel/jre/
+pc-panel/dist/
+
+# 预研临时样本（结论进 docs，原始数据不入）
+pc-panel/poc/**/raw/

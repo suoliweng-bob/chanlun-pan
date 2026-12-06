@@ -1,0 +1,15 @@
+#!/bin/sh
+# 缠论盯盘 · pre-push（编译 + 黄金样本，重活放这里）
+# 紧急跳过：SKIP_GOLDEN=1 git push
+[ "$SKIP_GOLDEN" = "1" ] && exit 0
+[ -d pc-panel/test/golden/20261204 ] || exit 0
+
+cd pc-panel || exit 1
+javac -encoding UTF-8 -nowarn -cp core/json.jar -d core/out \
+  $(find core/src core/stub core/aux -name '*.java') core/Runner.java core/Serve.java 2>/dev/null || {
+  echo "[pre-push] x 编译失败"; exit 1; }
+
+java -cp "core/out:core/json.jar" com.doubao.chanlun.GoldenTest test/golden/20261204 || {
+  echo "[pre-push] x 黄金样本不一致，判定已漂移"
+  echo "  要么修代码，要么更新 expect.sha256 并在提交信息说明原因"
+  exit 1; }
