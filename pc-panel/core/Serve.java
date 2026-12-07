@@ -1236,6 +1236,11 @@ public class Serve {
                 send(s, r[0], "application/json; charset=utf-8", r[1].getBytes(StandardCharsets.UTF_8));
                 return;
             }
+            if (path.startsWith("/api/money")) {
+                String[] r = moneyJson(qs);
+                send(s, r[0], "application/json; charset=utf-8", r[1].getBytes(StandardCharsets.UTF_8));
+                return;
+            }
             if (path.startsWith("/api/journal")) {
                 String[] r = journalJson(qs);
                 send(s, r[0], "application/json; charset=utf-8", r[1].getBytes(StandardCharsets.UTF_8));
@@ -1369,6 +1374,360 @@ public class Serve {
         o.put("boards", flowName(bs));
         o.put("n_theme", ts == null ? 0 : ts.length());
         o.put("n_board", bs == null ? 0 : bs.length());
+        return new String[]{"200 OK", o.toString()};
+    }
+
+    /* ---------------- /api/money（资金观测，契约 6l） ---------------- */
+
+    /**
+     * 三段一接口：seg=today|seat|board。
+     *
+     * 为什么要新开一个接口，而不是塞进 shell：
+     *   lhb.json 76 只 × 买卖五档约 30KB、lhb5.json 410 只 × 10 日明细约 80KB、
+     *   seats.json 142 个席位约 20KB。全部塞进 60 秒一轮的 shell 里，等于每轮多传 130KB
+     *   换一个"大多数人一天只看一次"的页。按段取，谁点谁付这份流量。
+     *
+     * 三份表都是产线产物（tools/gen_lhb.py / gen_lhb5.py / gen_seat.py），只读包内文件、不联网；
+     * 按 mtime 缓存，产线换表后下一次请求就能读到新的，不必重启服务。
+     *
+     * 口径三条必须跟着数据一起给出去，页面照抄，不许前端自己重写：
+     *   ① 上榜口径：只有进买卖前五的席位才看得见，net 是**下限**，不是全市场主力净额；
+     *   ② 净买不是建仓：同时给 din（净买天数）与 dout（净卖天数）；
+     *   ③ 席位不是人：机构专用 / 沪股通 / 深股通 / 总部 是通道，不给手法标签。
+     */
+    static final java.util.HashMap<String, Object[]> ASSET_CACHE = new java.util.HashMap<String, Object[]>();
+
+    static org.json.JSONObject assetDoc(String name) {
+        try {
+            Path p = assets.resolve(name);
+            if (!Files.isRegularFile(p)) return null;
+            long m = p.toFile().lastModified();
+            Object[] c = ASSET_CACHE.get(name);
+            if (c != null && ((Long) c[1]).longValue() == m) return (org.json.JSONObject) c[0];
+            org.json.JSONObject d = new org.json.JSONObject(
+                    new String(Files.readAllBytes(p), StandardCharsets.UTF_8));
+            ASSET_CACHE.put(name, new Object[]{d, Long.valueOf(m)});
+            return d;
+        } catch (Throwable t) {
+            System.out.println(name + " 读不了（资金段降级为空）：" + t.getMessage());
+            return null;
+        }
+    }
+
+    /** 通道席位：不是一个交易者，是一堆人共用的出入口。与手机 Seat.channel 同一份口径。 */
+    static boolean seatChannel(String nm) {
+        if (nm == null || nm.isEmpty()) return true;
+        return nm.contains("机构专用") || nm.contains("沪股通")
+                || nm.contains("深股通") || nm.contains("总部");
+    }
+
+    /**
+     * 手法标签。五档，只有「快出」是有证据的（two = 两日内现身卖五），其余都不下断言：
+     *   打板·快出 board>=70 且 two>=55 ／ 打板 只说明以打板为主 ／
+     *   高频·小额 board<55 且 amt<2000 万 且 n>=200 ／ 短线·快出 two>=55 ／ 混合 其余。
+     * 通道一律 "--"：没判据不等于判成混合。
+     */
+    static String seatLabel(String nm, org.json.JSONObject f) {
+        if (f == null || seatChannel(nm)) return "--";
+        int board = f.optInt("board", 0), two = f.optInt("two", -1);
+        int n = f.optInt("n", 0), amt = f.optInt("amt", 0);
+        if (board >= 70) return two >= 55 ? "打板·快出" : "打板";
+        if (board < 55 && amt < 2000 && n >= 200) return "高频·小额";
+        if (two >= 55) return "短线·快出";
+        return "混合";
+    }
+
+    static String[] moneyJson(String qs) {
+        String seg = "today", winS = "";
+        for (String kv : (qs == null ? "" : qs).split("&")) {
+            int e = kv.indexOf('=');
+            if (e < 0) continue;
+            String k = kv.substring(0, e), v = kv.substring(e + 1).trim();
+            if ("seg".equals(k)) seg = v;
+            else if ("win".equals(k)) winS = v;
+        }
+        int win = 1;
+        try {
+            if (!winS.isEmpty()) win = Integer.parseInt(winS);
+        } catch (Throwable ignore) {
+        }
+        if (win != 1 && win != 3 && win != 5 && win != 10)
+            return new String[]{"400 Bad Request", "{\"schema\":1,\"err\":\"win 只收 1/3/5/10\"}"};
+        if ("seat".equals(seg)) return moneySeat();
+        if ("board".equals(seg)) return moneyBoard(win);
+        return moneyToday(win);
+    }
+
+    static double r2(double v) {
+        return Math.round(v * 100.0) / 100.0;
+    }
+
+    /** 单日榜：lhb.json 原样（含买卖五档，E6 的买卖对照表就吃这份） */
+    static String[] moneyToday(int win) {
+        if (win > 1) return moneyMulti(win);
+        org.json.JSONObject d = assetDoc("lhb.json");
+        if (d == null)
+            return new String[]{"404 Not Found",
+                "{\"schema\":1,\"err\":\"没有 assets/lhb.json，先跑 tools/gen_lhb.py\"}"};
+        org.json.JSONObject o = new org.json.JSONObject();
+        o.put("schema", 1);
+        o.put("seg", "today");
+        o.put("win", 1);
+        o.put("date", d.optString("date", ""));
+        o.put("src", d.optString("src", ""));
+        org.json.JSONObject st = d.optJSONObject("stocks");
+        ArrayList<org.json.JSONObject> tmp = new ArrayList<org.json.JSONObject>();
+        if (st != null) {
+            java.util.Iterator<String> it = st.keys();
+            while (it.hasNext()) {
+                String code = it.next();
+                org.json.JSONObject x = st.optJSONObject(code);
+                if (x == null) continue;
+                org.json.JSONObject y = new org.json.JSONObject();
+                y.put("c", code);
+                y.put("nm", x.optString("nm", ""));
+                y.put("chg", x.optDouble("chg", 0));
+                y.put("net", x.optDouble("net", 0));
+                y.put("amt", x.optDouble("amt", 0));
+                y.put("why", x.optString("why", ""));
+                y.put("org", x.optDouble("org", 0));
+                y.put("north", x.optDouble("north", 0));
+                y.put("brk", x.optDouble("brk", 0));
+                y.put("orgs", x.optDouble("orgs", 0));
+                y.put("norths", x.optDouble("norths", 0));
+                y.put("brks", x.optDouble("brks", 0));
+                y.put("orgn", x.optInt("orgn", 0));
+                y.put("northn", x.optInt("northn", 0));
+                y.put("brkn", x.optInt("brkn", 0));
+                y.put("top1", x.has("top1") ? x.optDouble("top1", -1) : -1);
+                y.put("prob", x.has("prob") && !x.isNull("prob")
+                        ? x.optDouble("prob", -1) : -1);
+                y.put("lb", x.optInt("lb", -1));
+                y.put("m20", x.has("m20") && !x.isNull("m20")
+                        ? x.optDouble("m20", 0) : org.json.JSONObject.NULL);
+                y.put("b", x.optJSONArray("b") == null ? new org.json.JSONArray() : x.optJSONArray("b"));
+                y.put("s", x.optJSONArray("s") == null ? new org.json.JSONArray() : x.optJSONArray("s"));
+                tmp.add(y);
+            }
+        }
+        // 净额降序：净买入在前，净卖出在尾。前端另有排序按钮，这里只保证首屏顺序稳定。
+        java.util.Collections.sort(tmp, new java.util.Comparator<org.json.JSONObject>() {
+            @Override
+            public int compare(org.json.JSONObject a, org.json.JSONObject b) {
+                return Double.compare(b.optDouble("net", 0), a.optDouble("net", 0));
+            }
+        });
+        org.json.JSONArray rows = new org.json.JSONArray();
+        for (org.json.JSONObject y : tmp) rows.put(y);
+        o.put("rows", rows);
+        o.put("n", rows.length());
+        return new String[]{"200 OK", o.toString()};
+    }
+
+    /** 多日榜：lhb5.json 按最后 win 个交易日重算（窗口外的日明细一律不计入） */
+    static String[] moneyMulti(int win) {
+        org.json.JSONObject d = assetDoc("lhb5.json");
+        if (d == null)
+            return new String[]{"404 Not Found",
+                "{\"schema\":1,\"err\":\"没有 assets/lhb5.json，先跑 tools/gen_lhb5.py\"}"};
+        org.json.JSONArray days = d.optJSONArray("days");
+        int total = days == null ? 0 : days.length();
+        int from = Math.max(0, total - win);
+        HashMap<String, Integer> di = new HashMap<String, Integer>();
+        for (int i = 0; i < total; i++) di.put(days.optString(i), Integer.valueOf(i));
+
+        org.json.JSONObject o = new org.json.JSONObject();
+        o.put("schema", 1);
+        o.put("seg", "today");
+        o.put("win", win);
+        o.put("date", d.optString("date", ""));
+        o.put("days", days == null ? new org.json.JSONArray() : days);
+        o.put("note", d.optString("note", ""));
+        o.put("src", "eastmoney-lhb");
+
+        org.json.JSONObject st = d.optJSONObject("st");
+        ArrayList<org.json.JSONObject> tmp = new ArrayList<org.json.JSONObject>();
+        if (st != null) {
+            java.util.Iterator<String> it = st.keys();
+            while (it.hasNext()) {
+                String code = it.next();
+                org.json.JSONObject x = st.optJSONObject(code);
+                if (x == null) continue;
+                org.json.JSONArray dd = x.optJSONArray("d");
+                int n = 0, din = 0, dout = 0, lb = -1;
+                double net = 0, or = 0, yo = 0, br = 0, chg = 0;
+                org.json.JSONArray keep = new org.json.JSONArray();
+                for (int i = 0; dd != null && i < dd.length(); i++) {
+                    org.json.JSONArray a = dd.optJSONArray(i);
+                    if (a == null || a.length() < 7) continue;
+                    Integer k = di.get(a.optString(0, ""));
+                    if (k == null || k.intValue() < from) continue;
+                    n++;
+                    net += a.optDouble(1, 0);
+                    or += a.optDouble(2, 0);
+                    br += a.optDouble(3, 0);
+                    yo += a.optDouble(4, 0);
+                    if (a.optInt(5, -1) > lb) lb = a.optInt(5, -1);
+                    chg = a.optDouble(6, 0);
+                    if (a.optDouble(1, 0) > 0) din++;
+                    else if (a.optDouble(1, 0) < 0) dout++;
+                    keep.put(a);
+                }
+                if (n == 0) continue;
+                org.json.JSONObject y = new org.json.JSONObject();
+                y.put("c", code);
+                y.put("nm", x.optString("nm", ""));
+                y.put("bk", x.optString("bk", ""));
+                y.put("n", n);
+                y.put("net", r2(net));
+                // 字段语义必须钉住：lhb5 的 d 是 [日期, 净额, 机构, 股通, 游资(营业部), 连板, 涨幅]。
+                // 第一版把股通写成 brk（营业部），前端"营业部"列显示的是北向的数——这类错不会崩，
+                // 但会让人拿着北向的钱当成游资在做的证据。名字分开，别合并。
+                y.put("org", r2(or));
+                y.put("north", r2(br));
+                y.put("you", r2(yo));
+                y.put("din", din);
+                y.put("dout", dout);
+                y.put("lb", lb);
+                y.put("chg", chg);
+                y.put("d", keep);
+                tmp.add(y);
+            }
+        }
+        java.util.Collections.sort(tmp, new java.util.Comparator<org.json.JSONObject>() {
+            @Override
+            public int compare(org.json.JSONObject a, org.json.JSONObject b) {
+                int r = Double.compare(b.optDouble("net", 0), a.optDouble("net", 0));
+                return r != 0 ? r : Integer.compare(b.optInt("n", 0), a.optInt("n", 0));
+            }
+        });
+        org.json.JSONArray rows = new org.json.JSONArray();
+        for (org.json.JSONObject y : tmp) rows.put(y);
+        o.put("rows", rows);
+        o.put("n", rows.length());
+        return new String[]{"200 OK", o.toString()};
+    }
+
+    /** 席位画像：样本量降序（与手机端 Seat.names() 同序），label/通道判在服务端，前端不重算口径 */
+    static String[] moneySeat() {
+        org.json.JSONObject d = assetDoc("seats.json");
+        if (d == null)
+            return new String[]{"404 Not Found",
+                "{\"schema\":1,\"err\":\"没有 assets/seats.json，先跑 tools/gen_seat.py\"}"};
+        org.json.JSONObject o = new org.json.JSONObject();
+        o.put("schema", 1);
+        o.put("seg", "seat");
+        o.put("date", d.optString("date", ""));
+        o.put("src", d.optString("src", ""));
+        o.put("from", d.optString("from", ""));
+        o.put("to", d.optString("to", ""));
+        o.put("min_n", d.optInt("min_n", 20));
+        org.json.JSONObject base = d.optJSONObject("base");
+        o.put("base", base == null ? new org.json.JSONObject() : base);
+        org.json.JSONObject sm = d.optJSONObject("s");
+        ArrayList<org.json.JSONObject> tmp = new ArrayList<org.json.JSONObject>();
+        if (sm != null) {
+            java.util.Iterator<String> it = sm.keys();
+            while (it.hasNext()) {
+                String nm = it.next();
+                org.json.JSONObject x = sm.optJSONObject(nm);
+                if (x == null) continue;
+                org.json.JSONObject y = new org.json.JSONObject();
+                y.put("s", nm);
+                y.put("n", x.optInt("n", 0));
+                y.put("seg", x.optInt("seg", 0));
+                y.put("nxt", x.optInt("nxt", -1));
+                y.put("two", x.optInt("two", -1));
+                y.put("board", x.optInt("board", 0));
+                y.put("amt", x.optInt("amt", 0));
+                y.put("op", x.optDouble("op", 0));
+                y.put("cl", x.optDouble("cl", 0));
+                y.put("ex", x.optDouble("ex", 0));
+                y.put("hi", x.optDouble("hi", 0));
+                y.put("lo", x.optDouble("lo", 0));
+                y.put("io", x.optInt("io", -1));
+                y.put("up", x.optInt("up", -1));
+                y.put("chan", seatChannel(nm));
+                y.put("label", seatLabel(nm, x));
+                tmp.add(y);
+            }
+        }
+        java.util.Collections.sort(tmp, new java.util.Comparator<org.json.JSONObject>() {
+            @Override
+            public int compare(org.json.JSONObject a, org.json.JSONObject b) {
+                int r = Integer.compare(b.optInt("n", 0), a.optInt("n", 0));
+                return r != 0 ? r : a.optString("s").compareTo(b.optString("s"));
+            }
+        });
+        org.json.JSONArray rows = new org.json.JSONArray();
+        for (org.json.JSONObject y : tmp) rows.put(y);
+        o.put("rows", rows);
+        o.put("n", rows.length());
+        return new String[]{"200 OK", o.toString()};
+    }
+
+    /** 按板块：把多日榜按 bk 聚合。板块名来自 lhb5.st[code].bk（产线按申万口径贴的） */
+    static String[] moneyBoard(int win) {
+        String[] r = moneyMulti(win);
+        if (!r[0].startsWith("200")) return r;
+        org.json.JSONObject src;
+        try {
+            src = new org.json.JSONObject(r[1]);
+        } catch (Throwable t) {
+            return new String[]{"500 Internal Server Error", "{\"err\":\"聚合失败\"}"};
+        }
+        org.json.JSONArray rows = src.optJSONArray("rows");
+        LinkedHashMap<String, org.json.JSONObject> acc = new LinkedHashMap<String, org.json.JSONObject>();
+        HashMap<String, String> topNm = new HashMap<String, String>();
+        for (int i = 0; rows != null && i < rows.length(); i++) {
+            org.json.JSONObject x = rows.optJSONObject(i);
+            if (x == null) continue;
+            String bk = x.optString("bk", "");
+            if (bk.isEmpty() || "null".equals(bk)) bk = "未归类";
+            org.json.JSONObject a = acc.get(bk);
+            if (a == null) {
+                a = new org.json.JSONObject();
+                a.put("bk", bk);
+                a.put("n", 0);
+                a.put("net", 0.0);
+                a.put("org", 0.0);
+                a.put("north", 0.0);
+                a.put("you", 0.0);
+                a.put("top", "");
+                a.put("top_net", 0.0);
+                a.put("lb", -1);
+                acc.put(bk, a);
+            }
+            a.put("n", a.optInt("n", 0) + 1);
+            a.put("net", r2(a.optDouble("net", 0) + x.optDouble("net", 0)));
+            a.put("org", r2(a.optDouble("org", 0) + x.optDouble("org", 0)));
+            a.put("north", r2(a.optDouble("north", 0) + x.optDouble("north", 0)));
+            a.put("you", r2(a.optDouble("you", 0) + x.optDouble("you", 0)));
+            if (x.optInt("lb", -1) > a.optInt("lb", -1)) a.put("lb", x.optInt("lb", -1));
+            // 板块里净买最大的那只：给个"谁在撑这个板块"的抓手，不是推荐
+            if (x.optDouble("net", 0) > a.optDouble("top_net", 0)) {
+                a.put("top_net", x.optDouble("net", 0));
+                a.put("top", x.optString("c", "") + " " + x.optString("nm", ""));
+            }
+        }
+        ArrayList<org.json.JSONObject> tmp = new ArrayList<org.json.JSONObject>(acc.values());
+        java.util.Collections.sort(tmp, new java.util.Comparator<org.json.JSONObject>() {
+            @Override
+            public int compare(org.json.JSONObject a, org.json.JSONObject b) {
+                return Double.compare(b.optDouble("net", 0), a.optDouble("net", 0));
+            }
+        });
+        org.json.JSONObject o = new org.json.JSONObject();
+        o.put("schema", 1);
+        o.put("seg", "board");
+        o.put("win", win);
+        o.put("date", src.optString("date", ""));
+        o.put("days", src.optJSONArray("days"));
+        o.put("note", src.optString("note", ""));
+        org.json.JSONArray out = new org.json.JSONArray();
+        for (org.json.JSONObject y : tmp) out.put(y);
+        o.put("rows", out);
+        o.put("n", out.length());
         return new String[]{"200 OK", o.toString()};
     }
 

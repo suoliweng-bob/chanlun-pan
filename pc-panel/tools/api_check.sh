@@ -28,6 +28,17 @@ echo "== 编译"
 "$JDK/bin/javac" -encoding UTF-8 -nowarn -cp core/json.jar -d core/out \
   $(find core/src core/stub core/aux -name '*.java') $(find core -maxdepth 1 -name '*.java') || exit 1
 
+# 端口自检：8897 上如果已经有别人起的服务，这里起的实例会 BindException 当场死，
+# 之后所有 curl 都会打到那个旧进程上 —— 表现是"代码明明改了但断言不过"，
+# 而且"删 view.json 后降级"那两条必然假红（旧进程手里有 view.json）。
+# 踩过三次了，所以先探一下，占着就换端口，别静默复用别人的进程。
+if curl -s -o /dev/null --max-time 1 "http://127.0.0.1:$PORT/api/version"; then
+  echo "x $PORT 已被占用（可能是手动起的服务），换端口重跑："
+  echo "    ps -ef | grep '[c]om.doubao.chanlun.Serve' | awk '{print \$2}' | xargs -r kill"
+  echo "    bash tools/api_check.sh"
+  exit 2
+fi
+
 echo "== 起服务 :$PORT（norun，只看快照，不跑轮）"
 "$JDK/bin/java" -cp "core/out:core/json.jar" com.doubao.chanlun.Serve . 9999 "$PORT" norun >/tmp/api_check_serve.log 2>&1 &
 SPID=$!
@@ -684,6 +695,67 @@ NL=$(curl -s -X POST -H "Content-Type: application/json" "$B/api/names/reload")
 echo "$NL" | grep -q '"ok":true' && ok "POST /api/names/reload 就地重读（不用重启）" || bad "重读失败：$NL"
 eq "GET 打 reload 回 405" "$(curl -s -o /dev/null -w '%{http_code}' "$B/api/names/reload")" "405"
 grep -q 'id="s-nm"' "$IDX" && grep -q 'function loadNamesStat' "$IDX" && ok "设置页有名单块" || bad "设置页缺名单块"
+
+# ---- 资金观测（T-54 / E5 + E6）----
+MT=$(curl -s "$B/api/money?seg=today")
+echo "$MT" | python3 -c '
+import sys,json
+d=json.load(sys.stdin)
+assert d.get("schema")==1 and d.get("seg")=="today", "schema/seg"
+assert d.get("date"), "date"
+assert d["n"]>=20, "n"
+r=d["rows"][0]
+for k in ("c","nm","chg","net","amt","org","north","brk","top1","prob","b","s","why"):
+    assert k in r, "缺字段 "+k
+assert len(r["b"])>0 and len(r["b"][0])==3, "买侧席位结构"
+assert len(r["s"])>=0, "卖侧"
+print("OK")' > /tmp/_m1.txt
+[ "$(cat /tmp/_m1.txt)" = "OK" ] && ok "GET /api/money?seg=today 给当日榜（含买卖五档）" || bad "当日榜不对：$(cat /tmp/_m1.txt)"
+eq "当日榜按净买降序" "$(echo "$MT" | python3 -c 'import sys,json;n=[r["net"] for r in json.load(sys.stdin)["rows"]];print("ok" if n==sorted(n,reverse=True) else "no")')" "ok"
+
+M5=$(curl -s "$B/api/money?seg=today&win=5")
+echo "$M5" | python3 -c '
+import sys,json
+d=json.load(sys.stdin)
+assert d.get("win")==5, "win"
+assert len(d.get("days") or [])>=5, "days"
+r=d["rows"][0]
+for k in ("c","nm","bk","net","org","north","you","n","din","dout","lb","d"):
+    assert k in r, "缺字段 "+k
+# 净买天数 + 净卖天数 不能超过上榜次数
+assert r["din"]+r["dout"]<=r["n"], "天数口径"
+print("OK")' > /tmp/_m2.txt
+[ "$(cat /tmp/_m2.txt)" = "OK" ] && ok "多日榜（win=5）字段齐、天数不超上榜数" || bad "多日榜不对：$(cat /tmp/_m2.txt)"
+
+# 三段口径自洽：机构 + 北向 + 游资 必须等于净额（三个字段以前被错标过一次）
+MB=$(curl -s "$B/api/money?seg=board&win=5")
+echo "$MB" | python3 -c '
+import sys,json
+d=json.load(sys.stdin)
+assert d.get("seg")=="board", "seg"
+bad=0
+for r in d["rows"]:
+    if abs((r["org"]+r["north"]+r["you"])-r["net"])>0.05: bad+=1
+print("OK" if bad==0 and d["rows"] else "BAD %d"%bad)' > /tmp/_m3.txt
+[ "$(cat /tmp/_m3.txt)" = "OK" ] && ok "按板块：机构+北向+游资=净买（三段口径自洽）" || bad "板块聚合口径不自洽：$(cat /tmp/_m3.txt)"
+
+MS=$(curl -s "$B/api/money?seg=seat")
+echo "$MS" | python3 -c '
+import sys,json
+d=json.load(sys.stdin)
+assert d.get("seg")=="seat" and d["n"]>=50, "n"
+assert d.get("min_n") and d.get("base"), "min_n/base"
+rows=d["rows"]
+chan=[r for r in rows if r.get("chan")]
+assert chan, "没有通道席位"
+assert all(r["label"]=="--" for r in chan), "通道不该有手法标签"
+plain=[r for r in rows if not r.get("chan")]
+assert plain and all(r["label"]!="--" for r in plain), "非通道必须有标签"
+print("OK")' > /tmp/_m4.txt
+[ "$(cat /tmp/_m4.txt)" = "OK" ] && ok "席位画像：通道标 --，非通道都有手法标签" || bad "席位画像不对：$(cat /tmp/_m4.txt)"
+
+eq "win 越界被拒" "$(curl -s -o /dev/null -w '%{http_code}' "$B/api/money?seg=today&win=2")" "400"
+grep -q 'id="view-money"' "$IDX" && grep -q 'function loadMoney' "$IDX" && ok "前端有资金页与加载函数" || bad "前端缺资金页"
 
 rm -f /tmp/_pool_bak.$$
 

@@ -387,6 +387,53 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 .right > *{flex:0 0 auto}
 .right > .kbox{flex:1 0 auto;min-height:200px}
 
+/* ---------- 资金观测（T-54 / E5 + E6） ---------- */
+.mnywrap{flex:1;display:flex;flex-direction:column;min-height:0;min-width:0}
+.mnyhead{display:flex;align-items:center;gap:10px;padding:8px 10px;border-bottom:1px solid var(--line);flex:0 0 auto}
+.segsw,.winbar{display:flex;gap:2px;background:var(--panel2);border:1px solid var(--line);border-radius:4px;padding:2px}
+.sg,.wn{font-size:11px;padding:3px 9px;border-radius:3px;cursor:pointer;color:var(--t2);white-space:nowrap;user-select:none}
+.sg:hover,.wn:hover{color:var(--t1)}
+.sg.on,.wn.on{background:var(--panel3);color:var(--t1);box-shadow:inset 0 0 0 1px var(--line2)}
+.mnyinfo{margin-left:auto;font-size:10.5px;color:var(--t3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mnyline{font-size:10.5px;color:var(--t3);line-height:1.75;padding:6px 10px;border-bottom:1px solid var(--line);flex:0 0 auto}
+.mnyline b{color:var(--t2);font-weight:400}
+.mnyhd{display:grid;grid-template-columns:var(--mcols,1fr);height:26px;flex:0 0 26px;align-items:center;
+  background:var(--panel2);border-bottom:1px solid var(--line2);font-size:10.5px;color:var(--t2)}
+.mnyhd>div{padding:0 5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;cursor:pointer;user-select:none}
+.mnyhd>div.r{text-align:right}
+.mnyhd>div:hover{color:var(--t1)}
+.mnyhd .sort{color:var(--gold)}
+.mnybody{flex:1;overflow:auto}
+.mnybody::-webkit-scrollbar{width:8px}
+.mnybody::-webkit-scrollbar-thumb{background:var(--line2);border-radius:4px}
+.mrow{display:grid;grid-template-columns:var(--mcols,1fr);height:26px;align-items:center;
+  border-bottom:1px solid #12181F;font-size:11.5px;cursor:pointer}
+.mrow:hover{background:var(--panel3)}
+.mrow.on{background:#182430;box-shadow:inset 2px 0 0 var(--gold)}
+.mrow>div{padding:0 5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mrow>div.r{text-align:right;font-variant-numeric:tabular-nums}
+.mrow .cd{color:var(--t2);font-size:10.5px}
+.mrow .nm{color:var(--t1)}
+.mrow .mut{color:var(--t3)}
+.mbx{grid-column:1/-1;background:#0B1015;border-bottom:1px solid var(--line2);padding:7px 10px 9px;white-space:normal}
+html[data-theme="light"] .mbx{background:#F1F5FB}
+.mbx .cap{font-size:10.5px;color:var(--t3);line-height:1.7;margin-bottom:5px}
+.mpair{display:flex;gap:12px}
+.mpair .side{flex:1;min-width:0}
+.mpair .side h5{margin:0 0 3px;font-size:10.5px;color:var(--t2);font-weight:400;display:flex;gap:6px}
+.mpair .side h5 .sum{margin-left:auto;font-variant-numeric:tabular-nums}
+.mpair table{width:100%;border-collapse:collapse;font-size:11px;table-layout:fixed}
+.mpair td{padding:2px 4px;border-bottom:1px solid var(--line);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mpair td.v{text-align:right;font-variant-numeric:tabular-nums;width:74px}
+.mpair td.k{width:48px;color:var(--t3);font-size:10.5px;text-align:right;padding-right:9px}
+.mpair .nav{color:var(--t3)}
+.mday{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:2px 14px;font-size:11px}
+.mday span{color:var(--t2)}
+.mday span b{color:var(--t1);font-weight:400;font-variant-numeric:tabular-nums}
+.mprof{font-size:11px;line-height:1.9;color:var(--t2)}
+.mprof .k{color:var(--t3)}
+.mprof b{color:var(--t1);font-weight:400;font-variant-numeric:tabular-nums}
+
 /* ---------- 表格 ---------- */
 .grid{
   display:grid;
@@ -660,6 +707,7 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
     <div class="tab" data-v="detail">个股</div>
     <div class="tab" data-v="pick">选股</div>
     <div class="tab" data-v="board">板块</div>
+    <div class="tab" data-v="money">资金</div>
     <div class="tab" data-v="review">复盘</div>
     <div class="tab" data-v="set">设置</div>
     <input class="search" id="q" placeholder="代码 / 名称 定位…" autocomplete="off">
@@ -860,6 +908,27 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
       <div class="gcells n2" id="gcells"></div>
     </div>
     <!-- 板块（T-19） -->
+    <div class="view" id="view-money" hidden>
+      <section class="mnywrap">
+        <div class="mnyhead">
+          <div class="segsw" id="mseg">
+            <div class="sg on" data-s="today">资金榜</div>
+            <div class="sg" data-s="seat">席位画像</div>
+            <div class="sg" data-s="board">按板块</div>
+          </div>
+          <div class="winbar" id="mwin">
+            <div class="wn on" data-w="1">当日</div>
+            <div class="wn" data-w="3">近 3 日</div>
+            <div class="wn" data-w="5">近 5 日</div>
+          </div>
+          <div class="mnyinfo" id="minfo">—</div>
+        </div>
+        <div class="mnyline" id="mnote"></div>
+        <div class="mnyhd" id="mhead"></div>
+        <div class="mnybody" id="mbody"><div class="empty">正在读取…</div></div>
+      </section>
+    </div>
+
     <div class="view" id="view-board" hidden>
       <div class="bdbar">
         <span id="bd-head">—</span>
@@ -2945,6 +3014,358 @@ function renderPick(){
   $("pk-concl").textContent = cc.join("\n");
 }
 
+/* ---------------- 资金观测（T-54 / E5 整页 + E6 买卖对照） ---------------- */
+/**
+ * 三段一页：资金榜（当日 / 近 3 日 / 近 5 日）、席位画像、按板块。
+ *
+ * 这个页面最容易滑向"猜身份"，所以口径写死在页面上，且都从服务端来：
+ *   ① 上榜口径：只有进买卖前五的席位才看得见，净额是**下限**，不是全市场主力净额；
+ *   ② 净买不是建仓：多日榜同时给净买天数 / 净卖天数；
+ *   ③ 席位不是人：机构专用 / 沪股通 / 深股通 / 总部是通道，服务端给 label="--"，页面照抄不改。
+ * 数据是 T 日盘后，标日期，不当实时。
+ */
+var MNY = { seg:"today", win:1, sort:"net", desc:true, data:null, open:{} };
+
+function mdate(v){         // 产线的日期有两种写法：2026-12-04 / 20261204，显示统一成前者
+  var s = String(v||"");
+  if (s.length === 8 && /^[0-9]+$/.test(s)) return s.slice(0,4) + "-" + s.slice(4,6) + "-" + s.slice(6,8);
+  return s || "—";
+}
+function mwan(v){          // 万元 → 亿/万
+  if (v==null || v==="") return "—";
+  var n = Number(v);
+  if (Math.abs(n) >= 10000) return (n/10000).toFixed(2) + "亿";
+  return n.toFixed(0) + "万";
+}
+function mnum(v, d){       // 万为单位的数字，带符号
+  if (v==null || v==="") return "—";
+  var n = Number(v);
+  return (n>0?"+":"") + mwan(n);
+}
+function msig(v, d){
+  if (v==null || v==="") return "—";
+  var n = Number(v);
+  return (n>0?"+":"") + n.toFixed(d==null?2:d);
+}
+function mcell(v){        // 0 不写 "0万"：某类席位一分钱没净买时，"0万"像"看不出"，"—"才是实话
+  if (v==null || v==="") return "—";
+  return Number(v) === 0 ? "—" : mnum(v);
+}
+function mpctOr(v){
+  if (v==null || v<0) return "—";
+  return v + "%";
+}
+function mcols(){
+  if (MNY.seg === "seat") return [
+    {k:"s",t:"席位",w:"1fr"},
+    {k:"label",t:"手法",w:"84"},
+    {k:"n",t:"上榜",w:"64",r:1},
+    {k:"seg",t:"段",w:"60",r:1},
+    {k:"nxt",t:"次日现身",w:"76",r:1},
+    {k:"two",t:"两日现身",w:"76",r:1},
+    {k:"board",t:"打板",w:"58",r:1},
+    {k:"amt",t:"均额",w:"76",r:1},
+    {k:"cl",t:"次日收",w:"70",r:1},
+    {k:"ex",t:"超额",w:"64",r:1}
+  ];
+  if (MNY.seg === "board") return [
+    {k:"bk",t:"板块",w:"1fr"},
+    {k:"n",t:"上榜只",w:"66",r:1},
+    {k:"net",t:"净买",w:"88",r:1},
+    {k:"org",t:"机构",w:"82",r:1},
+    {k:"north",t:"北向",w:"82",r:1},
+    {k:"you",t:"游资营业部",w:"92",r:1},
+    {k:"lb",t:"最高板",w:"66",r:1},
+    {k:"top",t:"净买最重",w:"150"}
+  ];
+  if (MNY.win > 1) return [
+    {k:"c",t:"代码",w:"58"},
+    {k:"nm",t:"名称",w:"84"},
+    {k:"bk",t:"板块",w:"1fr"},
+    {k:"net",t:"净买",w:"84",r:1},
+    {k:"org",t:"机构",w:"76",r:1},
+    {k:"north",t:"北向",w:"76",r:1},
+    {k:"you",t:"游资营业部",w:"92",r:1},
+    {k:"n",t:"上榜",w:"56",r:1},
+    {k:"din",t:"净买天",w:"66",r:1},
+    {k:"dout",t:"净卖天",w:"66",r:1},
+    {k:"lb",t:"最高板",w:"62",r:1},
+    {k:"chg",t:"最近涨幅",w:"74",r:1}
+  ];
+  return [
+    {k:"c",t:"代码",w:"58"},
+    {k:"nm",t:"名称",w:"84"},
+    {k:"chg",t:"涨幅",w:"58",r:1},
+    {k:"net",t:"净买",w:"82",r:1},
+    {k:"amt",t:"成交",w:"80",r:1},
+    {k:"org",t:"机构",w:"74",r:1},
+    {k:"north",t:"北向",w:"74",r:1},
+    {k:"brk",t:"营业部",w:"76",r:1},
+    {k:"top1",t:"单席",w:"52",r:1},
+    {k:"prob",t:"3日胜率",w:"64",r:1},
+    {k:"lb",t:"板",w:"36",r:1},
+    {k:"why",t:"上榜原因",w:"1fr"}
+  ];
+}
+function mheadHtml(){
+  var cs = mcols(), h = "", w = [];
+  for (var i=0;i<cs.length;i++){
+    var c = cs[i];
+    // 列宽写成 "58" 这种裸数字要补 px：grid-template-columns 认 "58px"，不认 "58"
+    w.push(/^[0-9]+$/.test(c.w) ? (c.w + "px") : c.w);
+    var on = (c.k === MNY.sort);
+    h += '<div class="'+(c.r?"r ":"")+(on?"sort":"")+'" data-k="'+c.k+'">'
+       + esc(c.t) + (on ? (MNY.desc ? " ↓" : " ↑") : "") + '</div>';
+  }
+  var el = $("mhead");
+  el.style.setProperty("--mcols", w.join(" "));
+  el.innerHTML = h;
+  $("mbody").style.setProperty("--mcols", w.join(" "));
+  for (var j=0;j<el.children.length;j++){
+    el.children[j].onclick = function(){
+      var k = this.getAttribute("data-k");
+      mnySort(k);
+    };
+  }
+}
+function mnySort(k){
+  var cs = mcols(), col = null;
+  for (var i=0;i<cs.length;i++) if (cs[i].k === k) col = cs[i];
+  if (!col) return;
+  if (MNY.sort === k) MNY.desc = !MNY.desc;
+  else { MNY.sort = k; MNY.desc = !!(col.r || col.k==="lb" || col.k==="n"); }
+  renderMoney();
+}
+function mval(r, k){
+  var v = r[k];
+  return (v==null) ? -1e18 : (typeof v === "number" ? v : String(v));
+}
+function mrowsSorted(){
+  var rs = (MNY.data && MNY.data.rows) ? MNY.data.rows.slice() : [];
+  var k = MNY.sort;
+  rs.sort(function(a,b){
+    var x = mval(a,k), y = mval(b,k);
+    if (typeof x === "string" || typeof y === "string"){
+      return MNY.desc ? String(y).localeCompare(String(x)) : String(x).localeCompare(String(y));
+    }
+    return MNY.desc ? (y - x) : (x - y);
+  });
+  return rs;
+}
+function mNote(){
+  var d = MNY.data;
+  if (!d) return "";
+  var info = $("minfo"), note = $("mnote"), btns = $("mwin");
+  btns.style.display = (MNY.seg === "today") ? "flex" : "none";
+  var dt = d.date || "";
+  if (MNY.seg === "seat"){
+    info.textContent = "样本 " + (d.from||"—") + " ~ " + (d.to||"—") + " · " + (d.n||0) + " 个席位";
+    note.innerHTML = '<b>席位画像</b>是历史统计，不是预测：上榜 '
+      + (d.base && d.base.n ? d.base.n : "—") + " 笔样本的次日收盘中位 "
+      + msig(d.base ? d.base.med : null) + "%。"
+      + "卖出只有进卖五才看得见，所以「次日现身 / 两日现身」是<b>下限</b>，只能证明跑得快，不能证明长期持有；"
+      + "机构专用 / 沪股通 / 深股通 / 总部是<b>通道</b>，同日买卖来自不同客户，不贴手法标签。";
+    return;
+  }
+  if (MNY.seg === "board"){
+    info.textContent = "窗口 " + (d.win||3) + " 日 · " + (d.n||0) + " 个板块";
+    note.innerHTML = '<b>按板块</b>：把窗口内上过榜的票按板块名聚合，看钱往哪个方向聚。'
+      + d.note + '。板块名来自产线口径，与「板块」页的板块清单同源。';
+    return;
+  }
+  if (MNY.win > 1){
+    info.textContent = mdate(dt) + " 截止 · 近 " + MNY.win + " 个交易日 · " + (d.n||0) + " 只";
+    note.innerHTML = '<b>多日榜</b>：窗口内上榜 ≥1 次的 ' + (d.n||0) + " 只，按累计净买降序。"
+      + "「净买天 / 净卖天」分开给——<b>净买不是建仓</b>，同一只票今天净买明天净卖很常见。"
+      + "净额单位万元，是上榜席位的<b>下限</b>（只有买卖前五看得见）。";
+    return;
+  }
+  info.textContent = dt + " 盘后 · " + (d.n||0) + " 只上榜 · 席位名来自交易所";
+  note.innerHTML = '<b>资金榜</b>：' + dt + " 盘后龙虎榜，" + (d.n||0) + " 只上榜。"
+    + "净额单位万元，<b>只含进买卖前五的席位</b>，是下限不是全市场主力净额；"
+    + "点任意一行看<b>买卖对照</b>（谁在买、谁在卖、两边各占多少）。";
+}
+function mBuySell(r){
+  var b = r.b || [], s = r.s || [], tot = 0, totS = 0, i;
+  for (i=0;i<b.length;i++) tot += Number(b[i][2]||0);
+  for (i=0;i<s.length;i++) totS += Number(s[i][2]||0);
+  function side(title, arr, sum, cls2){
+    var h = '<div class="side"><h5>' + title
+      + '<span class="sum">合计 ' + mnum(sum) + '</span></h5><table>';
+    if (!arr.length){ h += '<tr><td class="nav" colspan="3">无</td></tr>'; }
+    for (var k=0;k<arr.length;k++){
+      var it = arr[k] || [];
+      var kn = it[1]==="机" ? "机构" : (it[1]==="北" ? "北向" : "游资");
+      h += '<tr><td>' + esc(it[0]) + '</td><td class="k">' + kn + '</td>'
+         + '<td class="v '+cls(it[2])+'">' + mnum(it[2]) + '</td></tr>';
+    }
+    return h + '</table></div>';
+  }
+  return '<div class="mbx"><div class="cap">买卖对照 · 金额万元 · 净买合计 '
+    + mnum(r.net) + ' / 成交 ' + mwan(r.amt) + ' · '
+    + esc(r.why || "") + '</div><div class="mpair">'
+    + side("买入前五", b, tot) + side("卖出前五", s, totS) + '</div></div>';
+}
+function mDayList(r, days){
+  var d = r.d || [], h = '<div class="mbx"><div class="cap">逐日明细（万元）：日期 · 净额 · 机构 · 股通 · 游资 · 连板 · 当日涨幅</div><div class="mday">';
+  for (var i=0;i<d.length;i++){
+    var a = d[i] || [];
+    h += '<span>' + String(a[0]||"").slice(4,6) + "-" + String(a[0]||"").slice(6,8)
+       + ' <b class="'+cls(a[1])+'">' + mnum(a[1]) + '</b>'
+       + ' 机' + mnum(a[2]) + ' 北' + mnum(a[3]) + ' 游' + mnum(a[4])
+       + ' 板' + (a[5]>=0?a[5]:"—") + ' ' + pct(a[6]) + '</span>';
+  }
+  return h + '</div></div>';
+}
+function mProfile(r){
+  var h = '<div class="mbx"><div class="mprof">';
+  h += '<div><span class="k">证据</span> 上榜 <b>' + r.n + '</b> 次 · 操作 <b>' + r.seg + '</b> 段 · 次日现身 <b>'
+     + mpctOr(r.nxt) + '</b> · 两日现身 <b>' + mpctOr(r.two) + '</b> · 打板 <b>' + r.board + '%</b> · 均额 <b>'
+     + r.amt + ' 万</b></div>';
+  h += '<div><span class="k">次日</span> 开 <b>' + msig(r.op) + '%</b> · 收 <b>' + msig(r.cl)
+     + '%</b> · 超额 <b>' + msig(r.ex) + 'pp</b> · 最高 <b>' + msig(r.hi) + '%</b> · 最低 <b>'
+     + msig(r.lo) + '%</b></div>';
+  h += '<div><span class="k">形状</span> 收盘高于开盘 <b>' + mpctOr(r.io) + '</b> · 次日收涨 <b>'
+     + mpctOr(r.up) + '</b>' + (r.chan ? ' · <b>通道席位</b>：同日买卖来自不同客户或产品，不贴手法' : '') + '</div>';
+  return h + '</div></div>';
+}
+function renderMoney(){
+  if (!MNY.data) return;
+  mNote();
+  mheadHtml();
+  var rs = mrowsSorted(), h = "", i;
+  if (!rs.length){
+    $("mbody").innerHTML = '<div class="empty">这一段没有数据</div>';
+    return;
+  }
+  for (i=0;i<rs.length;i++){
+    var r = rs[i], key = "";
+    if (MNY.seg === "today") key = r.c;
+    else if (MNY.seg === "seat") key = r.s;
+    else key = r.bk;
+    var on = !!MNY.open[key];
+    if (MNY.seg === "seat"){
+      h += '<div class="mrow' + (on?" on":"") + '" data-k="' + esc(key) + '">'
+        + '<div class="nm">' + esc(r.s) + '</div>'
+        + '<div' + (r.label==="--"?' class="mut"':'') + '>' + esc(r.label) + '</div>'
+        + '<div class="r">' + r.n + '</div>'
+        + '<div class="r">' + r.seg + '</div>'
+        + '<div class="r">' + mpctOr(r.nxt) + '</div>'
+        + '<div class="r">' + mpctOr(r.two) + '</div>'
+        + '<div class="r">' + r.board + '%</div>'
+        + '<div class="r">' + r.amt + '万</div>'
+        + '<div class="r ' + cls(r.cl) + '">' + msig(r.cl) + '%</div>'
+        + '<div class="r ' + cls(r.ex) + '">' + msig(r.ex) + 'pp</div>'
+        + '</div>';
+      if (on) h += mProfile(r);
+    } else if (MNY.seg === "board"){
+      h += '<div class="mrow" data-k="' + esc(key) + '">'
+        + '<div class="nm">' + esc(r.bk) + '</div>'
+        + '<div class="r">' + r.n + '</div>'
+        + '<div class="r ' + cls(r.net) + '">' + mnum(r.net) + '</div>'
+        + '<div class="r ' + cls(r.org) + '">' + mcell(r.org) + '</div>'
+        + '<div class="r ' + cls(r.north) + '">' + mcell(r.north) + '</div>'
+        + '<div class="r ' + cls(r.you) + '">' + mcell(r.you) + '</div>'
+        + '<div class="r">' + (r.lb!=null && r.lb>=0 ? r.lb : "—") + '</div>'
+        + '<div class="mut">' + esc(r.top || "—") + '</div>'
+        + '</div>';
+    } else if (MNY.win > 1){
+      h += '<div class="mrow' + (on?" on":"") + '" data-k="' + esc(key) + '">'
+        + '<div class="cd">' + esc(r.c) + '</div>'
+        + '<div class="nm">' + esc(r.nm) + '</div>'
+        + '<div class="mut">' + esc(r.bk || "—") + '</div>'
+        + '<div class="r ' + cls(r.net) + '">' + mnum(r.net) + '</div>'
+        + '<div class="r ' + cls(r.org) + '">' + mcell(r.org) + '</div>'
+        + '<div class="r ' + cls(r.north) + '">' + mcell(r.north) + '</div>'
+        + '<div class="r ' + cls(r.you) + '">' + mcell(r.you) + '</div>'
+        + '<div class="r">' + r.n + '</div>'
+        + '<div class="r">' + r.din + '</div>'
+        + '<div class="r">' + r.dout + '</div>'
+        + '<div class="r">' + (r.lb!=null && r.lb>=0 ? r.lb : "—") + '</div>'
+        + '<div class="r ' + cls(r.chg) + '">' + pct(r.chg) + '</div>'
+        + '</div>';
+      if (on) h += mDayList(r);
+    } else {
+      h += '<div class="mrow' + (on?" on":"") + '" data-k="' + esc(key) + '">'
+        + '<div class="cd">' + esc(r.c) + '</div>'
+        + '<div class="nm">' + esc(r.nm) + '</div>'
+        + '<div class="r ' + cls(r.chg) + '">' + pct(r.chg) + '</div>'
+        + '<div class="r ' + cls(r.net) + '">' + mnum(r.net) + '</div>'
+        + '<div class="r mut">' + mwan(r.amt) + '</div>'
+        + '<div class="r ' + cls(r.org) + '">' + mcell(r.org) + '</div>'
+        + '<div class="r ' + cls(r.north) + '">' + mcell(r.north) + '</div>'
+        + '<div class="r ' + cls(r.brk) + '">' + mcell(r.brk) + '</div>'
+        + '<div class="r">' + (r.top1>=0 ? Math.round(r.top1*100)+"%" : "—") + '</div>'
+        + '<div class="r">' + (r.prob>=0 ? r.prob.toFixed(0)+"%" : "—") + '</div>'
+        + '<div class="r">' + (r.lb!=null && r.lb>=0 ? r.lb : "—") + '</div>'
+        + '<div class="mut">' + esc(r.why || "") + '</div>'
+        + '</div>';
+      if (on) h += mBuySell(r);
+    }
+  }
+  $("mbody").innerHTML = h;
+  var rows = $("mbody").children;
+  for (var j=0;j<rows.length;j++){
+    var el = rows[j];
+    if (el.className.indexOf("mrow") !== 0) continue;
+    el.onclick = function(){
+      var k = this.getAttribute("data-k");
+      if (MNY.seg === "board"){          // 板块行点一下直接跳过去，比展开更有用
+        switchView("board");
+        setTimeout(function(){ openBoardOf(k); }, 60);
+        return;
+      }
+      MNY.open[k] = !MNY.open[k];
+      renderMoney();
+    };
+  }
+}
+function loadMoney(){
+  var seg = MNY.seg, win = (seg === "today") ? MNY.win : 5;
+  if (seg === "seat") win = 5;
+  $("minfo").textContent = "读取中…";
+  return get("/api/money?seg=" + seg + "&win=" + win).then(function(d){
+    MNY.data = d;
+    MNY.open = {};
+    if (seg === "today" && win > 1) MNY.sort = "net";
+    else if (seg === "today") MNY.sort = "net";
+    else if (seg === "seat") MNY.sort = "n";
+    else MNY.sort = "net";
+    MNY.desc = true;
+    renderMoney();
+  }).catch(function(e){
+    MNY.data = null;
+    $("minfo").textContent = "";
+    $("mnote").textContent = "";
+    $("mhead").innerHTML = "";
+    $("mbody").innerHTML = '<div class="empty">读不到资金数据：' + esc(String(e && e.message || e))
+      + '<br>多半是 assets 里缺 lhb.json / lhb5.json / seats.json（产线还没跑）</div>';
+  });
+}
+function mnySeg(s){
+  MNY.seg = s;
+  var bs = document.querySelectorAll("#mseg .sg");
+  for (var i=0;i<bs.length;i++) bs[i].classList.toggle("on", bs[i].getAttribute("data-s") === s);
+  $("mwin").style.display = (s === "today") ? "flex" : "none";
+  loadMoney();
+}
+function mnyWin(w){
+  MNY.win = Number(w);
+  var bs = document.querySelectorAll("#mwin .wn");
+  for (var i=0;i<bs.length;i++) bs[i].classList.toggle("on", Number(bs[i].getAttribute("data-w")) === MNY.win);
+  loadMoney();
+}
+function bindMoney(){
+  var sg = document.querySelectorAll("#mseg .sg");
+  for (var i=0;i<sg.length;i++){
+    sg[i].onclick = function(){ mnySeg(this.getAttribute("data-s")); };
+  }
+  var wn = document.querySelectorAll("#mwin .wn");
+  for (var j=0;j<wn.length;j++){
+    wn[j].onclick = function(){ mnyWin(this.getAttribute("data-w")); };
+  }
+}
+
 function switchView(v){
   VIEWCUR = v;
   var tabs = document.querySelectorAll(".tab[data-v]");
@@ -2956,9 +3377,11 @@ function switchView(v){
   $("view-pick").hidden  = (v !== "pick");
   $("view-review").hidden = (v !== "review");
   $("view-board").hidden = (v !== "board");
+  $("view-money").hidden = (v !== "money");
   $("view-set").hidden = (v !== "set");
   $("view-grid").hidden = (v !== "grid");
   if (v === "board") loadBoard();
+  if (v === "money") loadMoney();
   if (v === "set") { renderSet(); loadParams(); loadJournal(); loadNamesStat(); }
   if (v === "review") switchRvTab(RVTAB);
   if (v === "pick") loadCand();
@@ -4298,6 +4721,7 @@ function boot(){
   bind();
   bindSet();
   bindAdd();
+  bindMoney();
   refreshAll().then(function(){
     openStream();
     drawK();
@@ -4324,6 +4748,12 @@ function boot(){
       switchRvTab(hv.slice(7));
     }
     else if (hv === "set") switchView("set");
+    // #money / #money/seat / #money/board：截图和"打开就到资金页"用，段直接落到对应子页
+    else if (hv === "money" || hv.indexOf("money/") === 0){
+      switchView("money");
+      var ms = hv.indexOf("money/") === 0 ? hv.slice(6) : "";
+      if (ms === "seat" || ms === "board") mnySeg(ms);
+    }
     // #grid 直达多股同列；?gn=2|3 定列数（截图用）
     else if (hv === "grid"){
       var qn2 = Number((location.search.match(/[?&]gn=(\d)/) || [])[1]);
