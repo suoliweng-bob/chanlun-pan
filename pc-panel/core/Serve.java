@@ -1367,6 +1367,12 @@ public class Serve {
                 send(s, "200 OK", "application/json; charset=utf-8", body.getBytes(StandardCharsets.UTF_8));
                 return;
             }
+            // T-85：席位反查——?name=席位全名，返回该席位在 data/lhb/ 那段区间里的逐笔上榜明细
+            if (path.startsWith("/api/seat")) {
+                String[] r = seatJson(qs);
+                send(s, r[0], "application/json; charset=utf-8", r[1].getBytes(StandardCharsets.UTF_8));
+                return;
+            }
             if (path.startsWith("/api/money")) {
                 String[] r = moneyJson(qs);
                 send(s, r[0], "application/json; charset=utf-8", r[1].getBytes(StandardCharsets.UTF_8));
@@ -2077,6 +2083,220 @@ public class Serve {
         });
         org.json.JSONArray rows = new org.json.JSONArray();
         for (org.json.JSONObject y : tmp) rows.put(y);
+        o.put("rows", rows);
+        o.put("n", rows.length());
+        // T-85：席位反查用的「近 N 日实际上榜次数」——seats.json 是产线 90 日统计、只到发版那天，
+        // 这里补一个「最近这些天他又露过几次面」，两者口径不同，页面必须分开标。
+        java.util.Map<String, java.util.List<org.json.JSONObject>> ix = seatIndex();
+        if (ix != null) {
+            for (int i = 0; i < rows.length(); i++) {
+                org.json.JSONObject y = rows.optJSONObject(i);
+                if (y == null) continue;
+                java.util.List<org.json.JSONObject> l = ix.get(y.optString("s"));
+                if (l == null || l.isEmpty()) continue;
+                String last = "";
+                for (org.json.JSONObject r : l)
+                    if (r.optString("d").compareTo(last) > 0) last = r.optString("d");
+                y.put("h20", l.size());
+                y.put("hlast", last);
+            }
+        }
+        return new String[]{"200 OK", o.toString()};
+    }
+
+    /* ---------------- T-85：席位反查 ---------------- */
+
+    /**
+     * 席位反查：把 data/lhb/*.json 的买卖五档逐笔摊平，按席位名建索引。
+     *
+     * 为什么要摊平而不是直接用 assets/seats.json：
+     *   seats.json 是产线 gen_seat.py 的**聚合统计**（每个席位净买/次日/两日/量价的中位），
+     *   能回答「这个席位长期手法如何」，回答不了「他最近到底买了哪几只」。
+     *   反查要的是后者，只能回到逐笔明细。
+     *
+     * 口径三条：
+     *   ① 只有进买卖前五才看得见，金额是**该笔**上榜金额，不是这个席位当天的全部成交；
+     *   ② 金额保留东财原符号（买五里也可能出现负数，说明他是净卖），所以「买/卖」按正负分，
+     *      不按他在 b 里还是 s 里分；
+     *   ③ 不推「跟着席位买」——席位上榜是结果，不是信号。
+     *
+     * 按「文件名 + 大小 + mtime」缓存：补扫一天，索引自动重建，不用重启。
+     */
+    static java.util.Map<String, java.util.List<org.json.JSONObject>> SEAT_IX = null;
+    static String SEAT_IX_KEY = "";
+    static int SEAT_IX_N = 0;
+
+    static synchronized java.util.Map<String, java.util.List<org.json.JSONObject>> seatIndex() {
+        Path dir = LhbScan.lhbDir();
+        if (dir == null || !Files.isDirectory(dir)) return SEAT_IX;
+        java.util.List<Path> fs = new java.util.ArrayList<Path>();
+        try (DirectoryStream<Path> ds = Files.newDirectoryStream(dir, "*.json")) {
+            for (Path p : ds) if (p.getFileName().toString().matches("[0-9]{8}\\.json")) fs.add(p);
+        } catch (Throwable t) {
+            return SEAT_IX;
+        }
+        java.util.Collections.sort(fs, new java.util.Comparator<Path>() {
+            @Override
+            public int compare(Path a, Path b) {
+                return a.getFileName().toString().compareTo(b.getFileName().toString());
+            }
+        });
+        StringBuilder key = new StringBuilder();
+        for (Path p : fs) {
+            try {
+                key.append(p.getFileName()).append('|').append(Files.size(p))
+                        .append('|').append(p.toFile().lastModified()).append(';');
+            } catch (Throwable ignore) {
+            }
+        }
+        if (SEAT_IX != null && key.toString().equals(SEAT_IX_KEY)) return SEAT_IX;
+        HashMap<String, java.util.List<org.json.JSONObject>> ix =
+                new HashMap<String, java.util.List<org.json.JSONObject>>();
+        for (Path p : fs) {
+            String d8 = p.getFileName().toString().substring(0, 8);
+            try {
+                org.json.JSONObject d = new org.json.JSONObject(
+                        new String(Files.readAllBytes(p), StandardCharsets.UTF_8));
+                org.json.JSONObject st = d.optJSONObject("stocks");
+                if (st == null) continue;
+                java.util.Iterator<String> it = st.keys();
+                while (it.hasNext()) {
+                    String code = it.next();
+                    org.json.JSONObject x = st.optJSONObject(code);
+                    if (x == null) continue;
+                    seatRec(ix, code, x, d8, "buy", x.optJSONArray("b"));
+                    seatRec(ix, code, x, d8, "sell", x.optJSONArray("s"));
+                }
+            } catch (Throwable ignore) {
+            }
+        }
+        SEAT_IX = ix;
+        SEAT_IX_KEY = key.toString();
+        SEAT_IX_N = fs.size();
+        return ix;
+    }
+
+    static void seatRec(java.util.Map<String, java.util.List<org.json.JSONObject>> ix,
+                        String code, org.json.JSONObject x, String d8, String side,
+                        org.json.JSONArray arr) {
+        if (arr == null) return;
+        for (int i = 0; i < arr.length(); i++) {
+            org.json.JSONArray a = arr.optJSONArray(i);
+            if (a == null || a.length() < 3) continue;
+            String sn = a.optString(0, "").trim();
+            if (sn.isEmpty()) continue;
+            org.json.JSONObject r = new org.json.JSONObject();
+            r.put("d", d8);
+            r.put("c", code);
+            r.put("nm", x.optString("nm", ""));
+            r.put("side", side);
+            r.put("amt", Math.round(a.optDouble(2, 0) * 10.0) / 10.0);
+            r.put("chg", r2(x.optDouble("chg", 0)));
+            r.put("lb", x.optInt("lb", 0));
+            r.put("tag", a.optString(1, ""));
+            r.put("ind", indOf(code));
+            java.util.List<org.json.JSONObject> l = ix.get(sn);
+            if (l == null) {
+                l = new java.util.ArrayList<org.json.JSONObject>();
+                ix.put(sn, l);
+            }
+            l.add(r);
+        }
+    }
+
+    static String[] seatJson(String qs) {
+        String name = qp(qs, "name").trim();
+        if (name.isEmpty())
+            return new String[]{"400 Bad Request", "{\"schema\":1,\"err\":\"要给 name（席位名）\"}"};
+        java.util.Map<String, java.util.List<org.json.JSONObject>> ix = seatIndex();
+        if (ix == null || ix.isEmpty())
+            return new String[]{"404 Not Found",
+                "{\"schema\":1,\"err\":\"没有 data/lhb/ 逐笔明细，先 /api/lhbscan?d=YYYY-MM-DD 补扫几天\"}"};
+        java.util.List<org.json.JSONObject> l = ix.get(name);
+        if (l == null) {
+            // 名字可能被页面截断或手输少字：给 5 个「包含 name」的候选，让前端点一下再查
+            org.json.JSONArray cand = new org.json.JSONArray();
+            for (String k : ix.keySet())
+                if (cand.length() < 5 && k.contains(name)) cand.put(k);
+            org.json.JSONObject o = new org.json.JSONObject();
+            o.put("schema", 1);
+            o.put("err", "没有这个席位名");
+            o.put("seat", name);
+            o.put("cand", cand);
+            return new String[]{"404 Not Found", o.toString()};
+        }
+        java.util.Collections.sort(l, new java.util.Comparator<org.json.JSONObject>() {
+            @Override
+            public int compare(org.json.JSONObject a, org.json.JSONObject b) {
+                int r = b.optString("d").compareTo(a.optString("d"));
+                if (r != 0) return r;
+                return Double.compare(Math.abs(b.optDouble("amt", 0)), Math.abs(a.optDouble("amt", 0)));
+            }
+        });
+        double buy = 0, sell = 0;
+        int bn = 0, sn2 = 0;
+        String d0 = "", d1 = "";
+        LinkedHashMap<String, org.json.JSONObject> agg = new LinkedHashMap<String, org.json.JSONObject>();
+        for (org.json.JSONObject r : l) {
+            double v = r.optDouble("amt", 0);
+            if (v >= 0) { buy += v; bn++; } else { sell += v; sn2++; }
+            String d = r.optString("d");
+            if (d0.isEmpty() || d.compareTo(d0) < 0) d0 = d;
+            if (d.compareTo(d1) > 0) d1 = d;
+            String code = r.optString("c");
+            org.json.JSONObject a = agg.get(code);
+            if (a == null) {
+                a = new org.json.JSONObject();
+                a.put("c", code);
+                a.put("nm", r.optString("nm"));
+                a.put("ind", r.optString("ind"));
+                a.put("n", 0);
+                a.put("buy", 0.0);
+                a.put("sell", 0.0);
+                a.put("net", 0.0);
+                a.put("last", "");
+                a.put("chg_last", 0.0);
+                agg.put(code, a);
+            }
+            a.put("n", a.optInt("n") + 1);
+            if (v >= 0) a.put("buy", r2(a.optDouble("buy") + v));
+            else a.put("sell", r2(a.optDouble("sell") + v));
+            a.put("net", r2(a.optDouble("buy") + a.optDouble("sell")));
+            if (d.compareTo(a.optString("last")) > 0) {
+                a.put("last", d);
+                a.put("chg_last", r.optDouble("chg", 0));
+            }
+        }
+        ArrayList<org.json.JSONObject> al = new ArrayList<org.json.JSONObject>(agg.values());
+        java.util.Collections.sort(al, new java.util.Comparator<org.json.JSONObject>() {
+            @Override
+            public int compare(org.json.JSONObject a, org.json.JSONObject b) {
+                int r = Integer.compare(b.optInt("n"), a.optInt("n"));
+                if (r != 0) return r;
+                return Double.compare(Math.abs(b.optDouble("net")), Math.abs(a.optDouble("net")));
+            }
+        });
+        org.json.JSONObject o = new org.json.JSONObject();
+        o.put("schema", 1);
+        o.put("seat", name);
+        // 通道席位（机构专用 / 沪深股通 / 总部）同一天买卖来自很多客户，反查只能看资金动向，
+        // 不能读成"某个主体在买"——这个判断跟席位段用同一个函数，两边不许各说各话。
+        o.put("chan", seatChannel(name));
+        o.put("d0", d0);
+        o.put("d1", d1);
+        o.put("days", SEAT_IX_N);
+        o.put("hits", l.size());
+        o.put("buy_n", bn);
+        o.put("sell_n", sn2);
+        o.put("buy_amt", r2(buy));
+        o.put("sell_amt", r2(sell));
+        o.put("net", r2(buy + sell));
+        o.put("codes", al.size());
+        org.json.JSONArray ag = new org.json.JSONArray();
+        for (org.json.JSONObject a : al) ag.put(a);
+        o.put("agg", ag);
+        org.json.JSONArray rows = new org.json.JSONArray();
+        for (int i = 0; i < l.size() && i < 200; i++) rows.put(l.get(i));
         o.put("rows", rows);
         o.put("n", rows.length());
         return new String[]{"200 OK", o.toString()};

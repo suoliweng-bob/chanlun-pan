@@ -705,6 +705,34 @@ html[data-theme="light"] .mbx{background:#F1F5FB}
 .row .del:hover{color:#E06C75;border-color:#4a2a2e;background:#221519}
 .row .del.armed{visibility:visible;width:auto;padding:0 5px;font-size:10px;color:#fff;
   background:#a33b3b;border-color:#a33b3b;right:-4px}
+/* T-85：席位反查浮层 + 可点席位名 */
+.slk{cursor:pointer;text-decoration:none;color:inherit;border-bottom:1px dashed rgba(120,170,220,.5)}
+.slk:hover{color:#8ec5ff;border-bottom-color:#8ec5ff}
+#seatbox{position:fixed;right:14px;top:60px;width:600px;max-height:calc(100vh - 92px);z-index:96;
+  display:flex;flex-direction:column;background:var(--panel2);border:1px solid var(--line2);
+  border-radius:6px;box-shadow:0 16px 48px rgba(0,0,0,.62);font-size:12px;color:var(--t1)}
+#seatbox[hidden]{display:none}
+#seatbox .sbh{display:flex;align-items:center;gap:8px;padding:8px 10px;border-bottom:1px solid var(--line2)}
+#seatbox .sbh b{font-size:12.5px;color:var(--gold)}
+#seatbox .sbh .sn{color:var(--t1);font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#seatbox .sbh .x{margin-left:auto;cursor:pointer;color:var(--t3);font-size:15px;line-height:1;padding:0 4px}
+#seatbox .sbh .x:hover{color:#E06C75}
+#seatbox .sbm{padding:7px 10px;color:var(--t2);line-height:1.75;border-bottom:1px solid var(--line2)}
+#seatbox .sbm b{color:var(--gold);font-weight:600}
+#seatbox .sbm .up{color:#E06C75}#seatbox .sbm .dn{color:#4FAE6E}
+#seatbox{overflow:hidden}
+#seatbox .sbs{overflow:auto;flex:1;min-height:0;padding:0 10px 6px}
+#seatbox .sbt{width:100%;border-collapse:collapse;font-size:11.5px}
+#seatbox .sbt th{position:sticky;top:0;background:var(--panel2);color:var(--t3);font-weight:500;
+  text-align:right;padding:4px 6px;border-bottom:1px solid var(--line2);white-space:nowrap;z-index:1}
+#seatbox .sbt th:nth-child(1),#seatbox .sbt th:nth-child(2){text-align:left}
+#seatbox .sbt td{padding:3px 6px;text-align:right;border-bottom:1px solid rgba(255,255,255,.045);white-space:nowrap}
+#seatbox .sbt td:nth-child(1),#seatbox .sbt td:nth-child(2){text-align:left}
+#seatbox .sbt tr:hover{background:#1b2632}
+#seatbox .pg{display:inline-block;margin-left:4px;padding:0 3px;border-radius:2px;
+  font-size:10px;color:#0e1418;background:var(--gold);font-weight:600}
+#seatbox .sbt .cap{color:var(--t3);font-weight:500;padding-top:7px}
+#seatbox .sbf{flex:none;padding:6px 10px;border-top:1px solid var(--line2);color:var(--t3);font-size:10.5px;line-height:1.65}
 .menu{position:fixed;min-width:158px;background:var(--panel2);border:1px solid var(--line2);
   border-radius:5px;box-shadow:0 10px 30px rgba(0,0,0,.55);padding:4px;z-index:95;font-size:12px}
 .menu[hidden]{display:none}
@@ -4494,7 +4522,9 @@ function mBuySell(r){
     for (var k=0;k<arr.length;k++){
       var it = arr[k] || [];
       var kn = it[1]==="机" ? "机构" : (it[1]==="北" ? "北向" : "游资");
-      h += '<tr><td>' + esc(it[0]) + '</td><td class="k">' + kn + '</td>'
+      h += '<tr><td><a href="javascript:;" class="slk" data-seat="' + esc(it[0]) + '">'
+         + esc(it[0]) + '</a></td>'
+         + '<td class="k">' + kn + '</td>'
          + '<td class="v '+cls(it[2])+'">' + mnum(it[2]) + '</td></tr>';
     }
     return h + '</table></div>';
@@ -4527,6 +4557,95 @@ function mProfile(r){
      + mpctOr(r.up) + '</b>' + (r.chan ? ' · <b>通道席位</b>：同日买卖来自不同客户或产品，不贴手法' : '') + '</div>';
   return h + '</div></div>';
 }
+/* ---------------- T-85：席位反查 ---------------- */
+var SEATNM = "";
+function closeSeat(){
+  if (!$("seatbox")) return;
+  $("seatbox").hidden = true; SEATNM = "";
+}
+function bindSliks(root){
+  var els = (root || document).querySelectorAll(".slk"), i;
+  for (i=0;i<els.length;i++){
+    (function(el){
+      var seat = el.getAttribute("data-seat"), code = el.getAttribute("data-c"), nm = el.getAttribute("data-nm");
+      el.onclick = function(ev){
+        if (ev) ev.stopPropagation();
+        if (seat){ openSeat(seat); return; }
+        if (code && nm){ if (window.__bd && window.__bd.open) window.__bd.open(code, nm); else openStock(code, nm); return; }
+        if (nm) openSeat(nm);
+      };
+      el.title = seat ? "查这个席位近 20 日做了哪些票" : (code ? "看 " + (nm || code) + " 的详情" : "");
+    })(els[i]);
+    }
+}
+function seatCell(v){ return '<span class="' + cls(v) + '">' + mnum(v) + '</span>'; }
+function renderSeat(d){
+  var a = d.agg || [], r0 = d.rows || [], i, h = "";
+  var dm = function(x){ return x ? String(x).slice(4,6) + "-" + String(x).slice(6,8) : "—"; };
+  var pool = (SH && SH.pool) ? SH.pool : [], inPool = [];
+  for (i=0;i<a.length;i++) if (pool.indexOf(a[i].c) >= 0) inPool.push(a[i].c);
+  $("sbname").textContent = d.seat;
+  $("sbmeta").innerHTML = (d.chan
+      ? '<span class="warn">通道席位：同一天的买卖来自很多客户/产品，这只是资金去向，不代表某一个主体。</span><br>' : '')
+    + '区间 <b>' + dm(d.d0) + ' ~ ' + dm(d.d1) + '</b>（本机龙虎榜明细 ' + d.days + ' 天）· 上榜 <b>'
+    + d.hits + '</b> 次（买 ' + d.buy_n + ' / 卖 ' + d.sell_n + '）· 上榜金额合计 '
+    + seatCell(d.net) + '（买 ' + mnum(d.buy_amt) + ' · 卖 ' + mnum(d.sell_amt) + '）· 涉及 <b>'
+    + d.codes + '</b> 只票'
+    + (inPool.length ? ' · 其中 <b>' + inPool.length + '</b> 只在你池子里：' + inPool.join(" ") : '');
+  var top = a.slice(0, 24);
+  h += '<tr><th>票</th><th>板块</th><th>上榜</th><th>买</th><th>卖</th><th>净额</th><th>最后</th></tr>';
+  for (i=0;i<top.length;i++){
+    var x = top[i];
+    h += '<tr><td><a href="javascript:;" class="slk" data-c="' + esc(x.c) + '" data-n="' + esc(x.nm)
+       + '">' + esc(x.c) + ' ' + esc(x.nm) + '</a>'
+       + (inPool.indexOf(x.c) >= 0 ? '<b class="pg">池</b>' : '') + '</td>'
+       + '<td class="mut">' + esc(x.ind || "—") + '</td>'
+       + '<td>' + x.n + '</td>'
+       + '<td>' + (x.buy ? mnum(x.buy) : "—") + '</td>'
+       + '<td>' + (x.sell ? mnum(x.sell) : "—") + '</td>'
+       + '<td>' + seatCell(x.net) + '</td>'
+       + '<td class="mut">' + dm(x.last) + ' <span class="' + cls(x.chg_last) + '">'
+       + pct(x.chg_last) + '</span></td></tr>';
+  }
+  if (a.length > top.length)
+    h += '<tr><td colspan="7" class="mut cap">还有 ' + (a.length - top.length) + ' 只没列，按上榜次数排的，前 24 只已经覆盖主要动作</td></tr>';
+  h += '<tr><td colspan="7" class="cap">最近 ' + Math.min(12, r0.length) + ' 笔逐笔</td></tr>'
+     + '<tr><th>日期</th><th>票</th><th>方向</th><th>金额</th><th>当日涨幅</th><th colspan="2">板块 / 连板</th></tr>';
+  for (i=0;i<r0.length && i<12;i++){
+    var y = r0[i], v = Number(y.amt||0);
+    h += '<tr><td class="mut">' + dm(y.d) + '</td>'
+       + '<td><a href="javascript:;" class="slk" data-c="' + esc(y.c) + '" data-n="' + esc(y.nm)
+       + '">' + esc(y.c) + ' ' + esc(y.nm) + '</a></td>'
+       + '<td class="mut">' + (y.side === "buy" ? "买五" : "卖五") + '</td>'
+       + '<td class="' + cls(v) + '">' + mnum(v) + '</td>'
+       + '<td class="' + cls(y.chg) + '">' + pct(y.chg) + '</td>'
+       + '<td colspan="2" class="mut">' + esc(y.ind || "—") + (y.lb ? ' · 连板 ' + y.lb : '') + '</td></tr>';
+  }
+  if (!a.length) h += '<tr><td colspan="7" class="mut">这段区间里他没有进过买卖前五</td></tr>';
+  $("sbt").innerHTML = h;
+}
+function openSeat(name){
+  if (!name) return;
+  SEATNM = name;
+  $("seatbox").hidden = false;
+  $("sbname").textContent = name;
+  $("sbmeta").innerHTML = '<span class="mut">读取中…</span>';
+  $("sbt").innerHTML = "";
+  fetch("/api/seat?name=" + encodeURIComponent(name)).then(function(r){ return r.json(); })
+    .then(function(d){
+      if (SEATNM !== name) return;          // 连点两个席位时，只认最后一个
+      if (d.err){
+        $("sbmeta").innerHTML = '<span class="warn">' + esc(d.err) + '</span>'
+          + (d.cand && d.cand.length ? ' · 是不是要找：' + d.cand.map(function(k){
+              return '<a href="javascript:;" class="slk" data-seat="' + esc(k) + '">' + esc(k) + '</a>';
+            }).join(' · ') : '');
+        return;
+      }
+      renderSeat(d);
+      bindSliks($("seatbox"));
+    })
+    .catch(function(e){ $("sbmeta").innerHTML = '<span class="warn">取数失败：' + esc(e && e.message ? e.message : e) + '</span>'; });
+}
 function renderMoney(){
   var seg = msegNow(), win = mwinNow();
   if (!MNY.data) return;
@@ -4546,7 +4665,8 @@ function renderMoney(){
     var on = !!MNY.open[key];
     if (seg === "seat"){
       h += '<div class="mrow' + (on?" on":"") + '" data-k="' + esc(key) + '">'
-        + '<div class="nm">' + esc(r.s) + '</div>'
+        + '<div class="nm"><a href="javascript:;" class="slk" data-seat="' + esc(r.s) + '">'
+        + esc(r.s) + '</a></div>'
         + '<div' + (r.label==="--"?' class="mut"':'') + '>' + esc(r.label) + '</div>'
         + '<div class="r">' + r.n + '</div>'
         + '<div class="r">' + r.seg + '</div>'
@@ -4666,6 +4786,7 @@ function renderMoney(){
       }
     })(el);
   }
+  bindSliks($("mbody"));   // T-85：展开区的席位名 / 浮层里的票名
   msmPaint();      // 重渲染后把勾选高亮补回来
 }
 /* T-79：全市场主力净额榜。
@@ -6332,6 +6453,8 @@ function openStock(code, name){
 // 给 tools/ui_board.py 留的钩子：整个页面在一个 IIFE 里，CDP 的 Runtime.evaluate 够不着
 // 闭包内的 setLite / BEXP。和 window.__nt、window.__bench 同性质，正式逻辑不依赖。
 window.__bd = {
+  openSeat: function(n){ return openSeat(n); },
+  closeSeat: function(){ return closeSeat(); },
   state: function(){ return { exp: BEXP, lite: LITE, nm: LITENM, got: Object.keys(BCM) }; },
   setLite: function(v){ setLite(v); },
   open: function(code, name){ openStock(code, name); },
@@ -6758,6 +6881,8 @@ function runBench(){
 
 /* ---------------- 启动 ---------------- */
 function boot(){
+  var sbx = $("sbx");
+  if (sbx) sbx.onclick = function(){ closeSeat(); };
   loadLayout();
   applyLayout();
   loadNotify();
@@ -6833,6 +6958,13 @@ else boot();
   </div>
 </div>
 <div class="menu" id="menu" hidden></div>
+<!-- T-85：席位反查浮层——点买卖对照 / 席位画像里的席位名打开 -->
+<div id="seatbox" hidden>
+  <div class="sbh"><b>席位反查</b><span class="sn" id="sbname"></span><span class="x" id="sbx" title="关闭">×</span></div>
+  <div class="sbm" id="sbmeta">—</div>
+  <div class="sbs"><table class="sbt" id="sbt"></table></div>
+  <div class="sbf">口径：只算进买卖前五的那几笔（万元，带东财原符号）；这是「谁在买」的痕迹，不是买入信号。</div>
+</div>
 <!-- T-40：批量操作条（Ctrl/Shift 选中多行才出现） -->
 <div id="msbar">
   <span>已选 <b id="msn">0</b> 只</span>

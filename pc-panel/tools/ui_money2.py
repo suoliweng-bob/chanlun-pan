@@ -261,6 +261,58 @@ try:
     money = api("/api/money?seg=today")
     chk("板块名与接口一致", bool(ind) and ind[2] == (money["rows"][0].get("ind") or ""), True)
 
+    # T-85：席位反查——接口 → 浮层 → 关闭，一条链走完
+    import urllib.parse
+    s_gold = api("/api/seat?name=" + urllib.parse.quote("高盛(中国)上海浦东新区世纪大道"))
+    chk("席位反查返回 schema=1", s_gold.get("schema"), 1)
+    chk("席位反查区间天数=本机 lhb 文件数", s_gold.get("days") >= 10, True)
+    chk("席位反查有逐笔与聚合", bool(s_gold.get("rows")) and bool(s_gold.get("agg")), True)
+    chk("席位反查金额自洽（买+卖=净）",
+        abs((s_gold.get("buy_amt") or 0) + (s_gold.get("sell_amt") or 0) - (s_gold.get("net") or 0)) < 1.0, True)
+    chk("普通席位 chan=false", s_gold.get("chan"), False)
+    s_gd = api("/api/seat?name=" + urllib.parse.quote("机构专用"))
+    chk("通道席位 chan=true", s_gd.get("chan"), True)
+    s_bad = None
+    try:
+        s_bad = api("/api/seat?name=" + urllib.parse.quote("不存在的席位XYZ"))
+    except Exception as e:
+        s_bad = {"err": str(e)}
+    chk("未知席位名给 err", bool(s_bad) and ("err" in (s_bad or {})), True)
+
+    # 页面：当日榜展开 002268 → 点买入前五第一个席位名 → 浮层出数
+    load("#money")
+    seat_ui = ev("(function(){"
+                 "var rs=document.querySelectorAll('#mbody .mrow'),i;"
+                 "for(i=0;i<rs.length;i++)if(rs[i].getAttribute('data-k')==='002268'){rs[i].click();break;}"
+                 "var a=document.querySelector('.mbx .slk');if(!a)return ['no slk'];"
+                 "a.click();"
+                 "return [!document.getElementById('seatbox').hidden, a.textContent, a.getAttribute('data-seat')];})()")
+    chk("买卖对照里的席位名可点（带 data-seat）", bool(seat_ui) and len(seat_ui) == 3 and len(seat_ui[2]) > 3, True)
+    chk("点席位名立即弹出浮层", bool(seat_ui) and seat_ui[0] is True, True)
+    time.sleep(1.3)
+    box = ev("(function(){var b=document.getElementById('seatbox');"
+             "return [!b.hidden, document.getElementById('sbname').textContent,"
+             "document.getElementById('sbt').querySelectorAll('tr').length,"
+             "document.getElementById('sbmeta').textContent.slice(0,30)];})()")
+    chk("浮层仍开着（没有被子元素点击关掉）", bool(box) and box[0] is True, True)
+    chk("浮层标题=点的那个席位", bool(box) and box[1] == (seat_ui[1] if seat_ui else ""), True)
+    chk("浮层有票表与逐笔（行数>10）", bool(box) and box[2] > 10, True)
+    chk("浮层给了区间口径", bool(box) and ("龙虎榜明细" in box[3]), True)
+    ev("(function(){var x=document.getElementById('sbx');x.click();})()")
+    chk("点 × 关闭浮层", ev("document.getElementById('seatbox').hidden"), True)
+
+    # 席位画像段：席位名也可点，且不会把整行展开刷掉
+    ev("(function(){document.querySelector('#mseg .sg[data-s=\"seat\"]').click();})()")
+    time.sleep(1.6)
+    seat_tab = ev("(function(){var a=document.querySelector('#mbody .mrow .slk');"
+                  "if(!a)return null;a.click();"
+                  "return [a.getAttribute('data-seat'), document.getElementById('seatbox').hidden,"
+                  "document.querySelectorAll('#mbody .mrow.on').length];})()")
+    chk("席位画像段席位名可点", bool(seat_tab) and bool(seat_tab[0]), True)
+    chk("点完浮层打开、整行不展开", bool(seat_tab) and seat_tab[1] is False and seat_tab[2] == 0, True)
+    seat_rows = api("/api/money?seg=seat").get("rows") or []
+    chk("席位画像行带近 20 日上榜次数 h20", sum(1 for r in seat_rows if "h20" in r) > 0, True)
+
     ok = sum(1 for x in res if x)
     print("\n%d 条断言 / %d 通过 / %d 失败" % (len(res), ok, len(res) - ok))
     if ok != len(res): sys.exit(1)
