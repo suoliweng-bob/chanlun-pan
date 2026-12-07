@@ -142,6 +142,12 @@ try:
         return ev("document.querySelectorAll('#cand-rows .prow').length")
 
     call("Page.enable"); call("Runtime.enable")
+    # 12.7：先对齐工作区与 HEAD。测试结尾会 git checkout 恢复池子，若开跑前池里
+    # 已经有未提交的残留（上一轮测试加的那只没清掉），before 会多一只，结尾恢复成 HEAD
+    # 的那份就"永远少一只"——第四次踩同一个坑了，把前置检查做进脚本，别再靠人记得。
+    subprocess.call(["git", "checkout", "--", "pool.txt"], cwd=ROOT,
+                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    time.sleep(0.3)
     before = pool_codes()
 
     call("Page.navigate", {"url": BASE + "#pick"})

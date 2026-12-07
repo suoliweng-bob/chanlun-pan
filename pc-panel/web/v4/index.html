@@ -235,7 +235,7 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 .bdright::-webkit-scrollbar-thumb{background:var(--line2);border-radius:4px}
 .bdgrid{
   display:grid;
-  grid-template-columns:minmax(120px,220px) 52px 60px 56px 58px 46px 50px 82px 74px 46px 44px 1fr;
+  grid-template-columns:minmax(120px,220px) 52px 58px 68px 54px 58px 44px 48px 82px 72px 44px 42px 1fr;
   font-size:11.5px;
 }
 .bdgrid>div{padding:2px 6px;line-height:1.42;border-bottom:1px solid #12181F;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -251,6 +251,17 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 .bwh .x{margin-left:auto;cursor:pointer;color:var(--t3)}
 .bwh .x:hover{color:var(--t1)}
 .bwg{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:3px 8px}
+/* 12.7：热度分拆成四项百分位。一个 87 分可能是"涨停堆的"，也可能是"普涨堆的"，
+   这两种在短线里完全不是一回事，所以把加权前的四项摆出来给人自己看。 */
+.cmp{display:flex;flex-wrap:wrap;align-items:center;gap:5px 16px;font-size:11px;color:var(--t3);
+  margin-bottom:7px;padding:6px 9px;background:#0E1319;border:1px solid #1A232D;border-radius:3px}
+.cmp .cap{color:var(--t3)}
+.cmp .cb{display:flex;align-items:center;gap:6px}
+.cmp .cn{min-width:56px}
+.cmp .bar{width:88px;height:6px;background:#1A232D;border-radius:3px;overflow:hidden;display:inline-block}
+.cmp .bar i{display:block;height:100%;background:linear-gradient(90deg,#7A4E1C,var(--gold))}
+.cmp .cv{color:var(--t1);font-variant-numeric:tabular-nums;min-width:54px;text-align:right}
+.cmp .cp{color:var(--gold);font-variant-numeric:tabular-nums;min-width:26px;text-align:right}
 .bc{display:flex;align-items:baseline;gap:6px;padding:2px 5px;border-radius:3px;cursor:pointer;
     font-size:11.5px;line-height:1.5;overflow:hidden}
 .bc:hover{background:#18212B}
@@ -268,6 +279,9 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
   display:inline-block;font-size:9px;line-height:1;padding:1px 3px;border-radius:2px;
   background:#3A2A1E;color:#D9A05B;margin-left:4px;vertical-align:1px;
 }
+/* 12.7：资金榜的"上榜次数"徽章。76 只里有一半是 10 日内首次上榜，用金色标"新"
+   会满屏发亮、等于没标；改成灰底小字，让数字自己说话，只有 1 次写成"新"。 */
+.tiny.g{background:#1A232D;color:#8A99A8}
 
 /* ---------- 复盘 ---------- */
 #view-review{flex-direction:column}
@@ -455,6 +469,7 @@ html[data-theme="light"] .mbx{background:#F1F5FB}
 .mpair td.v{text-align:right;font-variant-numeric:tabular-nums;width:74px}
 .mpair td.k{width:48px;color:var(--t3);font-size:10.5px;text-align:right;padding-right:9px}
 .mpair .nav{color:var(--t3)}
+.mrow svg.sp{display:block;margin-left:auto}
 .mday{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:2px 14px;font-size:11px}
 .mday span{color:var(--t2)}
 .mday span b{color:var(--t1);font-weight:400;font-variant-numeric:tabular-nums}
@@ -4071,6 +4086,28 @@ function mpctOr(v){
 }
 function msegNow(){ return (MNY.data && MNY.data.seg) ? MNY.data.seg : MNY.seg; }
 function mwinNow(){ return (MNY.data && MNY.data.win) ? MNY.data.win : MNY.win; }
+/** 迷你资金柱：inputs 是逐上榜日的净额（万元，正买负卖），宽 60 高 16。
+ *  只画有上榜的日子，不补零——补零会画出一排"平"的假象，让人以为那几天没上榜等于不买不卖。
+ *  尺子按自身最大绝对值归一，所以两根柱子之间只能比方向与相对高低，不能跨票比大小。 */
+function mspark(arr){
+  if (!arr || !arr.length) return '<span class="mut">—</span>';
+  var n = arr.length, W = 60, H = 16, pad = 1;
+  var mx = 0, i, v;
+  for (i=0;i<n;i++){ v = Math.abs(Number(arr[i])||0); if (v > mx) mx = v; }
+  if (mx <= 0) return '<span class="mut">—</span>';
+  var slot = (W - pad*2) / n, bw = Math.max(2, slot - 1), half = (H - 2) / 2;
+  var h = '<svg class="sp" width="' + W + '" height="' + H + '" viewBox="0 0 ' + W + ' ' + H + '">'
+        + '<line x1="0" y1="' + (H/2) + '" x2="' + W + '" y2="' + (H/2) + '" stroke="#1E2833" stroke-width="1"/>';
+  for (i=0;i<n;i++){
+    v = Number(arr[i]) || 0;
+    var hh = Math.max(1, Math.round(Math.abs(v) / mx * half));
+    var x = pad + i * slot + (slot - bw) / 2;
+    var y = v >= 0 ? (H/2 - hh) : (H/2);
+    h += '<rect x="' + x.toFixed(1) + '" y="' + y.toFixed(1) + '" width="' + bw.toFixed(1)
+       + '" height="' + hh + '" fill="' + (v >= 0 ? "#E04B4B" : "#2FA36B") + '"/>';
+  }
+  return h + '</svg>';
+}
 function mcols(){
   if (msegNow() === "seat") return [
     {k:"s",t:"席位",w:"1fr"},
@@ -4112,7 +4149,11 @@ function mcols(){
     {k:"c",t:"代码",w:"58"},
     {k:"nm",t:"名称",w:"84"},
     {k:"chg",t:"涨幅",w:"58",r:1},
+    // 距20线：收盘相对 MA20 的偏离（%）。榜单里唯一的"位置"信息，决定追不追得动
+    {k:"m20",t:"距20线",w:"62",r:1},
     {k:"net",t:"净买",w:"82",r:1},
+    // 10日：过去 10 个交易日内上榜日的净额序列，不是连续 10 天。数组不能排序
+    {k:"sp",t:"10日",w:"66",ns:1},
     {k:"amt",t:"成交",w:"80",r:1},
     {k:"org",t:"机构",w:"74",r:1},
     {k:"north",t:"北向",w:"74",r:1},
@@ -4147,7 +4188,7 @@ function mheadHtml(){
 function mnySort(k){
   var cs = mcols(), col = null;
   for (var i=0;i<cs.length;i++) if (cs[i].k === k) col = cs[i];
-  if (!col) return;
+  if (!col || col.ns) return;   // sp 是数组，排它没有意义，点表头就当没点
   if (MNY.sort === k) MNY.desc = !MNY.desc;
   else { MNY.sort = k; MNY.desc = !!(col.r || col.k==="lb" || col.k==="n"); }
   renderMoney();
@@ -4200,7 +4241,9 @@ function mNote(){
   info.textContent = dt + " 盘后 · " + (d.n||0) + " 只上榜 · 席位名来自交易所";
   note.innerHTML = '<b>资金榜</b>：' + dt + " 盘后龙虎榜，" + (d.n||0) + " 只上榜。"
     + "净额单位万元，<b>只含进买卖前五的席位</b>，是下限不是全市场主力净额；"
-    + "点任意一行看<b>买卖对照</b>（谁在买、谁在卖、两边各占多少）。";
+    + "点任意一行看<b>买卖对照</b>（谁在买、谁在卖、两边各占多少）。"
+    + "「10日」列是过去 10 个交易日内<b>上榜日</b>的净额，不是连续 10 天；"
+    + "「距20线」是收盘相对 20 日均线的偏离，标「新」的是 10 日内首次上榜。";
 }
 function mBuySell(r){
   var b = r.b || [], s = r.s || [], tot = 0, totS = 0, i;
@@ -4306,9 +4349,17 @@ function renderMoney(){
     } else {
       h += '<div class="mrow' + (on?" on":"") + '" data-k="' + esc(key) + '">'
         + '<div class="cd">' + esc(r.c) + '</div>'
-        + '<div class="nm">' + esc(r.nm) + '</div>'
+        + '<div class="nm">' + esc(r.nm)
+        + (r.n5 ?
+            '<span class="tiny g" title="过去 10 个交易日内上榜的天数：少=新钱，多=老面孔反复进出">'
+            + (Number(r.n5) === 1 ? "新" : r.n5) + '</span>' : '')
+        + '</div>'
         + '<div class="r ' + cls(r.chg) + '">' + pct(r.chg) + '</div>'
+        + '<div class="r ' + cls(r.m20) + '" title="收盘相对 20 日均线：正值在上方，负值在下方">'
+        + (r.m20==null ? "—" : pct(r.m20)) + '</div>'
         + '<div class="r ' + cls(r.net) + '">' + mnum(r.net) + '</div>'
+        + '<div class="r" title="过去 10 个交易日内上榜日的净额（红买绿卖），只比方向与相对高低">'
+        + mspark(r.sp) + '</div>'
         + '<div class="r mut">' + mwan(r.amt) + '</div>'
         + '<div class="r ' + cls(r.org) + '">' + mcell(r.org) + '</div>'
         + '<div class="r ' + cls(r.north) + '">' + mcell(r.north) + '</div>'
@@ -5436,6 +5487,34 @@ function openBoardOf(ind){
 var BEXP = null;     // 当前展开的板块名
 var BCM = {};        // 板块名 -> /api/bcomps 结果（接口自己也有 60s 缓存，这里再留一份省一次往返）
 
+/** 热度四项：comp = [["涨幅中位",0.55,100],["额环比",1.01,86.4],["上涨占比",58.1,100],["涨停家数",0,43.1]]
+ *  第二列是原值（人看得懂的单位），第三列是百分位（权重实际用的就是它）。
+ *  条长画百分位，数字给两样：左边原值、右边百分位。不画"加权后"的假分量——
+ *  权重口径在产线里，页面不重算。 */
+var CMPN = { m1:"涨幅中位", ar:"额环比", up:"上涨占比", zt:"涨停家数" };
+function compBars(b){
+  var c = b && b.comp;
+  if (!c || !c.length) return "";
+  var h = '<div class="cmp"><span class="cap">热度 ' + (b.s==null?"—":Number(b.s).toFixed(1))
+        + ' = 四项百分位加权</span>';
+  for (var i=0;i<c.length;i++){
+    var it = c[i] || [];
+    if (it.length < 3) continue;
+    var key = String(it[0]||""), nm = CMPN[key] || key;
+    var raw = Number(it[1]), p = Number(it[2]);
+    if (isNaN(p)) p = 0;
+    var vs;
+    if (key === "zt") vs = String(Math.round(raw));
+    else if (key === "ar") vs = raw.toFixed(2) + "×";
+    else vs = raw.toFixed(1) + "%";
+    h += '<span class="cb"><span class="cn">' + esc(nm) + '</span>'
+       + '<span class="bar"><i style="width:' + Math.max(0, Math.min(100, p)).toFixed(1) + '%"></i></span>'
+       + '<span class="cv">' + vs + '</span>'
+       + '<span class="cp">' + Math.round(p) + '</span></span>';
+  }
+  return h + '</div>';
+}
+
 function compsHtml(b){
   var d = BCM[b.n];
   var h = '<div class="bw">';
@@ -5452,6 +5531,7 @@ function compsHtml(b){
     if (d.err) h += '<span class="warn">' + esc(d.err) + '</span>';
   }
   h += '<span class="x">收起 ✕</span></div>';
+  h += compBars(b);
   if (d && d.rows && d.rows.length){
     h += '<div class="bwg">';
     for (var i=0;i<d.rows.length;i++){
@@ -5542,8 +5622,8 @@ function renderBoard(){
     return '<div class="hd r sortable'+(BDS===k?" on":"")+'" data-s="'+k+'"'+(extra||"")+'>'+label+'</div>';
   };
   var g = '<div class="hd">板块</div>'
-    + hd("s","热度") + hd("m1","均涨") + '<div class="hd r">上涨%</div>'
-    + '<div class="hd r">额占比</div><div class="hd r">涨停</div><div class="hd r">在榜</div>'
+    + hd("s","热度") + hd("m1","均涨") + hd("m5","5日") + '<div class="hd r">上涨%</div>'
+    + hd("a","额环比") + '<div class="hd r">涨停</div><div class="hd r">在榜</div>'
     + hd("mf","净额 亿") + '<div class="hd r">流入</div><div class="hd r">成分</div>'
     + '<div class="hd r">候选</div><div class="hd"></div>';
 
@@ -5557,10 +5637,14 @@ function renderBoard(){
        + esc(b.n||"") + (isOn?' <span class="tiny">▲</span>':'') + '</div>'
       + '<div class="r'+(BDS==="s"?" ":"")+'">'+(b.s==null?"—":Number(b.s).toFixed(1))+'</div>'
       + '<div class="r '+cls(b.m1)+'">'+pct(b.m1)+'</div>'
+      + '<div class="r '+cls(b.m5)+'">'+(b.m5==null?"—":pct(b.m5))+'</div>'
       + '<div class="r">'+(b.u==null?"—":Number(b.u).toFixed(0)+"%")+'</div>'
-      + '<div class="r">'+(b.a==null?"—":Number(b.a).toFixed(2))+'</div>'
+      // a 是 boardhot 的 amtR（成交额环比），不是占比：1.01 表示今天的额是上一日的 1.01 倍。
+      // 早先表头写「额占比」，等于把一个倍数当百分比看，1.01 会被读成 1%——这类错不崩，只误导。
+      + '<div class="r">'+(b.a==null?"—":Number(b.a).toFixed(2)+"×")+'</div>'
       + '<div class="r">'+(b.zt||0)+'</div>'
-      + '<div class="r">'+(b.nb==null?"—":b.nb)+'</div>'
+      // 后端字段是 onb（在榜天数），早先这里读 nb，整列一直是"—"——不报错，只是永远空着
+      + '<div class="r">'+(b.onb==null?"—":b.onb)+'</div>'
       + '<div class="r '+cls(b.mf)+'">'+(b.mf==null?"—":(b.mf>0?"+":"")+Number(b.mf).toFixed(2))+sole+'</div>'
       + '<div class="r mono">'+(b.flow_in==null?"—":b.flow_in)+'/'+(b.flow_n==null?"—":b.flow_n)+'</div>'
       + '<div class="r">'+(b.c==null?"—":b.c)+'</div>'

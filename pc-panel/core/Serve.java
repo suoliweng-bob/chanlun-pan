@@ -1500,6 +1500,10 @@ public class Serve {
         o.put("date", d.optString("date", ""));
         o.put("src", d.optString("src", ""));
         org.json.JSONObject st = d.optJSONObject("stocks");
+        // 12.7：当日榜也要"过去 10 天长什么样"，所以顺手读一次 lhb5（按 mtime 缓存，不多付 IO）。
+        // 只取净额序列与上榜天数，不把整份 10 日明细塞进当日榜——那会让 76 行的响应胖 10 倍。
+        org.json.JSONObject l5 = assetDoc("lhb5.json");
+        org.json.JSONObject st5 = (l5 == null) ? null : l5.optJSONObject("st");
         ArrayList<org.json.JSONObject> tmp = new ArrayList<org.json.JSONObject>();
         if (st != null) {
             java.util.Iterator<String> it = st.keys();
@@ -1531,6 +1535,23 @@ public class Serve {
                         ? x.optDouble("m20", 0) : org.json.JSONObject.NULL);
                 y.put("b", x.optJSONArray("b") == null ? new org.json.JSONArray() : x.optJSONArray("b"));
                 y.put("s", x.optJSONArray("s") == null ? new org.json.JSONArray() : x.optJSONArray("s"));
+                org.json.JSONObject x5 = (st5 == null) ? null : st5.optJSONObject(code);
+                if (x5 != null) {
+                    y.put("n5", x5.optInt("n", 0));
+                    org.json.JSONArray dd = x5.optJSONArray("d");
+                    org.json.JSONArray sp = new org.json.JSONArray();
+                    int from = Math.max(0, (dd == null ? 0 : dd.length()) - 10);
+                    for (int i = from; dd != null && i < dd.length(); i++) {
+                        org.json.JSONArray a2 = dd.optJSONArray(i);
+                        if (a2 == null || a2.length() < 2) continue;
+                        sp.put(r2(a2.optDouble(1, 0)));
+                    }
+                    y.put("sp", sp);
+                } else {
+                    // 没进过 10 日表就明说没有，不给空数组冒充"0 天"：n5=0 的意思是"一次没上榜"
+                    y.put("n5", 0);
+                    y.put("sp", new org.json.JSONArray());
+                }
                 tmp.add(y);
             }
         }

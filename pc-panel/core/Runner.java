@@ -305,6 +305,28 @@ public class Runner {
      * 板块热度 + 当日主力净额 -> 前端视图。
      * 两份都是 assets 里的收盘快照，不联网，所以日期必须原样带出去，界面不能当实时写。
      */
+    /**
+     * 12.7：热度四项压成短键。中文名每个板块重复一遍，189 个板块白付 8KB 流量；
+     * 换成 m1/ar/up/zt 四个键，前端照键还原中文。顺序不参与约定，键本身说话。
+     */
+    private static JSONArray compShort(JSONArray src) {
+        JSONArray out = new JSONArray();
+        if (src == null) return out;
+        for (int i = 0; i < src.length(); i++) {
+            JSONArray r = src.optJSONArray(i);
+            if (r == null || r.length() < 3) continue;
+            String k = r.optString(0, "");
+            String sk = "涨幅中位".equals(k) ? "m1" : "额环比".equals(k) ? "ar"
+                    : "上涨占比".equals(k) ? "up" : "涨停家数".equals(k) ? "zt" : k;
+            JSONArray y = new JSONArray();
+            y.put(sk);
+            y.put(Math.round(r.optDouble(1, 0) * 100.0) / 100.0);
+            y.put(Math.round(r.optDouble(2, 0) * 10.0) / 10.0);
+            out.put(y);
+        }
+        return out;
+    }
+
     private static JSONObject buildBoards(File base, Context ctx) {
         try {
             if (!BoardHot.load(ctx)) return null;
@@ -327,6 +349,8 @@ public class Runner {
                 x.put("n", t.name);
                 x.put("s", round1(t.score));
                 x.put("m1", round2(t.m1));
+                // 12.7：5 日涨幅。m1 高而 m5 低 = 今天刚启动，反过来是涨过一波在回落——短线先看这一对
+                x.put("m5", round2(t.m5));
                 x.put("u", round1(t.up));
                 x.put("c", t.n);
                 x.put("zt", t.zt);
@@ -352,11 +376,14 @@ public class Runner {
                 x.put("t", b.theme);
                 x.put("s", round1(b.score));
                 x.put("m1", round2(b.m1));
+                x.put("m5", round2(b.m5));
                 x.put("u", round1(b.up));
                 x.put("a", round2(b.amtR));
                 x.put("c", b.n);
                 x.put("zt", b.zt);
                 x.put("onb", b.onb);
+                // 12.7：热度分的四项百分位原样带出去，前端点开板块拆成横条看这分靠什么堆起来的
+                if (b.compRaw != null) x.put("comp", compShort(b.compRaw));
                 BoardFlow.F f = BoardFlow.of(b.name);
                 if (f != null) {
                     x.put("mf", round2(f.mf));

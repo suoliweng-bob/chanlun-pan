@@ -128,7 +128,8 @@ try:
     load("#money")
     chk("tab 落到资金页", ev("document.querySelector('.tab.on').getAttribute('data-v')"), "money")
     chk("资金榜行数=接口 n", ev(NROW), d1["n"])
-    chk("表头 12 列", ev(NHEAD), 12)
+    # 12.7：当日榜加了「距20线」「10日」两列 → 14；多日榜仍是 12
+    chk("当日榜表头 14 列", ev(NHEAD), 14)
     chk("首行是净买最大的那只（接口顺序）", ev("(function(){var r=document.querySelectorAll('#mbody .mrow')[0];"
         "return r?r.children[0].textContent:''})()"), d1["rows"][0]["c"])
     chk("读数带'盘后'与日期", "盘后" in (ev("document.getElementById('minfo').textContent") or ""), True)
@@ -174,7 +175,7 @@ try:
 
     # ---------- 3) 排序 ----------
     net0 = rowtext(0)
-    click("#mhead > div", 3)      # 第 4 列 = 净买
+    click("#mhead > div[data-k='net']")   # 按 data-k 点，别按列序号：12.7 插了两列，序号会漂
     time.sleep(0.3)
     chk("点净买表头翻成升序", rowtext(0) != net0, True)
     chk("升序后首行是净买最小的",

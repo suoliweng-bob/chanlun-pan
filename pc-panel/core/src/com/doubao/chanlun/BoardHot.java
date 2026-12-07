@@ -28,6 +28,9 @@ public final class BoardHot {
 
     public static final class T {
         public String id = "", name = "", comp = "";
+        /** 12.7：comp 的原始四项 [[名称, 原值, 百分位], ...]，PC 端要拆开画横条。
+         *  字符串 comp 是给手机端一行文本用的，解析字符串太脆，两份都留着。 */
+        public JSONArray compRaw;
         public int n, nb, zt, onb;
         public double m1, m5, up, amt, amtR, score;
         public String shortName() {
@@ -38,6 +41,7 @@ public final class BoardHot {
 
     public static final class B {
         public String name = "", theme = "", comp = "";
+        public JSONArray compRaw;
         public int n, zt, onb;
         public double m1, m5, up, amt, amtR, score;
     }
@@ -87,7 +91,8 @@ public final class BoardHot {
                 t.amt = o.optDouble("amt");
                 t.amtR = o.optDouble("amtR", 1);
                 t.score = o.optDouble("score");
-                t.comp = compOf(o.optJSONArray("comp"));
+                t.compRaw = o.optJSONArray("comp");
+                t.comp = compOf(t.compRaw);
                 TS.add(t);
             }
             JSONArray ba = j.optJSONArray("boards");
@@ -105,7 +110,8 @@ public final class BoardHot {
                 b.amt = o.optDouble("amt");
                 b.amtR = o.optDouble("amtR", 1);
                 b.score = o.optDouble("score");
-                b.comp = compOf(o.optJSONArray("comp"));
+                b.compRaw = o.optJSONArray("comp");
+                b.comp = compOf(b.compRaw);
                 BS.add(b);
             }
             loadChain(c);
