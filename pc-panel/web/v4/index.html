@@ -3018,7 +3018,10 @@ function bindAdd(){
   if ($("cand-rows")) $("cand-rows").addEventListener("click", function(ev){
     var el = ev.target, row = null;
     while (el && el !== this){ if (el.classList && el.classList.contains("prow")){ row = el; break; } el = el.parentNode; }
-    if (row) pkToggle(row.getAttribute("data-code"));
+    if (row){
+      var c = row.getAttribute("data-code");
+      if (ev.shiftKey && PKLAST) pkRange(PKLAST, c); else pkToggle(c);
+    }
   });
   if ($("pkadd"))    $("pkadd").onclick = pkAdd;
   if ($("pkselall")) $("pkselall").onclick = pkAll;
@@ -3322,7 +3325,7 @@ function loadCand(){
    选股页的选中是"把哪些候选拿进池子"。共用一个集合，切页时会互相打架
    （在选股页选 5 只，切回盯盘台这 5 只没有行，批量移出就成了空操作）。
    所以独立一个 PKSET，两边互不影响。 */
-var PKSET = {};
+var PKSET = {}, PKLAST = "";
 
 function pkHas(c){ return !!PKSET[c]; }
 function pkCodes(){ var a = []; for (var k in PKSET) if (PKSET[k]) a.push(k); return a; }
@@ -3341,6 +3344,27 @@ function pkPaint(){
 function pkToggle(c){
   if (!c) return;
   if (PKSET[c]) delete PKSET[c]; else PKSET[c] = true;
+  PKLAST = c;
+  pkPaint();
+}
+
+/* Shift 点：把上次点的那行到这一行之间的全选上（跟盯盘台一致）。
+   隧道顺序按 DOM 里的行序，不是按代码大小——用户看的是表格顺序 */
+function pkRange(a, b){
+  var rows = $("cand-rows") ? $("cand-rows").querySelectorAll(".prow") : [];
+  var ia = -1, ib = -1;
+  for (var i=0;i<rows.length;i++){
+    var c = rows[i].getAttribute("data-code");
+    if (c === a) ia = i;
+    if (c === b) ib = i;
+  }
+  if (ia < 0 || ib < 0){ pkToggle(b); return; }
+  var lo = Math.min(ia, ib), hi = Math.max(ia, ib);
+  for (var j=lo;j<=hi;j++){
+    var cc = rows[j].getAttribute("data-code");
+    if (cc) PKSET[cc] = true;
+  }
+  PKLAST = b;
   pkPaint();
 }
 
@@ -3369,6 +3393,19 @@ function pkAdd(){
     toast("选中的 " + already + " 只已经在池子里了");
     return;
   }
+  // 先按剩余额度截一刀：服务端还会兜底（它才是权威），但用户该提前知道
+  // "这次只能进 N 只"，而不是点到一半弹一句池子满了
+  var max = (SH && SH.max) || 20;
+  var room = max - pool.length;
+  var over = 0;
+  if (todo.length > room){
+    if (room <= 0){
+      toast("池子已满（" + pool.length + " / " + max + "），先移出一只再加", true);
+      return;
+    }
+    over = todo.length - room;
+    todo = todo.slice(0, room);
+  }
   var btn = $("pkadd");
   if (btn){ btn.disabled = true; btn.textContent = "加入中…"; }
   var idx = 0, ok = 0, stop = "", added = [];
@@ -3377,6 +3414,7 @@ function pkAdd(){
     reset();
     var msg = ok > 0 ? ("已加入 " + ok + " 只") : "一只都没加进去";
     if (already) msg += "，" + already + " 只本来就在池子里";
+    if (over) msg += "；池子只够放 " + room + " 只，后面 " + over + " 只没加";
     if (stop) msg += "；停在第 " + idx + "：" + stop;
     toast(msg, !!stop);
     pkClear();

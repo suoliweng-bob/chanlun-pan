@@ -180,8 +180,19 @@ try:
     time.sleep(0.3)
     chk("再点全选：已选 0", int(nsel() or 0), 0)
 
+    # ---------- 5b) Shift 区间选 ----------
+    click_row(0)                       # 先点第一行，作为区间起点
+    q = row_rect(3)
+    call("Input.dispatchMouseEvent", {"type": "mousePressed", "x": q[0], "y": q[1],
+                                      "button": "left", "clickCount": 1,
+                                      "modifiers": 8})          # 8 = Shift
+    call("Input.dispatchMouseEvent", {"type": "mouseReleased", "x": q[0], "y": q[1],
+                                      "button": "left", "clickCount": 1,
+                                      "modifiers": 8})
+    time.sleep(0.3)
+    chk("Shift 点第 4 行：0~3 全选", nsel(), "4")
+
     # ---------- 6) 取消 ----------
-    click_row(0)
     ev("document.getElementById('pkclr').click()")
     time.sleep(0.25)
     chk("取消：操作条收起", bar_on(), False)
