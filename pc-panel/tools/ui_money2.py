@@ -229,6 +229,28 @@ try:
         "(function(){var r=document.querySelector('#mbody .mrow');"
         "var w=r?r.getAttribute('data-why'):'';return !!(w&&w.indexOf('全市场主力净额')>=0);})()"), True)
 
+    # T-83：Ctrl 点勾选 → 工具条出批量加池按钮
+    ev("(function(){document.querySelector('#mseg .sg[data-s=\"today\"]').click();})()")
+    time.sleep(1.6)
+    pick2 = ev("(function(){var rs=document.querySelectorAll('#mbody .mrow');"
+               "function hit(e){e.dispatchEvent(new MouseEvent('click',{bubbles:true,cancelable:true,ctrlKey:true}));}"
+               "hit(rs[0]); hit(rs[1]);"
+               "var b=document.getElementById('maddw');"
+               "return [b.hidden, b.textContent, document.querySelectorAll('#mbody .mrow.msm').length];})()")
+    chk("Ctrl 点两行后出现「加进观察」按钮", bool(pick2) and pick2[0] is False, True)
+    chk("按钮文案带选中数量", bool(pick2) and ("2" in pick2[1]), True)
+    chk("两行都打上勾选高亮", bool(pick2) and pick2[2] == 2, True)
+    pick3 = ev("(function(){var rs=document.querySelectorAll('#mbody .mrow');"
+               "rs[1].dispatchEvent(new MouseEvent('click',{bubbles:true,cancelable:true,ctrlKey:true}));"
+               "return [document.getElementById('maddw').textContent,"
+               "document.querySelectorAll('#mbody .mrow.msm').length];})()")
+    chk("再点一次取消，数量回落 1", bool(pick3) and pick3[1] == 1, True)
+    pick4 = ev("(function(){var rs=document.querySelectorAll('#mbody .mrow');"
+               "rs[0].dispatchEvent(new MouseEvent('click',{bubbles:true,cancelable:true}));"
+               "return [document.getElementById('maddw').hidden,"
+               "document.querySelectorAll('#mbody .mrow.msm').length];})()")
+    chk("普通点击退出多选、按钮收起", bool(pick4) and pick4[0] is True and pick4[1] == 0, True)
+
     ok = sum(1 for x in res if x)
     print("\n%d 条断言 / %d 通过 / %d 失败" % (len(res), ok, len(res) - ok))
     if ok != len(res): sys.exit(1)

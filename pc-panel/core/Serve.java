@@ -500,6 +500,10 @@ public class Serve {
     }
 
     static String poolAddJson(String qs) {
+        // T-83：批量加（资金榜勾选后一次加几只）。一次进锁、一次落盘，
+        // 不会出现"加到第 5 只池子满了，前 4 只进了后 4 只没进"的半截状态。
+        String many = qp(qs, "codes").trim();
+        if (!many.isEmpty()) return poolAddMany(many, qp(qs, "group").trim());
         String code = qp(qs, "code").trim();
         String grp = qp(qs, "group").trim();
         if (!code.matches("\\d{6}")) return poolErr("代码要 6 位数字");
@@ -522,6 +526,44 @@ public class Serve {
             System.out.println("POOL + " + code + " " + nm + " (" + grp + ")，现 " + lines.size() + " 只");
             return poolOk();
         }
+    }
+
+    /** T-83：批量加。已在池里的不报错，计入 skip；池子满了就停在满的那一只，剩下的报 skip。 */
+    static String poolAddMany(String codes, String grp) {
+        if (!"watch".equals(grp)) grp = "main";
+        String[] arr = codes.split(",");
+        org.json.JSONArray added = new org.json.JSONArray();
+        org.json.JSONArray skip = new org.json.JSONArray();
+        synchronized (POOL_LOCK) {
+            List<String> lines = poolLines();
+            boolean dirty = false, full = false;
+            for (String raw : arr) {
+                String code = raw.trim();
+                if (code.isEmpty()) continue;
+                if (!code.matches("\\d{6}")) { skip.put(code + " 不是 6 位代码"); continue; }
+                if (NAMES != null && !NAMES.has(code)) { skip.put(code + " 没有这个代码"); continue; }
+                boolean has = false;
+                for (String ln : lines) if (ln.split(":")[0].equals(code)) { has = true; break; }
+                if (has) { skip.put(code + " 已在池子里"); continue; }
+                if (lines.size() >= POOL_MAX) { full = true; skip.put(code + " 池子已满"); continue; }
+                lines.add(code + ":observe:0:" + grp);
+                added.put(code);
+                dirty = true;
+            }
+            if (dirty) {
+                try {
+                    poolWrite(lines);
+                } catch (Exception e) {
+                    return poolErr("写 pool.txt 失败：" + e.getMessage());
+                }
+            }
+            System.out.println("POOL + " + added.length() + " 只 → " + grp + "，现 " + lines.size() + " 只"
+                    + (full ? "（已满）" : ""));
+        }
+        org.json.JSONObject o = new org.json.JSONObject(poolOk());
+        o.put("added", added);
+        o.put("skip", skip);
+        return o.toString();
     }
 
     /**

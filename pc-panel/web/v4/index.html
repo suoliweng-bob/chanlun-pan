@@ -498,6 +498,10 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
   border-bottom:1px solid #12181F;font-size:11.5px;cursor:pointer}
 .mrow:hover{background:var(--panel3)}
 .mrow.on{background:#182430;box-shadow:inset 2px 0 0 var(--gold)}
+.mrow.msm{background:#1b2a1c;box-shadow:inset 2px 0 0 #4dd17b}
+.madd{margin-left:8px;flex:0 0 auto;height:22px;padding:0 10px;font-size:11px;cursor:pointer;
+  background:#1b2a1c;color:#9fe8b6;border:1px solid #2f6b43;border-radius:3px}
+.madd:hover{color:#c6ffd9;border-color:#4dd17b}
 .mrow>div{padding:0 5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .mrow>div.r{text-align:right;font-variant-numeric:tabular-nums}
 .mrow .cd{color:var(--t2);font-size:10.5px}
@@ -1117,6 +1121,8 @@ html[data-theme="light"] .mbx{background:#F1F5FB}
           </div>
           <div class="mnyinfo" id="minfo">—</div>
           <button class="mexp" id="mexp" title="导出当前这一段榜单为 CSV（带 BOM，Excel 直接打开不乱码）">导出</button>
+          <button class="madd" id="maddw" hidden title="把勾选的票一次加进观察（Ctrl/⌘ 点击多选，Shift 连选）">加进观察</button>
+          <button class="madd" id="maddm" hidden title="把勾选的票一次加进主线（Ctrl/⌘ 点击多选，Shift 连选）">加进主线</button>
         </div>
         <div class="mnyline" id="mnote"></div>
         <div class="mnyhd" id="mhead"></div>
@@ -3495,6 +3501,8 @@ function bindAdd(){
   });
   // ---- 批量条按钮（T-40） ----
   if ($("mexp")) $("mexp").onclick = expMoney;
+  if ($("maddw")) $("maddw").onclick = function(){ msmAdd("watch"); };
+  if ($("maddm")) $("maddm").onclick = function(){ msmAdd("main"); };
   if ($("mscopy")) $("mscopy").onclick = msCopy;
   if ($("msrm"))    $("msrm").onclick = function(){ msRemove(this); };
   if ($("msgrpw"))  $("msgrpw").onclick = function(){ msGroup("watch"); };
@@ -4398,6 +4406,56 @@ function mNote(){
     + "要看这只票本身，<b>点名称</b>（带下划线）进详情，<b>右键整行</b>可看详情 / 加进主线 / 加进观察。"
     + "「10日」是<b>上榜日</b>净额（不是连续 10 天）；「距20线」是收盘对 MA20 的偏离；标「新」= 10 日内首次上榜。";
 }
+/* T-83：资金榜/全市场榜的勾选 → 一次加进池子。
+   盯盘台那套 MSET 绑死在 #tbody 上（选中的是池内的票，动作是移出/改分组），
+   这两张榜上的票大多不在池里，动作只有一个方向：加进去。所以另起一套，互不干扰。 */
+var MSM = {}, MSMLAST = "", MSMROWS = [];
+
+function msmKey(el){
+  if (!el) return "";
+  return el.getAttribute("data-k") || el.getAttribute("data-c") || "";
+}
+function msmCodes(){ var a = []; for (var k in MSM) if (MSM[k]) a.push(k); return a; }
+function msmCount(){ return msmCodes().length; }
+
+function msmPaint(){
+  var rows = $("mbody") ? $("mbody").querySelectorAll(".mrow") : [];
+  for (var i=0;i<rows.length;i++)
+    rows[i].classList.toggle("msm", !!MSM[msmKey(rows[i])]);
+  var n = msmCount();
+  ["maddw","maddm"].forEach(function(id){
+    var b = $(id);
+    if (!b) return;
+    b.hidden = n === 0;
+    if (n) b.textContent = (id === "maddm" ? "加进主线" : "加进观察") + " " + n;
+  });
+}
+function msmClear(){ MSM = {}; MSMLAST = ""; msmPaint(); }
+function msmToggle(c){
+  if (!c) return;
+  if (MSM[c]) delete MSM[c]; else MSM[c] = true;
+  MSMLAST = c; msmPaint();
+}
+function msmRange(a, b){
+  var ia = MSMROWS.indexOf(a), ib = MSMROWS.indexOf(b);
+  if (ia < 0 || ib < 0){ msmToggle(b); return; }
+  var lo = Math.min(ia, ib), hi = Math.max(ia, ib);
+  for (var i=lo;i<=hi;i++) if (MSMROWS[i]) MSM[MSMROWS[i]] = true;
+  MSMLAST = b; msmPaint();
+}
+function msmAdd(g){
+  var cs = msmCodes();
+  if (!cs.length) return;
+  post("/api/pool/add?codes=" + encodeURIComponent(cs.join(",")) + "&group=" + g).then(function(d){
+    var add = (d.added || []).length, sk = (d.skip || []).length;
+    toast("加进" + (g === "main" ? "主线" : "观察") + " " + add + " 只"
+          + (sk ? "，跳过 " + sk + " 只（已在池/池满）" : "") + "，池子 " + d.n + " 只");
+    if (SH && SH.pool) (d.added || []).forEach(function(c){ if (SH.pool.indexOf(c) < 0) SH.pool.push(c); });
+    msmClear();
+    loadShell().then(loadRows);
+  }).catch(function(e){ toast(e.message, true); });
+}
+
 /* T-81：一句话说清「为什么把这只加进池子」，随加池一起写进 data/poolwhy.json，
    之后在池子行上 hover 就能看到。不留长段——这是留档，不是给人读半天。 */
 function mWhy(r, kind){
@@ -4550,12 +4608,18 @@ function renderMoney(){
     }
   }
   $("mbody").innerHTML = h;
+  MSMROWS = [];
   var rows = $("mbody").children;
   for (var j=0;j<rows.length;j++){
     var el = rows[j];
     if (el.className.indexOf("mrow") !== 0) continue;
-    el.onclick = function(){
+    MSMROWS.push(msmKey(el));
+    el.onclick = function(ev){
       var k = this.getAttribute("data-k");
+      // T-83：Ctrl/⌘ 点=勾选，Shift 点=连选；只勾不展开，免得一次刷掉整张表
+      if (ev.ctrlKey || ev.metaKey){ ev.preventDefault(); msmToggle(k); return; }
+      if (ev.shiftKey && MSMLAST){ ev.preventDefault(); msmRange(MSMLAST, k); return; }
+      if (msmCount()){ msmClear(); return; }
       if (seg === "board"){          // 板块行点一下直接跳过去，比展开更有用
         switchView("board");
         setTimeout(function(){ openBoardOf(k); }, 60);
@@ -4584,6 +4648,7 @@ function renderMoney(){
       };
     })(el);
   }
+  msmPaint();      // 重渲染后把勾选高亮补回来
 }
 /* T-79：全市场主力净额榜。
    资金榜来自龙虎榜，一天只有 70 多只**异动**票；而"钱到底在哪些票里"的答案在
@@ -4653,12 +4718,17 @@ function renderMoneyAll(){
       + '<div class="mut"></div></div>';
   }
   $("mbody").innerHTML = h;
+  MSMROWS = [];
   var rows = $("mbody").children;
   for (var j=0;j<rows.length;j++){
     var el = rows[j];
     if (el.className.indexOf("mrow") !== 0) continue;
-    el.onclick = function(){
+    MSMROWS.push(msmKey(el));
+    el.onclick = function(ev){
       var c = this.getAttribute("data-c");
+      if (ev.ctrlKey || ev.metaKey){ ev.preventDefault(); msmToggle(c); return; }
+      if (ev.shiftKey && MSMLAST){ ev.preventDefault(); msmRange(MSMLAST, c); return; }
+      if (msmCount()){ msmClear(); return; }
       if (c && window.__bd && window.__bd.open) window.__bd.open(c, this.getAttribute("data-n") || "");
     };
     el.oncontextmenu = function(ev){
@@ -4669,6 +4739,7 @@ function renderMoneyAll(){
         this.getAttribute("data-why") || "");
     };
   }
+  msmPaint();
 }
 
 function loadMoney(){
