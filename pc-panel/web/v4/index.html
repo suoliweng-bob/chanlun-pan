@@ -728,6 +728,16 @@ html[data-theme="light"] .mbx{background:#F1F5FB}
 #seatbox .fch.on{background:#243447;border-color:var(--gold);color:var(--gold)}
 #seatbox .sbt th.cohd{text-align:left;color:var(--t3);font-weight:500;padding:6px 6px 2px}
 #seatbox .coline{display:flex;flex-wrap:wrap;gap:6px;padding:2px 0 6px}
+#seatbox .indt{width:100%;border-collapse:collapse;font-size:12px;margin:2px 0 2px}
+#seatbox .indt .hd th{color:var(--t3);font-weight:500;text-align:right;padding:0 6px 2px;font-size:11px}
+#seatbox .indt .hd th:first-child{text-align:left}
+#seatbox .indt td{padding:1px 6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:150px}
+#seatbox .indt td.n{text-align:right;font-variant-numeric:tabular-nums}
+#seatbox .indt td.dir{text-align:center;width:44px}
+#seatbox .indt em.ok{font-style:normal;color:#59d08a}
+#seatbox .indt em.bad{font-style:normal;color:#e8734a}
+#seatbox .indt td.dim{color:var(--t3)}
+#seatbox .indmore td{color:var(--t3);font-size:11px;padding:3px 6px 0}
 #seatbox .coch{border:1px solid var(--line2);border-radius:3px;padding:2px 6px;font-size:11px;color:var(--t2)}
 #seatbox .coch b{color:var(--gold)}
 #seatbox .coch i{font-style:normal;color:var(--t3);margin-left:5px}
@@ -4580,14 +4590,18 @@ function bindSliks(root){
   var els = (root || document).querySelectorAll(".slk"), i;
   for (i=0;i<els.length;i++){
     (function(el){
-      var seat = el.getAttribute("data-seat"), code = el.getAttribute("data-c"), nm = el.getAttribute("data-nm");
+      var seat = el.getAttribute("data-seat"), code = el.getAttribute("data-c"),
+          nm = el.getAttribute("data-nm"), ind = el.getAttribute("data-ind");
       el.onclick = function(ev){
         if (ev) ev.stopPropagation();
+        if (ind){ closeSeat(); switchView("board"); setTimeout(function(){ openBoardOf(ind); }, 60); return; }
         if (seat){ openSeat(seat); return; }
         if (code && nm){ if (window.__bd && window.__bd.open) window.__bd.open(code, nm); else openStock(code, nm); return; }
         if (nm) openSeat(nm);
       };
-      el.title = seat ? "查这个席位近 20 日做了哪些票" : (code ? "看 " + (nm || code) + " 的详情" : "");
+      el.title = seat ? "查这个席位近 20 日做了哪些票"
+              : ind ? "看「" + ind + "」这个板块"
+              : (code ? "看 " + (nm || code) + " 的详情" : "");
     })(els[i]);
     }
 }
@@ -4647,6 +4661,30 @@ function renderSeat(d){
     if (SEATF.ind && (a[i].ind || "—") !== SEATF.ind) continue;
     view.push(a[i]);
   }
+  // 板块分布：他在这几个行当里是买还是卖，跟板块当天的钱是不是同一个方向。
+  // 20 日和今日必须分两列——拿 20 天累计去比今天，看着像结论，其实是两个时段。
+  var ir = d.ind_rows || [];
+  if (ir.length){
+    h += '<tr><th colspan="7" class="cohd">板块分布 · 钱集中在哪几个行当'
+       + (d.ind_cov != null ? '（这 ' + ir.length + ' 个占净额 ' + d.ind_cov + '%）' : '')
+       + '；「方向」只比今日两列，20 日那列只说明他整段的偏好</th></tr>'
+       + '<tr><td colspan="7"><table class="indt"><tr class="hd"><th>板块</th><th>只</th><th>20日净额</th><th>今日</th><th>板块今日</th><th>方向</th></tr>';
+    for (i=0;i<ir.length;i++){
+      var tt = ir[i], bf = tt.bmf, n1 = tt.net1, has1 = tt.has1;
+      var dir = (!has1 || bf == null || bf === "") ? '—'
+              : ((n1 > 0 && bf > 0) || (n1 < 0 && bf < 0) ? '<em class="ok">同向</em>' : '<em class="bad">反向</em>');
+      h += '<tr><td><a href="javascript:;" class="indlk slk" data-ind="' + esc(tt.ind) + '">' + esc(tt.ind) + '</a></td>'
+         + '<td class="n">' + tt.n + '</td>'
+         + '<td class="n ' + cls(tt.net) + '">' + mnum(tt.net) + '</td>'
+         + '<td class="n ' + (has1 ? cls(n1) : 'dim') + '">' + (has1 ? mnum(n1) : '无上榜') + '</td>'
+         + '<td class="n ' + (bf == null ? 'dim' : cls(bf * 10000)) + '">' + (bf == null ? '—' : mwan(bf * 10000)) + '</td>'
+         + '<td class="dir">' + dir + '</td></tr>';
+    }
+    var rest = (d.ind_n || 0) - ir.length;
+    if (rest > 0) h += '<tr class="indmore"><td colspan="6">另 ' + rest + ' 个行当，每项金额更小，未列</td></tr>';
+    h += '</table></td></tr>';
+  }
+
   // 常同场：同票同日一起进前五的营业部。给期望次数做对照，否则"同场 10 次"听着比"1 次"可怕得多
   var co = d.co || [];
   if (co.length){

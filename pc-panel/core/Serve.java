@@ -2237,6 +2237,106 @@ public class Serve {
         }
     }
 
+    /**
+     * 板块分布：把席位买过的票按行业汇总，再挂上当日这个板块的**全市场**主力净额做对照。
+     *
+     * 两个数不是一回事，页面必须分开写：
+     *   ① 席位净额 = 这个席位在这些票上进买卖前五的金额合计（万元，只看得见前五）；
+     *   ② 板块主力净额 = 全市场所有票在这个板块的净额（亿元，来自 /api/board 的 mf）。
+     *
+     * 时间口径必须对齐：①是整段 20 天的合计，所以另给 net1 = **最新一天**这个席位在该板块的净额，
+     * 只有 net1 才能跟 ②（当日）比方向。用 20 天的累计去比今天，看着像结论，其实是两个时段。
+     * 同号也只能说「方向上没打架」，不能推成「他在跟着板块买」——席位几十万、板块几十亿。
+     */
+    static org.json.JSONObject seatIndRows(java.util.List<org.json.JSONObject> al, java.util.List<org.json.JSONObject> l, String d1) {
+        HashMap<String, Double> day1 = new HashMap<String, Double>();
+        for (org.json.JSONObject r : l) {
+            if (!d1.equals(r.optString("d"))) continue;
+            String ind = r.optString("ind", "");
+            if (ind.isEmpty()) ind = "未归类";
+            Double v0 = day1.get(ind);
+            day1.put(ind, (v0 == null ? 0.0 : v0) + r.optDouble("amt", 0));
+        }
+        LinkedHashMap<String, org.json.JSONObject> by = new LinkedHashMap<String, org.json.JSONObject>();
+        for (org.json.JSONObject a : al) {
+            String ind = a.optString("ind", "");
+            if (ind.isEmpty()) ind = "未归类";
+            org.json.JSONObject x = by.get(ind);
+            if (x == null) {
+                x = new org.json.JSONObject();
+                x.put("ind", ind);
+                x.put("n", 0);
+                x.put("buy", 0.0);
+                x.put("sell", 0.0);
+                x.put("net", 0.0);
+                by.put(ind, x);
+            }
+            x.put("n", x.optInt("n") + 1);
+            x.put("buy", r2(x.optDouble("buy") + a.optDouble("buy")));
+            x.put("sell", r2(x.optDouble("sell") + a.optDouble("sell")));
+            x.put("net", r2(x.optDouble("buy") + x.optDouble("sell")));
+        }
+        for (String k3 : by.keySet()) {
+            Double v1 = day1.get(k3);
+            by.get(k3).put("net1", r2(v1 == null ? 0.0 : v1));
+            by.get(k3).put("has1", v1 != null);
+        }
+        java.util.Map<String, double[]> mf = boardMfMap();
+        ArrayList<org.json.JSONObject> out = new ArrayList<org.json.JSONObject>(by.values());
+        java.util.Collections.sort(out, new java.util.Comparator<org.json.JSONObject>() {
+            @Override
+            public int compare(org.json.JSONObject a, org.json.JSONObject b) {
+                // 「未归类」放最后：它是一堆没对上行业名的票，金额再大也不说明他是哪个行当的人
+                boolean ua = "未归类".equals(a.optString("ind")), ub = "未归类".equals(b.optString("ind"));
+                if (ua != ub) return ua ? 1 : -1;
+                return Double.compare(Math.abs(b.optDouble("net")), Math.abs(a.optDouble("net")));
+            }
+        });
+        org.json.JSONArray arr = new org.json.JSONArray();
+        for (int i = 0; i < out.size() && i < 8; i++) {
+            org.json.JSONObject x = out.get(i);
+            double[] v = mf == null ? null : mf.get(x.optString("ind"));
+            if (v != null) {
+                x.put("bmf", v[0]);      // 板块当日主力净额（亿）
+                x.put("bu", v[1]);       // 板块上涨家数占比（%）
+            }
+            arr.put(x);
+        }
+        // 覆盖率：前 8 个行当占总净额的几成。不给这个数，看 8 行会把"零头"当成"全景"
+        double tot = 0, top = 0;
+        for (org.json.JSONObject x : out) tot += Math.abs(x.optDouble("net"));
+        for (int i = 0; i < out.size() && i < 8; i++) top += Math.abs(out.get(i).optDouble("net"));
+        org.json.JSONObject r3 = new org.json.JSONObject();
+        r3.put("cov", tot > 0 ? Math.round(top / tot * 100) : 0);
+        r3.put("n", by.size());
+        r3.put("rows", arr);
+        return r3;
+    }
+
+    /** 板块名 → [主力净额(亿), 上涨占比(%)]，取自 /api/board 同一份 view.json，按 V 缓存 */
+    static java.util.Map<String, double[]> BOARD_MF = null;
+    static String BOARD_MF_V = "";
+
+    static java.util.Map<String, double[]> boardMfMap() {
+        if (BOARD_MF != null && BOARD_MF_V.equals(String.valueOf(V))) return BOARD_MF;
+        try {
+            String[] r = boardJson();
+            if (!"200 OK".equals(r[0])) return BOARD_MF;
+            org.json.JSONArray bs = new org.json.JSONObject(r[1]).optJSONArray("boards");
+            HashMap<String, double[]> m = new HashMap<String, double[]>();
+            for (int i = 0; bs != null && i < bs.length(); i++) {
+                org.json.JSONObject b = bs.optJSONObject(i);
+                if (b == null) continue;
+                m.put(b.optString("n"), new double[]{b.optDouble("mf", 0), b.optDouble("u", -1)});
+            }
+            BOARD_MF = m;
+            BOARD_MF_V = String.valueOf(V);
+            return m;
+        } catch (Throwable t) {
+            return BOARD_MF;
+        }
+    }
+
     /** 一个席位在明细里出现过多少个「票×日」（不是笔数：同一票同日买卖两边各列一条，只算一天） */
     static int seatDayCount(java.util.List<org.json.JSONObject> l) {
         if (l == null) return 0;
@@ -2382,6 +2482,10 @@ public class Serve {
         }
         o.put("co", coArr);
         o.put("co_n", coN.size());
+        org.json.JSONObject ir0 = seatIndRows(al, l, d1);
+        o.put("ind_n", ir0.optInt("n"));
+        o.put("ind_cov", ir0.optInt("cov"));
+        o.put("ind_rows", ir0.optJSONArray("rows"));
         o.put("all_days", SEAT_IX_DAYS);
         o.put("my_days", aDay);
         org.json.JSONArray ag = new org.json.JSONArray();

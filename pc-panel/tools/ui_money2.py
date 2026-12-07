@@ -372,6 +372,37 @@ try:
                  "var nm=a.getAttribute('data-seat');a.click();return nm;})()")
     time.sleep(1.3)
     chk("点常同场标签跳到那个席位", ev("document.getElementById('sbname').textContent") == co_jump, True)
+
+    # ---- T-87 席位·板块·资金流三方对照 ----
+    st = api("/api/seat?name=" + urllib.parse.quote("华泰深圳彩田路"))
+    ir = st.get("ind_rows") or []
+    chk("席位反查带板块分布", len(ir) > 0, True)
+    chk("板块分布不超过 8 行", len(ir) <= 8, True)
+    chk("每行有 只数/20日净额/今日净额/板块当日净额", all(("n" in x and "net" in x and "net1" in x and "has1" in x) for x in ir), True)
+    chk("板块当日净额至少有一行挂上", any("bmf" in x for x in ir), True)
+    chk("板块总数不少于展示行数", st.get("ind_n", 0) >= len(ir), True)
+    chk("覆盖率在 0~100 之间", 0 <= st.get("ind_cov", -1) <= 100, True)
+    # 小席位只做过 7 个行当：覆盖率必须 100%，否则说明聚合漏了票
+    chk("只做过少数行当的席位覆盖率=100", st.get("ind_cov"), 100)
+
+    ev("window.__bd.openSeat('华泰深圳彩田路')")
+    time.sleep(1.4)
+    chk("浮层画出板块分布表", ev("!!document.querySelector('#seatbox .indt')"), True)
+    chk("板块表行数=接口返回行数", ev("document.querySelectorAll('#seatbox .indt tr').length - 1"), len(ir))
+    chk("每行板块名可点", ev("(function(){var a=document.querySelectorAll('#seatbox .indt .indlk');"
+                            "return a.length && !!a[0].getAttribute('data-ind');})()"), True)
+    chk("方向列只对「今日有上榜」的行判同向/反向",
+        ev("(function(){var rs=document.querySelectorAll('#seatbox .indt tr'),bad=0;"
+           "for(var j=1;j<rs.length;j++){var c=rs[j].children;if(c.length!==6)continue;"
+           "var t1=c[3].textContent,d=c[5].textContent.trim();"
+           "if(t1==='无上榜'&&d!=='—')bad++;}return bad;})()"), 0)
+    # 点板块名 → 切到板块页并下钻到那个板块
+    ind1 = ev("(function(){var a=document.querySelectorAll('#seatbox .indt .indlk');"
+              "var nm=a[0].getAttribute('data-ind');a[0].click();return nm;})()")
+    time.sleep(1.4)
+    chk("点板块名收掉浮层", ev("document.getElementById('seatbox').hidden"), True)
+    chk("点板块名切到板块页", ev('document.querySelector(".tab[data-v=\'board\']").classList.contains("on")'), True)
+    chk("点板块名下钻到该板块", bool(ind1) and ind1[:2] in (ev("document.body.innerText") or ""), True)
     ev("window.__bd.closeSeat()")
 
     ok = sum(1 for x in res if x)
