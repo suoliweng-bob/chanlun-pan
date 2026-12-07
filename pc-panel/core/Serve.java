@@ -1731,6 +1731,14 @@ public class Serve {
     /** 代码 → 板块名（board.json 的反向索引，bkIndex 建的时候顺手填） */
     static Map<String, String> BKC = null;
 
+    /** T-84：榜单每行带行业归属。取不到给空串，页面显示「—」，不编一个"其他"。 */
+    static String indOf(String code) {
+        if (code == null || code.length() != 6) return "";
+        try { bkIndex(); } catch (Throwable t) { return ""; }
+        String v = (BKC == null) ? null : BKC.get(code);
+        return v == null ? "" : v;
+    }
+
     /**
      * T-75：一只票的钱——资金三层链条的最下一层。
      *
@@ -1883,6 +1891,7 @@ public class Serve {
                 org.json.JSONObject y = new org.json.JSONObject();
                 y.put("c", code);
                 y.put("nm", x.optString("nm", ""));
+                y.put("ind", indOf(code));
                 y.put("chg", x.optDouble("chg", 0));
                 y.put("net", x.optDouble("net", 0));
                 y.put("amt", x.optDouble("amt", 0));
@@ -1984,6 +1993,7 @@ public class Serve {
                 y.put("c", code);
                 y.put("nm", x.optString("nm", ""));
                 y.put("bk", x.optString("bk", ""));
+                y.put("ind", indOf(code));
                 y.put("n", n);
                 y.put("net", r2(net));
                 // 字段语义必须钉住：lhb5 的 d 是 [日期, 净额, 机构, 股通, 游资(营业部), 连板, 涨幅]。
@@ -2832,6 +2842,7 @@ public class Serve {
             r.put("c", c);
             String name = nm == null ? null : nm.optString(c, null);
             if (name != null && !name.isEmpty()) r.put("nm", name.replace(" ", ""));
+            r.put("ind", indOf(c));
             r.put("net", round2(v));
             String[] ff = qt.get(Data.mkt(c) + c);
             if (ff != null && ff.length > 40) {

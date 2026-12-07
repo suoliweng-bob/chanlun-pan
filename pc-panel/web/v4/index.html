@@ -499,6 +499,8 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 .mrow:hover{background:var(--panel3)}
 .mrow.on{background:#182430;box-shadow:inset 2px 0 0 var(--gold)}
 .mrow.msm{background:#1b2a1c;box-shadow:inset 2px 0 0 #4dd17b}
+.mrow .indlk{cursor:pointer;border-bottom:1px dotted transparent}
+.mrow .indlk:hover{color:var(--gold);border-bottom-color:var(--gold)}
 .madd{margin-left:8px;flex:0 0 auto;height:22px;padding:0 10px;font-size:11px;cursor:pointer;
   background:#1b2a1c;color:#9fe8b6;border:1px solid #2f6b43;border-radius:3px}
 .madd:hover{color:#c6ffd9;border-color:#4dd17b}
@@ -4264,6 +4266,7 @@ function mcols(){
   if (msegNow() === "all") return [
     {k:"c",t:"代码",w:"62"},
     {k:"nm",t:"名称",w:"110"},
+    {k:"ind",t:"板块",w:"150"},
     {k:"chg",t:"涨跌",w:"70",r:1},
     {k:"net",t:"主力净额",w:"92",r:1},
     {k:"amt",t:"成交额",w:"84",r:1},
@@ -4309,6 +4312,8 @@ function mcols(){
   return [
     {k:"c",t:"代码",w:"58"},
     {k:"nm",t:"名称",w:"84"},
+    // T-84：只看"哪只票净买最多"看不出钱在往哪条线走，板块归属是这个榜缺的最后一块
+    {k:"ind",t:"板块",w:"96"},
     {k:"chg",t:"涨幅",w:"58",r:1},
     // 距20线：收盘相对 MA20 的偏离（%）。榜单里唯一的"位置"信息，决定追不追得动
     {k:"m20",t:"距20线",w:"62",r:1},
@@ -4403,7 +4408,8 @@ function mNote(){
   note.innerHTML = '<b>资金榜</b>：' + dt + " 盘后龙虎榜，" + (d.n||0) + " 只上榜。"
     + "净额按亿/万自适应显示（产线原单位万元），<b>只含进买卖前五的席位</b>，是下限不是全市场主力净额；"
     + "点任意一行看<b>买卖对照</b>（谁在买、谁在卖、两边各占多少）；"
-    + "要看这只票本身，<b>点名称</b>（带下划线）进详情，<b>右键整行</b>可看详情 / 加进主线 / 加进观察。"
+    + "要看这只票本身，<b>点名称</b>（带下划线）进详情，<b>右键整行</b>可看详情 / 加进主线 / 加进观察；"
+    + "<b>点板块名</b>跳到那个板块；<b>Ctrl/⌘ 点</b>可多选后一次加进池子。"
     + "「10日」是<b>上榜日</b>净额（不是连续 10 天）；「距20线」是收盘对 MA20 的偏离；标「新」= 10 日内首次上榜。";
 }
 /* T-83：资金榜/全市场榜的勾选 → 一次加进池子。
@@ -4568,7 +4574,7 @@ function renderMoney(){
         + '" data-why="' + esc(mWhy(r, "multi")) + '">'
         + '<div class="cd">' + esc(r.c) + '</div>'
         + '<div class="nm">' + esc(r.nm) + '</div>'
-        + '<div class="mut">' + esc(r.bk || "—") + '</div>'
+        + '<div class="mut indlk">' + esc(r.bk || r.ind || "—") + '</div>'
         + '<div class="r ' + cls(r.net) + '">' + mnum(r.net) + '</div>'
         + '<div class="r ' + cls(r.org) + '">' + mcell(r.org) + '</div>'
         + '<div class="r ' + cls(r.north) + '">' + mcell(r.north) + '</div>'
@@ -4589,6 +4595,7 @@ function renderMoney(){
             '<span class="tiny g" title="过去 10 个交易日内上榜的天数：少=新钱，多=老面孔反复进出">'
             + (Number(r.n5) === 1 ? "新" : r.n5) + '</span>' : '')
         + '</div>'
+        + '<div class="mut indlk">' + esc(r.ind || "—") + '</div>'
         + '<div class="r ' + cls(r.chg) + '">' + pct(r.chg) + '</div>'
         + '<div class="r ' + cls(r.m20) + '" title="收盘相对 20 日均线：正值在上方，负值在下方">'
         + (r.m20==null ? "—" : pct(r.m20)) + '</div>'
@@ -4646,6 +4653,17 @@ function renderMoney(){
         ev.preventDefault();
         openMenuFlow(code, nm, ev.clientX, ev.clientY, rowEl.getAttribute("data-why") || "");
       };
+      // T-84：板块名也能点——「钱都进这行了」和「这行里哪只票有钱」是连着问的两个问题
+      var indEl = rowEl.querySelector(".indlk");
+      if (indEl && indEl.textContent && indEl.textContent !== "—"){
+        indEl.title = "看「" + indEl.textContent + "」这个板块";
+        indEl.onclick = function(ev){
+          ev.stopPropagation();
+          var b = indEl.textContent;
+          switchView("board");
+          setTimeout(function(){ openBoardOf(b); }, 60);
+        };
+      }
     })(el);
   }
   msmPaint();      // 重渲染后把勾选高亮补回来
@@ -4686,7 +4704,8 @@ function renderMoneyAll(){
   $("minfo").textContent = dt + " · 全市场 " + d.total + " 只（流入 " + d.in_n
     + " / 流出 " + d.out_n + "） · 合计 " + (d.sum > 0 ? "+" : "") + Number(d.sum).toFixed(2) + " 亿";
   $("mnote").textContent = "口径：新浪主力净额（超大单 + 大单），与「资金榜」的龙虎榜席位净额不是同一个东西，"
-    + "两者不可相加、不能互相校验。榜单只取净流入前 30 与净流出前 30；点一行打开详情，右键可加进主线 / 观察。";
+    + "两者不可相加、不能互相校验。榜单只取净流入前 30 与净流出前 30；点一行打开详情，右键可加进主线 / 观察，"
+    + "点板块名跳到那个板块，Ctrl/⌘ 点行可多选后一次加进池子。";
   mheadHtml();
   var h = "", i;
   var arr = d.top || [];
@@ -4697,6 +4716,7 @@ function renderMoneyAll(){
       + '" data-why="' + esc(mWhy(r, "all")) + '">'
       + '<div class="cd">' + esc(r.c) + '</div>'
       + '<div class="nm">' + esc(r.nm || "—") + '</div>'
+      + '<div class="mut indlk">' + esc(r.ind || "—") + '</div>'
       + '<div class="r ' + cls(r.chg) + '">' + (r.chg==null ? "—" : pct(r.chg)) + '</div>'
       + '<div class="r ' + cls(r.net) + '">' + (r.net>0?"+":"") + Number(r.net).toFixed(2) + '亿</div>'
       + '<div class="r mut">' + (r.amt==null ? "—" : Number(r.amt).toFixed(2) + "亿") + '</div>'
@@ -4711,6 +4731,7 @@ function renderMoneyAll(){
       + '" data-why="' + esc(mWhy(r2, "all")) + '">'
       + '<div class="cd">' + esc(r2.c) + '</div>'
       + '<div class="nm">' + esc(r2.nm || "—") + '</div>'
+      + '<div class="mut indlk">' + esc(r2.ind || "—") + '</div>'
       + '<div class="r ' + cls(r2.chg) + '">' + (r2.chg==null ? "—" : pct(r2.chg)) + '</div>'
       + '<div class="r ' + cls(r2.net) + '">' + (r2.net>0?"+":"") + Number(r2.net).toFixed(2) + '亿</div>'
       + '<div class="r mut">' + (r2.amt==null ? "—" : Number(r2.amt).toFixed(2) + "亿") + '</div>'
@@ -4738,6 +4759,18 @@ function renderMoneyAll(){
       openMenuFlow(c, this.getAttribute("data-n") || "", ev.clientX, ev.clientY,
         this.getAttribute("data-why") || "");
     };
+    (function(rowEl){
+      var indEl = rowEl.querySelector(".indlk");
+      if (indEl && indEl.textContent && indEl.textContent !== "—"){
+        indEl.title = "看「" + indEl.textContent + "」这个板块";
+        indEl.onclick = function(ev){
+          ev.stopPropagation();
+          var b = indEl.textContent;
+          switchView("board");
+          setTimeout(function(){ openBoardOf(b); }, 60);
+        };
+      }
+    })(el);
   }
   msmPaint();
 }

@@ -6,7 +6,7 @@
 前置：服务在 8897 起着（norun 即可），只读包内 assets。
 
 验什么（都拿接口当真值）：
-  1. 表头 14 列，含「距20线」「10日」，且不再有「额占比」
+  1. 表头 15 列，含「距20线」「10日」「板块」，且不再有「额占比」
   2. SVG 数量 = 接口里 sp 非空的行数（不是每行都画）
   3. 首行 SVG 的 rect 数 = 该行 sp 的长度；sp 全正时全部是红柱（#E04B4B）
   4. 「新」标数量 = 接口 n5==1 的行数（新不等于"所有票"）
@@ -108,7 +108,7 @@ try:
 
     heads = ev("(function(){var a=[],h=document.querySelectorAll('#mhead > div');"
                "for(var i=0;i<h.length;i++)a.push(h[i].textContent.trim());return a;})()")
-    chk("表头 14 列", len(heads), 14)
+    chk("表头 15 列（T-84 加板块列）", len(heads), 15)
     chk("含「距20线」", "距20线" in heads, True)
     chk("含「10日」", "10日" in heads, True)
     chk("不再有「额占比」", ("额占比" in heads), False)
@@ -186,7 +186,7 @@ try:
     chk("全市场段不显示近3/5日窗口",
         ev("document.getElementById('mwin').style.display"), "none")
     first_row = ev("(function(){var r=document.querySelector('#mbody .mrow');"
-                   "return r.getAttribute('data-c')+'|'+r.children[3].textContent;})()") or ""
+                   "return r.getAttribute('data-c')+'|'+r.children[4].textContent;})()") or ""
     chk("首行代码与净额对得上接口", first_row,
         fr["top"][0]["c"] + "|" + ("+" if fr["top"][0]["net"] > 0 else "")
         + ("%.2f" % fr["top"][0]["net"]) + "亿")
@@ -250,6 +250,16 @@ try:
                "return [document.getElementById('maddw').hidden,"
                "document.querySelectorAll('#mbody .mrow.msm').length];})()")
     chk("普通点击退出多选、按钮收起", bool(pick4) and pick4[0] is True and pick4[1] == 0, True)
+
+    # T-84：榜单带板块归属，列头与行数对齐
+    load("#money")
+    ind = ev("(function(){var h=document.querySelectorAll('#mhead>div').length,"
+             "r=document.querySelector('#mbody .mrow');"
+             "return [h, r?r.children.length:0, r?r.querySelector('.indlk').textContent:''];})()")
+    chk("当日榜列头与行格数一致（含板块列）", bool(ind) and ind[0] == ind[1], True)
+    chk("当日榜首行板块名非空", bool(ind) and len(ind[2]) > 1 and ind[2] != "—", True)
+    money = api("/api/money?seg=today")
+    chk("板块名与接口一致", bool(ind) and ind[2] == (money["rows"][0].get("ind") or ""), True)
 
     ok = sum(1 for x in res if x)
     print("\n%d 条断言 / %d 通过 / %d 失败" % (len(res), ok, len(res) - ok))
