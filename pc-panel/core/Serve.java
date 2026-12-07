@@ -1643,6 +1643,9 @@ public class Serve {
      */
     static java.util.LinkedHashMap<String, java.util.ArrayList<Double>> BOARD_SER = null;
     static java.util.HashMap<String, Double> BOARD_TOP1 = new java.util.HashMap<String, Double>();
+    /** 板块名 → {同向最大票 代码,名,净额, 反向最大票 代码,名,净额}（与成分表同源）。 */
+    static java.util.HashMap<String, Object[]> BOARD_LEAD = new java.util.HashMap<String, Object[]>();
+    static String BOARD_LEAD_KEY = "";
     static java.util.ArrayList<String> BOARD_SER_DAYS = new java.util.ArrayList<String>();
     static org.json.JSONArray BOARD_DUP = new org.json.JSONArray();
     static String BOARD_SER_KEY = "";
@@ -1757,6 +1760,57 @@ public class Serve {
     }
 
     /**
+     * 每个板块当日净额绝对值最大的那只票 —— 与「展开成分股」那张表**同一个来源**（StockFlow）。
+     *
+     * 为什么不用 flow 里的 top1：那是另一套口径。零食板块 flow 给 top1=1 亿，
+     * 而成分表里最大的盐津铺子只有 0.77 亿。页面说"最大那只超过板块合计"，
+     * 用户点开成分表却找不到那只 1 亿的票——这种自相矛盾比不给这个字段更糟。
+     * 集中度只有和成分表对得上，才是一句能让人去核实的话。
+     */
+    static java.util.HashMap<String, Object[]> boardLead() {
+        String key = StockFlow.date() + ":" + StockFlow.n();
+        if (!BOARD_LEAD_KEY.equals(key) || BOARD_LEAD.isEmpty()) {
+            java.util.HashMap<String, Object[]> m = new java.util.HashMap<String, Object[]>();
+            try {
+                StockFlow.load(octx());
+                Map<String, java.util.List<String>> ix = bkIndex();
+                for (Map.Entry<String, java.util.List<String>> e : ix.entrySet()) {
+                    // 板块净额直接对成分求和（不读 flow 的 mf）：这样"同向/反向"与成分表
+                    // 是同一个加法算出来的，不会出现"表里最大票是正的、板块却被判成负的"。
+                    double sum = 0;
+                    String pc = null, pn = "", nc = null, nn = "";
+                    double pv = 0, nv = 0;                       // 最大正、最负（nv 保留负号）
+                    for (String code : e.getValue()) {
+                        Double v = StockFlow.of(code);
+                        if (v == null) continue;
+                        sum += v;
+                        if (v == 0) continue;
+                        String nm = (NAMES == null ? "" : NAMES.optString(code, ""));
+                        if (v > 0) {
+                            if (v > pv) { pv = v; pc = code; pn = nm; }
+                        } else {
+                            if (v < nv) { nv = v; nc = code; nn = nm; }
+                        }
+                    }
+                    if (pc == null && nc == null) continue;
+                    // 领头票 = 与板块净额同向的那一头里绝对值最大的；另一头就是"在抵消的那只"。
+                    // 板块净额恰好为 0（进出一模一样）时不分领头，只留两边，页面不报集中度。
+                    Object[] o;
+                    if (sum > 0 || (sum == 0 && pc != null))
+                        o = new Object[]{pc, pn, pv, nc, nn, nv};
+                    else
+                        o = new Object[]{nc, nn, nv, pc, pn, pv};
+                    if (sum == 0) { o[2] = null; o[5] = null; }    // 净额为 0 没有"占比"可算
+                    m.put(e.getKey(), o);
+                }
+            } catch (Throwable t) { m.clear(); }
+            BOARD_LEAD = m;
+            BOARD_LEAD_KEY = key;
+        }
+        return BOARD_LEAD;
+    }
+
+    /**
      * 给板块行挂「资金节奏」：st=从最近一天往回数连续同向几天，sd=方向，sn=本机样本天数。
      *
      * 三条口径：
@@ -1801,11 +1855,26 @@ public class Serve {
             r.put("sd", dir);
             // 集中度：当日净额里最大那只票占多少。板块净流入 5 亿、最大的票 4.5 亿，
             // 那是"一只票在扛"，不是"这个行当在吸钱"——跟"连几天"是两个维度的问题。
-            Double t1v = BOARD_TOP1.get(nm0);
+            // 口径：取 StockFlow 里这个板块绝对值最大、且与板块净额**同向**的那只票。
+            // 反向的票不算"在扛"——它是把板块净额往回拽的那一份，说成集中度会读反。
+            java.util.HashMap<String, Object[]> lead = null;
+            try { lead = boardLead(); } catch (Throwable t) { lead = null; }
+            Object[] ld = (lead == null) ? null : lead.get(nm0);
             double mf = r.optDouble("mf", 0);
-            if (t1v != null && mf != 0 && t1v != 0 && (mf > 0) == (t1v > 0)) {
-                r.put("top1", t1v);
+            if (ld != null && mf != 0 && ld[0] != null) {
+                double t1v = ((Double) ld[2]).doubleValue();
+                r.put("top1", Math.round(t1v * 10000.0) / 10000.0);
+                r.put("t1c", String.valueOf(ld[0]));
+                r.put("t1n", String.valueOf(ld[1]));
                 r.put("conc", Math.round(Math.abs(t1v) / Math.abs(mf) * 100));
+                // 反向最大的那只票：一定要给。零食就是"净流入 0.47 亿，黑芝麻一家流出 0.94 亿"，
+                // 只说集中度会让人以为这个行当在吸钱，其实是一进一出互相抵出来的小净数。
+                if (ld[3] != null) {
+                    double ov2 = ((Double) ld[5]).doubleValue();
+                    r.put("r1c", String.valueOf(ld[3]));
+                    r.put("r1n", String.valueOf(ld[4]));
+                    r.put("r1", Math.round(ov2 * 10000.0) / 10000.0);
+                }
             }
         }
     }

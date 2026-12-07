@@ -129,11 +129,16 @@ try:
       return on.join(',');
     })()"""), "day")
     chk("六档表已藏", ev("document.querySelector('#view-detail .sixbox').hidden"), True)
-    chk("价位栏已藏", ev("""(function(){
-      var s=document.querySelectorAll('#view-detail .dright .sec'), n=0;
-      for (var i=0;i<s.length;i++) if (!s[i].hidden) n++;
-      return n;
-    })()"""), 1)
+    # lite 态留哪几块，按名字断，不按块数断。早先写"只留 1 块"，
+    # 后来「今日资金」被定成行情属性、lite 也要留，块数变 2 而页面是对的——
+    # 断个数会在每次调整留白策略时假报警，断名字才说得清"该留的留着、该藏的藏了"。
+    chk("价位栏已藏（lite 只留 判定 + 今日资金）", ev("""(function(){
+      var s=document.querySelectorAll('#view-detail .dright .sec'), a=[];
+      for (var i=0;i<s.length;i++) if (!s[i].hidden){
+        var h4=s[i].querySelector('h4'); a.push(h4?h4.textContent.trim():'?');
+      }
+      return a.join(',');
+    })()"""), "判定,今日资金")
 
     # 个股 → 板块（FR-154 的另一半）：detail 顶部有"所属板块"，点了要跳过去并展开
     ev("window.__bd.open('600519','贵州茅台')")
