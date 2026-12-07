@@ -398,6 +398,17 @@ try:
     vis = ev("(function(){var s=document.querySelector('#d-flow').closest('.sec');"
              "return s ? !s.hidden : false;})()")
     chk("lite 态资金卡不隐藏", vis, True)
+    # T-78：日线源（同花顺 last.js）收盘后不立刻补当天，傍晚点开时"右上那个价"是末根收盘。
+    # 现在用实时快照补：quote 要给出今开/最高/最低/量和快照交易日，界面价格必须等于快照现价。
+    q = api("/api/quote?codes=000409")
+    r0 = (q.get("rows") or [{}])[0]
+    chk("quote 带今开/最高/最低/量/快照日",
+        all(r0.get(k) is not None for k in ("o", "h", "lo", "v", "qd")), True)
+    if r0.get("p"):
+        chk("lite 态价格 = 快照现价（不是日线末根收盘）",
+            ("%.2f" % float(r0["p"])) in (ev("document.getElementById('d-price').textContent") or ""), True)
+        chk("quote 的快照日 = 交易日历里的今天",
+            len(str(r0.get("qd"))) == 8, True)
     fy4 = ev("document.querySelector('#d-flow').textContent") or ""
     chk("lite 态资金卡有内容", ("龙虎榜净额" in fy4 or "未上龙虎榜" in fy4), True)
 

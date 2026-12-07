@@ -2627,6 +2627,17 @@ public class Serve {
             r.put("amt", round2(Fmt.num(f[37]) / 1e4)); // 万元 → 亿
             r.put("vr", round2(Fmt.num(f[49])));
             r.put("turn", round2(Fmt.num(f[38])));
+            // T-78：日线源（同花顺 last.js）收盘后不立刻补当天，傍晚点开详情页，
+            // K 线末根还是上一交易日，而"右上那个价"是末根收盘——两处一起错。
+            // 这里把快照的今开/最高/最低/量一并给出，页面才好用快照补一根当天的 bar。
+            r.put("o", round2(Fmt.num(f[5])));
+            r.put("h", round2(Fmt.num(f[33])));
+            r.put("lo", round2(Fmt.num(f[34])));
+            r.put("v", round2(Fmt.num(f[36])));
+            // 这笔快照属于哪个交易日（f30 的 yyyyMMdd）。没有它页面不知道"今天"是哪天，
+            // 就只能拿本机日期猜，节假日一猜就错。
+            if (f[30] != null && f[30].trim().length() >= 8)
+                r.put("qd", f[30].trim().replace("-", "").substring(0, 8));
             if (qt == null && f[30] != null && f[30].trim().length() >= 14) qt = f[30].trim();
             rows.put(r);
         }

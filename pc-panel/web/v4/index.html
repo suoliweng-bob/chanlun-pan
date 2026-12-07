@@ -4777,6 +4777,12 @@ function loadDetail(code){
     DET = d.row || null; DETCODE = code;
     renderDetail();
     healVol(code, seq);
+    if (DET && DET.k){
+      mergeLive(code, DET.k, seq, function(r){
+        DET.price = r.p; DET.chgp = r.chgp;
+        renderDetail();
+      });
+    }
   }).catch(function(e){
     if (seq !== DETSEQ) return;
     // 404 不是错误，是"这票不在今日池子"。退回 lite：取日线画图，判定栏写清楚
@@ -4787,6 +4793,31 @@ function loadDetail(code){
     $("d-src").textContent = e.message;
     drawDetail();
   });
+}
+
+/* T-78：给日线补上"今天这一根"。
+   同花顺 last.js 收盘后要晚些才补当天（实测 19:00 仍停在上一交易日），于是傍晚点开
+   一只票，图上最后一根是昨天的，右上那个价也是昨天收盘——两个都错，而且错得像对的。
+   做法：拿实时快照（/api/quote，已有今开/最高/最低/量和快照交易日）判断"快照日是否
+   比日线末根新"，是就补一根 bar，并在图上用虚线框标出来，不冒充日线；价格也用快照。
+   不在今日池子的票走同一条路，pool 外的票同样需要这一根。 */
+function mergeLive(code, k, seq, cb){
+  if (!k || !k.t || !k.t.length || !k.d) return;
+  get("/api/quote?codes=" + code).then(function(d){
+    if (seq != null && seq !== DETSEQ) return;
+    var r = (d && d.rows || [])[0];
+    if (!r || !(r.p > 0)) return;
+    var qd8 = String(r.qd || "").replace(/[^0-9]/g, "");
+    if (qd8.length !== 8) return;                       // 没有快照日就不补，别猜
+    var kd8 = String(k.d || "").replace(/[^0-9]/g, "").slice(0, 8);
+    if (qd8 === kd8){ if (cb) cb(r, false); return; }    // 日线已含当天，不重复补
+    k.t = k.t || []; k.o = k.o || []; k.h = k.h || []; k.l = k.l || []; k.c = k.c || []; k.v = k.v || [];
+    k.t.push(qd8.slice(4,6) + "-" + qd8.slice(6,8));
+    k.o.push(r.o || r.p); k.h.push(r.h || r.p); k.l.push(r.lo || r.p); k.c.push(r.p);
+    k.v.push((r.v || 0) * 100);   // 快照 v 是手，日线是股：不换算，量能副图会显示成 0.07×
+    k.live = qd8;                                        // drawCandles 据此画虚线框
+    if (cb) cb(r, true);
+  }).catch(function(){ });
 }
 
 /* T-69：池内票的 K 线来自扫描时落盘的 row.k，T-69 之前的缓存没有 v。
@@ -4841,6 +4872,11 @@ function loadDetailLite(code, seq){
     };
     DETCODE = code;
     renderDetailLite();
+    // 日线可能还没补到当天：先按日线末根画一版，快照回来再换成当天（价格+一根 bar）
+    mergeLive(code, k, seq, function(r){
+      DET.price = r.p; DET.chgp = r.chgp;
+      renderDetailLite();
+    });
   }).catch(function(e){
     if (seq !== DETSEQ) return;
     DET = null; DETCODE = code;
@@ -4868,8 +4904,10 @@ function renderDetailLite(){
   // 「今天」用行情时间，不用 BD.date：board 快照本身可能是上一交易日的
   var qt8 = String(((SH || {}).quote || {}).time || "").replace(/[^0-9]/g, "").slice(0, 8);
   var bdd = qt8 ? d8(qt8) : ((SH && SH.date) ? d8(SH.date) : "");
+  var live = (r.k && r.k.live) ? d8(r.k.live) : "";
   $("d-src").textContent = (kd ? "日线 " + kd : "")
-    + (kd && bdd && kd !== bdd ? "（源未更新）" : "") + " · 不在今日池子";
+    + (live ? " + 今日 " + live.slice(5) + " 快照" : (kd && bdd && kd !== bdd ? "（源未更新）" : ""))
+    + " · 不在今日池子";
   $("d-ind").hidden = true;
   $("d-judge").innerHTML = '<div class="rvempty">该票不在今日池子里。<br>'
     + '没有判定、中枢、价位和公告——那些要跑整条产线才算得出来。<br>'
@@ -5184,6 +5222,13 @@ function drawCandles(g, K, W, H, zs){
     g.beginPath(); g.moveTo(x, Y(hh)); g.lineTo(x, Y(ll)); g.stroke();
     var yA = Y(Math.max(o,c)), yB = Y(Math.min(o,c));
     g.fillRect(x-bw/2, yA, bw, Math.max(1, yB-yA));
+    // 最后一根是实时快照补的：虚线框标出去，别让人当成已收盘的日线
+    if (K.live && i2 === n-1){
+      g.strokeStyle = "rgba(217,164,65,0.9)"; g.lineWidth = 1;
+      g.setLineDash([2,2]);
+      g.strokeRect(x-bw/2-0.5, Y(hh)-0.5, bw+1, (Y(ll)-Y(hh))+1);
+      g.setLineDash([]);
+    }
   }
 
   // 量能副图（与盯盘右栏同一套口径：固定高度、柱子跟涨跌同色、一根 5 日均量线）
@@ -5221,7 +5266,7 @@ function drawCandles(g, K, W, H, zs){
   g.fillStyle = "#5F6E7E"; g.font = "9.5px 'Segoe UI',sans-serif";
   var tt = K.t || [];
   g.textAlign = "left";  g.fillText(tt[0] || "", padL, H-4);
-  g.textAlign = "right"; g.fillText(tt[n-1] || "", padL+iw, H-4);
+  g.textAlign = "right"; g.fillText((tt[n-1] || "") + (K.live ? " 今" : ""), padL+iw, H-4);
   // 最新价标线
   var lastC = K.c[n-1];
   if (lastC > 0){
