@@ -1251,6 +1251,11 @@ public class Serve {
                 send(s, r[0], "application/json; charset=utf-8", r[1].getBytes(StandardCharsets.UTF_8));
                 return;
             }
+            if (path.startsWith("/api/flowrank")) {
+                String[] r = flowRankJson(qs);
+                send(s, r[0], "application/json; charset=utf-8", r[1].getBytes(StandardCharsets.UTF_8));
+                return;
+            }
             if (path.startsWith("/api/board/hist")) {
                 String[] r = boardHistJson(qs);
                 send(s, r[0], "application/json; charset=utf-8", r[1].getBytes(StandardCharsets.UTF_8));
@@ -2659,6 +2664,118 @@ public class Serve {
             for (Map.Entry<String, Object[]> en : QCACHE.entrySet())
                 if (now - (Long) en.getValue()[0] > 60_000L) QCACHE.remove(en.getKey());
         }
+        return new String[]{"200 OK", body};
+    }
+
+    /* ---------------- /api/flowrank（T-79）：全市场主力净额榜 ---------------- */
+
+    /**
+     * 为什么单开一段。
+     *
+     * 资金页的"资金榜"来自龙虎榜，一天只有 70 多只**异动**票。用户最初的问题是
+     * "资金到底在哪些票里面"——答案在 5000 多只的全市场逐股净额里，而那份数据
+     * T-76 起就已经每天收盘后落盘（data/flow/YYYYMMDD.json，5194/5194）。
+     * 数据在手上，不摆出来等于白扫。
+     *
+     * 口径必须说清：这里是新浪 flzjtj 的"主力净额"（超大单+大单），与龙虎榜席位
+     * 买卖差（net）**不是同一个东西**，两者不能相加、不能互相校验。所以单开一个
+     * 分段，不往资金榜里混列。
+     *
+     * 不做净额÷成交额：那个比值分母是全市场成交、分子是主力净额，虽然同一个体量级，
+     * 但除出来的"强度"会让小盘票天然占优（成交小、一笔大单就翻倍），它更像换手率
+     * 的变体而不是资金强度。榜单只给绝对值，配合涨幅看就够了。
+     */
+    static String FR_CACHE = null, FR_KEY = null;
+    static final int FR_N = 30;
+
+    static String[] flowRankJson(String qs) throws Exception {
+        java.nio.file.Path f = FlowScan.latest();
+        if (f == null)
+            return new String[]{"200 OK", "{\"ok\":false,\"err\":\"当日全市场资金还没落盘\"}"};
+        String key = f.toString() + "|" + java.nio.file.Files.getLastModifiedTime(f).toMillis();
+        if (FR_CACHE != null && key.equals(FR_KEY)) return new String[]{"200 OK", FR_CACHE};
+
+        org.json.JSONObject doc = new org.json.JSONObject(new String(
+                java.nio.file.Files.readAllBytes(f), StandardCharsets.UTF_8));
+        org.json.JSONObject st = doc.optJSONObject("s");
+        if (st == null)
+            return new String[]{"200 OK", "{\"ok\":false,\"err\":\"资金文件里没有逐股数据\"}"};
+
+        java.util.List<Object[]> list = new java.util.ArrayList<Object[]>();
+        double sum = 0; int inN = 0, outN = 0;
+        java.util.Iterator<String> it = st.keys();
+        while (it.hasNext()) {
+            String c = it.next();
+            if (!c.matches("\\d{6}")) continue;
+            Object ov = st.opt(c);
+            if (ov == null || ov == org.json.JSONObject.NULL) continue;
+            double v;
+            try { v = ((Number) ov).doubleValue(); } catch (Throwable e) { continue; }
+            sum += v;
+            if (v > 0) inN++; else if (v < 0) outN++;
+            list.add(new Object[]{c, Double.valueOf(v)});
+        }
+        java.util.Collections.sort(list, new java.util.Comparator<Object[]>() {
+            public int compare(Object[] a, Object[] b) {
+                return Double.compare(((Double) b[1]).doubleValue(), ((Double) a[1]).doubleValue());
+            }
+        });
+
+        int n = Math.min(FR_N, list.size());
+        java.util.List<String> codes = new java.util.ArrayList<String>();
+        for (int i = 0; i < n && i < list.size(); i++) codes.add((String) list.get(i)[0]);
+        for (int i = Math.max(0, list.size() - n); i < list.size(); i++) codes.add((String) list.get(i)[0]);
+
+        // 名称来自包内 names.json（全市场一张表），涨幅/成交额来自实时快照：
+        // 全市场资金文件只有净额，没有价，价必须另取，取不到就空着，不编。
+        org.json.JSONObject nm = null;
+        try {
+            org.json.JSONObject nd = assetDoc("names.json");
+            if (nd != null) nm = nd.optJSONObject("n");
+        } catch (Throwable ignore) { }
+        Map<String, String[]> qt = qtRaw(codes);
+
+        org.json.JSONArray top = new org.json.JSONArray(), bot = new org.json.JSONArray();
+        // bot 要"最流出在前"：list 是降序，所以从尾部往前遍历
+        int[] idx = new int[n * 2];
+        int ix = 0;
+        for (int i = 0; i < n; i++) idx[ix++] = i;
+        for (int i = 0; i < n; i++) idx[ix++] = list.size() - 1 - i;
+        for (int z = 0; z < idx.length; z++) {
+            int i = idx[z];
+            boolean isTop = z < n;
+            String c = (String) list.get(i)[0];
+            double v = ((Double) list.get(i)[1]).doubleValue();
+            org.json.JSONObject r = new org.json.JSONObject();
+            r.put("c", c);
+            String name = nm == null ? null : nm.optString(c, null);
+            if (name != null && !name.isEmpty()) r.put("nm", name.replace(" ", ""));
+            r.put("net", round2(v));
+            String[] ff = qt.get(Data.mkt(c) + c);
+            if (ff != null && ff.length > 40) {
+                double px = Fmt.num(ff[3]);
+                if (px > 0) {
+                    r.put("chg", round2(Fmt.num(ff[32])));
+                    r.put("amt", round2(Fmt.num(ff[37]) / 1e4));
+                    r.put("turn", round2(Fmt.num(ff[38])));
+                }
+            }
+            if (isTop) top.put(r); else bot.put(r);
+        }
+
+        org.json.JSONObject o = new org.json.JSONObject();
+        o.put("schema", 1);
+        o.put("seg", "all");
+        o.put("d", doc.optString("d", ""));
+        o.put("src", doc.optString("src", ""));
+        o.put("total", list.size());
+        o.put("sum", round2(sum));
+        o.put("in_n", inN);
+        o.put("out_n", outN);
+        o.put("top", top);
+        o.put("bot", bot);
+        String body = o.toString();
+        FR_CACHE = body; FR_KEY = key;
         return new String[]{"200 OK", body};
     }
 

@@ -1102,6 +1102,7 @@ html[data-theme="light"] .mbx{background:#F1F5FB}
             <div class="sg on" data-s="today">资金榜</div>
             <div class="sg" data-s="seat">席位画像</div>
             <div class="sg" data-s="board">按板块</div>
+            <div class="sg" data-s="all" title="全市场 5000+ 只逐股主力净额（新浪口径），不是龙虎榜">全市场</div>
           </div>
           <div class="winbar" id="mwin">
             <div class="wn on" data-w="1">当日</div>
@@ -4169,6 +4170,16 @@ function mspark(arr){
   return h + '</svg>';
 }
 function mcols(){
+  // T-79：全市场榜只给绝对值，不做净额÷成交额（那个比值会让小盘票天然占优）
+  if (msegNow() === "all") return [
+    {k:"c",t:"代码",w:"62"},
+    {k:"nm",t:"名称",w:"110"},
+    {k:"chg",t:"涨跌",w:"70",r:1},
+    {k:"net",t:"主力净额",w:"92",r:1},
+    {k:"amt",t:"成交额",w:"84",r:1},
+    {k:"turn",t:"换手",w:"70",r:1},
+    {k:"x",t:"",w:"1fr"}
+  ];
   if (msegNow() === "seat") return [
     {k:"s",t:"席位",w:"1fr"},
     {k:"label",t:"手法",w:"84"},
@@ -4351,6 +4362,7 @@ function mProfile(r){
 function renderMoney(){
   var seg = msegNow(), win = mwinNow();
   if (!MNY.data) return;
+  if (seg === "all"){ renderMoneyAll(); return; }
   mNote();
   mheadHtml();
   var rs = mrowsSorted(), h = "", i;
@@ -4448,8 +4460,86 @@ function renderMoney(){
     };
   }
 }
+/* T-79：全市场主力净额榜。
+   资金榜来自龙虎榜，一天只有 70 多只**异动**票；而"钱到底在哪些票里"的答案在
+   5000 多只逐股净额里——那份数据 T-76 起每天收盘后已经落盘（data/flow/YYYYMMDD.json）。
+   数据在手上，不摆出来等于白扫。 */
+function loadFlowRank(){
+  var my = ++MNY.req;
+  $("minfo").textContent = "读取中…";
+  return get("/api/flowrank").then(function(d){
+    if (my !== MNY.req) return;
+    if (!d || !d.top){ throw new Error((d && d.err) || "没有数据"); }
+    MNY.data = d; MNY.open = {};
+    renderMoneyAll();
+  }).catch(function(e){
+    if (my !== MNY.req) return;
+    MNY.data = null;
+    $("minfo").textContent = "";
+    $("mnote").textContent = "";
+    $("mhead").innerHTML = "";
+    $("mbody").innerHTML = '<div class="empty">读不到全市场资金：' + esc(String(e && e.message || e))
+      + '<br>data/flow/ 下还没有当日扫描文件（每个交易日 15:05 之后自动扫一次）</div>';
+  });
+}
+
+function msecRow(t, sub){
+  return '<div style="padding:10px 0 5px;font-size:11.5px;color:#8A98A6;letter-spacing:.3px">'
+    + '<b style="color:#C8D2DC;font-weight:600">' + esc(t) + '</b>'
+    + (sub ? '<span style="margin-left:8px">' + esc(sub) + '</span>' : '') + '</div>';
+}
+
+function renderMoneyAll(){
+  var d = MNY.data;
+  if (!d) return;
+  var dt = d8(d.d || "");
+  $("minfo").textContent = dt + " · 全市场 " + d.total + " 只（流入 " + d.in_n
+    + " / 流出 " + d.out_n + "） · 合计 " + (d.sum > 0 ? "+" : "") + Number(d.sum).toFixed(2) + " 亿";
+  $("mnote").textContent = "口径：新浪主力净额（超大单 + 大单），与「资金榜」的龙虎榜席位净额不是同一个东西，"
+    + "两者不可相加、不能互相校验。榜单只取净流入前 30 与净流出前 30；点一行打开详情。";
+  mheadHtml();
+  var h = "", i;
+  var arr = d.top || [];
+  h += msecRow("主力净流入前 " + arr.length, "按净额降序");
+  for (i=0;i<arr.length;i++){
+    var r = arr[i];
+    h += '<div class="mrow" data-c="' + esc(r.c) + '" data-n="' + esc(r.nm || "") + '">'
+      + '<div class="cd">' + esc(r.c) + '</div>'
+      + '<div class="nm">' + esc(r.nm || "—") + '</div>'
+      + '<div class="r ' + cls(r.chg) + '">' + (r.chg==null ? "—" : pct(r.chg)) + '</div>'
+      + '<div class="r ' + cls(r.net) + '">' + (r.net>0?"+":"") + Number(r.net).toFixed(2) + '亿</div>'
+      + '<div class="r mut">' + (r.amt==null ? "—" : Number(r.amt).toFixed(2) + "亿") + '</div>'
+      + '<div class="r mut">' + (r.turn==null ? "—" : Number(r.turn).toFixed(2) + "%") + '</div>'
+      + '<div class="mut"></div></div>';
+  }
+  arr = d.bot || [];
+  h += msecRow("主力净流出前 " + arr.length, "按净额升序，最流出在前");
+  for (i=0;i<arr.length;i++){
+    var r2 = arr[i];
+    h += '<div class="mrow" data-c="' + esc(r2.c) + '" data-n="' + esc(r2.nm || "") + '">'
+      + '<div class="cd">' + esc(r2.c) + '</div>'
+      + '<div class="nm">' + esc(r2.nm || "—") + '</div>'
+      + '<div class="r ' + cls(r2.chg) + '">' + (r2.chg==null ? "—" : pct(r2.chg)) + '</div>'
+      + '<div class="r ' + cls(r2.net) + '">' + (r2.net>0?"+":"") + Number(r2.net).toFixed(2) + '亿</div>'
+      + '<div class="r mut">' + (r2.amt==null ? "—" : Number(r2.amt).toFixed(2) + "亿") + '</div>'
+      + '<div class="r mut">' + (r2.turn==null ? "—" : Number(r2.turn).toFixed(2) + "%") + '</div>'
+      + '<div class="mut"></div></div>';
+  }
+  $("mbody").innerHTML = h;
+  var rows = $("mbody").children;
+  for (var j=0;j<rows.length;j++){
+    var el = rows[j];
+    if (el.className.indexOf("mrow") !== 0) continue;
+    el.onclick = function(){
+      var c = this.getAttribute("data-c");
+      if (c && window.__bd && window.__bd.open) window.__bd.open(c, this.getAttribute("data-n") || "");
+    };
+  }
+}
+
 function loadMoney(){
   var seg = MNY.seg, win = (seg === "today") ? MNY.win : 5;
+  if (seg === "all") return loadFlowRank();
   // 谁后发谁作数：hash 直达 #money/seat 时 switchView 会先发一次 today，再发一次 seat，
   // 两个都在路上。旧响应如果后到就会把席位数据盖掉，页面拿当日榜的行去渲染——
   // 席位名那列拿到的是卖五档数组，join 出来是"机构专用,机,-17586.4;…"，
@@ -4479,6 +4569,7 @@ function mnySeg(s){
   MNY.seg = s;
   var bs = document.querySelectorAll("#mseg .sg");
   for (var i=0;i<bs.length;i++) bs[i].classList.toggle("on", bs[i].getAttribute("data-s") === s);
+  // 全市场榜只有"当日收盘这一份快照"，近 3/5 日窗口对它没有意义，别摆一个按不出反应的开关
   $("mwin").style.display = (s === "today") ? "flex" : "none";
   loadMoney();
 }

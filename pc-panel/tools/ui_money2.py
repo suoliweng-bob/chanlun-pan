@@ -162,6 +162,40 @@ try:
             chk("10 日史含今天（刚上榜的票不能算 0 次）",
                 rows[0]["sp"][-1], round(daydoc["stocks"][c0].get("net") or 0, 2))
 
+    # T-79：全市场主力净额榜。
+    # 资金榜只有 70 多只龙虎榜异动票，而"钱在哪些票里"的答案在 5000 多只逐股净额里。
+    fr = api("/api/flowrank")
+    chk("flowrank 有 top/bot", (len(fr.get("top") or []), len(fr.get("bot") or [])), (30, 30))
+    chk("flowrank 主力净额是新浪口径（不是龙虎榜）", fr.get("src"), "sina-flzjtj")
+    chk("flowrank 覆盖面是全市场", (fr.get("total") or 0) > 4000, True)
+    tv = [r["net"] for r in fr["top"]]
+    bv = [r["net"] for r in fr["bot"]]
+    chk("流入榜按净额降序", tv == sorted(tv, reverse=True), True)
+    chk("流出榜最流出在前", bv == sorted(bv), True)
+    chk("两榜都在同一份资金文件上", fr.get("d"), d.get("date", "").replace("-", ""))
+    chk("流入榜首行 > 流出榜首行", tv[0] > bv[0], True)
+
+    ev("(function(){document.querySelector('#mseg .sg[data-s=\"all\"]').click();})()")
+    time.sleep(2.2)
+    mi = ev("document.getElementById('minfo').textContent") or ""
+    chk("页头写出全市场只数与合计", ("全市场" in mi and "只" in mi and "合计" in mi), True)
+    chk("全市场榜行数 = 60 + 2 个分组标题",
+        ev("document.querySelectorAll('#mbody .mrow').length"), 60)
+    chk("口径写明与龙虎榜不可相加",
+        "不可相加" in (ev("document.getElementById('mnote').textContent") or ""), True)
+    chk("全市场段不显示近3/5日窗口",
+        ev("document.getElementById('mwin').style.display"), "none")
+    first_row = ev("(function(){var r=document.querySelector('#mbody .mrow');"
+                   "return r.getAttribute('data-c')+'|'+r.children[3].textContent;})()") or ""
+    chk("首行代码与净额对得上接口", first_row,
+        fr["top"][0]["c"] + "|" + ("+" if fr["top"][0]["net"] > 0 else "")
+        + ("%.2f" % fr["top"][0]["net"]) + "亿")
+
+    ev("(function(){document.querySelector('#mseg .sg[data-s=\"today\"]').click();})()")
+    time.sleep(1.6)
+    chk("切回资金榜不残留全市场行（列头也得换回来）",
+        ev("document.querySelectorAll('#mbody .mrow').length") != 60, True)
+
     chk("1280 下不横向溢出",
         ev("document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1"), True)
 
