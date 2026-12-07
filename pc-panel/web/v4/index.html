@@ -3024,7 +3024,7 @@ function renderPick(){
  *   ③ 席位不是人：机构专用 / 沪股通 / 深股通 / 总部是通道，服务端给 label="--"，页面照抄不改。
  * 数据是 T 日盘后，标日期，不当实时。
  */
-var MNY = { seg:"today", win:1, sort:"net", desc:true, data:null, open:{} };
+var MNY = { seg:"today", win:1, sort:"net", desc:true, data:null, open:{}, req:0 };
 
 function mdate(v){         // 产线的日期有两种写法：2026-12-04 / 20261204，显示统一成前者
   var s = String(v||"");
@@ -3055,8 +3055,10 @@ function mpctOr(v){
   if (v==null || v<0) return "—";
   return v + "%";
 }
+function msegNow(){ return (MNY.data && MNY.data.seg) ? MNY.data.seg : MNY.seg; }
+function mwinNow(){ return (MNY.data && MNY.data.win) ? MNY.data.win : MNY.win; }
 function mcols(){
-  if (MNY.seg === "seat") return [
+  if (msegNow() === "seat") return [
     {k:"s",t:"席位",w:"1fr"},
     {k:"label",t:"手法",w:"84"},
     {k:"n",t:"上榜",w:"64",r:1},
@@ -3068,7 +3070,7 @@ function mcols(){
     {k:"cl",t:"次日收",w:"70",r:1},
     {k:"ex",t:"超额",w:"64",r:1}
   ];
-  if (MNY.seg === "board") return [
+  if (msegNow() === "board") return [
     {k:"bk",t:"板块",w:"1fr"},
     {k:"n",t:"上榜只",w:"66",r:1},
     {k:"net",t:"净买",w:"88",r:1},
@@ -3078,7 +3080,7 @@ function mcols(){
     {k:"lb",t:"最高板",w:"66",r:1},
     {k:"top",t:"净买最重",w:"150"}
   ];
-  if (MNY.win > 1) return [
+  if (mwinNow() > 1) return [
     {k:"c",t:"代码",w:"58"},
     {k:"nm",t:"名称",w:"84"},
     {k:"bk",t:"板块",w:"1fr"},
@@ -3153,12 +3155,13 @@ function mrowsSorted(){
   return rs;
 }
 function mNote(){
+  var seg = msegNow(), win = mwinNow();
   var d = MNY.data;
   if (!d) return "";
   var info = $("minfo"), note = $("mnote"), btns = $("mwin");
-  btns.style.display = (MNY.seg === "today") ? "flex" : "none";
+  btns.style.display = (seg === "today") ? "flex" : "none";
   var dt = d.date || "";
-  if (MNY.seg === "seat"){
+  if (seg === "seat"){
     info.textContent = "样本 " + (d.from||"—") + " ~ " + (d.to||"—") + " · " + (d.n||0) + " 个席位";
     note.innerHTML = '<b>席位画像</b>是历史统计，不是预测：上榜 '
       + (d.base && d.base.n ? d.base.n : "—") + " 笔样本的次日收盘中位 "
@@ -3167,14 +3170,14 @@ function mNote(){
       + "机构专用 / 沪股通 / 深股通 / 总部是<b>通道</b>，同日买卖来自不同客户，不贴手法标签。";
     return;
   }
-  if (MNY.seg === "board"){
+  if (seg === "board"){
     info.textContent = "窗口 " + (d.win||3) + " 日 · " + (d.n||0) + " 个板块";
     note.innerHTML = '<b>按板块</b>：把窗口内上过榜的票按板块名聚合，看钱往哪个方向聚。'
       + d.note + '。板块名来自产线口径，与「板块」页的板块清单同源。';
     return;
   }
-  if (MNY.win > 1){
-    info.textContent = mdate(dt) + " 截止 · 近 " + MNY.win + " 个交易日 · " + (d.n||0) + " 只";
+  if (win > 1){
+    info.textContent = mdate(dt) + " 截止 · 近 " + win + " 个交易日 · " + (d.n||0) + " 只";
     note.innerHTML = '<b>多日榜</b>：窗口内上榜 ≥1 次的 ' + (d.n||0) + " 只，按累计净买降序。"
       + "「净买天 / 净卖天」分开给——<b>净买不是建仓</b>，同一只票今天净买明天净卖很常见。"
       + "净额单位万元，是上榜席位的<b>下限</b>（只有买卖前五看得见）。";
@@ -3230,6 +3233,7 @@ function mProfile(r){
   return h + '</div></div>';
 }
 function renderMoney(){
+  var seg = msegNow(), win = mwinNow();
   if (!MNY.data) return;
   mNote();
   mheadHtml();
@@ -3240,11 +3244,11 @@ function renderMoney(){
   }
   for (i=0;i<rs.length;i++){
     var r = rs[i], key = "";
-    if (MNY.seg === "today") key = r.c;
-    else if (MNY.seg === "seat") key = r.s;
+    if (seg === "today") key = r.c;
+    else if (seg === "seat") key = r.s;
     else key = r.bk;
     var on = !!MNY.open[key];
-    if (MNY.seg === "seat"){
+    if (seg === "seat"){
       h += '<div class="mrow' + (on?" on":"") + '" data-k="' + esc(key) + '">'
         + '<div class="nm">' + esc(r.s) + '</div>'
         + '<div' + (r.label==="--"?' class="mut"':'') + '>' + esc(r.label) + '</div>'
@@ -3258,7 +3262,7 @@ function renderMoney(){
         + '<div class="r ' + cls(r.ex) + '">' + msig(r.ex) + 'pp</div>'
         + '</div>';
       if (on) h += mProfile(r);
-    } else if (MNY.seg === "board"){
+    } else if (seg === "board"){
       h += '<div class="mrow" data-k="' + esc(key) + '">'
         + '<div class="nm">' + esc(r.bk) + '</div>'
         + '<div class="r">' + r.n + '</div>'
@@ -3269,7 +3273,7 @@ function renderMoney(){
         + '<div class="r">' + (r.lb!=null && r.lb>=0 ? r.lb : "—") + '</div>'
         + '<div class="mut">' + esc(r.top || "—") + '</div>'
         + '</div>';
-    } else if (MNY.win > 1){
+    } else if (win > 1){
       h += '<div class="mrow' + (on?" on":"") + '" data-k="' + esc(key) + '">'
         + '<div class="cd">' + esc(r.c) + '</div>'
         + '<div class="nm">' + esc(r.nm) + '</div>'
@@ -3310,7 +3314,7 @@ function renderMoney(){
     if (el.className.indexOf("mrow") !== 0) continue;
     el.onclick = function(){
       var k = this.getAttribute("data-k");
-      if (MNY.seg === "board"){          // 板块行点一下直接跳过去，比展开更有用
+      if (seg === "board"){          // 板块行点一下直接跳过去，比展开更有用
         switchView("board");
         setTimeout(function(){ openBoardOf(k); }, 60);
         return;
@@ -3322,18 +3326,23 @@ function renderMoney(){
 }
 function loadMoney(){
   var seg = MNY.seg, win = (seg === "today") ? MNY.win : 5;
-  if (seg === "seat") win = 5;
-  $("minfo").textContent = "读取中…";
+  // 谁后发谁作数：hash 直达 #money/seat 时 switchView 会先发一次 today，再发一次 seat，
+  // 两个都在路上。旧响应如果后到就会把席位数据盖掉，页面拿当日榜的行去渲染——
+  // 席位名那列拿到的是卖五档数组，join 出来是"机构专用,机,-17586.4;…"，
+  // 76 只票被当成 76 个席位，而且列名一片 undefined。真机上翻过这一次。
+  var my = ++MNY.req;
+  if (!MNY.data || MNY.data.seg !== seg) $("minfo").textContent = "读取中…";
   return get("/api/money?seg=" + seg + "&win=" + win).then(function(d){
+    if (my !== MNY.req) return;
+    if (!d || (d.seg && d.seg !== seg)) return;
     MNY.data = d;
     MNY.open = {};
-    if (seg === "today" && win > 1) MNY.sort = "net";
-    else if (seg === "today") MNY.sort = "net";
-    else if (seg === "seat") MNY.sort = "n";
+    if (seg === "seat") MNY.sort = "n";
     else MNY.sort = "net";
     MNY.desc = true;
     renderMoney();
   }).catch(function(e){
+    if (my !== MNY.req) return;
     MNY.data = null;
     $("minfo").textContent = "";
     $("mnote").textContent = "";

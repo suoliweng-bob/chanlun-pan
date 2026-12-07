@@ -241,6 +241,40 @@ try:
     chk("该板块已展开", ev("(window.__bd&&window.__bd.state)?window.__bd.state().exp:''"), bk0)
     shot("web/v4/v4-t54-board-1280.png")
 
+    # ---------- 7) 冷启动直达（并发竞态） ----------
+    # 打开 #money/seat 时 switchView 会先发一次 today，再发一次 seat，两个请求都在路上。
+    # 真机上踩过：今天的响应后到，把席位数据盖掉，页面拿当日榜的行去渲染——
+    # s 是卖五档数组，join 出来是一长串"机构专用,机,-17586.4;…"，76 只票被当成 76 个席位。
+    # 这条断言专门守这个：冷启动直达，等的不是"有没有行"，而是"行数对不对"。
+    print("== 冷启动直达 #money/seat（竞态）")
+    call("Page.navigate", {"url": "about:blank"})
+    time.sleep(0.5)
+    call("Page.navigate", {"url": URL + "#money/seat"})
+    t0 = time.time()
+    while time.time() - t0 < 12:
+        if ev(NROW) == ds["n"]: break
+        time.sleep(0.3)
+    time.sleep(0.6)
+    chk("冷启动直达席位段：行数=接口 n", ev(NROW), ds["n"])
+    chk("冷启动直达：首列是席位名不是 join 串",
+        "," in str(ev("(function(){var r=document.querySelectorAll('#mbody .mrow')[0];"
+                      "return r?r.children[0].textContent:''})()") or ""), False)
+    chk("冷启动直达：段读数带'个席位'",
+        "个席位" in (ev("document.getElementById('minfo').textContent") or ""), True)
+
+    print("== 冷启动直达 #money/board")
+    call("Page.navigate", {"url": "about:blank"})
+    time.sleep(0.5)
+    call("Page.navigate", {"url": URL + "#money/board"})
+    t0 = time.time()
+    while time.time() - t0 < 12:
+        if ev(NROW) == db["n"]: break
+        time.sleep(0.3)
+    time.sleep(0.6)
+    chk("冷启动直达板块段：行数=接口 n", ev(NROW), db["n"])
+    chk("冷启动直达：板块读数带'个板块'",
+        "个板块" in (ev("document.getElementById('minfo').textContent") or ""), True)
+
     print("\n%d 通过 / %d 失败" % (res.count(True), res.count(False)))
     sys.exit(0 if all(res) else 1)
 finally:
