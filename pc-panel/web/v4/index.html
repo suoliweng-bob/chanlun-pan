@@ -230,7 +230,7 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 .th .nm{font-size:12px;color:var(--t1)}
 .th .sc{font-size:11.5px;color:var(--gold);font-variant-numeric:tabular-nums}
 .th .l2{font-size:10.5px;color:var(--t3);margin-top:2px;display:flex;gap:10px;flex-wrap:wrap}
-.bdright{flex:1;min-width:0;overflow-y:auto}
+.bdright{flex:1;min-width:0;overflow-y:auto;overflow-x:auto}
 .bdright::-webkit-scrollbar{width:8px}
 .bdright::-webkit-scrollbar-thumb{background:var(--line2);border-radius:4px}
 .bdgrid{
@@ -244,6 +244,9 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
      所以真机上再给 12px → 94。这是同类问题第三次（82→100、58→70、84→94），规律本身没变。 */
   grid-template-columns:minmax(120px,220px) 50px 66px 90px 64px 50px 56px 42px 44px 96px 72px 66px 40px 38px 1fr;
   font-size:11.5px;
+  /* T-91：不再保底 1000px。第一列 minmax(120,220) 本来就能缩到 120，
+     窄屏（1920 屏开 150% → 可用约 941）让名字列收窄、数值列不动，正好整表装下；
+     真要更窄，.bdright 上有横向滚动兜着。固定 min-width 反而把最后 3 列推出屏幕。 */
 }
 .bdgrid>div{padding:2px 6px;line-height:1.42;border-bottom:1px solid #12181F;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 /* 今日中位：主值用正常字号带涨跌色，上涨占比缩成 10px 灰字跟在后面。
@@ -6645,6 +6648,95 @@ function dm(y8){ return (y8||"").length === 8 ? y8.substr(4,2) + "-" + y8.substr
 
 /** 资金节奏：连 N 进/出 vs 单日；小字是集中度。
  *  样本 <3 天时照实显示，靠列头说明和页面上的"本机资金快照 N 天"交代，不把单日包装成连续。 */
+/** T-91：一格 = 一个 div。class 与文字都走 DOM，不经过 HTML 解析。 */
+function bdc(clsName, text){
+  var d = document.createElement("div");
+  if (clsName) d.className = clsName;
+  if (text != null && text !== "") d.textContent = text;
+  return d;
+}
+/** T-91：资金节奏格（快照/连续/集中度），title 用属性赋值，不进字符串拼装。 */
+function bdRhyNode(b){
+  var d = bdc("r rhy");
+  if (b.st == null || !b.st){ d.title = "本机还没有这个板块的资金快照"; d.textContent = "—"; return d; }
+  var dir = b.sd > 0 ? "进" : "出";
+  var t = "最近一天净额" + (b.sd > 0 ? "流入" : "流出") + "，连续 " + b.st + " 天同向（本机快照 " + (b.sn || 0) + " 天）";
+  var sub = "";
+  if (b.conc != null){
+    if (b.conc > 100){ sub = "单只超额"; t += "；" + (b.t1n || b.t1c) + " 一家就 " + b.conc + "%，超过板块合计，其余票反向"; }
+    else if (b.conc >= 60){ sub = "集中" + b.conc + "%"; t += "；" + (b.t1n || b.t1c) + " 占板块净额 " + b.conc + "%"; }
+  }
+  var m = document.createElement("b");
+  m.className = cls(b.mf);
+  m.textContent = b.st >= 2 ? ("连" + b.st + dir) : ("单日" + dir);
+  d.appendChild(m);
+  if (sub){
+    var s2 = document.createElement("s");
+    if (sub === "单只超额") s2.className = "warn";
+    s2.textContent = sub;
+    d.appendChild(s2);
+  }
+  d.title = t;
+  return d;
+}
+/** T-91：把板块这一行造成 15 个格子（展开时再追加成分块）。 */
+function bdRowFrag(b, isOn){
+  var f = document.createDocumentFragment();
+  var c0 = bdc("rowb" + (isOn ? " on" : ""));
+  c0.setAttribute("data-b", b.n || "");
+  c0.title = "点开看成分股";
+  c0.innerHTML = esc(b.n || "") + shChip(b) + (isOn ? ' <span class="tiny">▲</span>' : "");
+  f.appendChild(c0);
+
+  f.appendChild(bdc("r", b.s == null ? "—" : Number(b.s).toFixed(1)));
+  f.appendChild(bdc("r " + cls(b.m1), pct(b.m1)));
+
+  var lmc = bdc("r lmc");
+  if (b.lm1 == null){ lmc.textContent = "—"; }
+  else {
+    lmc.title = lmTip(b);
+    var bo = document.createElement("b");
+    bo.className = cls(b.lm1);
+    bo.textContent = pct(b.lm1);
+    lmc.appendChild(bo);
+    if (b.lu != null){
+      var sb = document.createElement("s");
+      sb.textContent = Number(b.lu).toFixed(0) + "%";
+      lmc.appendChild(sb);
+    }
+  }
+  f.appendChild(lmc);
+
+  f.appendChild(bdc("r " + cls(b.m5), b.m5 == null ? "—" : pct(b.m5)));
+  f.appendChild(bdc("r", b.u == null ? "—" : Number(b.u).toFixed(0) + "%"));
+  f.appendChild(bdc("r", b.a == null ? "—" : Number(b.a).toFixed(2) + "×"));
+  f.appendChild(bdc("r", String(b.zt || 0)));
+  f.appendChild(bdc("r", b.onb == null ? "—" : String(b.onb)));
+
+  var mf = bdc("r " + cls(b.mf), b.mf == null ? "—" : (b.mf > 0 ? "+" : "") + Number(b.mf).toFixed(2));
+  if (b.t1 != null && Number(b.t1) >= 0.6 && Math.abs(Number(b.mf || 0)) >= 5){
+    var sp = document.createElement("span");
+    sp.className = "tiny";
+    sp.title = "单只票贡献了 ≥60% 的板块净额，这个名次不是板块整体的";
+    sp.textContent = "单票";
+    mf.appendChild(sp);
+  }
+  f.appendChild(mf);
+
+  f.appendChild(bdRhyNode(b));
+  f.appendChild(bdc("r mono", (b.flow_in == null ? "—" : b.flow_in) + "/" + (b.flow_n == null ? "—" : b.flow_n)));
+  f.appendChild(bdc("r", b.c == null ? "—" : String(b.c)));
+  f.appendChild(bdc("r", String(b.cn == null ? 0 : b.cn)));
+  f.appendChild(bdc("", null));
+
+  if (isOn){
+    var tmp = document.createElement("div");
+    tmp.innerHTML = compsHtml(b);
+    while (tmp.firstChild) f.appendChild(tmp.firstChild);
+  }
+  return f;
+}
+
 function rhyCell(b){
   if (b.st == null || !b.st) return '<div class="r rhy" title="本机还没有这个板块的资金快照">—</div>';
   var dir = b.sd > 0 ? "进" : "出";
@@ -6744,42 +6836,23 @@ function renderBoard(){
     + '<div class="hd r">流入</div><div class="hd r">成分</div>'
     + '<div class="hd r">候选</div><div class="hd"></div>';
 
+  // T-91：行改用 DOM 造，不再拼字符串。
+  // 真机（Windows Edge）上每行的「今日中位」格曾被解析成 <div class="r lmc" —<="" div="">，
+  // 把后面 9 个格子全吞进它自己里，整张表塌成一竖条；同一个文件在 linux chromium 上正常。
+  // 拼字符串再一次性 innerHTML，只要浏览器对某个 title 的引号/尖角解析走偏，整行结构就跟着歪。
+  // 改成 createElement + textContent：结构由 DOM 保证，title 用 .title 赋值，字段里出现 < " — 都不影响标签。
+  var box = $("bd-rows");
+  box.innerHTML = g;                    /* 表头是静态串，不含数据插值 */
   for (var j=0;j<lbs.length;j++){
-    var b = lbs[j];
-    // 单票标签只在净额够大时才有意义：2 亿以下本来就一只票就能翻转，标了满屏都是
-    var sole = (b.t1 != null && Number(b.t1) >= 0.6 && Math.abs(Number(b.mf||0)) >= 5)
-      ? '<span class="tiny" title="单只票贡献了 ≥60% 的板块净额，这个名次不是板块整体的">单票</span>' : '';
-    var isOn = (BEXP === b.n);
-    g += '<div class="rowb'+(isOn?" on":"")+'" data-b="'+esc(b.n||"")+'" title="点开看成分股">'
-       + esc(b.n||"") + shChip(b) + (isOn?' <span class="tiny">▲</span>':'') + '</div>'
-      + '<div class="r'+(BDS==="s"?" ":"")+'">'+(b.s==null?"—":Number(b.s).toFixed(1))+'</div>'
-      + '<div class="r '+cls(b.m1)+'">'+pct(b.m1)+'</div>'
-      // 主值中位 + 小字上涨占比：两个值必须一起看。+0.98% 配 55% 是普涨，配 20% 是少数票拉的，
-      // 只给中位会被后者骗过去。样本不足的板块后端不给数，这里就显示 —，不猜。
-      + '<div class="r lmc"'+(b.lm1==null?'':' title="'+esc(lmTip(b))+'">')
-      + (b.lm1==null ? '—'
-          : '<b class="'+cls(b.lm1)+'">'+pct(b.lm1)+'</b>'
-            + (b.lu==null?'':'<s>'+Number(b.lu).toFixed(0)+'%</s>'))
-      + '</div>'
-      + '<div class="r '+cls(b.m5)+'">'+(b.m5==null?"—":pct(b.m5))+'</div>'
-      + '<div class="r">'+(b.u==null?"—":Number(b.u).toFixed(0)+"%")+'</div>'
-      // a 是 boardhot 的 amtR（成交额环比），不是占比：1.01 表示今天的额是上一日的 1.01 倍。
-      // 早先表头写「额占比」，等于把一个倍数当百分比看，1.01 会被读成 1%——这类错不崩，只误导。
-      + '<div class="r">'+(b.a==null?"—":Number(b.a).toFixed(2)+"×")+'</div>'
-      + '<div class="r">'+(b.zt||0)+'</div>'
-      // 后端字段是 onb（在榜天数），早先这里读 nb，整列一直是"—"——不报错，只是永远空着
-      + '<div class="r">'+(b.onb==null?"—":b.onb)+'</div>'
-      + '<div class="r '+cls(b.mf)+'">'+(b.mf==null?"—":(b.mf>0?"+":"")+Number(b.mf).toFixed(2))+sole+'</div>'
-      + rhyCell(b)
-      + '<div class="r mono">'+(b.flow_in==null?"—":b.flow_in)+'/'+(b.flow_n==null?"—":b.flow_n)+'</div>'
-      + '<div class="r">'+(b.c==null?"—":b.c)+'</div>'
-      + '<div class="r">'+(b.cn==null?0:b.cn)+'</div>'
-      + '<div></div>';
-    if (isOn) g += compsHtml(b);
+    box.appendChild(bdRowFrag(lbs[j], BEXP === lbs[j].n));
   }
-  if (!lbs.length) g += '<div style="grid-column:1/-1;color:#5F6E7E;padding:16px 6px">该主题下没有板块数据</div>';
-  $("bd-rows").innerHTML = g;
-  $("bd-rows").scrollTop = 0;
+  if (!lbs.length){
+    var emp = document.createElement("div");
+    emp.style.cssText = "grid-column:1/-1;color:#5F6E7E;padding:16px 6px";
+    emp.textContent = "该主题下没有板块数据";
+    box.appendChild(emp);
+  }
+  box.scrollTop = 0;
 
   var rbs = $("bd-rows").querySelectorAll(".rowb");
   for (var w=0;w<rbs.length;w++){

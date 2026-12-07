@@ -13,7 +13,8 @@ done
 
 cd pc-panel
 if [ "$1" = "--rebuild" ]; then
-  rm -f test/golden/20261204/expect.sha256 test/golden/20261204/expect.json
+  rm -f test/golden/20261204/expect.sha256 test/golden/20261204/expect.json \
+        test/golden/20261204/expect.data.sha256 test/golden/20261204/expect.meta.json
   echo "已清空基线，下面这次会重新建立"
 fi
 exec "$JDK/bin/java" -cp "core/out:core/json.jar" com.doubao.chanlun.GoldenTest test/golden/20261204

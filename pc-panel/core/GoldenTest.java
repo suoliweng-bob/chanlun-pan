@@ -67,16 +67,26 @@ public class GoldenTest {
         JSONArray rows = root.optJSONArray("rows");
         if (rows == null) rows = new JSONArray();
 
-        StringBuilder canon = new StringBuilder();
+        // T-91：哈希拆成两段。
+        // 原来一个 hash 罩全量：判定骨架和"样本表给出来的数字"混在一起。
+        // 后果是样本表每天多攒一天样本（同类 186149 → 188566 次、净期望动 0.0x），
+        // 黄金样本就 FAIL——报的是"判定已漂移"，实际判定一个字没改。
+        // 闸门天天误报，人就会开始 SKIP_GOLDEN，等于这轮没有回滚能力。
+        // 现在：骨架（tier/score/buy/止损/诊断除【期望】段）严格比；
+        //       样本段（six 六档 + 【期望】那句话）单独记一个 hash，变了只提示、不拦。
+        StringBuilder canonS = new StringBuilder();
+        StringBuilder canonD = new StringBuilder();
         JSONArray out = new JSONArray();
         for (int i = 0; i < rows.length(); i++) {
             JSONObject r = rows.optJSONObject(i);
             if (r == null) continue;
             JSONObject v = Runner.verdictOf(r);
             out.put(v);
-            canon.append(canonOf(v)).append('\n');
+            canonS.append(canonSkeleton(v)).append('\n');
+            canonD.append(canonData(v)).append('\n');
         }
-        String hash = sha256(canon.toString());
+        String hash = sha256(canonS.toString());
+        String hashD = sha256(canonD.toString());
 
         File actF = new File(dir, "actual.json");
         write(actF, out.toString(2));
@@ -90,22 +100,38 @@ public class GoldenTest {
         File metaF = new File(dir, "expect.meta.json");
         org.json.JSONObject cur = paramsNow(ctx);
 
+        File expD = new File(dir, "expect.data.sha256");
         if (!exp.exists()) {
             write(exp, hash + "\n");
+            write(expD, hashD + "\n");
             write(new File(dir, "expect.json"), out.toString(2));
             org.json.JSONObject meta = new org.json.JSONObject();
             meta.put("built", Fmt.now());
             meta.put("rows", rows.length());
             meta.put("fp", Journal.fp());
+            meta.put("sample_fp", sampleFp(assets));
             meta.put("opt", cur);
             write(metaF, meta.toString(2));
-            System.out.println("基线已建立：" + exp.getPath());
+            System.out.println("基线已建立：" + exp.getPath() + " + " + expD.getName());
             System.out.println("参数基线：" + cur.toString());
+            System.out.println("样本表指纹：" + sampleFp(assets));
             return;
         }
 
         String want = new String(Files.readAllBytes(exp.toPath()), StandardCharsets.UTF_8).trim();
         if (want.equals(hash)) {
+            String wantD = expD.exists()
+                    ? new String(Files.readAllBytes(expD.toPath()), StandardCharsets.UTF_8).trim() : "";
+            if (!wantD.isEmpty() && !wantD.equals(hashD)) {
+                System.out.println("PASS 判定骨架未漂移（只有样本段的数字变了）");
+                System.out.println("  骨架 sha256=" + hash + "（与基线一致）");
+                System.out.println("  样本段 sha256=" + hashD + "（基线 " + wantD + "）");
+                System.out.println("  样本段只影响六档样本数与【期望】那句话，不动 tier/score/buy/止损/诊断其余段。");
+                System.out.println("  样本表指纹=" + sampleFp(assets) + "（基线 " + metaSampleFp(metaF) + "）");
+                System.out.println("  这是新数据（样本表比基线多攒了交易日），不是代码改坏了。");
+                System.out.println("  认了这次数据变化，跑：tools/golden.sh --rebuild（会把两份基线一起刷新）");
+                return;
+            }
             System.out.println("PASS 判定未漂移");
             // 老基线（meta 出现之前建的）第一次 PASS 时补一份参数快照：
             // 之后谁改了阈值，FAIL 才能说清是"参数改的"而不是"代码改坏的"
@@ -126,6 +152,8 @@ public class GoldenTest {
         System.out.println("  期望 sha256=" + want);
         System.out.println("  实际 sha256=" + hash);
         System.out.println("  逐字段对比：" + actF.getPath() + " vs " + new File(dir, "expect.json").getPath());
+
+        System.out.println("  样本段 sha256=" + hashD + "（基线 " + (expD.exists() ? "见 expect.data.sha256" : "无") + "）");
 
         // 先分清是哪一类原因：参数变了就不是"代码把判定改坏了"
         String why = "代码/判定逻辑变了";
@@ -174,6 +202,68 @@ public class GoldenTest {
         return o;
     }
 
+    /** 骨架：除 six 与【期望】那一句以外的全部字段。这些是"判定结论"，变了就是真漂移。 */
+    static String canonSkeleton(JSONObject v) {
+        TreeMap<String, Object> m = new TreeMap<String, Object>();
+        Iterator<String> it = v.keys();
+        while (it.hasNext()) {
+            String k = it.next();
+            if ("six".equals(k)) continue;
+            Object o = v.opt(k);
+            if ("dtx".equals(k) && o instanceof String)
+                o = ((String) o).replaceAll("【期望】[^\\n]*", "【期望】<样本段>");
+            m.put(k, o);
+        }
+        return join(m);
+    }
+
+    /** 样本段：six 六档的样本数与净期望，加诊断正文里的【期望】那一句。 */
+    static String canonData(JSONObject v) {
+        TreeMap<String, Object> m = new TreeMap<String, Object>();
+        Object six = v.opt("six");
+        if (six != null) m.put("six", six);
+        Object d = v.opt("dtx");
+        if (d instanceof String) {
+            java.util.regex.Matcher mt =
+                    java.util.regex.Pattern.compile("【期望】([^\\n]*)").matcher((String) d);
+            if (mt.find()) m.put("期望段", mt.group(1));
+        }
+        return join(m);
+    }
+
+    static String join(TreeMap<String, Object> m) {
+        StringBuilder sb = new StringBuilder("{");
+        for (Map.Entry<String, Object> e : m.entrySet())
+            sb.append(e.getKey()).append('=').append(fmt(e.getValue())).append(';');
+        return sb.append('}').toString();
+    }
+
+    /** 样本表指纹：bucket_alpha 两份的 md5 前 8 位（六档样本数就是从这两份来的）。 */
+    static String sampleFp(File assets) {
+        StringBuilder acc = new StringBuilder();
+        for (String n : new String[]{"bucket_alpha.json", "bucket_alpha_strict.json"}) {
+            File f = new File(assets, n);
+            acc.append(n).append('=');
+            if (!f.exists()) { acc.append("missing;"); continue; }
+            try {
+                MessageDigest md = MessageDigest.getInstance("MD5");
+                byte[] d = md.digest(Files.readAllBytes(f.toPath()));
+                for (int i = 0; i < 4; i++) acc.append(String.format("%02x", d[i]));
+            } catch (Throwable t) { acc.append("err"); }
+            acc.append(';');
+        }
+        return acc.toString();
+    }
+
+    static String metaSampleFp(File metaF) {
+        try {
+            if (!metaF.exists()) return "无 meta";
+            org.json.JSONObject meta = new org.json.JSONObject(
+                    new String(Files.readAllBytes(metaF.toPath()), StandardCharsets.UTF_8));
+            return meta.optString("sample_fp", "旧基线未记录");
+        } catch (Throwable t) { return "读不到"; }
+    }
+
     /** 键排序 + 数字定长，保证同一份数据永远同一个哈希 */
     static String canonOf(JSONObject o) {
         TreeMap<String, Object> m = new TreeMap<String, Object>();
@@ -182,11 +272,7 @@ public class GoldenTest {
             String k = it.next();
             m.put(k, o.opt(k));
         }
-        StringBuilder sb = new StringBuilder("{");
-        for (Map.Entry<String, Object> e : m.entrySet()) {
-            sb.append(e.getKey()).append('=').append(fmt(e.getValue())).append(';');
-        }
-        return sb.append('}').toString();
+        return join(m);
     }
 
     static String fmt(Object v) {

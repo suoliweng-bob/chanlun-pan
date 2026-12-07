@@ -1,5 +1,4 @@
 {
-  "note": "由 PASS 时补写；建基线时间未知",
   "opt": {
     "opt_bonus_min": 2,
     "opt_turn_max": 18,
@@ -8,7 +7,8 @@
     "opt_amt": 0.800000011920929,
     "opt_chg_min": 2
   },
-  "built": "2026-12-07 10:20:42",
+  "built": "2026-12-08 02:04:26",
+  "sample_fp": "bucket_alpha.json=3bdcf4ba;bucket_alpha_strict.json=a7cfb453;",
   "fp": "7c8e3f1b",
   "rows": 3
 }
