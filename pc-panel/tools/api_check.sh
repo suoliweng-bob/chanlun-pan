@@ -832,6 +832,11 @@ echo "$SH" | python3 -c 'import sys,json;print(json.load(sys.stdin).get("build",
 grep -q 'id="s-about"' "$IDX" && ok "设置页有关于块" || bad "缺关于块"
 grep -q 'title="数据版本' "$IDX" && ok "顶栏改名「参数」并注明是数据版本" || bad "顶栏还是 ver"
 
+# ---------- §6b 候选批量入池（T-61 / FR-125） ----------
+grep -q 'id="pkbar"' "$IDX" && ok "选股页有候选操作条" || bad "缺 #pkbar"
+grep -q "prow pgrid\" data-code=" "$IDX" && ok "候选行带 data-code" || bad "候选行没有 data-code"
+grep -q 'document.getElementById(.pkadd.).click\|pkadd").onclick' "$IDX" && ok "加入池子按钮有绑定" || bad "pkadd 没绑定"
+
 rm -f /tmp/_pool_bak.$$
 
 echo "===== $PASS 通过 / $FAIL 失败 ====="

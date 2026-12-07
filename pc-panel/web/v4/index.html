@@ -24,7 +24,8 @@ html[data-theme="light"]{
 }
 html[data-theme="light"] body{background:var(--bg)}
 html[data-theme="light"] .toast{background:#FFFFFF;border-color:#D7DEE8;color:#16202C}
-html[data-theme="light"] #msbar{background:#F0F4FA;border-top:1px solid var(--line)}
+html[data-theme="light"] #msbar,html[data-theme="light"] #pkbar{background:#F0F4FA;border-top:1px solid var(--line)}
+html[data-theme="light"] .prow.psel{background:#EAF1FB}
 html[data-theme="light"] .kb td,html[data-theme="light"] .kb th{border-color:var(--line)}
 html[data-theme="light"] .row:hover{background:#EEF3FA}
 html[data-theme="light"] .row.sel{background:#E6EFFA}
@@ -42,7 +43,8 @@ html[data-theme="gray"]{
 }
 html[data-theme="gray"] body{background:var(--bg)}
 html[data-theme="gray"] .toast{background:#2A2F35;border-color:var(--line2)}
-html[data-theme="gray"] #msbar{background:#1F2328;border-top:1px solid var(--line)}
+html[data-theme="gray"] #msbar,html[data-theme="gray"] #pkbar{background:#1F2328;border-top:1px solid var(--line)}
+html[data-theme="gray"] .prow.psel{background:#2F363E}
 html[data-theme="gray"] .row:hover{background:#242A31}
 html[data-theme="gray"] .row.sel{background:#2A3138}
 html[data-theme="gray"] .row.msel{background:#2F363E}
@@ -616,14 +618,16 @@ html[data-theme="light"] .mbx{background:#F1F5FB}
 .menu .msep{height:1px;background:var(--line2);margin:4px 6px}
 /* T-40：多选行 + 批量操作条。多选与单选（SEL，看详情）是两套状态，互不覆盖 */
 .row.msel{background:#22303d;box-shadow:inset 3px 0 0 var(--gold)}
-#msbar{display:none;align-items:center;gap:10px;height:27px;padding:0 12px;font-size:11.5px;
+#msbar,#pkbar{display:none;align-items:center;gap:10px;height:27px;padding:0 12px;font-size:11.5px;
   color:var(--t2);background:#16212C;border-top:1px solid var(--line2)}
-#msbar.on{display:flex}
-#msbar b{color:var(--gold);font-weight:600}
-#msbar .sp{flex:1}
-#msbar button{height:20px;padding:0 8px;font-size:11px;border-radius:3px;border:1px solid var(--line2);
+#msbar.on,#pkbar.on{display:flex}
+#msbar b,#pkbar b{color:var(--gold);font-weight:600}
+#msbar .sp,#pkbar .sp{flex:1}
+#msbar button,#pkbar button{height:20px;padding:0 8px;font-size:11px;border-radius:3px;border:1px solid var(--line2);
   background:transparent;color:var(--t2)}
-#msbar button:hover{border-color:var(--blue);color:var(--t1)}
+#msbar button:hover,#pkbar button:hover{border-color:var(--blue);color:var(--t1)}
+/* T-61：选股页候选行的多选态。盯盘台用 .msel，这里用 .psel——两边状态互不影响 */
+.prow.psel{background:#22303d;box-shadow:inset 3px 0 0 var(--gold)}
 #msbar button.dan:hover{border-color:#A33B3B;color:#FFB9B9}
 .hit .hst{font-size:9.5px;color:#E06C75;border:1px solid #4a2a2e;border-radius:2px;padding:0 3px;margin-left:2px}
 .kb{width:100%;border-collapse:collapse;font-size:11.5px}
@@ -1073,6 +1077,15 @@ html[data-theme="light"] .mbx{background:#F1F5FB}
             <div>板块</div><div>说明</div>
           </div>
           <div class="ptbody" id="cand-rows"></div>
+          <!-- T-61（FR-125）：候选行多选后批量入池。选股页这些票还不在池子里，
+               所以这里只给"加入池子"，不给"移出"——移出是盯盘台那条批量条的事 -->
+          <div id="pkbar">
+            <span>已选 <b id="pkn">0</b> 只</span>
+            <button id="pkadd">加入池子</button>
+            <button id="pkselall">全选</button>
+            <span class="sp"></span>
+            <button id="pkclr">取消选择</button>
+          </div>
         </div>
         <aside class="pickright" id="pickinfo">
           <div class="sec"><h4>本轮参数</h4><div id="pk-params"></div></div>
@@ -3001,6 +3014,15 @@ function bindAdd(){
   if ($("msgrpw"))  $("msgrpw").onclick = function(){ msGroup("watch"); };
   if ($("msgrpm"))  $("msgrpm").onclick = function(){ msGroup("main"); };
   if ($("msclr"))   $("msclr").onclick = msClear;
+  // ---- 候选多选与批量入池（T-61） ----
+  if ($("cand-rows")) $("cand-rows").addEventListener("click", function(ev){
+    var el = ev.target, row = null;
+    while (el && el !== this){ if (el.classList && el.classList.contains("prow")){ row = el; break; } el = el.parentNode; }
+    if (row) pkToggle(row.getAttribute("data-code"));
+  });
+  if ($("pkadd"))    $("pkadd").onclick = pkAdd;
+  if ($("pkselall")) $("pkselall").onclick = pkAll;
+  if ($("pkclr"))    $("pkclr").onclick = pkClear;
   // ---- 导出按钮（T-41） ----
   if ($("ex-watch")) $("ex-watch").onclick = expWatch;
   if ($("ex-pick"))  $("ex-pick").onclick = expPick;
@@ -3294,6 +3316,90 @@ function loadCand(){
   });
 }
 
+/* ---------------- 候选多选与批量入池（T-61 / FR-125） ----------------
+   为什么不做成"选股页也用盯盘台那套 MSET"：
+   两边选中集合的生命周期不一样——盯盘台的选中是"对池子做什么"，
+   选股页的选中是"把哪些候选拿进池子"。共用一个集合，切页时会互相打架
+   （在选股页选 5 只，切回盯盘台这 5 只没有行，批量移出就成了空操作）。
+   所以独立一个 PKSET，两边互不影响。 */
+var PKSET = {};
+
+function pkHas(c){ return !!PKSET[c]; }
+function pkCodes(){ var a = []; for (var k in PKSET) if (PKSET[k]) a.push(k); return a; }
+
+function pkPaint(){
+  var box = $("cand-rows");
+  if (!box) return;
+  var rows = box.querySelectorAll(".prow");
+  for (var i=0;i<rows.length;i++)
+    rows[i].classList.toggle("psel", pkHas(rows[i].getAttribute("data-code")));
+  var n = pkCodes().length, bar = $("pkbar");
+  if (bar) bar.classList.toggle("on", n > 0);
+  if ($("pkn")) $("pkn").textContent = n;
+}
+
+function pkToggle(c){
+  if (!c) return;
+  if (PKSET[c]) delete PKSET[c]; else PKSET[c] = true;
+  pkPaint();
+}
+
+function pkClear(){ PKSET = {}; pkPaint(); }
+
+function pkAll(){
+  var rows = $("cand-rows") ? $("cand-rows").querySelectorAll(".prow") : [];
+  var on = (pkCodes().length === rows.length);
+  if (on) { pkClear(); return; }
+  PKSET = {};
+  for (var i=0;i<rows.length;i++){ var c = rows[i].getAttribute("data-code"); if (c) PKSET[c] = true; }
+  pkPaint();
+}
+
+/* 一只一只串行加，不并发：服务端 poolAdd 是"读—判重—写"一把锁，
+   并发发过去只会排队，反而让失败原因（第几只满了）说不清 */
+function pkAdd(){
+  var all = pkCodes();
+  if (!all.length){ toast("先在候选表里点几行"); return; }
+  var pool = (SH && SH.pool) ? SH.pool : [];
+  var already = 0, todo = [];
+  for (var i=0;i<all.length;i++){
+    if (pool.indexOf(all[i]) >= 0) already++; else todo.push(all[i]);
+  }
+  if (!todo.length){
+    toast("选中的 " + already + " 只已经在池子里了");
+    return;
+  }
+  var btn = $("pkadd");
+  if (btn){ btn.disabled = true; btn.textContent = "加入中…"; }
+  var idx = 0, ok = 0, stop = "", added = [];
+  function reset(){ if (btn){ btn.disabled = false; btn.textContent = "加入池子"; } }
+  function finish(){
+    reset();
+    var msg = ok > 0 ? ("已加入 " + ok + " 只") : "一只都没加进去";
+    if (already) msg += "，" + already + " 只本来就在池子里";
+    if (stop) msg += "；停在第 " + idx + "：" + stop;
+    toast(msg, !!stop);
+    pkClear();
+    // /api/shell 的 pool 是上一轮算完的快照，加完不会立刻变——
+    // 这里先把新加的票补进本地列表，否则用户马上再选同一只，
+    // 前端还以为"不在池子里"，会再发一次请求、拿一句"已经在池子里了"
+    if (SH && SH.pool && ok > 0) SH.pool = SH.pool.concat(added);
+    loadShell().then(loadRows).catch(function(){});
+  }
+  function step(){
+    if (idx >= todo.length){ finish(); return; }
+    var c = todo[idx++];
+    post("/api/pool/add?code=" + encodeURIComponent(c)).then(function(){
+      ok++; added.push(c);
+      step();
+    }).catch(function(e){
+      stop = e.message || "失败";
+      finish();
+    });
+  }
+  step();
+}
+
 function renderPick(){
   if (!CAND) return;
   var d = CAND, p = d.pick || {};
@@ -3326,7 +3432,7 @@ function renderPick(){
     var t = "";
     for (var j=0;j<rs.length;j++){
       var r = rs[j];
-      t += '<div class="prow pgrid">'
+      t += '<div class="prow pgrid" data-code="'+esc(r.code)+'">'
         + '<div class="r num">'+(j+1)+'</div>'
         + '<div class="code">'+esc(r.code)+'</div>'
         + '<div class="name">'+esc(r.name)+'</div>'
@@ -3338,6 +3444,7 @@ function renderPick(){
     }
     $("cand-rows").innerHTML = t;
   }
+  pkPaint();
 
   // 右栏参数
   var envSc = (SH && SH.env) ? SH.env.score : null;
