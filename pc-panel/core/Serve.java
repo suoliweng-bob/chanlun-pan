@@ -1237,6 +1237,11 @@ public class Serve {
                 send(s, r[0], "application/json; charset=utf-8", r[1].getBytes(StandardCharsets.UTF_8));
                 return;
             }
+            if (path.startsWith("/api/quote")) {
+                String[] r = quoteJson(qs);
+                send(s, r[0], "application/json; charset=utf-8", r[1].getBytes(StandardCharsets.UTF_8));
+                return;
+            }
             if (path.startsWith("/api/board")) {
                 String[] r = boardJson();
                 send(s, r[0], "application/json; charset=utf-8", r[1].getBytes(StandardCharsets.UTF_8));
@@ -2217,6 +2222,123 @@ public class Serve {
             if (netErr > 0) o.put("err", "有 " + netErr + " 批行情没取到，缺价的显示为—");
             o.put("rows", outRows);
             return new String[]{"200 OK", o.toString()};
+    }
+
+    /* ---------------- /api/quote（T-64）：盯盘台的"只刷价" ---------------- */
+
+    /**
+     * 为什么单开这一条。
+     *
+     * 一轮结构重算（取 K 线 → 分型/笔/中枢 → 买卖点判定）要好十几秒，8 只票一轮
+     * 实测 7~9 秒；再排上 run.ps1 的 60 秒间隔，页面上那个价最坏能滞后一分多钟。
+     * 但"价格"本身是全网最便宜的东西：一次批量 HTTP，8 只票 200ms 内回来。
+     * 两件事本来就不该绑在一个节拍上，所以拆开：价格 5 秒一跳，结构仍 60 秒一轮。
+     *
+     * 三条边界，缺一条就会骗人：
+     *   ① 只给价格四件套（现价/涨幅/成交额/量比），判定类字段一个都不返回——
+     *      判定是结构的产物，结构没重算，页面上那个"买点/中枢"就还是上一轮的。
+     *      返回了就等于让页面拿新价套旧判定。
+     *   ② 缓存 3 秒：两个标签页、Ctrl+R 连点、SSE 重连补一次，都不会把腾讯打成筛子。
+     *   ③ 停牌不给价：腾讯停牌时 f[3]=0，别当成"跌到 0"，那和跌停长得一样。
+     */
+    static final java.util.concurrent.ConcurrentHashMap<String, Object[]> QCACHE =
+            new java.util.concurrent.ConcurrentHashMap<String, Object[]>();
+    static final long Q_TTL = 3000L;
+    /** 一次最多问 60 只：腾讯单请求的实际上限，池子上限 20，留足余量给板块页复用。 */
+    static final int Q_MAX = 60;
+
+    /** 取一批原始 f[]。key 是"市场前缀+代码"，和腾讯回包的 v_sh600519 对齐。 */
+    static Map<String, String[]> qtRaw(java.util.List<String> codes) {
+        Map<String, String[]> q = new HashMap<String, String[]>();
+        for (int s0 = 0; s0 < codes.size(); s0 += 60) {
+            StringBuilder u = new StringBuilder("https://qt.gtimg.cn/q=");
+            int e = Math.min(s0 + 60, codes.size());
+            for (int i = s0; i < e; i++) {
+                if (i > s0) u.append(",");
+                u.append(Data.mkt(codes.get(i))).append(codes.get(i));
+            }
+            try {
+                String t = Data.http(u.toString(), null, "GBK", 3000, 5000);
+                for (String line : t.split(";")) {
+                    line = line.trim();
+                    if (!line.startsWith("v_")) continue;
+                    int eq = line.indexOf('=');
+                    if (eq < 0) continue;
+                    String[] f = line.substring(eq + 1).replace("\"", "").split("~");
+                    if (f.length > 49) q.put(line.substring(2, eq), f);
+                }
+            } catch (Throwable ignore) {
+                // 这一批没取到就是没取到：调用方按"缺价"处理，不编数
+            }
+        }
+        return q;
+    }
+
+    static String[] quoteJson(String qs) {
+        String cs = qp(qs, "codes");
+        java.util.List<String> codes = new java.util.ArrayList<String>();
+        if (cs != null) {
+            for (String x : cs.split(",")) {
+                x = x.trim();
+                if (x.length() == 6) codes.add(x);
+                if (codes.size() >= Q_MAX) break;
+            }
+        }
+        if (codes.isEmpty()) return new String[]{"400 Bad Request",
+                "{\"ok\":false,\"err\":\"codes 为空，用 ?codes=600519,000001\"}"};
+
+        java.util.List<String> sorted = new java.util.ArrayList<String>(codes);
+        java.util.Collections.sort(sorted);
+        StringBuilder keyb = new StringBuilder();
+        for (String c : sorted) keyb.append(c).append(',');
+        String key = keyb.toString();
+
+        long now = System.currentTimeMillis();
+        Object[] hit = QCACHE.get(key);
+        if (hit != null && now - (Long) hit[0] < Q_TTL) {
+            String body = (String) hit[1];
+            // 命中缓存只改 cached/ts 两个标记，不重算 rows——省一次序列化
+            return new String[]{"200 OK", body.replaceFirst("\\\"cached\\\":false",
+                    "\"cached\":true")};
+        }
+
+        Map<String, String[]> q = qtRaw(codes);
+        org.json.JSONArray rows = new org.json.JSONArray();
+        String qt = null;
+        for (String c : codes) {
+            String[] f = q.get(Data.mkt(c) + c);
+            if (f == null) continue;
+            double px = Fmt.num(f[3]);
+            if (px <= 0) continue;                      // 停牌不给价
+            org.json.JSONObject r = new org.json.JSONObject();
+            r.put("c", c);
+            r.put("p", round2(px));
+            r.put("chgp", round2(Fmt.num(f[32])));
+            r.put("amt", round2(Fmt.num(f[37]) / 1e4)); // 万元 → 亿
+            r.put("vr", round2(Fmt.num(f[49])));
+            r.put("turn", round2(Fmt.num(f[38])));
+            if (qt == null && f[30] != null && f[30].trim().length() >= 14) qt = f[30].trim();
+            rows.put(r);
+        }
+
+        org.json.JSONObject o = new org.json.JSONObject();
+        o.put("schema", 1);
+        o.put("n", codes.size());
+        o.put("got", rows.length());
+        o.put("ts", now / 1000);
+        // ts 是"什么时候取的"，qt 是"这笔价属于哪一刻"。两者都要给，页面才说得清
+        if (qt != null) o.put("qt", qt);
+        o.put("live", Data.isTradingSession());
+        o.put("cached", false);
+        o.put("rows", rows);
+        String body = o.toString();
+        QCACHE.put(key, new Object[]{now, body});
+        // 池子换过一轮就会留下旧 key：只清过期的，别让这个 map 无限长
+        if (QCACHE.size() > 24) {
+            for (Map.Entry<String, Object[]> en : QCACHE.entrySet())
+                if (now - (Long) en.getValue()[0] > 60_000L) QCACHE.remove(en.getKey());
+        }
+        return new String[]{"200 OK", body};
     }
 
     /* ---------------- /api/bt + /api/ledger（复盘：回测与台账，契约 6b） ---------------- */

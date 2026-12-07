@@ -25,6 +25,7 @@ html[data-theme="light"]{
 html[data-theme="light"] body{background:var(--bg)}
 html[data-theme="light"] .toast{background:#FFFFFF;border-color:#D7DEE8;color:#16202C}
 html[data-theme="light"] #msbar,html[data-theme="light"] #pkbar{background:#F0F4FA;border-top:1px solid var(--line)}
+html[data-theme="light"] .pksearch{background:#F0F4FA;border-bottom:1px solid var(--line)}
 html[data-theme="light"] .prow.psel{background:#EAF1FB}
 html[data-theme="light"] .kb td,html[data-theme="light"] .kb th{border-color:var(--line)}
 html[data-theme="light"] .row:hover{background:#EEF3FA}
@@ -44,6 +45,7 @@ html[data-theme="gray"]{
 html[data-theme="gray"] body{background:var(--bg)}
 html[data-theme="gray"] .toast{background:#2A2F35;border-color:var(--line2)}
 html[data-theme="gray"] #msbar,html[data-theme="gray"] #pkbar{background:#1F2328;border-top:1px solid var(--line)}
+html[data-theme="gray"] .pksearch{background:#1F2328;border-bottom:1px solid var(--line)}
 html[data-theme="gray"] .prow.psel{background:#2F363E}
 html[data-theme="gray"] .row:hover{background:#242A31}
 html[data-theme="gray"] .row.sel{background:#2A3138}
@@ -158,14 +160,14 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 .pgrid{display:grid;grid-template-columns:34px 60px 92px 68px 66px 112px 1fr}
 .pthead{
   height:27px;flex:0 0 27px;background:var(--panel2);border-bottom:1px solid var(--line2);
-  font-size:10.5px;color:var(--t2);
+  font-size:10.5px;color:var(--t2);user-select:none;
 }
 .pthead>div,.prow>div{padding:0 6px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .pthead>div.r,.prow>div.r{text-align:right}
 .ptbody{flex:1;overflow-y:auto}
 .ptbody::-webkit-scrollbar{width:8px}
 .ptbody::-webkit-scrollbar-thumb{background:var(--line2);border-radius:4px}
-.prow{height:25px;border-bottom:1px solid #12181F;font-size:11.5px}
+.prow{height:25px;border-bottom:1px solid #12181F;font-size:11.5px;user-select:none}
 .prow:hover{background:var(--panel3)}
 /* ---------- 设置 ---------- */
 #view-set{flex-direction:column;overflow-y:auto}
@@ -628,6 +630,27 @@ html[data-theme="light"] .mbx{background:#F1F5FB}
 #msbar button:hover,#pkbar button:hover{border-color:var(--blue);color:var(--t1)}
 /* T-61：选股页候选行的多选态。盯盘台用 .msel，这里用 .psel——两边状态互不影响 */
 .prow.psel{background:#22303d;box-shadow:inset 3px 0 0 var(--gold)}
+/* T-65：定位框的无匹配提示。做成 chip 的样子，不占高度、不推挤 tab */
+.qhint{font-size:11px;color:var(--t2);white-space:nowrap;padding:2px 7px;border-radius:3px;
+  border:1px solid var(--line2);background:var(--panel2)}
+.qhint b.qadd{color:var(--blue);cursor:pointer;margin-left:4px}
+.qhint b.qadd:hover{text-decoration:underline}
+.qhint i{color:var(--t3);font-style:normal;margin-left:4px}
+/* T-62：候选表过滤条 + 可排序列。输入框刻意放在表头之外，
+   renderPick 重渲染只动表体，不会把焦点顶掉 */
+.pksearch{display:flex;align-items:center;gap:8px;height:26px;padding:0 12px;font-size:11.5px;
+  color:var(--t2);background:#16212C;border-bottom:1px solid var(--line2)}
+.pksearch .grow{flex:1}
+.pksearch input{width:170px;height:19px;padding:0 7px;font-size:11px;border-radius:3px;
+  border:1px solid var(--line2);background:transparent;color:var(--t1);outline:none}
+.pksearch input::placeholder{color:#5F6E7E}
+.pksearch input:focus{border-color:var(--blue)}
+.pksearch button{height:19px;padding:0 8px;font-size:11px;border-radius:3px;
+  border:1px solid var(--line2);background:transparent;color:var(--t2);cursor:pointer}
+.pksearch button:hover{border-color:var(--blue);color:var(--t1)}
+.pthead>div.sortable{cursor:pointer;user-select:none}
+.pthead>div.sortable:hover{color:var(--gold)}
+.pthead>div.on{color:var(--gold)}
 #msbar button.dan:hover{border-color:#A33B3B;color:#FFB9B9}
 .hit .hst{font-size:9.5px;color:#E06C75;border:1px solid #4a2a2e;border-radius:2px;padding:0 3px;margin-left:2px}
 .kb{width:100%;border-collapse:collapse;font-size:11.5px}
@@ -714,6 +737,10 @@ html[data-theme="light"] .mbx{background:#F1F5FB}
     <div class="logo"><i>◧</i> 缠论盯盘</div>
     <div class="chip" title="数据版本：每成功跑完一轮扫描 +1，用来判断页面数据新旧">参数 <b id="ver">—</b></div>
     <div class="chip">轮次 <b id="cycle">—</b></div>
+    <!-- T-64：价格心跳。左边是行情时点（腾讯 f[30]），不是"我们什么时候取的" -->
+    <div class="chip" id="qtick" title="价格每 5 秒直取一次；买点/中枢这些判定仍按一轮扫描更新">
+      价 <b id="qlive">—</b>
+    </div>
     <div class="chip" id="qchip">数据 <b id="qdate">—</b></div>
     <div class="spacer"></div>
     <div class="meta" id="envmini"></div>
@@ -737,6 +764,8 @@ html[data-theme="light"] .mbx{background:#F1F5FB}
     <div class="tab" data-v="review">复盘</div>
     <div class="tab" data-v="set">设置</div>
     <input class="search" id="q" placeholder="代码 / 名称 定位…" autocomplete="off">
+    <!-- T-65：池里没有那只票时，这里给一句实话，别让框里打着字、画面一点反应没有 -->
+    <span class="qhint" id="qhint" hidden></span>
     <button class="btn addbtn" id="addbtn" title="搜代码或名称加进池子（也可按 A 键）">＋ 加股票</button>
     <div class="grp" id="grp"></div>
     <div class="grow"></div>
@@ -1071,16 +1100,29 @@ html[data-theme="light"] .mbx{background:#F1F5FB}
       <div class="funnel" id="funnel"></div>
       <div class="pickbody">
         <div class="pickleft">
+          <!-- T-62：候选表过滤 + 排序。输入框放在表头之外，
+               重渲染表体时焦点不会丢 -->
+          <div class="pksearch">
+            <input id="pkq" placeholder="过滤 代码 / 名称 / 板块" autocomplete="off">
+            <span id="pkqinfo"></span>
+            <div class="grow"></div>
+            <span id="pksortinfo"></span>
+            <button id="pkqreset" title="清空过滤并还原候选原序">还原</button>
+          </div>
           <div class="pthead pgrid">
-            <div class="r">#</div><div>代码</div><div>名称</div>
-            <div class="r">现价</div><div class="r">涨幅</div>
-            <div>板块</div><div>说明</div>
+            <div class="r" title="候选优先级（选股漏斗里的原始次序），不随排序变化">#</div>
+            <div class="sortable" data-k="code">代码</div>
+            <div class="sortable" data-k="name">名称</div>
+            <div class="r sortable" data-k="price">现价</div>
+            <div class="r sortable" data-k="chgp">涨幅</div>
+            <div class="sortable" data-k="ind">板块</div>
+            <div>说明</div>
           </div>
           <div class="ptbody" id="cand-rows"></div>
           <!-- T-61（FR-125）：候选行多选后批量入池。选股页这些票还不在池子里，
                所以这里只给"加入池子"，不给"移出"——移出是盯盘台那条批量条的事 -->
           <div id="pkbar">
-            <span>已选 <b id="pkn">0</b> 只</span>
+            <span>已选 <b id="pkn">0</b> 只<i id="pkout"></i></span>
             <button id="pkadd">加入池子</button>
             <button id="pkselall">全选</button>
             <span class="sp"></span>
@@ -1350,11 +1392,16 @@ var CELL = {
   },
   code: function(r){ return '<div class="code">'+esc(r.code)+'</div>'; },
   name: function(r){ return '<div class="name">'+esc(r.name)+'</div>'; },
-  price:function(r){ return '<div class="r '+cls(r.chgp)+'">'+fmt2(r.price)+'</div>'; },
-  chgp: function(r){ return '<div class="r '+cls(r.chgp)+'">'+pct(r.chgp)+'</div>'; },
+  // T-64：这三格带 data-k，价格心跳靠它定位——列序是用户可自定义的，
+  // 按 children[i] 更新会改错格子
+  price:function(r){ return '<div class="r '+cls(r.chgp)+'" data-k="price">'+fmt2(r.price)+'</div>'; },
+  chgp: function(r){ return '<div class="r '+cls(r.chgp)+'" data-k="chgp">'+pct(r.chgp)+'</div>'; },
   tier: function(r){
     var t = TIER[r.tier] || [r.tier || "—","t-C"];
-    return '<div class="r"><span class="tag '+t[1]+'">'+esc(t[0])+'</span></div>';
+    // 冷市里一屏五个"回避"看不出差别：把分数和打分构成挂上去，hover 就知道为什么
+    var tip = (r.score == null ? "" : "评分 " + r.score) +
+              (r.score_det ? "\n" + String(r.score_det).split("  ").join(" · ") : "");
+    return '<div class="r"><span class="tag '+t[1]+'" title="'+esc(tip)+'">'+esc(t[0])+'</span></div>';
   },
   bonus:function(r){ return '<div class="r '+(r.bonus>0?"up":"dim")+'">'+(r.bonus==null?"—":r.bonus+"/5")+'</div>'; },
   score:function(r){ return '<div class="r">'+(r.score==null?"—":r.score)+'</div>'; },
@@ -1366,9 +1413,10 @@ var CELL = {
   stop: function(r){ return '<div class="r dim">'+fmt2(r.stop)+'</div>'; },
   ind:  function(r){ return '<div class="dim">'+esc(r.ind||"—")+'</div>'; },
   vt:   function(r){
-    return '<div class="dim">'+(r.amt==null?"—":Number(r.amt).toFixed(1)+"亿")+"·"
+    var h = '<div class="dim" data-k="vt">'+(r.amt==null?"—":Number(r.amt).toFixed(1)+"亿")+"·"
       +(r.turn==null?"—":Number(r.turn).toFixed(1)+"%")+"·"
       +(r.vr==null?"—":Number(r.vr).toFixed(2))+'</div>';
+    return h;
   },
   s30:  function(r){
     var txt = "—", c = "dim";
@@ -1552,6 +1600,64 @@ function renderTable(){
   }
   renderRowStat();
   msPaint();     // 重绘后把多选高亮补回来（SSE 每轮都会重渲染整表）
+}
+
+/* ---------------- 定位框（T-65 补齐） ----------------
+   原来只认池子里那几只：输"广立微"这种不在池的票，框里打着字、画面一动不动，
+   看着像坏了。现在分三步：池内命中 → 直接跳；池里没有但库里有 → 说清是谁、给个「加入」；
+   库里也没有 → 直说没这只，别让人继续猜。 */
+var QH = { t:null, code:"" };
+
+function qHintClear(){
+  var e = $("qhint");
+  if (e){ e.hidden = true; e.innerHTML = ""; }
+  QH.code = "";
+}
+
+function qLocate(){
+  var v = $("q").value.trim();
+  clearTimeout(QH.t);
+  if (!v){ qHintClear(); return; }
+  var up = v.toUpperCase(), hit = null;
+  for (var i=0;i<ROWS.length;i++){
+    var r = ROWS[i];
+    if (String(r.code).indexOf(up) === 0 ||
+        String(r.name || "").toUpperCase().indexOf(up) >= 0){ hit = r; break; }
+  }
+  if (hit){ qHintClear(); select(hit.code); return; }
+  if (v.length < 2){ qHintClear(); return; }
+  // 140ms 防抖和加票弹层对齐：逐字打"广立微"不该发三次请求
+  QH.t = setTimeout(function(){
+    get("/api/names?q=" + encodeURIComponent(v)).then(function(d){
+      if ($("q").value.trim() !== v) return;      // 回来晚了的旧结果直接扔
+      var e = $("qhint");
+      if (!e) return;
+      var hs = (d && d.hits) || [];
+      if (!hs.length){
+        e.hidden = false;
+        e.innerHTML = "没这只<span class=\"hsub\"> · 代码要 6 位，名称打两个字以上</span>";
+        QH.code = "";
+        return;
+      }
+      var x = hs[0];
+      QH.code = x.in ? "" : x.code;
+      e.hidden = false;
+      // 代码 + 名称都写出来：用户打的是"广立微"，得让他看见命中的是 301095 广立微
+      e.innerHTML = "池里没有 · " + esc(x.code) + " " + esc(x.name || "—")
+        + (x.in ? '<i>已经在池里</i>' : '<b class="qadd">加入</b>');
+    }).catch(function(){});
+  }, 140);
+}
+
+function qAddHit(){
+  var c = QH.code;
+  if (!c) return;
+  post("/api/pool/add?code=" + encodeURIComponent(c)).then(function(d){
+    toast("已加入 " + c + "，池子 " + d.n + " 只");
+    QH.code = ""; qHintClear();
+    $("q").value = "";
+    loadShell().then(loadRows);
+  }).catch(function(e){ toast(e.message, true); });
 }
 
 /* ---------------- 市场条 ---------------- */
@@ -2529,9 +2635,7 @@ function openMenu(code, x, y){
     + '<div class="mi" data-a="fav">' + (isWatch ? "移出自选（改主线）" : "加入自选（改观察）")
       + '<span class="k">' + (isWatch ? "watch" : "main") + '</span></div>'
     + '<div class="mi" data-a="copy">复制代码<span class="k">' + esc(code) + '</span></div>'
-    + '<div class="mi" data-a="exp">导出这一行<span class="k">TSV</span></div>'
-    + '<div class="msep"></div>'
-    + '<div class="mi dan" data-a="rm">移出池子<span class="k">×</span></div>';
+    + '<div class="mi" data-a="exp">导出这一行<span class="k">TSV</span></div>';
   m.hidden = false;
   // 先摆上去再量宽高，否则贴边时算不对
   var w = m.offsetWidth, h = m.offsetHeight;
@@ -2541,6 +2645,44 @@ function openMenu(code, x, y){
   for (var i=0;i<els.length;i++){
     els[i].onclick = function(){ actMenu(this.getAttribute("data-a")); };
   }
+}
+
+/* T-66：选股页候选行的右键。
+   盯盘台那套菜单是"对池里已有的票做什么"；候选票还不在池，能做的事完全不同：
+   加主线 / 加观察 / 复制代码。
+   故意不给"看个股详情"——候选票在池里没有行数据，详情页会空一大片，
+   点进去比没反应更让人困惑。 */
+function openMenuPick(code, x, y){
+  var m = $("menu");
+  if (!m) return;
+  MENU.code = code;
+  m.innerHTML =
+      '<div class="mi" data-a="pmain">加进主线<span class="k">main</span></div>'
+    + '<div class="mi" data-a="pwatch">加进观察<span class="k">watch</span></div>'
+    + '<div class="msep"></div>'
+    + '<div class="mi" data-a="copy">复制代码<span class="k">' + esc(code) + '</span></div>';
+  m.hidden = false;
+  var w = m.offsetWidth, h = m.offsetHeight;
+  m.style.left = Math.max(4, Math.min(x, window.innerWidth - w - 4)) + "px";
+  m.style.top  = Math.max(4, Math.min(y, window.innerHeight - h - 4)) + "px";
+  var els = m.querySelectorAll(".mi:not(.dis)");
+  for (var i=0;i<els.length;i++){
+    els[i].onclick = function(){ actMenuPick(this.getAttribute("data-a")); };
+  }
+}
+
+function actMenuPick(a){
+  var code = MENU.code;
+  closeMenu();
+  if (!code) return;
+  if (a === "copy"){ copyText(code); return; }
+  var g = (a === "pmain") ? "main" : "watch";
+  post("/api/pool/add?code=" + encodeURIComponent(code) + "&group=" + g).then(function(d){
+    toast("已加入" + (g === "main" ? "主线" : "观察") + "，池子 " + d.n + " 只");
+    // /api/shell 的 pool 是上一轮快照，本地先补一条，免得同一只票连点两次白跑
+    if (SH && SH.pool && SH.pool.indexOf(code) < 0) SH.pool.push(code);
+    loadShell().then(loadRows);
+  }).catch(function(e){ toast(e.message, true); });
 }
 
 function closeMenu(){
@@ -2581,9 +2723,10 @@ function actMenu(a){
     copyText(code);
   } else if (a === "exp"){
     msExportOne(code);
-  } else if (a === "rm"){
-    removeNow(code);
   }
+  /* T-63：原来这里还有一项「移出池子」，和行首 × 重复。
+     砍菜单这项、留 ×——× 一步到位，且不会和上面「加入自选（改主线）」
+     挨着误点：改错状态能再点回来，删错票要重新加、还丢 qty。 */
 }
 
 function copyText(t, msg){
@@ -3026,6 +3169,27 @@ function bindAdd(){
   if ($("pkadd"))    $("pkadd").onclick = pkAdd;
   if ($("pkselall")) $("pkselall").onclick = pkAll;
   if ($("pkclr"))    $("pkclr").onclick = pkClear;
+  // ---- T-62 候选表过滤/排序 ----
+  if ($("pkq"))      $("pkq").oninput = function(){ PK.q = this.value.trim(); renderPick(); };
+  if ($("pkqreset")) $("pkqreset").onclick = pkReset;
+  var ph = document.querySelector("#view-pick .pthead");
+  if (ph) ph.addEventListener("click", function(ev){
+    var el = ev.target;
+    while (el && el !== this){ if (el.getAttribute && el.getAttribute("data-k")) break; el = el.parentNode; }
+    if (el && el !== this) pkSort(el.getAttribute("data-k"));
+  });
+  // ---- T-66 候选行右键 ----
+  var cr = $("cand-rows");
+  if (cr) cr.addEventListener("contextmenu", function(ev){
+    var el = ev.target;
+    while (el && el !== this){
+      if (el.getAttribute && el.getAttribute("data-code")) break;
+      el = el.parentNode;
+    }
+    if (!el || el === this) return;
+    ev.preventDefault();
+    openMenuPick(el.getAttribute("data-code"), ev.clientX, ev.clientY);
+  });
   // ---- 导出按钮（T-41） ----
   if ($("ex-watch")) $("ex-watch").onclick = expWatch;
   if ($("ex-pick"))  $("ex-pick").onclick = expPick;
@@ -3249,6 +3413,81 @@ window.__nt = { state: function(){ return NT; }, rows: function(){ return ROWS0;
 // （页面脚本整个在 IIFE 里，CDP 的 Runtime.evaluate 够不着闭包变量）
 var SSE = {last: 0, gap: 45000, hits: 0};  // gap = 3 个心跳周期没动静就认定假死；hits 是判死次数
 window.__sse = SSE;
+// T-64：价格心跳给测试看的钩子，和 __perf / __nt 同性质——正式逻辑一条都不依赖它。
+// （整个脚本在 IIFE 里，qTick/applyQuote 不是全局的，测试只能走这个口）
+window.__quote = {
+  tick:  function(){ return qTick(); },
+  apply: function(d){ return applyQuote(d); },
+  state: function(){ return QS; }
+};
+
+/* ---------------- 价格心跳（T-64） ----------------
+   和 SSE 是两条独立的路，别混：
+     SSE     结构重算完推一次（笔/中枢/买卖点判定都在这条上）
+     心跳    每 5 秒直取 /api/quote，只改现价/涨幅/成交额三格
+   为什么非拆不可：一轮结构 7~9 秒 + 60 秒间隔，价格最坏能滞后一分多钟；
+   而价格本身一次批量 HTTP 200ms 就回来了。 */
+var QS = {timer:null, on:false, ms:5000, fails:0, last:0};
+
+function qSetMs(ms){
+  QS.ms = ms;
+  if (QS.timer) clearInterval(QS.timer);
+  QS.timer = setInterval(qTick, ms);
+  var c = $("qtick");
+  if (c) c.title = "价格每 " + Math.round(ms / 1000) + " 秒直取；买点/中枢仍按一轮扫描更新";
+}
+
+function qStart(){
+  // 截图/无头环境不跑：画面一直在动，截出来的图和断言都不稳
+  if (location.search.indexOf("nosse") >= 0) return;
+  QS.on = true;
+  qSetMs(QS.ms);
+}
+
+function qTick(){
+  if (!QS.on || !ROWS0 || !ROWS0.length) return;
+  var cs = [], i;
+  for (i = 0; i < ROWS0.length; i++) cs.push(ROWS0[i].code);
+  get("/api/quote?codes=" + cs.join(",")).then(function(d){
+    QS.fails = 0;
+    applyQuote(d);
+    // 收盘了价不跳了就降到 60 秒；一开盘自己回来，不用用户管
+    if (d && d.live === false && QS.ms !== 60000) qSetMs(60000);
+    else if (d && d.live === true && QS.ms !== 5000) qSetMs(5000);
+  }).catch(function(){
+    QS.fails++;
+    if (QS.fails >= 3 && QS.ms !== 15000) qSetMs(15000);   // 网络不行就退避，别每 5 秒撞一次
+  });
+}
+
+function applyQuote(d){
+  if (!d || !d.rows) return;
+  var by = {}, i;
+  for (i = 0; i < d.rows.length; i++) by[d.rows[i].c] = d.rows[i];
+  var rows = document.querySelectorAll("#tbody .row");
+  for (i = 0; i < rows.length; i++){
+    var c = rows[i].getAttribute("data-code"), q = by[c];
+    if (!q) continue;
+    var pe = rows[i].querySelector('[data-k="price"]');
+    if (pe){ pe.textContent = fmt2(q.p); pe.className = "r " + cls(q.chgp); }
+    var ce = rows[i].querySelector('[data-k="chgp"]');
+    if (ce){ ce.textContent = pct(q.chgp); ce.className = "r " + cls(q.chgp); }
+    var ve = rows[i].querySelector('[data-k="vt"]');
+    if (ve) ve.textContent = (q.amt == null ? "—" : Number(q.amt).toFixed(1) + "亿") + "·"
+      + (q.turn == null ? "—" : Number(q.turn).toFixed(1) + "%") + "·"
+      + (q.vr == null ? "—" : Number(q.vr).toFixed(2));
+  }
+  // 写回内存：不写回的话，下一次重渲染（切分组、SSE 到了）会把旧价又画回来
+  for (i = 0; i < ROWS0.length; i++){
+    var r = ROWS0[i], qq = by[r.code];
+    if (!qq) continue;
+    r.price = qq.p; r.chgp = qq.chgp; r.amt = qq.amt; r.vr = qq.vr; r.turn = qq.turn;
+  }
+  QS.last = Date.now();
+  var el = $("qlive");
+  if (el && d.qt && d.qt.length >= 14)
+    el.textContent = d.qt.substr(8,2) + ":" + d.qt.substr(10,2) + ":" + d.qt.substr(12,2);
+}
 
 function openStream(){
   // 截图/无头环境不连 SSE：长连接会让 headless 永远等不到"网络空闲"
@@ -3327,6 +3566,50 @@ function loadCand(){
    所以独立一个 PKSET，两边互不影响。 */
 var PKSET = {}, PKLAST = "";
 
+/* T-62：候选表的过滤与排序。两条约束都是"别让用户误会"：
+   ① 排序只改看得见的次序，不改候选优先级——所以 # 列始终显示原始序号
+      （按涨幅排完还是 3/7/12，不是 1/2/3），否则用户会以为排名变了。
+   ② 全选、Shift 区间按"可见行"算。过滤态下全选把 60 只全勾上、
+      用户以为只勾了眼前 5 只，是这里最容易出事的地方。 */
+var PK = { k:null, desc:true, q:"" };
+
+function pkView(){
+  var rs = (CAND && CAND.rows) ? CAND.rows : [];
+  var q = PK.q.toLowerCase(), a = [];
+  for (var i=0;i<rs.length;i++){
+    var r = rs[i];
+    if (q){
+      var hay = (String(r.code||"") + " " + String(r.name||"") + " "
+                 + String(r.ind||"") + " " + String(r.desc||"")).toLowerCase();
+      if (hay.indexOf(q) < 0) continue;
+    }
+    a.push({ r:r, i:i });
+  }
+  if (PK.k) a.sort(function(x,y){ return cmpVals(x.r[PK.k], y.r[PK.k], PK.desc); });
+  return a;
+}
+
+/* 三态：降 → 升 → 还原原序。跟板块页、资金页一个手感，
+   少一个"点了不知道怎么取消"的状态 */
+function pkSort(k){
+  if (PK.k !== k){ PK.k = k; PK.desc = true; }
+  else if (PK.desc){ PK.desc = false; }
+  else { PK.k = null; }
+  renderPick();
+}
+
+function pkReset(){
+  PK = { k:null, desc:true, q:"" };
+  if ($("pkq")) $("pkq").value = "";
+  renderPick();
+}
+
+function pkVisible(){
+  var rows = $("cand-rows") ? $("cand-rows").querySelectorAll(".prow") : [], a = [];
+  for (var i=0;i<rows.length;i++) a.push(rows[i].getAttribute("data-code"));
+  return a;
+}
+
 function pkHas(c){ return !!PKSET[c]; }
 function pkCodes(){ var a = []; for (var k in PKSET) if (PKSET[k]) a.push(k); return a; }
 
@@ -3339,6 +3622,11 @@ function pkPaint(){
   var n = pkCodes().length, bar = $("pkbar");
   if (bar) bar.classList.toggle("on", n > 0);
   if ($("pkn")) $("pkn").textContent = n;
+  // 过滤态下"已选 N"里可能有看不见的票，必须说出来
+  var seen = {}, inv = 0;
+  for (var j=0;j<rows.length;j++) seen[rows[j].getAttribute("data-code")] = 1;
+  for (var k in PKSET) if (PKSET[k] && !seen[k]) inv++;
+  if ($("pkout")) $("pkout").textContent = inv ? "（其中 " + inv + " 只不在当前过滤里）" : "";
 }
 
 function pkToggle(c){
@@ -3370,12 +3658,16 @@ function pkRange(a, b){
 
 function pkClear(){ PKSET = {}; pkPaint(); }
 
+/* 全选只对"当前看得见的行"生效：过滤到 5 只就全勾这 5 只，不是全勾 60 只。
+   取消选择同理只取消可见的——看不见的选中项由用户自己决定要不要留 */
 function pkAll(){
-  var rows = $("cand-rows") ? $("cand-rows").querySelectorAll(".prow") : [];
-  var on = (pkCodes().length === rows.length);
-  if (on) { pkClear(); return; }
-  PKSET = {};
-  for (var i=0;i<rows.length;i++){ var c = rows[i].getAttribute("data-code"); if (c) PKSET[c] = true; }
+  var vis = pkVisible(), sel = 0;
+  for (var i=0;i<vis.length;i++) if (pkHas(vis[i])) sel++;
+  if (vis.length && sel === vis.length){
+    for (var j=0;j<vis.length;j++) delete PKSET[vis[j]];
+  } else {
+    for (var m=0;m<vis.length;m++) if (vis[m]) PKSET[vis[m]] = true;
+  }
   pkPaint();
 }
 
@@ -3438,6 +3730,23 @@ function pkAdd(){
   step();
 }
 
+/* 表头箭头 + 过滤计数。文案跟着状态走，不靠用户点出来才知道现在是什么序 */
+function pkHead(){
+  var m = { code:"代码", name:"名称", price:"现价", chgp:"涨幅", ind:"板块" };
+  var hs = document.querySelectorAll("#view-pick .pthead [data-k]");
+  for (var i=0;i<hs.length;i++){
+    var k = hs[i].getAttribute("data-k");
+    var on = (PK.k === k);
+    hs[i].classList.toggle("on", on);
+    hs[i].textContent = m[k] + (on ? (PK.desc ? " ↓" : " ↑") : "");
+  }
+  var all = (CAND && CAND.rows) ? CAND.rows.length : 0;
+  if ($("pkqinfo")) $("pkqinfo").textContent = PK.q ? ("命中 " + pkView().length + " / " + all) : "";
+  if ($("pksortinfo")) $("pksortinfo").textContent = PK.k
+    ? ("按" + m[PK.k] + (PK.desc ? "降序" : "升序") + " · # 仍是候选原序")
+    : "";
+}
+
 function renderPick(){
   if (!CAND) return;
   var d = CAND, p = d.pick || {};
@@ -3461,17 +3770,22 @@ function renderPick(){
   }
   $("funnel").innerHTML = h;
 
-  // 候选表
-  var rs = d.rows || [];
-  if (!rs.length){
+  // 候选表（T-62：先按过滤条筛、再按表头排序，都只影响看得见的次序）
+  pkHead();
+  var all = d.rows || [];
+  var rs = pkView();
+  if (!all.length){
     $("cand-rows").innerHTML = '<div class="empty">候选为空<br>'
       + '<span style="color:#5F6E7E">跑一轮选股后这里会出现今日雷达扫到的票</span></div>';
+  } else if (!rs.length){
+    $("cand-rows").innerHTML = '<div class="empty">没有匹配「'+esc(PK.q)+'」的候选<br>'
+      + '<span style="color:#5F6E7E">共 '+all.length+' 只，点右上「还原」看全部</span></div>';
   } else {
     var t = "";
     for (var j=0;j<rs.length;j++){
-      var r = rs[j];
+      var r = rs[j].r;
       t += '<div class="prow pgrid" data-code="'+esc(r.code)+'">'
-        + '<div class="r num">'+(j+1)+'</div>'
+        + '<div class="r num">'+(rs[j].i+1)+'</div>'
         + '<div class="code">'+esc(r.code)+'</div>'
         + '<div class="name">'+esc(r.name)+'</div>'
         + '<div class="r '+cls(r.chgp)+'">'+fmt2(r.price)+'</div>'
@@ -3922,16 +4236,10 @@ function bind(){
   for (var ti=0;ti<tabs.length;ti++){
     tabs[ti].onclick = function(){ switchView(this.getAttribute("data-v")); };
   }
-  $("q").oninput = function(){
-    var v = this.value.trim().toUpperCase();
-    if (!v) return;
-    var hit = null;
-    for (var i=0;i<ROWS.length;i++){
-      var r = ROWS[i];
-      if (String(r.code).indexOf(v)===0 ||
-          String(r.name||"").toUpperCase().indexOf(v)>=0){ hit = r; break; }
-    }
-    if (hit) select(hit.code);
+  $("q").oninput = qLocate;
+  if ($("qhint")) $("qhint").onclick = function(ev){
+    var t = ev.target;
+    if (t && t.className && String(t.className).indexOf("qadd") >= 0) qAddHit();
   };
   // 工作区顺序 = 工具条 tab 顺序，Ctrl+1~6 按这个走
   var VIEWORDER = ["watch","detail","pick","board","review","set"];
@@ -5240,6 +5548,7 @@ function boot(){
   bindMoney();
   refreshAll().then(function(){
     openStream();
+    qStart();
     drawK();
     // #pick 直接进选股页：截图和"打开就到选股"都靠它，省得再点一次
     var qp = (location.search.match(/[?&]p=([a-z0-9]+)/) || [])[1];

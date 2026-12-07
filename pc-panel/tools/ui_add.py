@@ -199,10 +199,12 @@ try:
     click(r[0], r[1], "right")
     time.sleep(0.35)
     chk("右键菜单弹出", ev("document.getElementById('menu').hidden"), False)
-    chk("菜单 7 项", ev("document.querySelectorAll('#menu .mi').length"), 7)
+    # T-63：菜单从 7 项减到 6 项——「移出池子」和行首 × 重复，砍菜单留 ×
+    chk("菜单 6 项", ev("document.querySelectorAll('#menu .mi').length"), 6)
     chk("菜单在视口内", ev("(function(){var r=document.getElementById('menu').getBoundingClientRect();"
                         "return r.right<=innerWidth && r.bottom<=innerHeight && r.left>=0 && r.top>=0;})()"), True)
-    chk("菜单有移出项", ev("(document.querySelector('#menu .mi.dan')||{}).textContent||''").find("移出池子") >= 0, True)
+    chk("菜单里没有移出项（T-63 砍了）",
+        ev("(document.querySelector('#menu .mi.dan')||{}).textContent||''").find("移出池子"), -1)
     # T-40：清单 FR-106 要求的 7 项，缺哪项都算没做完
     for nm, sel in [("看公告", "ann"), ("自选", "fav"), ("导出这一行", "exp")]:
         chk("菜单有%s项" % nm,
@@ -230,8 +232,14 @@ try:
     if not rr:
         api("/api/pool/remove?code=000001", "POST"); ADDED.remove("000001")
         raise SystemExit("新行没进表，后面不用测了")
-    click(rr[0], rr[1], "right"); time.sleep(0.3)
-    ev("document.querySelector('#menu .mi[data-a=rm]').click()")
+    # T-63：改走行首 ×（右键那项已砍）。× 平时 visibility:hidden 只认真 hover，
+    # 合成事件不算，所以这里直接点按钮本身——测的是行为，不是 hover 效果
+    # 行首 × 是两下确认：第一下只进确认态，第二下才真删
+    clk = ("(function(){var rs=document.querySelectorAll('#tbody .row');"
+           "for(var i=0;i<rs.length;i++)if(rs[i].getAttribute('data-code')==='000001'){"
+           "rs[i].querySelector('.del').click();return 1;}return 0;})()")
+    ev(clk); time.sleep(0.25)
+    ev(clk)
     time.sleep(0.8)
     print("   移出后立即：rows=%r toast=%r" % (
         ev("document.querySelectorAll('#tbody .row').length"),

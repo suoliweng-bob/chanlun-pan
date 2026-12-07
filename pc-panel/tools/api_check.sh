@@ -837,6 +837,26 @@ grep -q 'id="pkbar"' "$IDX" && ok "选股页有候选操作条" || bad "缺 #pkb
 grep -q "prow pgrid\" data-code=" "$IDX" && ok "候选行带 data-code" || bad "候选行没有 data-code"
 grep -q 'document.getElementById(.pkadd.).click\|pkadd").onclick' "$IDX" && ok "加入池子按钮有绑定" || bad "pkadd 没绑定"
 
+# ---------- §6c 候选过滤与排序（T-62） ----------
+grep -q 'id="pkq"' "$IDX" && ok "候选表有过滤输入框" || bad "缺 #pkq"
+grep -q 'sortable" data-k="chgp"' "$IDX" && ok "候选表头可排（涨幅）" || bad "表头没有 data-k"
+grep -q 'function pkVisible' "$IDX" && ok "全选按可见行算（pkVisible）" || bad "缺 pkVisible"
+
+# ---------- §6d 移出入口收口（T-63） ----------
+grep -q 'data-a="rm"' "$IDX" && bad "右键菜单还留着「移出池子」" || ok "右键菜单已去掉移出项（只留行首 ×）"
+
+# ---------- §6e 价格心跳（T-64） ----------
+Q1=$(curl -s "$B/api/quote?codes=600519" 2>/dev/null)
+echo "$Q1" | grep -q '"got":[1-9]' && ok "quote 能取到价" || bad "quote 没取到价：${Q1:0:80}"
+Q2=$(curl -s "$B/api/quote?codes=600519" 2>/dev/null)
+echo "$Q2" | grep -q '"cached":true' && ok "3 秒内重复请求走缓存" || bad "缓存没生效"
+grep -q 'id="qtick"' "$IDX" && grep -q 'data-k="price"' "$IDX" && ok "页面有价 chip 与 data-k 定位" || bad "缺 qtick / data-k"
+
+# ---------- §6f 候选右键 + 可做列明细（T-66 / T-67） ----------
+grep -q 'function openMenuPick' "$IDX" && ok "候选行有独立右键菜单" || bad "缺 openMenuPick"
+grep -q 'data-a="pmain"' "$IDX" && ok "候选菜单能给「加进主线」" || bad "缺 pmain"
+grep -q 'score_det' "$IDX" && grep -q "hover 就知道" "$IDX" && ok "可做列挂了评分构成" || bad "可做列没挂明细"
+
 rm -f /tmp/_pool_bak.$$
 
 echo "===== $PASS 通过 / $FAIL 失败 ====="
