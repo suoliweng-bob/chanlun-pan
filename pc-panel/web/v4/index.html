@@ -614,7 +614,10 @@ html[data-theme="light"] .mbx{background:#F1F5FB}
 .kv .v.d{color:var(--dn)}
 .price5{display:grid;grid-template-columns:1fr 1fr;gap:2px 12px}
 /* T-75 详情页「今日资金」：三层链条的最后一层。344px 宽，一列到底，买卖各一组 */
-#d-flow .l{font-size:11px;line-height:1.7;color:var(--t2);display:flex;align-items:baseline;gap:5px}
+/* 真机雅黑比 vm 字体宽：这一行曾是 flex，item 被压缩到 1~2 字宽、"本票第 1 大流入"折成竖条。
+   改成块级自然流，长句按整行折，不再按 flex 最小宽度折。 */
+#d-flow .l{font-size:11px;line-height:1.75;color:var(--t2)}
+#d-flow .l span+span{margin-left:8px}
 #d-flow .l b{font-weight:600;color:var(--t1)}
 #d-flow .sep2{height:1px;background:var(--line);margin:5px 0}
 #d-flow .sgrp{margin-top:4px}
@@ -4858,7 +4861,15 @@ function renderDetailLite(){
   $("d-price").innerHTML = (r.price == null) ? "—"
     : '<span class="'+cls(r.chgp)+'">'+fmt2(r.price)
       + ' <span style="font-size:11.5px">'+pct(r.chgp)+'</span></span>';
-  $("d-src").textContent = (r.k && r.k.d ? d8(r.k.d) : "") + " · 不在今日池子";
+  // 这个日期是**日线末根**的日期，不是"今天"。同花顺 last.js 收盘后要晚些才补当天，
+  // 于是盘中到傍晚这段时间，日线会停在上一交易日。写在右边就得说清是哪一段的数据，
+  // 否则会和右栏"今日资金 12-07"同屏打架。
+  var kd = (r.k && r.k.d) ? d8(r.k.d) : "";
+  // 「今天」用行情时间，不用 BD.date：board 快照本身可能是上一交易日的
+  var qt8 = String(((SH || {}).quote || {}).time || "").replace(/[^0-9]/g, "").slice(0, 8);
+  var bdd = qt8 ? d8(qt8) : ((SH && SH.date) ? d8(SH.date) : "");
+  $("d-src").textContent = (kd ? "日线 " + kd : "")
+    + (kd && bdd && kd !== bdd ? "（源未更新）" : "") + " · 不在今日池子";
   $("d-ind").hidden = true;
   $("d-judge").innerHTML = '<div class="rvempty">该票不在今日池子里。<br>'
     + '没有判定、中枢、价位和公告——那些要跑整条产线才算得出来。<br>'
