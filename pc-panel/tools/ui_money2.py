@@ -138,12 +138,12 @@ try:
 
     # 数组列不排序：点「10日」首行不变
     first = ev("document.querySelectorAll('#mbody .mrow')[0].children[0].textContent")
-    click("#mhead > div", 5)   # 列序：代码 名称 涨幅 距20线 净买 10日 ...
+    click("#mhead > div[data-k='sp']")   # 数组列，点了不该动
     chk("点「10日」不重排", ev("document.querySelectorAll('#mbody .mrow')[0].children[0].textContent"), first)
 
     # 数值列排序：点「距20线」→ 首行应是接口 m20 最大者
     top = max(rows, key=lambda r: (r.get("m20") if r.get("m20") is not None else -1e9))
-    click("#mhead > div", 3)
+    click("#mhead > div[data-k='m20']")
     chk("点「距20线」按 m20 降序", ev("document.querySelectorAll('#mbody .mrow')[0].children[0].textContent"), top["c"])
 
     chk("说明写了「不是连续 10 天」",

@@ -255,7 +255,7 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 .bwg{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:3px 8px}
 /* 12.7：热度分拆成四项百分位。一个 87 分可能是"涨停堆的"，也可能是"普涨堆的"，
    这两种在短线里完全不是一回事，所以把加权前的四项摆出来给人自己看。 */
-.cmp{display:flex;flex-wrap:wrap;align-items:center;gap:5px 16px;font-size:11px;color:var(--t3);
+.cmp{display:flex;flex-wrap:wrap;align-items:center;gap:5px 16px;font-size:11px;color:var(--t2);
   margin-bottom:7px;padding:6px 9px;background:#0E1319;border:1px solid #1A232D;border-radius:3px}
 .cmp .cap{color:var(--t3)}
 .cmp .cb{display:flex;align-items:center;gap:6px}
@@ -4244,8 +4244,7 @@ function mNote(){
   note.innerHTML = '<b>资金榜</b>：' + dt + " 盘后龙虎榜，" + (d.n||0) + " 只上榜。"
     + "净额单位万元，<b>只含进买卖前五的席位</b>，是下限不是全市场主力净额；"
     + "点任意一行看<b>买卖对照</b>（谁在买、谁在卖、两边各占多少）。"
-    + "「10日」列是过去 10 个交易日内<b>上榜日</b>的净额，不是连续 10 天；"
-    + "「距20线」是收盘相对 20 日均线的偏离，标「新」的是 10 日内首次上榜。";
+    + "「10日」是<b>上榜日</b>净额（不是连续 10 天）；「距20线」是收盘对 MA20 的偏离；标「新」= 10 日内首次上榜。";
 }
 function mBuySell(r){
   var b = r.b || [], s = r.s || [], tot = 0, totS = 0, i;
