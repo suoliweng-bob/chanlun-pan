@@ -417,6 +417,8 @@ NF=$(grep -c 'fail("' core/Runner.java)
 grep -q 'out.put("feed", buildFeed' core/Runner.java && bad "feed 还是裸 buildFeed，没塞 failed" || ok "view.json 的 feed 带 failed"
 grep -q 'f2.put("failed", new org.json.JSONArray())' core/Serve.java && bad "shell 仍硬写空数组" || ok "shell 透传 view 的 failed"
 grep -q 'fe2.title = failed.join' "$IDX" && ok "前端 hover 列失败明细" || bad "前端只显示条数，没明细"
+grep -q 'class="fretry"' "$IDX" && grep -q 'function retryNow' "$IDX" \
+  && ok "失败项带 ↻ 一键重试（T-50 / E10）" || bad "失败项还是只能看，不能重试"
 grep -q 'if (!FAILS.isEmpty())' core/Runner.java && ok "出图阶段的失败也回填进 view（否则只报前半段）" || bad "出图阶段失败被丢弃"
 echo "$SH" | python3 -c '
 import sys,json
@@ -639,6 +641,20 @@ eq "参数键齐全" "$(echo "$PJ" | python3 -c 'import sys,json;print(",".join(
 eq "GET /api/params 用 GET 不改状态" "$(curl -s -X GET -H "Content-Type: application/json" "$B/api/params" | python3 -c 'import sys,json;print(json.load(sys.stdin)["schema"])')" "1"
 BADP=$(curl -s -X POST -H "Content-Type: application/json" "$B/api/params?opt_chg_min=9&opt_chg_max=3")
 echo "$BADP" | grep -q '"ok":false' && ok "涨幅下限≥上限被拒" || bad "非法组合居然过了：$BADP"
+
+# ---- journal 体积与归档（T-51 / E8）----
+JJ=$(curl -s "$B/api/journal/stat")
+echo "$JJ" | grep -q '"schema":1' && ok "GET /api/journal/stat 给统计" || bad "journal 统计不对：$JJ"
+echo "$JJ" | python3 -c 'import sys,json;d=json.load(sys.stdin);assert isinstance(d.get("n"),int) and isinstance(d.get("bytes"),int) and d.get("keep")==180' \
+  && ok "journal 字段齐（n/bytes/keep=180）" || bad "journal 字段缺"
+# 造一份 2020 年的假历史，归档后必须"搬走不删"，且原目录里没了
+echo '{"t":"2020-01-01 10:00:00"}' > data/journal/20200101.jsonl
+curl -s -X POST -H "Content-Type: application/json" "$B/api/journal/prune" > /tmp/_pr.txt
+grep -q '"moved":1' /tmp/_pr.txt && ok "早于归档线的整份搬到 journal_archive" || bad "没搬：$(cat /tmp/_pr.txt)"
+[ ! -f data/journal/20200101.jsonl ] && [ -f data/journal_archive/20200101.jsonl ] \
+  && ok "归档后原文件不在 journal、但在 archive（只搬不删）" || bad "归档结果不对"
+rm -f data/journal_archive/20200101.jsonl
+eq "keep 越界被拒" "$(curl -s -o /dev/null -w '%{http_code}' -X POST -H 'Content-Type: application/json' "$B/api/journal/prune?keep=10")" "400"
 
 rm -f /tmp/_pool_bak.$$
 

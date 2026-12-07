@@ -514,6 +514,11 @@ public class Serve {
         return new android.content.Context(root.toFile());
     }
 
+    /** float 存进 xml 再读出来是 0.800000011920929 这种，界面上会显示成 0.8000000，先收敛到 6 位 */
+    static double pRound(double v) {
+        return Math.round(v * 1000000.0) / 1000000.0;
+    }
+
     static String paramsJson() {
         android.content.Context c = octx();
         org.json.JSONObject o = new org.json.JSONObject();
@@ -523,7 +528,7 @@ public class Serve {
             org.json.JSONObject x = new org.json.JSONObject();
             x.put("k", P_KEYS[i]);
             x.put("name", P_NAMES[i]);
-            x.put("v", Store.dbl(c, P_KEYS[i], P_DEF[i]));
+            x.put("v", pRound(Store.dbl(c, P_KEYS[i], P_DEF[i])));
             x.put("def", P_DEF[i]);
             x.put("set", Store.prefs(c).contains(P_KEYS[i]));
             a.put(x);
@@ -555,7 +560,7 @@ public class Serve {
             o.put("why", why);
             o.put("fp", Journal.fp());
             org.json.JSONObject p = new org.json.JSONObject();
-            for (int i = 0; i < P_KEYS.length; i++) p.put(P_KEYS[i], Store.dbl(c, P_KEYS[i], P_DEF[i]));
+            for (int i = 0; i < P_KEYS.length; i++) p.put(P_KEYS[i], pRound(Store.dbl(c, P_KEYS[i], P_DEF[i])));
             o.put("p", p);
             Path f = dataDir.resolve("params/versions.jsonl");
             Files.createDirectories(f.getParent());
@@ -607,6 +612,78 @@ public class Serve {
                 + "\"need\":\"回滚后要重跑一轮才生效\"}";
     }
 
+    /* ---------------- /api/journal（T-51 / E8：journal 体积可见 + 归档，只搬不删） ----------------
+     * 台账、复盘、重建都读 data/journal/*.jsonl，所以这里绝不做删除：
+     * 过期文件整体 move 到 data/journal_archive/，读不到就当没有，但人工还能翻。
+     */
+    static final int J_KEEP_DEF = 180;
+
+    static java.util.List<Path> journalList() {
+        java.util.List<Path> out = new ArrayList<>();
+        Path d = dataDir.resolve("journal");
+        if (!Files.isDirectory(d)) return out;
+        try (java.util.stream.Stream<Path> st = Files.list(d)) {
+            st.filter(p -> p.getFileName().toString().endsWith(".jsonl"))
+              .sorted().forEach(out::add);   // 文件名 yyyyMMdd.jsonl，字典序＝日期序
+        } catch (Throwable ignore) { }
+        return out;
+    }
+
+    static int archiveCount() {
+        Path d = dataDir.resolve("journal_archive");
+        if (!Files.isDirectory(d)) return 0;
+        try (java.util.stream.Stream<Path> st = Files.list(d)) {
+            return (int) st.filter(p -> p.getFileName().toString().endsWith(".jsonl")).count();
+        } catch (Throwable ignore) { return 0; }
+    }
+
+    static String journalStatJson() {
+        java.util.List<Path> fs = journalList();
+        long bytes = 0;
+        for (Path p : fs) { try { bytes += Files.size(p); } catch (Throwable ignore) { } }
+        String old = "", nw = "";
+        if (!fs.isEmpty()) {
+            old = fs.get(0).getFileName().toString().replace(".jsonl", "");
+            nw = fs.get(fs.size() - 1).getFileName().toString().replace(".jsonl", "");
+        }
+        return "{\"schema\":1,\"n\":" + fs.size() + ",\"bytes\":" + bytes
+                + ",\"oldest\":\"" + old + "\",\"newest\":\"" + nw + "\""
+                + ",\"keep\":" + J_KEEP_DEF + ",\"archive_n\":" + archiveCount() + "}";
+    }
+
+    static String journalPruneJson(String qs) {
+        int keep = J_KEEP_DEF;
+        String kv = qp(qs, "keep");
+        if (kv != null && !kv.trim().isEmpty()) {
+            try { keep = Integer.parseInt(kv.trim()); }
+            catch (Throwable t) { return poolErr("keep 要是整数天数"); }
+        }
+        if (keep < 30 || keep > 3650) return poolErr("keep 只收 30~3650 天");
+        java.time.LocalDate cut = java.time.LocalDate.now().minusDays(keep);
+        Path arch = dataDir.resolve("journal_archive");
+        int moved = 0;
+        long movedBytes = 0;
+        java.util.List<Path> fs = journalList();
+        for (Path p : fs) {
+            String fn = p.getFileName().toString();
+            java.time.LocalDate d;
+            try {
+                d = java.time.LocalDate.parse(fn.replace(".jsonl", ""),
+                        java.time.format.DateTimeFormatter.BASIC_ISO_DATE);
+            } catch (Throwable t) { continue; }   // 名字不是日期的（历史杂物）一律不碰
+            if (!d.isBefore(cut)) continue;
+            try {
+                Files.createDirectories(arch);
+                long sz = Files.size(p);
+                Files.move(p, arch.resolve(fn), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+                moved++; movedBytes += sz;
+            } catch (Throwable ignore) { }
+        }
+        System.out.println("JOURNAL 归档 " + moved + " 天（早于 " + cut + "）");
+        return "{\"schema\":1,\"ok\":true,\"keep\":" + keep + ",\"moved\":" + moved
+                + ",\"moved_bytes\":" + movedBytes + ",\"cut\":\"" + cut + "\"}";
+    }
+
     static String poolRemoveJson(String qs) {
         String code = qp(qs, "code").trim();
         if (!code.matches("\\d{6}")) return poolErr("代码要 6 位数字");
@@ -636,6 +713,10 @@ public class Serve {
      */
     static String refreshJson() {
         if (!RUNLOCK.tryAcquire()) return poolErr("正在跑一轮，跑完再来");
+        // 先把扫描状态点亮再起线程：线程跑到 runOnce 里那句还要几十毫秒，
+        // 这中间 /api/scan 会答"没在跑"，前端刚起的进度条一闪就消失（要等 3 秒心跳才回来）
+        SCAN_RUN = true; SCAN_T0 = System.currentTimeMillis();
+        SCAN_I = 0; SCAN_N = 0; SCAN_NAME = "排队"; SCAN_CANCEL = false;
         try {
             Thread t = new Thread(() -> {
                 long t0 = System.currentTimeMillis();
@@ -654,6 +735,7 @@ public class Serve {
             t.start();
         } catch (Throwable e) {
             RUNLOCK.release();
+            SCAN_RUN = false;              // 线程都没起来，别让进度条一直挂着
             return poolErr("起不来：" + e.getMessage());
         }
         return "{\"schema\":1,\"ok\":true,\"started\":true}";
@@ -913,9 +995,32 @@ public class Serve {
             }
             if ("POST".equals(method) && !path.startsWith("/api/pool/")
                     && !"/api/refresh".equals(path) && !"/api/params".equals(path)
-                    && !"/api/scan".equals(path)) {
+                    && !"/api/scan".equals(path) && !"/api/journal/prune".equals(path)) {
                 send(s, "405 Method Not Allowed", "text/plain; charset=utf-8",
                         "这个地址只收 GET".getBytes(StandardCharsets.UTF_8));
+                return;
+            }
+            // 注意别跟下面的 /api/journal（台账查询，带 from/to/code）撞车：统计另起一段
+            if ("/api/journal/stat".equals(path)) {
+                send(s, "200 OK", "application/json; charset=utf-8",
+                        journalStatJson().getBytes(StandardCharsets.UTF_8));
+                return;
+            }
+            if ("/api/journal/prune".equals(path)) {
+                if (!"POST".equals(method)) {
+                    send(s, "405 Method Not Allowed", "application/json; charset=utf-8",
+                            "{\"schema\":1,\"ok\":false,\"err\":\"归档请用 POST\"}".getBytes(StandardCharsets.UTF_8));
+                    return;
+                }
+                String g = writeGuard(origin, host, ctype);
+                if (g != null) {
+                    send(s, "403 Forbidden", "application/json; charset=utf-8",
+                            poolErr(g).getBytes(StandardCharsets.UTF_8));
+                    return;
+                }
+                String body = journalPruneJson(qs);
+                send(s, body.contains("\"ok\":true") ? "200 OK" : "400 Bad Request",
+                        "application/json; charset=utf-8", body.getBytes(StandardCharsets.UTF_8));
                 return;
             }
             if ("/api/params".equals(path)) {

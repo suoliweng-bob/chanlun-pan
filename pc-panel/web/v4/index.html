@@ -173,6 +173,10 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 }
 .sbtn:hover{background:var(--panel3);color:var(--t1)}
 .shint{font-size:10.5px;color:#5F6E7E;line-height:1.6;margin-top:6px}
+/* T-51：数据维护的两行读数 */
+.jrow{display:flex;align-items:center;gap:10px;height:24px;font-size:11.5px;color:var(--t2)}
+.jrow span{width:56px;color:var(--t3);flex:0 0 auto}
+.jrow b{font-weight:400;color:var(--t1);font-variant-numeric:tabular-nums}
 
 /* ---------- 板块 ---------- */
 #view-board{flex-direction:column}
@@ -584,6 +588,15 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 .di{width:100%;height:34px;padding:0 12px;background:var(--bg);border:0;border-bottom:1px solid var(--line);
   color:var(--t1);font-size:13px;outline:none}
 .di::placeholder{color:var(--t3)}
+/* T-49：加票时选分组（自选/主线），默认沿用上次 */
+.agrp{height:28px;display:flex;align-items:center;gap:6px;padding:0 12px;background:var(--panel3);
+  border-bottom:1px solid var(--line2);font-size:11px;color:var(--t3)}
+.agrp b{height:19px;padding:0 9px;line-height:18px;border:1px solid var(--line2);border-radius:3px;
+  font-weight:400;color:var(--t2);cursor:pointer;user-select:none}
+.agrp b:hover{color:var(--t1);border-color:#2b3a48}
+.agrp b.on{color:#12181F;background:var(--gold);border-color:var(--gold)}
+.agrp .sp{flex:1}
+.agrp .agh{color:#465361;font-size:10.5px}
 .hits{max-height:264px;overflow:auto}
 .hit{height:29px;display:flex;align-items:center;gap:8px;padding:0 12px;font-size:12px;
   cursor:pointer;border-bottom:1px solid #12181F}
@@ -607,6 +620,10 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 .pending .pendot{width:9px;height:9px;border:1.5px solid var(--gold);border-right-color:transparent;
   border-radius:50%;animation:pspin .8s linear infinite;flex:0 0 auto}
 @keyframes pspin{to{transform:rotate(360deg)}}
+/* T-50：状态栏失败项的「↻ 重试」 */
+.fretry{margin-left:5px;font-style:normal;cursor:pointer;color:#C8A050;font-size:12px;
+  padding:0 3px;border-radius:3px;line-height:1}
+.fretry:hover{background:#222d38;color:#E8C87A}
 .toast{position:fixed;left:50%;bottom:34px;transform:translateX(-50%) translateY(8px);padding:7px 14px;
   background:#1d2833;border:1px solid var(--line2);border-radius:4px;font-size:12px;color:var(--t1);
   opacity:0;pointer-events:none;transition:opacity .16s,transform .16s;z-index:90;max-width:70vw}
@@ -716,6 +733,20 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
     <div class="view" id="view-set" hidden>
       <div class="setwrap">
         <div class="setsec">
+          <h4>选股参数（T-44 · 改完要重跑一轮才生效）</h4>
+          <div id="s-params"><div class="dim">读取中…</div></div>
+          <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap">
+            <button class="sbtn" id="p-save">保存并重跑一轮</button>
+            <button class="sbtn" id="p-reset">填回默认值</button>
+            <button class="sbtn" id="p-rollback">回滚上一版</button>
+          </div>
+          <div class="shint">
+            这六项就是候选过滤的硬条件，Opt.cur 每轮读一次；存本机 <code>data/*.prefs</code>。<br>
+            每次保存前会把旧值追加到 <code>data/params/versions.jsonl</code>，回滚取最后一版——所以能来回退，不会把口径改丢。
+          </div>
+        </div>
+
+        <div class="setsec">
           <h4>外观</h4>
           <div class="srow"><span>表格字号</span>
             <select id="s-fs">
@@ -769,20 +800,6 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
           </div>
         </div>
         <div class="setsec">
-          <h4>选股参数（T-44 · 改完要重跑一轮才生效）</h4>
-          <div id="s-params"><div class="dim">读取中…</div></div>
-          <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap">
-            <button class="sbtn" id="p-save">保存并重跑一轮</button>
-            <button class="sbtn" id="p-reset">填回默认值</button>
-            <button class="sbtn" id="p-rollback">回滚上一版</button>
-          </div>
-          <div class="shint">
-            这六项就是候选过滤的硬条件，Opt.cur 每轮读一次；存本机 <code>data/*.prefs</code>。<br>
-            每次保存前会把旧值追加到 <code>data/params/versions.jsonl</code>，回滚取最后一版——所以能来回退，不会把口径改丢。
-          </div>
-        </div>
-
-        <div class="setsec">
           <h4>导出（T-41）</h4>
           <div style="display:flex;gap:8px;flex-wrap:wrap">
             <button class="sbtn" id="ex-watch">导出盯盘池 CSV</button>
@@ -792,6 +809,20 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
           <div class="shint">
             UTF-8 带 BOM，Excel 双击不乱码；列是代码/名称/现价/涨幅/板块/成交额/换手/量比/白线/评分/买点/中枢/止损/目标/四档胜率等。<br>
             多选若干行后 <code>Ctrl+C</code> 复制的是 TSV，可直接贴进 Excel。
+          </div>
+        </div>
+
+        <div class="setsec">
+          <h4>数据维护（journal，T-51）</h4>
+          <div id="s-jr"><div class="dim">读取中…</div></div>
+          <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap">
+            <button class="sbtn" id="jr-prune">归档早于 180 天的</button>
+            <button class="sbtn" id="jr-reload">重新统计</button>
+          </div>
+          <div class="shint">
+            台账、复盘、缓存重建都读 <code>data/journal/*.jsonl</code>，所以这里<strong>只搬不删</strong>：
+            过期文件整份移到 <code>data/journal_archive/</code>，读不到就当没有，要翻旧账还能人工打开。<br>
+            一天一个文件，正常十几 KB；真到了几百 MB 再来点这个按钮。
           </div>
         </div>
       </div>
@@ -1404,16 +1435,33 @@ function renderChrome(){
   // 现在真的带上清单了：hover 列明细，点一下把清单复制到剪贴板（排错时要贴给别人看）。
   if (failed.length){
     var fe2 = $("fail");
-    fe2.innerHTML = '<b style="color:#E07B4A;cursor:help">失败 ' + failed.length + ' 项</b>';
+    // T-50（E10）：失败项从"只能看"变成"能动手"。点数字复制明细（排错要贴给人看），点 ↻ 立刻重跑
+    fe2.innerHTML = '<b style="color:#E07B4A;cursor:help">失败 ' + failed.length + ' 项</b>'
+      + '<i class="fretry" title="重试这一轮（不用等下一轮定时）">↻</i>';
     fe2.title = failed.join("\n");
-    fe2.onclick = function(){
+    fe2.querySelector("b").onclick = function(){
       var t = "失败 " + failed.length + " 项：" + failed.join("、");
-      if (navigator.clipboard) navigator.clipboard.writeText(t).catch(function(){});
+      if (navigator.clipboard) navigator.clipboard.writeText(t).then(function(){
+        toast("失败清单已复制");
+      }).catch(function(){});
+    };
+    fe2.querySelector(".fretry").onclick = function(ev){
+      ev.stopPropagation();
+      retryNow();
     };
   } else {
     $("fail").innerHTML = "";
     $("fail").title = "";
   }
+}
+
+// 立刻重跑一轮：等它跑完（与加票后的刷新走同一套等待逻辑），失败项就会被这轮覆盖
+function retryNow(){
+  toast("重跑这一轮…");
+  return get("/api/version").then(function(v){
+    var v0 = v.v || 0;
+    return kickRefresh().then(function(){ waitRound(v0); });
+  }).catch(function(e){ toast(e.message, true); });
 }
 
 /* ---------------- 右栏 ---------------- */
@@ -1812,8 +1860,27 @@ function openAdd(){
   q.value = ""; ADD.hits = []; ADD.idx = 0;
   $("addhits").innerHTML = '<div class="hempty">代码、名称、首字母都能搜<br>'
       + '<span class="hsub">600519 / 茅台 / gzmt / payh</span></div>';
+  paintAddGrp();
   upAddTip();
   q.focus();
+}
+
+// T-49：加票时的分组（自选 watch / 主线 main）。默认沿用上次的选择，存在 localStorage
+var ADDMODE = "watch";
+try { ADDMODE = localStorage.getItem("v4.addgroup") || "watch"; } catch(e){}
+if (ADDMODE !== "main") ADDMODE = "watch";
+
+function paintAddGrp(){
+  var box = $("addgrp");
+  if (!box) return;
+  var bs = box.querySelectorAll("b[data-g]");
+  for (var i=0;i<bs.length;i++) bs[i].classList.toggle("on", bs[i].getAttribute("data-g") === ADDMODE);
+}
+
+function setAddGrp(g){
+  ADDMODE = (g === "main") ? "main" : "watch";
+  try { localStorage.setItem("v4.addgroup", ADDMODE); } catch(e){}
+  paintAddGrp();
 }
 
 function closeAdd(){
@@ -1918,11 +1985,18 @@ function addCode(code){
   }
   ADD.risk = null;
   ADD.busy = true;
+  var grp = ADDMODE;
   post("/api/pool/add?code=" + encodeURIComponent(code)).then(function(d){
-    toast("已加入，池子 " + d.n + " / " + d.max + "，正在跑一轮…");
+    toast("已加入" + (grp === "main" ? "（主线）" : "") + "，池子 " + d.n + " / " + d.max + "，正在跑一轮…");
     pendAdd(code, nm);
     closeAdd();
     loadShell().then(loadRows);   // 先把池子数刷过来，表里那行要等这一轮出数
+    if (grp !== "main") return null;
+    // T-49：分组是池子文件第 4 段，走单独的写接口；这一步失败不影响已经加进去的票
+    return post("/api/pool/group?code=" + encodeURIComponent(code) + "&group=main").catch(function(e){
+      toast("已加进池子，但设主线失败：" + e.message, true);
+    });
+  }).then(function(){
     return get("/api/version").then(function(v){
       var v0 = v.v || 0;
       return kickRefresh().then(function(){ waitRound(v0); });
@@ -2308,6 +2382,44 @@ function closeHelp(){
    保存后必须重跑一轮：参数只影响"新一轮筛出来的候选"，不会回头改已算好的行。 */
 var PARAMS = null;
 
+/* T-51 / E8：journal 体积可见 + 归档（只搬不删，台账读不到就当没有，但文件还在） */
+function humanBytes(b){
+  if (b == null) return "—";
+  if (b < 1024) return b + "B";
+  if (b < 1048576) return (b / 1024).toFixed(1) + "KB";
+  if (b < 1073741824) return (b / 1048576).toFixed(1) + "MB";
+  return (b / 1073741824).toFixed(2) + "GB";
+}
+function fmtDay(s){
+  if (!s || s.length !== 8) return s || "—";
+  return s.slice(0, 4) + "-" + s.slice(4, 6) + "-" + s.slice(6);
+}
+function loadJournal(){
+  var box = $("s-jr");
+  if (!box) return;
+  box.innerHTML = '<div class="dim">读取中…</div>';
+  get("/api/journal/stat").then(function(d){
+    var txt = d.n
+      ? (d.n + " 天 · " + humanBytes(d.bytes) + "（" + fmtDay(d.oldest) + " ~ " + fmtDay(d.newest) + "）")
+      : "还没有 journal 文件";
+    box.innerHTML = '<div class="jrow"><span>现存</span><b>' + esc(txt) + '</b></div>'
+      + '<div class="jrow"><span>已归档</span><b>' + (d.archive_n || 0) + ' 份</b></div>'
+      + '<div class="jrow"><span>归档线</span><b>早于 ' + (d.keep || 180) + ' 天</b></div>';
+  }).catch(function(e){
+    box.innerHTML = '<div class="dim">读取失败：' + esc(e.message) + '</div>';
+  });
+}
+function pruneJournal(){
+  var btn = $("jr-prune");
+  if (btn) btn.disabled = true;
+  post("/api/journal/prune?keep=180").then(function(d){
+    toast("归档 " + d.moved + " 天（" + humanBytes(d.moved_bytes) + "）到 journal_archive");
+    loadJournal();
+  }).catch(function(e){
+    toast(e.message, true);
+  }).then(function(){ if (btn) btn.disabled = false; });
+}
+
 function loadParams(){
   var box = $("s-params");
   if (!box) return Promise.resolve();
@@ -2374,10 +2486,18 @@ function bindAdd(){
     mask.onmousedown = function(ev){ if (ev.target === mask) closeAdd(); };
     mask.onkeydown = function(ev){ if (ev.key === "Escape") closeAdd(); };
   }
+  // T-49：弹层里的分组选择。用 mousedown + preventDefault，搜索框不失焦，能接着打字
+  var gp = $("addgrp");
+  if (gp) gp.addEventListener("mousedown", function(ev){
+    var t = ev.target;
+    var b = (t && t.closest) ? t.closest("b[data-g]") : null;
+    if (!b) return;
+    ev.preventDefault();
+    setAddGrp(b.getAttribute("data-g"));
+  });
   var q = $("addq");
   if (q){
-    q.oninput = searchAdd;
-    q.onkeydown = function(ev){
+    q.oninput = searchAdd;    q.onkeydown = function(ev){
       if (ev.key === "Escape"){ ev.stopPropagation(); closeAdd(); return; }
       if (ev.key === "ArrowDown" || ev.key === "ArrowUp"){
         if (!ADD.hits.length) return;
@@ -2433,6 +2553,9 @@ function bindAdd(){
   if ($("p-save"))     $("p-save").onclick = saveParams;
   if ($("p-reset"))    $("p-reset").onclick = resetParams;
   if ($("p-rollback")) $("p-rollback").onclick = rollbackParams;
+  // ---- 数据维护（T-51） ----
+  if ($("jr-prune"))  $("jr-prune").onclick = pruneJournal;
+  if ($("jr-reload")) $("jr-reload").onclick = loadJournal;
   if ($("theme")) $("theme").onclick = toggleTheme;
   // ---- 多股同列（T-47） ----
   if ($("grid")) $("grid").onclick = function(){
@@ -2773,7 +2896,7 @@ function switchView(v){
   $("view-set").hidden = (v !== "set");
   $("view-grid").hidden = (v !== "grid");
   if (v === "board") loadBoard();
-  if (v === "set") { renderSet(); loadParams(); }
+  if (v === "set") { renderSet(); loadParams(); loadJournal(); }
   if (v === "review") switchRvTab(RVTAB);
   if (v === "pick") loadCand();
   if (v === "detail"){
@@ -4122,6 +4245,7 @@ else boot();
   <div class="dlg" role="dialog" aria-label="加进池子">
     <div class="dh"><span>加进池子</span><i class="sp"></i><button class="x" id="addx" title="关闭（Esc）">×</button></div>
     <input class="di" id="addq" placeholder="代码 / 名称 / 首字母，如 600519、茅台、gzmt" autocomplete="off" spellcheck="false">
+    <div class="agrp" id="addgrp"><span>加入</span><b data-g="watch" class="on">自选</b><b data-g="main">主线</b><span class="sp"></span><span class="agh">主线只放当天最看好的 1~2 只</span></div>
     <div class="hits" id="addhits"></div>
     <div class="df"><span id="addtip">池子 —</span><i class="sp"></i><span class="dg">↑↓ 选 · Enter 加入 · Esc 取消</span></div>
   </div>
