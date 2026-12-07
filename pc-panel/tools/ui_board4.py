@@ -162,6 +162,20 @@ ov = ev("""(function(){
 chk("1229 整页无横向溢出", ov["page"], 0)
 chk("1229 板块右栏自身不横向滚动", ov["right"], 0)
 
+# ── 断言 7：窄屏下名字不许被省略号吃掉 ───────────────────────────────
+# 加两小字最直接的副作用是把名字挤成省略号——那种"信息变多了、但认不出是哪只票"
+# 的改法等于没改。这里量 scrollWidth 与 clientWidth，超过 1px 就算被截。
+clipq = """(function(){
+  var a=document.querySelectorAll('#bd-rows .bw .bc'), clip=[];
+  for(var i=0;i<a.length;i++){var n=a[i].querySelector('.n');
+    if(n && n.scrollWidth > n.clientWidth + 1) clip.push(a[i].getAttribute('data-code'));
+  }
+  return clip;
+})()"""
+clip = ev(clipq)
+chk("1229 成分股名字没有被截断", clip, [])
+
+
 # 收尾
 ws.close(); p.terminate(); shutil.rmtree(prof, ignore_errors=True)
 print("\n%d 条断言 / %d 失败" % (len(fails) + 0, len(fails)) if False else "\n失败 %d 条" % len(fails))
