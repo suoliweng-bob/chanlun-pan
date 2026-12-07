@@ -894,6 +894,22 @@ html[data-theme="light"] .mbx{background:#F1F5FB}
             提示：快照日期超过 7 天这里会变琥珀色，意思是"这段时间上市的新票，这里搜不到"。
           </div>
         </div>
+        <div class="setsec">
+          <h4>导出 CSV（FR-126 / FR-165）</h4>
+          <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap">
+            <button class="sbtn" data-exp="pick">选股结果</button>
+            <button class="sbtn" data-exp="snap">行情快照</button>
+            <button class="sbtn" data-exp="bt">回测逐日</button>
+            <button class="sbtn" data-exp="ledger">逐笔台账</button>
+          </div>
+          <div class="shint">
+            点一下就开始下载，文件名带数据日期（如 <code>chanlun-bt-20261127.csv</code>），
+            直接双击进 Excel。<br>
+            <strong>列是先定好的白名单</strong>——一行里上百个字段全导出去没法看，只留要跟人对的那几个。
+            文件带 BOM，中文 Windows 的 Excel 打开不会是乱码。<br>
+            只想复制表里几行：盯盘台 Ctrl/Shift 选行后 <kbd>Ctrl</kbd>+<kbd>C</kbd>，粘出来是 TSV。
+          </div>
+        </div>
       </div>
     </div>
 
@@ -2540,6 +2556,23 @@ function loadNamesStat(){
     box.innerHTML = '<div class="dim">读取失败：' + esc(e.message) + '</div>';
   });
 }
+/**
+ * 导出 CSV（FR-126 / FR-165）。
+ * 用 <a> 直接点，不用 fetch→blob：那样文件名会丢（用户拿到一串随机名），
+ * 而服务端已经给了 Content-Disposition 的 filename，让浏览器自己接管最省事。
+ * 也刻意不设 a.download=""：设了会盖掉服务端那个带日期的文件名。
+ */
+function exportCsv(what){
+  var nm = {pick:"选股结果", snap:"行情快照", bt:"回测逐日", ledger:"逐笔台账"}[what] || what;
+  var a = document.createElement("a");
+  a.href = "/api/export?what=" + encodeURIComponent(what);
+  a.rel = "noopener";
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  toast("开始导出" + nm + "（文件名带数据日期）");
+}
+
 function reloadNames(){
   var btn = $("nm-reload");
   if (btn) btn.disabled = true;
@@ -2688,6 +2721,13 @@ function bindAdd(){
   if ($("jr-prune"))  $("jr-prune").onclick = pruneJournal;
   if ($("jr-reload")) $("jr-reload").onclick = loadJournal;
   if ($("nm-reload")) $("nm-reload").onclick = reloadNames;
+  // ---- 导出 CSV（FR-126 / FR-165） ----
+  (function(){
+    var bs = document.querySelectorAll("[data-exp]");
+    for (var i=0;i<bs.length;i++){
+      bs[i].onclick = function(){ exportCsv(this.getAttribute("data-exp")); };
+    }
+  })();
   if ($("theme")) $("theme").onclick = toggleTheme;
   // ---- 多股同列（T-47） ----
   if ($("grid")) $("grid").onclick = function(){

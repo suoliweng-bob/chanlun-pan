@@ -1241,6 +1241,19 @@ public class Serve {
                 send(s, r[0], "application/json; charset=utf-8", r[1].getBytes(StandardCharsets.UTF_8));
                 return;
             }
+            if (path.startsWith("/api/export")) {
+                String[] r = exportCsv(qs);
+                if ("200 OK".equals(r[0])) {
+                    // 中文文件名要用 filename*=UTF-8''…：直接塞中文进 filename= 老浏览器会乱码
+                    String fn = java.net.URLEncoder.encode(r[2], "UTF-8").replace("+", "%20");
+                    send(s, r[0], "text/csv; charset=utf-8",
+                            "Content-Disposition: attachment; filename=\"" + r[2] + "\"; filename*=UTF-8''" + fn + "\r\n",
+                            r[1].getBytes(StandardCharsets.UTF_8));
+                } else {
+                    send(s, r[0], "application/json; charset=utf-8", r[1].getBytes(StandardCharsets.UTF_8));
+                }
+                return;
+            }
             if (path.startsWith("/api/journal")) {
                 String[] r = journalJson(qs);
                 send(s, r[0], "application/json; charset=utf-8", r[1].getBytes(StandardCharsets.UTF_8));
@@ -1912,6 +1925,159 @@ public class Serve {
         }
         BKIX = rev;
         return BKIX;
+    }
+
+    /* ---------------- /api/export（契约 6m）：把"能看的"变成"能贴的" ---------------- */
+
+    /**
+     * 为什么单开这个接口：页面上的东西都看得见，但用户真正要干的事是"贴进 Excel 跟人对一遍"。
+     * 之前只有局部出口（多选 Ctrl+C 复制 TSV、失败清单复制文本），整页级的没有。
+     *
+     * 列一律白名单：panel/view 的一行有上百个字段，全导出去在 Excel 里没法看，
+     * 而且那些字段名是内部代号（vwdev/bflow/higr…），给谁都得再解释一遍。
+     *
+     * 四个口径：
+     *   pick   当天选股结果（data/view.json 的 rows，判定口径）
+     *   snap   当天行情快照（data/panel.json 的 rows，量价口径）
+     *   bt     回测逐日（assets/track_bt.json 的 days，一天一行）
+     *   ledger 逐笔台账（把 days[].rows 摊平，每笔带日期）
+     *
+     * BOM 必须写：没有 BOM 的 UTF-8 CSV 在中文 Windows 的 Excel 里双击是乱码，
+     * 而"乱码"会让人直接怀疑数据本身是错的——这比少一列严重得多。
+     */
+    static final String[][] EXP_PICK = {
+            {"code", "代码"}, {"name", "名称"}, {"con", "概念"}, {"price", "现价"},
+            {"chgp", "涨幅%"}, {"score", "评分"}, {"reg", "结构"}, {"dir30", "30分方向"},
+            {"dir60", "60分方向"}, {"buy", "买点"}, {"hold", "持有"}, {"stop", "止损"},
+            {"sup30", "30分支撑"}, {"resist", "阻力"}, {"atr", "ATR"}, {"turn", "换手%"},
+            {"amt", "成交额"}, {"mcap", "市值"}, {"status", "状态"}, {"ncWhy", "未成原因"}};
+
+    static final String[][] EXP_SNAP = {
+            {"code", "代码"}, {"name", "名称"}, {"price", "现价"}, {"prev", "昨收"},
+            {"chgp", "涨幅%"}, {"hi", "最高"}, {"low", "最低"}, {"vwap", "均价"},
+            {"volr", "量比"}, {"turn", "换手%"}, {"amt", "成交额"}, {"amtp", "额比"},
+            {"bflow", "资金流"}, {"main", "主力"}, {"mcap", "市值"}, {"pe", "PE"},
+            {"pb", "PB"}, {"lb", "连板"}, {"con", "概念"}, {"ind", "行业"}};
+
+    static final String[][] EXP_BT = {
+            {"d", "日期"}, {"mkt", "市场态"}, {"pool", "池子"}, {"qual", "达标"},
+            {"pick", "选股"}, {"do.n", "do笔数"}, {"do.t2", "do次日均"},
+            {"do.w", "do胜率"}, {"b.n", "b笔数"}, {"b.t2", "b次日均"}, {"b.w", "b胜率"},
+            {"q.n", "q笔数"}, {"q.t2", "q次日均"}, {"q.w", "q胜率"},
+            {"dip.n", "dip笔数"}, {"dip.t2", "dip次日均"}, {"dip.w", "dip胜率"}};
+
+    static final String[][] EXP_LEDGER = {
+            {"d", "日期"}, {"c", "代码"}, {"n", "名称"}, {"t", "分组"},
+            {"p", "买入价"}, {"t1", "次日%"}, {"t2", "二日%"}, {"s", "结算"}, {"y", "备注"}};
+
+    /** 文件名上的日期：拿不到数据日期时退回今天（东八区），别用机器本地时区 */
+    static String today8() {
+        return java.time.LocalDate.now(java.time.ZoneId.of("Asia/Shanghai"))
+                .format(java.time.format.DateTimeFormatter.ofPattern("yyyyMMdd"));
+    }
+
+    /** CSV 一格的转义：逗号/引号/换行都得包起来，不然 Excel 会把一行拆成两行 */
+    static String csvCell(Object v) {
+        if (v == null || v == org.json.JSONObject.NULL) return "";
+        String s = String.valueOf(v);
+        if (s.isEmpty()) return "";
+        boolean q = false;
+        for (int i = 0; i < s.length(); i++) {
+            char c = s.charAt(i);
+            if (c == ',' || c == '"' || c == '\n' || c == '\r') { q = true; break; }
+        }
+        if (!q) return s;
+        return "\"" + s.replace("\"", "\"\"") + "\"";
+    }
+
+    /** 取一列的值：支持 "do.t2" 这种一层嵌套，回测的汇总字段是嵌在子对象里的 */
+    static String expVal(org.json.JSONObject r, String path) {
+        int dot = path.indexOf('.');
+        if (dot < 0) return csvCell(r.opt(path) == null ? "" : r.opt(path));
+        org.json.JSONObject sub = r.optJSONObject(path.substring(0, dot));
+        if (sub == null) return "";
+        return csvCell(sub.opt(path.substring(dot + 1)) == null ? "" : sub.opt(path.substring(dot + 1)));
+    }
+
+    static org.json.JSONObject readJson(Path f) throws Exception {
+        if (f == null || !Files.isRegularFile(f)) return null;
+        return new org.json.JSONObject(new String(Files.readAllBytes(f), StandardCharsets.UTF_8));
+    }
+
+    /**
+     * 返回 {status, body, filename}。body 已经是完整 CSV（含 BOM）。
+     * 未知 what 回 400 并把可用值写在 err 里——猜错名字时能立刻知道该叫什么。
+     */
+    static String[] exportCsv(String qs) {
+        String what = "pick";
+        for (String kv : (qs == null ? "" : qs).split("&")) {
+            int e = kv.indexOf('=');
+            if (e > 0 && "what".equals(kv.substring(0, e))) what = kv.substring(e + 1).trim();
+        }
+        try {
+            String[][] cols;
+            org.json.JSONArray rows;
+            String day = today8();
+            if ("pick".equals(what) || "snap".equals(what)) {
+                boolean pick = "pick".equals(what);
+                org.json.JSONObject d = readJson(dataDir.resolve(pick ? "view.json" : "panel.json"));
+                if (d == null)
+                    return new String[]{"404 Not Found",
+                            "{\"err\":\"还没有 " + (pick ? "data/view.json" : "data/panel.json") + "，先跑一轮\"}", ""};
+                cols = pick ? EXP_PICK : EXP_SNAP;
+                rows = d.optJSONArray("rows");
+                String dd = d.optString("date", "");
+                if (!dd.isEmpty()) day = dd.replace("-", "");
+                if (rows == null) rows = new org.json.JSONArray();
+            } else if ("bt".equals(what) || "ledger".equals(what)) {
+                org.json.JSONObject d = btDoc();
+                if (d == null)
+                    return new String[]{"404 Not Found",
+                            "{\"err\":\"没有 assets/track_bt.json，先跑 tools/gen_bt.py\"}", ""};
+                if (!d.optString("to", "").isEmpty()) day = d.optString("to", "");
+                cols = "bt".equals(what) ? EXP_BT : EXP_LEDGER;
+                rows = new org.json.JSONArray();
+                org.json.JSONArray days = d.optJSONArray("days");
+                for (int i = 0; i < (days == null ? 0 : days.length()); i++) {
+                    org.json.JSONObject x = days.optJSONObject(i);
+                    if (x == null) continue;
+                    if ("bt".equals(what)) { rows.put(x); continue; }
+                    // 台账：把每天的 rows 摊平，日期从父节点带下来（每笔都必须知道自己哪天进的）
+                    org.json.JSONArray rs = x.optJSONArray("rows");
+                    for (int j = 0; j < (rs == null ? 0 : rs.length()); j++) {
+                        org.json.JSONObject r = rs.optJSONObject(j);
+                        if (r == null) continue;
+                        org.json.JSONObject y = new org.json.JSONObject(r.toString());
+                        y.put("d", x.optString("d", ""));
+                        rows.put(y);
+                    }
+                }
+            } else {
+                return new String[]{"400 Bad Request",
+                        "{\"err\":\"what 只认 pick / snap / bt / ledger\"}", ""};
+            }
+
+            StringBuilder b = new StringBuilder();
+            b.append('\uFEFF');
+            for (int i = 0; i < cols.length; i++) {
+                if (i > 0) b.append(',');
+                b.append(cols[i][1]);
+            }
+            b.append("\r\n");
+            for (int i = 0; i < rows.length(); i++) {
+                org.json.JSONObject r = rows.optJSONObject(i);
+                if (r == null) continue;
+                for (int j = 0; j < cols.length; j++) {
+                    if (j > 0) b.append(',');
+                    b.append(expVal(r, cols[j][0]));
+                }
+                b.append("\r\n");
+            }
+            return new String[]{"200 OK", b.toString(), "chanlun-" + what + "-" + day + ".csv"};
+        } catch (Throwable t) {
+            return new String[]{"500 Internal Server Error",
+                    "{\"err\":\"" + String.valueOf(t).replace("\"", "'") + "\"}", ""};
+        }
     }
 
     static String[] bcompsJson(String qs) {
@@ -2798,10 +2964,19 @@ public class Serve {
     }
 
     static void send(Socket s, String status, String ctype, byte[] body) throws IOException {
+        send(s, status, ctype, null, body);
+    }
+
+    /**
+     * 带额外响应头的版本。用它的场景目前只有一个：CSV 下载要 Content-Disposition，
+     * 否则浏览器会把 body 当普通文本显示出来，用户还得自己另存。
+     */
+    static void send(Socket s, String status, String ctype, String extra, byte[] body) throws IOException {
         OutputStream o = s.getOutputStream();
         StringBuilder h = new StringBuilder();
         h.append("HTTP/1.1 ").append(status).append("\r\n");
         if (ctype != null) h.append("Content-Type: ").append(ctype).append("\r\n");
+        if (extra != null) h.append(extra);
         h.append("Content-Length: ").append(body.length).append("\r\n");
         h.append("Cache-Control: no-store\r\n");
         h.append("Connection: close\r\n\r\n");

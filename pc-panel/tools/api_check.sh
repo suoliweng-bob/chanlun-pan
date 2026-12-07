@@ -757,6 +757,58 @@ print("OK")' > /tmp/_m4.txt
 eq "win 越界被拒" "$(curl -s -o /dev/null -w '%{http_code}' "$B/api/money?seg=today&win=2")" "400"
 grep -q 'id="view-money"' "$IDX" && grep -q 'function loadMoney' "$IDX" && ok "前端有资金页与加载函数" || bad "前端缺资金页"
 
+# ---------- §5w 导出 CSV（T-55 / FR-126·FR-165） ----------
+# 判的不是"能不能下"，而是"下下来 Excel 认不认"：BOM、CRLF、表头中文、行数与接口对齐。
+curl -s -D /tmp/_exp_h.txt "$B/api/export?what=bt" -o /tmp/_exp_bt.csv
+grep -qi '^content-type: text/csv' /tmp/_exp_h.txt && ok "导出 bt：Content-Type 是 text/csv" || bad "导出 bt 的 Content-Type 不对"
+grep -qi 'content-disposition: attachment' /tmp/_exp_h.txt && ok "导出 bt：带 Content-Disposition（浏览器自己接管下载）" || bad "导出 bt 缺 Content-Disposition"
+
+# BOM 必须有：没 BOM 的 UTF-8 CSV 在中文 Windows 的 Excel 里双击是乱码
+BOM=$(head -c 3 /tmp/_exp_bt.csv | od -An -tx1 | tr -d ' \n')
+eq "导出 bt：首字节是 BOM" "$BOM" "efbbbf"
+
+python3 - "$B/api/bt" <<'PY2' > /tmp/_exp1.txt
+import sys, json, urllib.request
+bt = json.loads(urllib.request.urlopen(sys.argv[1], timeout=20).read().decode())
+raw = open("/tmp/_exp_bt.csv", "rb").read().decode("utf-8-sig")
+lines = [x for x in raw.split("\r\n") if x]
+assert lines[0].split(",")[0] == "日期", lines[0][:40]
+assert len(lines) == len(bt["days"]) + 1, "%d vs %d" % (len(lines), len(bt["days"]) + 1)
+print("OK")
+PY2
+[ "$(cat /tmp/_exp1.txt)" = "OK" ] && ok "导出 bt：表头中文、行数=接口 days+1、CRLF 换行" || bad "导出 bt 内容不对：$(cat /tmp/_exp1.txt)"
+
+curl -s "$B/api/export?what=ledger" -o /tmp/_exp_led.csv
+python3 - "$B/api/ledger" <<'PY2' > /tmp/_exp2.txt
+import sys, json, urllib.request, csv, io
+led = json.loads(urllib.request.urlopen(sys.argv[1], timeout=20).read().decode())
+raw = open("/tmp/_exp_led.csv", "rb").read().decode("utf-8-sig")
+lines = [x for x in raw.split("\r\n") if x]
+assert len(lines[0].split(",")) == 9, "表头列数"
+assert len(lines) == len(led["rows"]) + 1, "%d vs %d" % (len(lines), len(led["rows"]) + 1)
+print("OK")
+PY2
+[ "$(cat /tmp/_exp2.txt)" = "OK" ] && ok "导出 ledger：9 列表头、行数=接口 rows+1" || bad "导出 ledger 内容不对：$(cat /tmp/_exp2.txt)"
+
+# 带逗号的值必须被包引号：否则 Excel 会把一行拆成两行，而人在 Excel 里看不出来"错位了"
+curl -s "$B/api/export?what=pick" -o /tmp/_exp_snap.csv
+python3 - <<'PY2' > /tmp/_exp3.txt
+import csv, io
+raw = open("/tmp/_exp_snap.csv", "rb").read().decode("utf-8-sig")
+lines = [x for x in raw.split("\r\n") if x]
+head = len(next(csv.reader(io.StringIO(lines[0]))))
+bad = 0
+for ln in lines[1:]:
+    if len(next(csv.reader(io.StringIO(ln)))) != head: bad += 1
+assert bad == 0, "%d 行列数错位" % bad
+assert any('"' in ln for ln in lines[1:]), "没有任何被引号包住的格子（数据里本该有逗号值）"
+print("OK")
+PY2
+[ "$(cat /tmp/_exp3.txt)" = "OK" ] && ok "导出 pick：含逗号的格子（支撑/阻力区间）包了引号，列数不错位" || bad "导出 pick 转义有问题：$(cat /tmp/_exp3.txt)"
+
+eq "导出：未知 what 回 400" "$(curl -s -o /dev/null -w '%{http_code}' "$B/api/export?what=nope")" "400"
+grep -q 'data-exp="bt"' "$IDX" && grep -q 'function exportCsv' "$IDX" && ok "前端有导出入口与 exportCsv" || bad "前端缺导出入口"
+
 rm -f /tmp/_pool_bak.$$
 
 echo "===== $PASS 通过 / $FAIL 失败 ====="
