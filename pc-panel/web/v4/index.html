@@ -253,6 +253,8 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 .bdgrid .rhy b{font-weight:500}
 .bdgrid .rhy s{display:block;font-size:10px;line-height:11px;color:var(--t3);text-decoration:none}
 .bdgrid .rhy s.warn{color:#C08A3E}
+.bdgrid .bc.lead{outline:1px solid #2A3B4C;background:#101A23}
+.bdgrid .bc .ld{font-style:normal;font-size:9.5px;color:#C08A3E;border:1px solid #3A2C18;border-radius:2px;padding:0 3px;margin-left:4px}
 .lvchip{font-size:10.5px;color:#8FA0B2;border:1px solid #1E2A36;border-radius:3px;padding:0 5px;white-space:nowrap}
 .lvchip.off{color:#C08A3E;border-color:#3A2C18}
 .bdgrid .hd{color:var(--t3);font-size:10.5px;background:#0E1319;position:sticky;top:0;z-index:1}
@@ -518,11 +520,21 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 .mbx{grid-column:1/-1;background:#0B1015;border-bottom:1px solid var(--line2);padding:7px 10px 9px;white-space:normal}
 html[data-theme="light"] .mbx{background:#F1F5FB}
 .mbx .cap{font-size:10.5px;color:var(--t3);line-height:1.7;margin-bottom:5px}
-.mpair{display:flex;gap:12px}
-.mpair .side{flex:1;min-width:0}
+/* 两列各占一半，中间一道竖线：原来只有 12px 空隙，「合计」又被 margin-left:auto
+   推到左列最右边，紧贴「卖出前五」四个字，读起来像是"合计＝卖出的合计"。
+   加一道线 + 左右各留 14px，边界就看得见了。 */
+.mpair{display:flex;gap:0}
+/* 每边最多 560px：宽屏下原来两列各拉到 900+，名字和金额隔了半屏，
+   行线又横贯整页，读起来像两张表拼在一起。收窄后名字/类型/金额挨在一起，一眼一行。 */
+.mpair .side{flex:1;min-width:0;max-width:560px;padding:0 14px 0 0}
+.mpair .side+.side{padding:0 0 0 14px;border-left:1px solid var(--line)}
 .mpair .side h5{margin:0 0 3px;font-size:10.5px;color:var(--t2);font-weight:400;display:flex;gap:6px}
 .mpair .side h5 .sum{margin-left:auto;font-variant-numeric:tabular-nums}
 .mpair table{width:100%;border-collapse:collapse;font-size:11px;table-layout:fixed}
+/* 三列宽度定死：席位名吃剩下的，类型 38px，金额 86px。
+   原来只给 v 定宽，剩下的被前两列平分，于是「游资」浮在半个列宽的中间、
+   金额又贴到最右边——同一行的名字和钱隔了半屏，读不回一行。 */
+.mpair td.k{width:38px;text-align:right;color:var(--t3);font-size:10.5px}
 .mpair td{padding:2px 4px;border-bottom:1px solid var(--line);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .mpair td.v{text-align:right;font-variant-numeric:tabular-nums;width:74px}
 .mpair td.k{width:48px;color:var(--t3);font-size:10.5px;text-align:right;padding-right:9px}
@@ -4448,7 +4460,13 @@ function mNote(){
     return;
   }
   if (seg === "board"){
-    info.textContent = "窗口 " + (d.win||3) + " 日 · " + (d.n||0) + " 个板块";
+    // 只写「窗口 5 日」等于没说清"哪 5 天"：这页最容易和旁边的 12-07 当日榜混读。
+    // days 是接口给的交易日序列，末尾就是窗口最后一天，直接摆出来。
+    var dys = d.days || [], wn = d.win || 3;
+    var seg2 = dys.length
+      ? (mdate(dys[Math.max(0, dys.length - wn)]).slice(5) + " ~ " + mdate(dys[dys.length-1]).slice(5))
+      : "";
+    info.textContent = "窗口 " + wn + " 日" + (seg2 ? "（" + seg2 + "）" : "") + " · " + (d.n||0) + " 个板块";
     note.innerHTML = '<b>按板块</b>：把窗口内上过榜的票按板块名聚合，看钱往哪个方向聚。'
       + d.note + '。板块名来自产线口径，与「板块」页的板块清单同源。';
     return;
@@ -6502,6 +6520,20 @@ function flowNote(b, d){
   if (seg.length) h += '<span class="sp">钱主要在 ' + seg.join('、') + '</span>';
   h += '<span class="sep">｜</span><span class="k">大单口径，Σ成分即板块净额</span>';
   h += '</div>';
+  // 「集中」单开一行，因为它是另一个问题：「钱是不是只从一只票进来」。
+  // 上面那行回答"钱主要在谁那里"（前 3 家同向）；这行回答"板块这个净数是不是一只票撑起来的"，
+  // 并把反向那最大的一只也摆出来——零食就是净流入 0.47 亿、黑芝麻一家流出 0.94 亿，
+  // 只报集中度会让人以为这个行当在吸钱，其实是一进一出抵出来的小净数。
+  if (b.conc != null){
+    var lh = '<div class="shp fz"><b>集中</b> ';
+    lh += '<span class="sp">领头 <i class="n ' + cls(b.top1) + '">' + esc(b.t1n || b.t1c) + ' '
+        + (b.top1>0?'+':'') + Number(b.top1).toFixed(2) + '亿</i> = 板块净额的 ' + b.conc + '%</span>';
+    if (b.conc > 100) lh += '<span class="sp warn">单只超额：其余票合起来在反向</span>';
+    if (b.r1n != null) lh += '<span class="sp">反向最大 ' + esc(b.r1n) + ' <i class="n ' + cls(b.r1)
+        + '">' + (b.r1>0?'+':'') + Number(b.r1).toFixed(2) + '亿</i></span>';
+    lh += '<span class="sep">｜</span><span class="k">领头＝同向里绝对值最大的那只（与下表同源）</span>';
+    h += lh + '</div>';
+  }
   return h;
 }
 
@@ -6540,11 +6572,13 @@ function compsHtml(b){
     });
     h += '<div class="bwg">';
     for (var i=0;i<rs.length;i++){
-      var r = rs[i], noP = (r.p == null);
-      h += '<div class="bc' + (noP ? ' nop' : '') + '" data-code="' + esc(r.c) + '" data-nm="' + esc(r.n || '') + '"'
-         + ' title="' + esc((r.n||r.c) + (r.mf==null ? '' : ' · 主力净额 ' + (r.mf>0?'+':'') + Number(r.mf).toFixed(2) + ' 亿')) + '">'
+      var r = rs[i], noP = (r.p == null), isLead = (b.t1c && r.c === b.t1c);
+      h += '<div class="bc' + (noP ? ' nop' : '') + (isLead ? ' lead' : '') + '" data-code="' + esc(r.c)
+         + '" data-nm="' + esc(r.n || '') + '"'
+         + ' title="' + esc((r.n||r.c) + (r.mf==null ? '' : ' · 主力净额 ' + (r.mf>0?'+':'') + Number(r.mf).toFixed(2) + ' 亿')
+                           + (isLead ? ' · 这个板块净额里最大的一只，占 ' + b.conc + '%' : '')) + '">'
          + '<span class="c">' + esc(r.c) + '</span>'
-         + '<span class="n">' + esc(r.n || '无名称') + '</span>'
+         + '<span class="n">' + esc(r.n || '无名称') + (isLead ? '<i class="ld">领头</i>' : '') + '</span>'
          + '<span class="p ' + (noP ? 'fl' : cls(r.chgp)) + '">' + (noP ? '—' : pct(r.chgp)) + '</span>'
          + (r.mf == null ? '' : '<span class="f ' + cls(r.mf) + '">' + (r.mf>0?'+':'') + Number(r.mf).toFixed(2) + '</span>')
          + '</div>';
@@ -6618,8 +6652,8 @@ function rhyCell(b){
   var t = "最近一天净额" + (b.sd > 0 ? "流入" : "流出") + "，连续 " + b.st + " 天同向（本机快照 " + (b.sn||0) + " 天）";
   var sub = "";
   if (b.conc != null){
-    if (b.conc > 100){ sub = "单只超额"; t += "；最大那只票的净额就超过板块合计，其余票反向"; }
-    else if (b.conc >= 60){ sub = "集中" + b.conc + "%"; t += "；集中度 " + b.conc + "%，一个行当的钱主要来自一只票"; }
+    if (b.conc > 100){ sub = "单只超额"; t += "；" + (b.t1n || b.t1c) + " 一家就 " + b.conc + "%，超过板块合计，其余票反向"; }
+    else if (b.conc >= 60){ sub = "集中" + b.conc + "%"; t += "；" + (b.t1n || b.t1c) + " 占板块净额 " + b.conc + "%"; }
   }
   return '<div class="r rhy" title="' + esc(t) + '"><b class="' + cls(b.mf) + '">' + main + '</b>'
        + (sub ? '<s class="' + (sub === "单只超额" ? "warn" : "") + '">' + sub + '</s>' : '') + '</div>';
