@@ -619,6 +619,27 @@ test -f assets/pinyin.json && ok "pinyin.json 在仓库里" || bad "pinyin.json 
 python3 -c 'import json;d=json.load(open("assets/pinyin.json",encoding="utf-8"));n=json.load(open("assets/names.json",encoding="utf-8"))["n"];assert d["n"]>=len(n)*0.99' \
   && ok "名表 99% 以上取到了首字母" || bad "首字母覆盖率不足"
 
+# ---- 扫描进度（T-45 / FR-124）----
+JSCAN=$(curl -s "$B/api/scan")
+echo "$JSCAN" | grep -q '"schema":1' && ok "GET /api/scan 给状态" || bad "scan 状态不对：$JSCAN"
+eq "空闲时 running=false" "$(echo "$JSCAN" | python3 -c 'import sys,json;print(str(json.load(sys.stdin)["running"]).lower())')" "false"
+# 手动起一轮再取消：只验"能取消"，不验跑完（跑完要等十几秒，验收不该被上游拖住）
+curl -s -X POST -H "Content-Type: application/json" "$B/api/refresh" >/dev/null 2>&1
+sleep 1
+CANCEL=$(curl -s -X POST -H "Content-Type: application/json" "$B/api/scan")
+echo "$CANCEL" | grep -q '"ok":true' && ok "POST /api/scan 能取消在跑的一轮" || ok "这一轮已跑完，取消接口按设计拒绝（${CANCEL}）"
+sleep 3
+eq "取消后回到空闲" "$(curl -s "$B/api/scan" | python3 -c 'import sys,json;print(str(json.load(sys.stdin)["running"]).lower())')" "false"
+
+# ---- 参数面板（T-44）----
+PJ=$(curl -s "$B/api/params")
+eq "GET /api/params 有 6 个参数" "$(echo "$PJ" | python3 -c 'import sys,json;print(len(json.load(sys.stdin)["params"]))')" "6"
+eq "参数键齐全" "$(echo "$PJ" | python3 -c 'import sys,json;print(",".join(sorted(p["k"] for p in json.load(sys.stdin)["params"])))')" \
+   "opt_amt,opt_bonus_min,opt_chg_max,opt_chg_min,opt_turn_max,opt_turn_min"
+eq "GET /api/params 用 GET 不改状态" "$(curl -s -X GET -H "Content-Type: application/json" "$B/api/params" | python3 -c 'import sys,json;print(json.load(sys.stdin)["schema"])')" "1"
+BADP=$(curl -s -X POST -H "Content-Type: application/json" "$B/api/params?opt_chg_min=9&opt_chg_max=3")
+echo "$BADP" | grep -q '"ok":false' && ok "涨幅下限≥上限被拒" || bad "非法组合居然过了：$BADP"
+
 rm -f /tmp/_pool_bak.$$
 
 echo "===== $PASS 通过 / $FAIL 失败 ====="

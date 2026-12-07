@@ -87,6 +87,8 @@ Thumbs.db
 # ═══════════════════════════════════════════════════════
 
 # 编译产物（可 javac 重建）
+# 参数面板走 Context 桩，prefs 落在项目根；这是本机状态，不进库
+pc-panel/*.prefs
 pc-panel/core/out/
 pc-panel/**/*.class
 pc-panel/__pycache__/

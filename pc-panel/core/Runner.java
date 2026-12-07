@@ -69,6 +69,16 @@ public class Runner {
         return BMAP;
     }
 
+    /**
+     * 阶段打点（T-45 / FR-124）。Serve 逐行读本进程 stdout，见到 `STAGE i n 名称`
+     * 就把进度推到页面上。只打点、不改任何判定，日志里多几行也不影响既有解析
+     * （Serve 匹配的是 "OK " 前缀，其它行只做回显）。
+     */
+    static void stage(int i, int n, String name) {
+        System.out.println("STAGE " + i + " " + n + " " + name);
+        System.out.flush();
+    }
+
     public static void main(String[] args) throws Exception {
         File base = new File(args.length > 0 ? args[0] : "data");
         File assets = new File(args.length > 1 ? args[1] : "assets");
@@ -112,6 +122,7 @@ public class Runner {
         // 第一次接在这个位置，统计刚跑完就被自己抹掉了，白测一轮。
         Data.hostReset();
         long t0 = System.currentTimeMillis();
+        stage(1, 7, "取数");
         String json = null;
         String err = null;
         try {
@@ -137,14 +148,18 @@ public class Runner {
         System.out.println("OK ms=" + ms + " bytes=" + json.length() + " -> " + out.getAbsolutePath());
 
         // 选股：一天算一次，结果落 data/pick.json；行情轮询不必每轮重算
+        stage(2, 7, "选股");
         JSONObject pick = loadOrRunPick(base, ctx, pickMode);
 
+        stage(3, 7, "视图");
         JSONObject track = trackUpdate(base, pick, json);
         JSONObject view = buildViewObj(base, json, ms, pick, ctx);
         if (track != null) view.put("track", track);
+        stage(4, 7, "历史");
         saveHist(base, view);
         // 同一份视图也落盘：serve.py 直接把它当 /api/panel 返回，保证"页面直出"与"服务模式"是同一份数据
         long tw1 = System.currentTimeMillis();
+        stage(5, 7, "写盘");
         try {
             writeUtf8(new File(base, "view.json"), view.toString());
         } catch (Throwable t) {
@@ -152,6 +167,7 @@ public class Runner {
         }
         long tView = System.currentTimeMillis() - tw1;
 
+        stage(6, 7, "账本");
         // 事实源：一行 = 一轮完整结果。放在最后——因为 cost 要含出图阶段的耗时；
         // 也因为一轮没走到这里就说明它没成，规范要求「失败不写」，这样天然对齐。
         // 写失败不影响已经出好的页面：缺一轮可以补，脏一行会污染所有复盘。
@@ -189,6 +205,7 @@ public class Runner {
             System.err.println("JOURNAL 失败（本轮不出事实源，页面照常）: " + t);
         }
 
+        stage(7, 7, "出页面");
         // 顺手出页面：Windows 侧只装 JDK 就能跑，不需要 Python
         File tpl = new File("web/template.html");
         if (tpl.exists()) {
@@ -629,7 +646,8 @@ public class Runner {
     /** 新浪 5 分钟线用的 symbol：跟手机端 Data.intraday 同一套前缀 */
     private static String sinaSym(String code) {
         if (code.startsWith("6")) return "sh" + code;
-        if (code.startsWith("8") || code.startsWith("4")) return "bj" + code;
+        if (Data.isBJ(code)) return "bj" + code;        // T-37：8/4 + 920
+        if (code.startsWith("9")) return "sh" + code;   // 900 沪B
         return "sz" + code;
     }
 

@@ -13,6 +13,22 @@
   --orange:#E07B4A; --red:#D9433F; --purple:#9A7BD0;
   --rightw:400px;
 }
+/* 浅色主题（T-46 / FR-312）：只换配色，不动版式与判定色语义（涨红跌绿保持）。
+   K 线/分时画布仍走深底——看图习惯与截图对比不受影响。 */
+html[data-theme="light"]{
+  --bg:#F4F6FA; --panel:#FFFFFF; --panel2:#F6F8FC; --panel3:#EDF1F7;
+  --line:#E2E8F1; --line2:#CBD5E1;
+  --t1:#16202C; --t2:#5A6878; --t3:#8B98A8;
+  --up:#D93A3F; --dn:#0E9A6C; --gold:#A8761F; --blue:#2C78C8;
+  --orange:#C4652F; --red:#C23A36; --purple:#7358B8;
+}
+html[data-theme="light"] body{background:var(--bg)}
+html[data-theme="light"] .toast{background:#FFFFFF;border-color:#D7DEE8;color:#16202C}
+html[data-theme="light"] #msbar{background:#F0F4FA;border-top:1px solid var(--line)}
+html[data-theme="light"] .kb td,html[data-theme="light"] .kb th{border-color:var(--line)}
+html[data-theme="light"] .row:hover{background:#EEF3FA}
+html[data-theme="light"] .row.sel{background:#E6EFFA}
+html[data-theme="light"] .row.msel{background:#EAF1FB}
 *{box-sizing:border-box}
 html,body{height:100%;margin:0}
 body{
@@ -88,6 +104,21 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 .view{flex:1;display:flex;min-height:0;min-width:0}
 #view-pick{flex-direction:column}   /* 漏斗在上、表在下；watch 是左右并排，两者方向不同 */
 .view[hidden]{display:none}
+/* T-47 多股同列（FR-309）：2/3 格并排看 K 线，格子只画静态图，不接管十字光标 */
+#view-grid{flex-direction:column;gap:8px;padding:8px}
+.gn{display:flex;align-items:center;gap:6px;font-size:11.5px;color:var(--t3);flex:0 0 auto}
+.gn .btn.on{border-color:var(--gold);color:var(--gold)}
+.gcells{display:grid;gap:8px;flex:1;min-height:0;grid-auto-rows:1fr}
+.gcells.n2{grid-template-columns:1fr 1fr}
+.gcells.n3{grid-template-columns:1fr 1fr 1fr}
+.gcell{background:var(--panel2);border:1px solid var(--line);border-radius:4px;
+  display:flex;flex-direction:column;min-height:0;overflow:hidden}
+.gch{display:flex;gap:6px;align-items:baseline;padding:4px 8px;border-bottom:1px solid var(--line);font-size:11.5px;flex:0 0 auto}
+.gch .gnm{font-weight:600;color:var(--t1)}
+.gch .gcd{color:var(--t3)}
+.gch .gpx{margin-left:auto;font-variant-numeric:tabular-nums}
+.gcv{flex:1;min-height:0;display:block;width:100%}
+.ghint{color:var(--t3);font-size:11px;padding:2px 2px 0}
 
 /* ---------- 选股工作区 ---------- */
 .funnel{
@@ -508,6 +539,38 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 .menu .mi.dan{color:#E06C75}
 .menu .mi.dan:hover{background:#2a1a1c}
 .menu .msep{height:1px;background:var(--line2);margin:4px 6px}
+/* T-40：多选行 + 批量操作条。多选与单选（SEL，看详情）是两套状态，互不覆盖 */
+.row.msel{background:#22303d;box-shadow:inset 3px 0 0 var(--gold)}
+#msbar{display:none;align-items:center;gap:10px;height:27px;padding:0 12px;font-size:11.5px;
+  color:var(--t2);background:#16212C;border-top:1px solid var(--line2)}
+#msbar.on{display:flex}
+#msbar b{color:var(--gold);font-weight:600}
+#msbar .sp{flex:1}
+#msbar button{height:20px;padding:0 8px;font-size:11px;border-radius:3px;border:1px solid var(--line2);
+  background:transparent;color:var(--t2)}
+#msbar button:hover{border-color:var(--blue);color:var(--t1)}
+#msbar button.dan:hover{border-color:#A33B3B;color:#FFB9B9}
+.hit .hst{font-size:9.5px;color:#E06C75;border:1px solid #4a2a2e;border-radius:2px;padding:0 3px;margin-left:2px}
+.kb{width:100%;border-collapse:collapse;font-size:11.5px}
+.kb td{padding:3px 6px;border-bottom:1px solid var(--line)}
+.kb td:first-child{width:132px;color:var(--t1);white-space:nowrap}
+.kb td:last-child{color:var(--t3)}
+.kb kbd{display:inline-block;min-width:15px;padding:0 4px;border:1px solid var(--line2);border-radius:3px;
+  background:#1b2733;color:var(--gold);font-family:inherit;font-size:11px}
+.kbh{font-size:11px;color:var(--t3);margin:2px 0 8px}
+/* T-45：扫描进度条（FR-124） */
+#scan{display:flex;align-items:center;gap:5px;font-size:11px;color:#d8c98a}
+#scan[hidden]{display:none}
+.scbar{display:inline-block;width:60px;height:5px;background:#262b35;border-radius:3px;overflow:hidden}
+.scfill{display:block;height:100%;width:0;background:var(--gold);transition:width .35s linear}
+#sccancel{font:inherit;font-size:10.5px;color:#e2c07a;background:#23252c;border:1px solid #3a3f4b;
+  border-radius:3px;padding:0 5px;cursor:pointer;line-height:14px}
+#sccancel:hover{border-color:#6b5a2e;color:#f0d79a}
+/* T-43：两轮差异标记（只标本轮相对上一轮的变化） */
+.row[data-df="new"] .code::before{content:"新";display:inline-block;font-size:9px;line-height:12px;
+  color:#0d1117;background:var(--gold);border-radius:2px;padding:0 3px;margin-right:3px}
+.row[data-df="chg"] .code::before{content:"变";display:inline-block;font-size:9px;line-height:12px;
+  color:#fff;background:#3f7dc4;border-radius:2px;padding:0 3px;margin-right:3px}
 .mask{position:fixed;left:0;top:0;right:0;bottom:0;background:rgba(6,10,14,.62);
   display:flex;align-items:flex-start;justify-content:center;padding-top:13vh;z-index:80}
 .mask[hidden]{display:none}
@@ -562,6 +625,8 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
     <div class="chip" id="qchip">数据 <b id="qdate">—</b></div>
     <div class="spacer"></div>
     <div class="meta" id="envmini"></div>
+    <button class="btn" id="grid" title="多股同列：2/3 格并排看 K 线（Ctrl+G）">同列</button>
+    <button class="btn" id="theme" title="切换深色/浅色主题（Ctrl+Shift+L）">主题 深</button>
     <button class="btn" id="bell" title="新票进池时弹桌面通知（需要 http 模式打开）">提醒 —</button>
     <button class="btn" id="refresh">刷新 F5</button>
   </header>
@@ -703,9 +768,45 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
             窗口位置/大小这一条做不到：页面跑在浏览器里，拿不到也改不了窗口几何，那是启动器（T-14）的事。
           </div>
         </div>
+        <div class="setsec">
+          <h4>选股参数（T-44 · 改完要重跑一轮才生效）</h4>
+          <div id="s-params"><div class="dim">读取中…</div></div>
+          <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap">
+            <button class="sbtn" id="p-save">保存并重跑一轮</button>
+            <button class="sbtn" id="p-reset">填回默认值</button>
+            <button class="sbtn" id="p-rollback">回滚上一版</button>
+          </div>
+          <div class="shint">
+            这六项就是候选过滤的硬条件，Opt.cur 每轮读一次；存本机 <code>data/*.prefs</code>。<br>
+            每次保存前会把旧值追加到 <code>data/params/versions.jsonl</code>，回滚取最后一版——所以能来回退，不会把口径改丢。
+          </div>
+        </div>
+
+        <div class="setsec">
+          <h4>导出（T-41）</h4>
+          <div style="display:flex;gap:8px;flex-wrap:wrap">
+            <button class="sbtn" id="ex-watch">导出盯盘池 CSV</button>
+            <button class="sbtn" id="ex-pick">导出选股结果 CSV</button>
+            <button class="sbtn" id="ex-cand">导出候选表 CSV</button>
+          </div>
+          <div class="shint">
+            UTF-8 带 BOM，Excel 双击不乱码；列是代码/名称/现价/涨幅/板块/成交额/换手/量比/白线/评分/买点/中枢/止损/目标/四档胜率等。<br>
+            多选若干行后 <code>Ctrl+C</code> 复制的是 TSV，可直接贴进 Excel。
+          </div>
+        </div>
       </div>
     </div>
 
+    <!-- 多股同列（T-47 / FR-309） -->
+    <div class="view" id="view-grid" hidden>
+      <div class="gn">
+        <span>同列</span>
+        <button class="btn" id="gn2" data-n="2">2 列</button>
+        <button class="btn" id="gn3" data-n="3">3 列</button>
+        <span class="ghint" id="ghint">买点：先在盯盘台 Ctrl 点选 2~3 只，再点这里；没选就按表里前几只</span>
+      </div>
+      <div class="gcells n2" id="gcells"></div>
+    </div>
     <!-- 板块（T-19） -->
     <div class="view" id="view-board" hidden>
       <div class="bdbar">
@@ -808,6 +909,7 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
     <span>刷新 <b id="ms">—</b></span>
     <span title="参数指纹：判定相关阈值（背驰/中枢/达线/配额等 40+ 项）一起算的 8 位摘要。值变了＝判定口径变过，跨轮比结果要当心">参数 <b id="fp">—</b></span>
     <span id="rowstat"></span>
+    <span id="scan" hidden><i class="scbar"><i class="scfill" id="scfill"></i></i><b id="sctxt">—</b><button id="sccancel" title="取消本轮：已取到的数据不落账，下一轮照常">取消</button></span>
     <span id="fail"></span>
     <div class="spacer" style="flex:1"></div>
     <span id="foot-r">仅供信息整理，不构成投资建议</span>
@@ -817,6 +919,30 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 <script>
 (function(){
 "use strict";
+
+/* ---------------- 主题（T-46 / FR-312） ----------------
+   只切 html[data-theme]，颜色全部由 CSS 变量接管；存 localStorage，下次开机沿用。
+   不做"跟随系统"：盯盘多在盘中，白天系统是浅色、屏幕却是暗环境，跟随只会来回翻。 */
+var THEME_KEY = "v4.theme";
+function applyTheme(t){
+  var dark = (t !== "light");
+  document.documentElement.setAttribute("data-theme", dark ? "dark" : "light");
+  var b = document.getElementById("theme");
+  if (b) b.textContent = "主题 " + (dark ? "深" : "浅");
+}
+function toggleTheme(){
+  var cur = document.documentElement.getAttribute("data-theme") === "light" ? "light" : "dark";
+  var nx = cur === "light" ? "dark" : "light";
+  try { localStorage.setItem(THEME_KEY, nx); } catch(e){}
+  applyTheme(nx);
+}
+(function(){
+  var t = "dark";
+  try { t = localStorage.getItem(THEME_KEY) || "dark"; } catch(e){}
+  // ?theme=light 用来出浅色截图 / 分享固定配色，不做持久化
+  if (/[?&]theme=light\b/.test(location.search)) t = "light";
+  applyTheme(t);
+})();
 
 /* ---------------- 18 列定义（需求 7.2） ---------------- */
 var COLS = [
@@ -1042,8 +1168,132 @@ var CELL = {
   }
 };
 
+/* ---------------- 多选与批量（T-40） ----------------
+   多选（MSET）与单选（SEL，决定右栏/详情看哪只）是两套独立状态：
+   普通点击只改 SEL 并清空多选；Ctrl 点、Shift 点只改多选，不动 SEL。
+   这样"多选后批量移出"不会顺手把正在看的票换掉。 */
+var MSET = {}, MSLAST = "", MSARM = 0;
+
+function msHas(c){ return !!MSET[c]; }
+function msCodes(){ var a = []; for (var k in MSET) if (MSET[k]) a.push(k); return a; }
+function msCount(){ return msCodes().length; }
+
+function msPaint(){
+  var rows = $("tbody") ? $("tbody").querySelectorAll(".row") : [];
+  for (var i=0;i<rows.length;i++)
+    rows[i].classList.toggle("msel", msHas(rows[i].getAttribute("data-code")));
+  var bar = $("msbar"), n = msCount();
+  if (bar) bar.classList.toggle("on", n > 0);
+  if ($("msn")) $("msn").textContent = n;
+  var b = $("msrm");
+  if (b && !MSARM) b.textContent = "批量移出";
+}
+
+function msToggle(c){
+  if (MSET[c]) delete MSET[c]; else MSET[c] = true;
+  MSLAST = c; msPaint();
+}
+
+function msRange(a, b){
+  var ia = -1, ib = -1;
+  for (var i=0;i<ROWS.length;i++){
+    if (ROWS[i].code === a) ia = i;
+    if (ROWS[i].code === b) ib = i;
+  }
+  if (ia < 0 || ib < 0){ msToggle(b); return; }
+  for (var j=Math.min(ia,ib); j<=Math.max(ia,ib); j++) MSET[ROWS[j].code] = true;
+  MSLAST = b; msPaint();
+}
+
+function msClear(){ MSET = {}; MSLAST = ""; MSARM = 0; msPaint(); }
+
+function msCopy(){
+  var cs = msCodes(); if (!cs.length) return;
+  var h = ["代码","名称","现价","涨幅%","板块","成交额亿","换手%","量比","中枢ZG","中枢ZD","止损","目标"];
+  var out = [h.join("\t")];
+  for (var i=0;i<cs.length;i++){
+    var r = rowOf(cs[i]) || {code:cs[i]};
+    out.push([r.code||cs[i], r.name||"", nz(r.price), nz(r.chgp), r.ind||"",
+              nz(r.amt), nz(r.turn), nz(r.vr), nz(r.zg), nz(r.zd), nz(r.stop), nz(r.target)].join("\t"));
+  }
+  copyText(out.join("\n"), "已复制 " + cs.length + " 行（TSV）");
+}
+
+function nz(v){ return (v == null || v === "") ? "" : v; }
+
+// 串行发：并发 POST 会各自读到同一份旧 pool.txt，后写的覆盖先写的（静默丢票）
+function msEach(cs, url, done){
+  var i = 0;
+  (function step(){
+    if (i >= cs.length){ done(); return; }
+    post(url + encodeURIComponent(cs[i++])).then(step).catch(function(e){
+      toast(e.message, true);
+      msClear(); loadShell().then(loadRows);
+    });
+  })();
+}
+
+function msRemove(btn){
+  var cs = msCodes(); if (!cs.length) return;
+  if (ROWS0.length - cs.length < 1){ toast("最后一只不能移出——池子空了每一轮都跑不起来", true); return; }
+  if (!MSARM){
+    MSARM = Date.now();
+    btn.textContent = "确认移出 " + cs.length + " 只";
+    setTimeout(function(){ if (MSARM){ MSARM = 0; msPaint(); } }, 3000);
+    return;
+  }
+  MSARM = 0;
+  var n = cs.length;
+  msEach(cs, "/api/pool/remove?code=", function(){
+    toast("已移出 " + n + " 只"); msClear(); loadShell().then(loadRows);
+  });
+}
+
+function msGroup(g){
+  var cs = msCodes(); if (!cs.length) return;
+  var n = cs.length;
+  msEach(cs, "/api/pool/group?group=" + g + "&code=", function(){
+    toast("已把 " + n + " 只设为" + (g === "watch" ? "观察" : "主线"));
+    msClear(); loadShell().then(loadRows);
+  });
+}
+
+/* ---------------- 两轮差异（T-43） ----------------
+   清单 FR-127 要的是"这轮跟上一轮比，谁新进来、谁的判定翻档了"。
+   不做后端比较：journal 里同一天有多轮，而"上一轮"是相对**用户眼前这一屏**说的；
+   用 localStorage 存两代快照（prev / cur），同轮重复渲染靠 key 去重，标记不会闪没。
+   key 只算 code+tier+buy：价格每轮都在变，算进去就永远"有变化"。 */
+var DIFF = { key:"", newSet:{}, chgSet:{} };
+var LSK_DIFF = "v4.diff.v2";
+
+function diffMark(rows, day){
+  var cur = [];
+  for (var i=0;i<rows.length;i++)
+    cur.push([rows[i].code, rows[i].tier || "", rows[i].buy || ""]);
+  var key = (day || "") + "|" + cur.map(function(x){ return x.join("~"); }).join(",");
+  if (DIFF.key === key) return;          // 同一轮重复渲染：沿用上次结论
+  var st = null;
+  try { st = JSON.parse(localStorage.getItem(LSK_DIFF) || "null"); } catch(e){}
+  if (!st || !st.cur) st = { cur:null, prev:null };
+  DIFF.key = key; DIFF.newSet = {}; DIFF.chgSet = {};
+  if (st.cur && st.cur.key !== key){
+    var pm = {};
+    for (var j=0;j<st.cur.rows.length;j++)
+      pm[st.cur.rows[j][0]] = st.cur.rows[j][1] + "~" + st.cur.rows[j][2];
+    for (var k=0;k<cur.length;k++){
+      var c = cur[k][0];
+      if (!(c in pm)) DIFF.newSet[c] = 1;
+      else if (pm[c] !== cur[k][1] + "~" + cur[k][2]) DIFF.chgSet[c] = 1;
+    }
+    st.prev = st.cur;
+  }
+  st.cur = { key:key, rows:cur };
+  try { localStorage.setItem(LSK_DIFF, JSON.stringify(st)); } catch(e){}
+}
+
 function rowHtml(r, i){
-  var h = '<div class="row grid'+(SEL===r.code?" sel":"")+'" data-code="'+esc(r.code)+'">';
+  var df = DIFF.newSet[r.code] ? ' data-df="new"' : (DIFF.chgSet[r.code] ? ' data-df="chg"' : "");
+  var h = '<div class="row grid'+(SEL===r.code?" sel":"")+'" data-code="'+esc(r.code)+'"'+df+'>';
   for (var c=0;c<COLS.length;c++){
     var f = CELL[COLS[c].k];
     if (f) h += f(r, i);
@@ -1053,6 +1303,7 @@ function rowHtml(r, i){
 
 function renderTable(){
   ROWS = deriveRows();
+  diffMark(ROWS0, (SH && SH.date) ? SH.date : "");
   if (!ROWS0.length){
     $("tbody").innerHTML = '<div class="empty">池子为空<br>'
       + '<span style="color:#5F6E7E">在 pool.txt 里加 6 位代码，或跑一轮选股</span></div>';
@@ -1070,13 +1321,20 @@ function renderTable(){
   $("tbody").innerHTML = h;
   var rows = $("tbody").querySelectorAll(".row");
   for (var j=0;j<rows.length;j++){
-    rows[j].onclick = function(){ select(this.getAttribute("data-code")); };
+    rows[j].onclick = function(ev){
+      var c = this.getAttribute("data-code");
+      if (ev.ctrlKey || ev.metaKey){ ev.preventDefault(); msToggle(c); return; }
+      if (ev.shiftKey && MSLAST){ ev.preventDefault(); msRange(MSLAST, c); return; }
+      if (msCount()) msClear();     // 普通点击 = 退出多选，回到单选看详情
+      select(c);
+    };
     rows[j].ondblclick = function(){
       var c = this.getAttribute("data-code");
       select(c); DET = null; DETCODE = ""; switchView("detail");
     };
   }
   renderRowStat();
+  msPaint();     // 重绘后把多选高亮补回来（SSE 每轮都会重渲染整表）
 }
 
 /* ---------------- 市场条 ---------------- */
@@ -1597,7 +1855,8 @@ function renderHits(){
     var x = hs[i];
     h += '<div class="hit' + (i === ADD.idx ? " on" : "") + (x.in ? " dis" : "")
        + '" data-code="' + esc(x.code) + '" data-i="' + i + '">'
-       + '<b>' + esc(x.code) + '</b><span class="hn">' + esc(x.name || "—") + '</span>'
+       + '<b>' + esc(x.code) + '</b><span class="hn">' + esc(x.name || "—")
+       + (isRiskName(x.name) ? '<i class="hst">ST</i>' : '') + '</span>'
        + '<span class="hp">' + esc(x.py || "") + '</span>'
        + '<span class="hs">' + (x.in ? "已在池" : "＋ 加入") + '</span></div>';
   }
@@ -1638,11 +1897,27 @@ function waitRound(v0, rev0, n, k){
   });
 }
 
+// ST / 退市风险：名字里带 ST（含 *ST、SST）或「退」
+function isRiskName(n){
+  var s = (n || "").toUpperCase();
+  return s.indexOf("ST") >= 0 || (n || "").indexOf("退") >= 0;
+}
+
 function addCode(code){
   if (ADD.busy || !code) return;
-  ADD.busy = true;
   var nm = "";
   for (var i=0;i<ADD.hits.length;i++) if (ADD.hits[i].code === code) nm = ADD.hits[i].name || "";
+  // T-38：风险票两段式确认。不用 confirm()——--app 无边框窗口里原生对话框会卡住整页
+  if (isRiskName(nm) && ADD.risk !== code){
+    ADD.risk = code;
+    toast(nm + "（" + code + "）带 ST/退市风险，再点一次确认加入", true);
+    var el = $("addhits").querySelector('.hit[data-code="' + code + '"]');
+    if (el) { el.style.background = "#2a1a1c"; el.style.boxShadow = "inset 2px 0 0 #E06C75"; }
+    setTimeout(function(){ ADD.risk = null; }, 4000);
+    return;
+  }
+  ADD.risk = null;
+  ADD.busy = true;
   post("/api/pool/add?code=" + encodeURIComponent(code)).then(function(d){
     toast("已加入，池子 " + d.n + " / " + d.max + "，正在跑一轮…");
     pendAdd(code, nm);
@@ -1665,14 +1940,161 @@ function rowOf(code){
 
 // 请后端跑一轮。撞上定时轮在跑（400 正在跑一轮）要退避重试——
 // 那一轮用的可能是改之前的池子，白等它等于这一轮白跑。
+var SCT = null, SCAN_RUNNING = false;
+
+/* 扫描进度（T-45 / FR-124）：Runner 打 STAGE 行，Serve 转成 /api/scan，
+   这里按 0.7s 一拉。只在跑的时候显示——平时状态栏不留一条空进度条。 */
+function scanPoll(){
+  clearTimeout(SCT);
+  return get("/api/scan").then(function(d){
+    var box = $("scan"), fill = $("scfill"), tx = $("sctxt");
+    if (!box) return;
+    SCAN_RUNNING = d.running === true;
+    if (!SCAN_RUNNING){ box.hidden = true; return; }
+    box.hidden = false;
+    if (fill) fill.style.width = Math.max(3, d.pct || 3) + "%";
+    if (tx) tx.textContent = (d.name || "扫描")
+      + (d.i && d.n ? " " + d.i + "/" + d.n : "")
+      + " " + ((d.elapsed || 0) / 1000).toFixed(1) + "s";
+    SCT = setTimeout(scanPoll, 700);
+  }).catch(function(){ SCT = setTimeout(scanPoll, 1500); });
+}
+
 function kickRefresh(n){
   n = n || 0;
-  return post("/api/refresh").catch(function(e){
+  return post("/api/refresh").then(function(r){ scanPoll(); return r; }).catch(function(e){
     if (!e.soft || n >= 8) return;
     return new Promise(function(r){ setTimeout(r, 2000); })
       .then(function(){ return kickRefresh(n + 1); });
   });
 }
+
+/* ---------------- 多股同列（T-47 / FR-309） ----------------
+   用途是"同时看几张图对齐形态"，不是替代右栏：
+   格子只画静态图（蜡烛/笔/中枢/现价线），不接十字光标，也不做任何判定渲染。
+   数据仍走 /api/kline，和右栏同一个口径；有缓存就不重复取。 */
+var GRID = { n:2, K:{} };
+
+function gridCodes(){
+  var list = msCount() ? msCodes().slice() : [];
+  for (var i=0;i<ROWS0.length && list.length<GRID.n;i++)
+    if (list.indexOf(ROWS0[i].code) < 0) list.push(ROWS0[i].code);
+  return list.slice(0, GRID.n);
+}
+
+function gridPaint(){
+  var box = $("gcells"); if (!box) return;
+  box.className = "gcells n" + GRID.n;
+  if ($("gn2")) $("gn2").classList.toggle("on", GRID.n === 2);
+  if ($("gn3")) $("gn3").classList.toggle("on", GRID.n === 3);
+  var codes = gridCodes(), h = "";
+  for (var i=0;i<codes.length;i++){
+    var r = rowOf(codes[i]) || {};
+    var ch = Number(r.chgp), up = !(ch < 0);
+    h += '<div class="gcell" data-code="' + esc(codes[i]) + '">'
+       + '<div class="gch"><span class="gnm">' + esc(r.name || codes[i]) + '</span>'
+       + '<span class="gcd">' + esc(codes[i]) + '</span>'
+       + '<span class="gpx" style="color:' + (up ? "var(--up)" : "var(--dn)") + '">'
+       + (r.price != null && r.price !== "" ? Number(r.price).toFixed(2) : "—")
+       + ' <b>' + (isFinite(ch) ? (up ? "+" : "") + ch.toFixed(2) + "%" : "") + '</b></span></div>'
+       + '<canvas class="gcv"></canvas></div>';
+  }
+  if (!codes.length) h = '<div class="gcell"><div class="gch">池子是空的</div></div>';
+  box.innerHTML = h;
+  for (var j=0;j<codes.length;j++) gridLoad(codes[j]);
+}
+
+function gridLoad(code){
+  var cell = $("gcells").querySelector('.gcell[data-code="' + code + '"]');
+  if (!cell) return;
+  var cv = cell.querySelector(".gcv");
+  if (GRID.K[code]){
+    // 一定要等一帧再画：innerHTML 刚写进去，canvas 还没布局，clientWidth=0 会画成空白
+    requestAnimationFrame(function(){ paintMini(cv, GRID.K[code]); });
+    return;
+  }
+  get("/api/kline/" + code + "?p=day&n=140").then(function(d){
+    GRID.K[code] = d;
+    var c2 = $("gcells").querySelector('.gcell[data-code="' + code + '"] .gcv') || cv;
+    paintMini(c2, d);
+  }).catch(function(){
+    requestAnimationFrame(function(){ paintMini(cv, null); });
+  });
+}
+
+/** 一格的静态图：中枢带 → 蜡烛 → 笔 → 现价虚线。没有坐标轴刻度，只标最新价。 */
+function paintMini(cv, d){
+  if (!cv) return;
+  var dpr = window.devicePixelRatio || 1;
+  var W = cv.clientWidth || 0, H = cv.clientHeight || 0;
+  if (W < 30 || H < 30) return;
+  var pw = Math.round(W*dpr), ph = Math.round(H*dpr);
+  if (cv.width !== pw || cv.height !== ph){ cv.width = pw; cv.height = ph; }
+  var g = cv.getContext("2d");
+  g.setTransform(dpr,0,0,dpr,0,0);
+  g.clearRect(0,0,W,H);
+  var bars = (d && d.bars) || [];
+  if (!bars.length){
+    g.fillStyle = "#5F6E7E"; g.font = "11px 'Microsoft YaHei',sans-serif";
+    g.textAlign = "center"; g.fillText("K 线加载中…", W/2, H/2); return;
+  }
+  var n = bars.length, padL = 4, padR = 42, padT = 8, padB = 8;
+  var iw = W - padL - padR, ih = H - padT - padB;
+  var hi = -1e9, lo = 1e9;
+  for (var i=0;i<n;i++){
+    if (bars[i].h > hi) hi = bars[i].h;
+    if (bars[i].l < lo) lo = bars[i].l;
+  }
+  if (hi <= lo) hi = lo + 1;
+  var sp = hi - lo; hi += sp*0.05; lo -= sp*0.05;
+  var step = iw / n;
+  var X = function(i){ return padL + (i + 0.5) * step; };
+  var Y = function(v){ return padT + (hi - v) / (hi - lo) * ih; };
+
+  var zs = (d.zs || []);
+  for (var z=0;z<zs.length;z++){
+    var o = zs[z];
+    if (o.zd == null || o.zg == null) continue;
+    var y1 = Y(Math.max(o.zg, o.zd)), y2 = Y(Math.min(o.zg, o.zd));
+    g.fillStyle = "rgba(62,143,224,.14)";
+    g.fillRect(padL, y1, iw, Math.max(1, y2 - y1));
+  }
+
+  var bw = Math.max(1, step * 0.62);
+  for (var q=0;q<n;q++){
+    var b = bars[q], upBar = b.c >= b.o;
+    var x = X(q), yo = Y(b.o), yc = Y(b.c);
+    g.strokeStyle = g.fillStyle = upBar ? "#F04A4F" : "#1FBF87";
+    g.lineWidth = 1;
+    g.beginPath(); g.moveTo(x, Y(b.h)); g.lineTo(x, Y(b.l)); g.stroke();
+    g.fillRect(x - bw/2, Math.min(yo, yc), bw, Math.max(1, Math.abs(yc - yo)));
+  }
+
+  var bi = (d.bi || []), from = d.from || 0, started = false;
+  if (bi.length > 1){
+    g.strokeStyle = "#D9A441"; g.lineWidth = 1.2;
+    g.beginPath();
+    for (var k=0;k<bi.length;k++){
+      var sb = bi[k].s - from, eb = bi[k].e - from;
+      if (eb < 0 || sb > n-1) continue;
+      var sx = X(Math.max(0, Math.min(n-1, sb))), sy = Y(bi[k].sx);
+      var ex = X(Math.max(0, Math.min(n-1, eb))), ey = Y(bi[k].ex);
+      if (!started){ g.moveTo(sx, sy); started = true; }
+      g.lineTo(ex, ey);
+    }
+    g.stroke();
+  }
+
+  var last = bars[n-1], yl = Y(last.c);
+  g.strokeStyle = "rgba(200,170,90,.6)"; g.setLineDash([3,3]); g.lineWidth = 1;
+  g.beginPath(); g.moveTo(padL, yl); g.lineTo(padL + iw, yl); g.stroke();
+  g.setLineDash([]);
+  g.fillStyle = "#C8AA5A"; g.font = "10px 'Segoe UI',sans-serif"; g.textAlign = "left";
+  g.fillText(last.c.toFixed(2), padL + iw + 3, yl + 3);
+}
+
+// 定时轮（worker）不是从页面点的，也要能看见进度：低频空转一次，只在没在跑的时候问
+setInterval(function(){ if (!SCAN_RUNNING) scanPoll(); }, 3000);
 
 function removeNow(code){
   var r = rowOf(code), name = r ? (r.name || "") : "";
@@ -1716,12 +2138,17 @@ function openMenu(code, x, y){
   if (!r) return;
   MENU.code = code;
   var ind = r.ind || "";
+  var isWatch = (r.g === "watch");
   var m = $("menu");
   m.innerHTML =
       '<div class="mi" data-a="detail">看个股详情<span class="k">双击</span></div>'
     + '<div class="mi' + (ind ? "" : " dis") + '" data-a="board">看所属板块<span class="k">'
       + (ind ? esc(ind) : "无") + '</span></div>'
+    + '<div class="mi" data-a="ann">看公告<span class="k">公告</span></div>'
+    + '<div class="mi" data-a="fav">' + (isWatch ? "移出自选（改主线）" : "加入自选（改观察）")
+      + '<span class="k">' + (isWatch ? "watch" : "main") + '</span></div>'
     + '<div class="mi" data-a="copy">复制代码<span class="k">' + esc(code) + '</span></div>'
+    + '<div class="mi" data-a="exp">导出这一行<span class="k">TSV</span></div>'
     + '<div class="msep"></div>'
     + '<div class="mi dan" data-a="rm">移出池子<span class="k">×</span></div>';
   m.hidden = false;
@@ -1750,14 +2177,36 @@ function actMenu(a){
   } else if (a === "board"){
     if (!r || !r.ind){ toast("这只没有板块信息", true); return; }
     openBoardOf(r.ind);
+  } else if (a === "ann"){
+    // 公告在详情页右栏，跳过去并闪一下那一块——不然用户还得自己找
+    select(code); DET = null; DETCODE = ""; switchView("detail");
+    setTimeout(function(){
+      var el = $("d-ann");
+      if (!el) return;
+      var sec = el.closest ? el.closest(".sec") : null;
+      if (sec && sec.scrollIntoView) sec.scrollIntoView({block:"center"});
+      if (sec){
+        sec.style.outline = "1px solid var(--gold)";
+        setTimeout(function(){ sec.style.outline = ""; }, 1400);
+      }
+    }, 260);
+  } else if (a === "fav"){
+    var g = (r && r.g === "watch") ? "main" : "watch";
+    post("/api/pool/group?group=" + g + "&code=" + encodeURIComponent(code)).then(function(){
+      toast("已" + (g === "watch" ? "加入自选（观察）" : "移出自选（改主线）"));
+      loadShell().then(loadRows);
+    }).catch(function(e){ toast(e.message, true); });
   } else if (a === "copy"){
     copyText(code);
+  } else if (a === "exp"){
+    msExportOne(code);
   } else if (a === "rm"){
     removeNow(code);
   }
 }
 
-function copyText(t){
+function copyText(t, msg){
+  msg = msg || ("已复制 " + t);
   function fb(){
     try {
       var ta = document.createElement("textarea");
@@ -1766,12 +2215,155 @@ function copyText(t){
       document.body.appendChild(ta); ta.select();
       document.execCommand("copy");
       document.body.removeChild(ta);
-      toast("已复制 " + t);
+      toast(msg);
     } catch(e){ toast("复制失败：" + e.message, true); }
   }
   if (navigator.clipboard && navigator.clipboard.writeText){
-    navigator.clipboard.writeText(t).then(function(){ toast("已复制 " + t); }, fb);
+    navigator.clipboard.writeText(t).then(function(){ toast(msg); }, fb);
   } else fb();
+}
+
+/* ---------------- 导出 CSV（T-41） ----------------
+   不走后端：数据已经在 ROWS0 / cand 里，Blob 直接下载。
+   加 BOM 是为了 Excel 双击不乱码（不加就是 UTF-8 被按 GBK 解）。 */
+var EXP_COLS = [
+  ["代码","code"],["名称","name"],["现价","price"],["涨幅%","chgp"],
+  ["板块","ind"],["成交额亿","amt"],["换手%","turn"],["量比","vr"],
+  ["白线","tier"],["评分","score"],["买点","buy"],["中枢ZG","zg"],["中枢ZD","zd"],
+  ["止损","stop"],["目标","target"],["四档胜率","t4w"],["距中枢%","dpos"],
+  ["支撑","sup30"],["压力","res30"],["市值亿","mcap"],["PE","pe"],["PB","pb"],
+  ["连板","lb"],["跳空","gap"],["主力净比","mainr"]
+];
+
+function csvCell(v){
+  if (v == null) return "";
+  var s = String(v);
+  return /[",\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+}
+
+function downloadCsv(name, head, rows){
+  var buf = "\ufeff" + head.map(csvCell).join(",") + "\r\n";
+  for (var i=0;i<rows.length;i++) buf += rows[i].map(csvCell).join(",") + "\r\n";
+  try {
+    var blob = new Blob([buf], {type:"text/csv;charset=utf-8"});
+    var a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = name;
+    document.body.appendChild(a); a.click();
+    setTimeout(function(){ URL.revokeObjectURL(a.href); a.remove(); }, 800);
+    toast("已导出 " + name + "（" + rows.length + " 行）");
+  } catch(e){ toast("导出失败：" + e.message, true); }
+}
+
+function expRows(list, name){
+  var head = EXP_COLS.map(function(x){ return x[0]; });
+  var rows = [];
+  for (var i=0;i<list.length;i++)
+    rows.push(EXP_COLS.map(function(x){ return list[i][x[1]]; }));
+  downloadCsv(name, head, rows);
+}
+
+function today8(){
+  var d = new Date();
+  return d.getFullYear() + String(d.getMonth()+1).padStart(2,"0") + String(d.getDate()).padStart(2,"0");
+}
+
+function expWatch(){
+  if (!ROWS0.length){ toast("池子还没数据", true); return; }
+  expRows(ROWS0, "盯盘池_" + today8() + ".csv");
+}
+
+function msExportOne(code){
+  var r = rowOf(code);
+  if (!r){ toast("这只还没数据", true); return; }
+  expRows([r], "盯盘_" + code + "_" + today8() + ".csv");
+}
+
+function expCand(){
+  var rs = (CAND && CAND.rows) || [];
+  if (!rs.length){ toast("候选表还没数据——先跑一轮选股", true); return; }
+  expRows(rs, "候选_" + today8() + ".csv");
+}
+
+function expPick(){
+  var p = (CAND && CAND.pick) || {};
+  var ps = p.picks || [];
+  if (!ps.length){ toast("今天还没有入选标的（或本轮全部跳过）", true); return; }
+  expRows(ps, "选股_" + today8() + ".csv");
+}
+
+/* ---------------- 快捷键面板（T-42） ---------------- */
+function openHelp(){
+  var m = $("helpmask");
+  if (!m) return;
+  m.hidden = false;
+}
+function closeHelp(){
+  var m = $("helpmask");
+  if (m) m.hidden = true;
+}
+
+/* ---------------- 选股参数（T-44） ----------------
+   六个键本来就在 Store 里，Opt.cur 每轮读一次。这里只是给它一个可见可改的口子。
+   保存后必须重跑一轮：参数只影响"新一轮筛出来的候选"，不会回头改已算好的行。 */
+var PARAMS = null;
+
+function loadParams(){
+  var box = $("s-params");
+  if (!box) return Promise.resolve();
+  return get("/api/params").then(function(d){
+    PARAMS = d;
+    var h = "", ps = d.params || [];
+    for (var i=0;i<ps.length;i++){
+      var p = ps[i];
+      h += '<div class="srow"><span>' + esc(p.name) + '</span>'
+         + '<input class="pin" type="number" step="0.1" min="0" max="1000" data-k="' + esc(p.k)
+         + '" value="' + p.v + '">'
+         + '<span class="dim" style="font-size:10.5px">默认 ' + p.def + (p.set ? "" : "（在用默认）") + '</span></div>';
+    }
+    h += '<div class="shint">当前口径指纹 <code>' + esc(d.fp || "—")
+       + '</code>　历史存档 ' + (d.n_ver || 0) + ' 版</div>';
+    box.innerHTML = h;
+  }).catch(function(e){
+    box.innerHTML = '<div class="dim">参数读取失败：' + esc(e.message) + '</div>';
+  });
+}
+
+function saveParams(){
+  var ins = $("s-params") ? $("s-params").querySelectorAll("input[data-k]") : [];
+  if (!ins.length) return;
+  var q = [];
+  for (var i=0;i<ins.length;i++)
+    q.push(ins[i].getAttribute("data-k") + "=" + encodeURIComponent(ins[i].value));
+  post("/api/params?" + q.join("&")).then(function(d){
+    toast("已保存 " + d.n + " 项，正在重跑一轮…");
+    loadParams();
+    return get("/api/version").then(function(v){
+      var v0 = v.v || 0;
+      return kickRefresh().then(function(){ waitRound(v0); });
+    });
+  }).catch(function(e){ toast(e.message, true); });
+}
+
+function resetParams(){
+  var ins = $("s-params") ? $("s-params").querySelectorAll("input[data-k]") : [];
+  var ps = (PARAMS && PARAMS.params) || [];
+  for (var i=0;i<ins.length;i++){
+    var k = ins[i].getAttribute("data-k");
+    for (var j=0;j<ps.length;j++) if (ps[j].k === k) ins[i].value = ps[j].def;
+  }
+  toast("已填回默认值，点「保存并重跑一轮」才生效");
+}
+
+function rollbackParams(){
+  post("/api/params?rollback=1").then(function(d){
+    toast("已回滚到 " + (d.from || "上一版") + "，正在重跑一轮…");
+    loadParams();
+    return get("/api/version").then(function(v){
+      var v0 = v.v || 0;
+      return kickRefresh().then(function(){ waitRound(v0); });
+    });
+  }).catch(function(e){ toast(e.message, true); });
 }
 
 function bindAdd(){
@@ -1826,6 +2418,81 @@ function bindAdd(){
   });
   document.addEventListener("keydown", function(ev){
     if (ev.key === "Escape") closeMenu();
+  });
+  // ---- 批量条按钮（T-40） ----
+  if ($("mscopy")) $("mscopy").onclick = msCopy;
+  if ($("msrm"))    $("msrm").onclick = function(){ msRemove(this); };
+  if ($("msgrpw"))  $("msgrpw").onclick = function(){ msGroup("watch"); };
+  if ($("msgrpm"))  $("msgrpm").onclick = function(){ msGroup("main"); };
+  if ($("msclr"))   $("msclr").onclick = msClear;
+  // ---- 导出按钮（T-41） ----
+  if ($("ex-watch")) $("ex-watch").onclick = expWatch;
+  if ($("ex-pick"))  $("ex-pick").onclick = expPick;
+  if ($("ex-cand"))  $("ex-cand").onclick = expCand;
+  // ---- 选股参数（T-44） ----
+  if ($("p-save"))     $("p-save").onclick = saveParams;
+  if ($("p-reset"))    $("p-reset").onclick = resetParams;
+  if ($("p-rollback")) $("p-rollback").onclick = rollbackParams;
+  if ($("theme")) $("theme").onclick = toggleTheme;
+  // ---- 多股同列（T-47） ----
+  if ($("grid")) $("grid").onclick = function(){
+    switchView(VIEWCUR === "grid" ? "watch" : "grid");
+  };
+  if ($("gn2")) $("gn2").onclick = function(){ GRID.n = 2; gridPaint(); };
+  if ($("gn3")) $("gn3").onclick = function(){ GRID.n = 3; gridPaint(); };
+  if ($("gcells")) $("gcells").onclick = function(ev){
+    var cell = ev.target.closest ? ev.target.closest(".gcell") : null;
+    if (!cell) return;
+    var code = cell.getAttribute("data-code");
+    if (code){ select(code); switchView("watch"); }
+  };
+  // ---- 扫描取消（T-45） ----
+  if ($("sccancel")) $("sccancel").onclick = function(){
+    post("/api/scan").then(function(){ toast("已请求取消，等当前这一步收尾"); scanPoll(); })
+      .catch(function(e){ toast(e.message, true); });
+  };
+  // ---- 快捷键面板（T-42） ----
+  if ($("helpx")) $("helpx").onclick = closeHelp;
+  var hmask = $("helpmask");
+  if (hmask) hmask.onmousedown = function(ev){ if (ev.target === hmask) closeHelp(); };
+  document.addEventListener("keydown", function(ev){
+    // Ctrl+Shift+L 切主题：打字时也放行（这是全局外观，跟输入内容无关）
+    if (ev.ctrlKey && ev.shiftKey && (ev.key === "L" || ev.key === "l")){
+      ev.preventDefault(); toggleTheme(); return;
+    }
+    if (ev.ctrlKey && !ev.shiftKey && (ev.key === "g" || ev.key === "G")){
+      ev.preventDefault(); switchView(VIEWCUR === "grid" ? "watch" : "grid"); return;
+    }
+    var t = ev.target || {};
+    var tag = (t.tagName || "").toLowerCase();
+    var typing = (tag === "input" || tag === "textarea" || t.isContentEditable === true);
+    if (typing) return;
+    if (ev.key === "?" || ev.key === "F1"){
+      ev.preventDefault();
+      if ($("helpmask") && !$("helpmask").hidden) closeHelp(); else openHelp();
+      return;
+    }
+    if (ev.key === "Escape"){
+      if ($("helpmask") && !$("helpmask").hidden){ closeHelp(); return; }
+      if (msCount()){ msClear(); return; }
+      return;
+    }
+    var mod = ev.ctrlKey || ev.metaKey;
+    // Ctrl+A：全选当前表（只在盯盘页做事，别抢输入框和别的页）
+    if (mod && (ev.key === "a" || ev.key === "A")){
+      if ($("view-watch") && !$("view-watch").hidden && ROWS.length){
+        ev.preventDefault();
+        for (var i=0;i<ROWS.length;i++) MSET[ROWS[i].code] = true;
+        MSLAST = ROWS[ROWS.length-1].code;
+        msPaint();
+      }
+      return;
+    }
+    // Ctrl+C：有选中就复制 TSV，没有就交给浏览器默认复制
+    if (mod && (ev.key === "c" || ev.key === "C") && msCount()){
+      ev.preventDefault();
+      msCopy();
+    }
   });
   setInterval(pendPaint, 1000);
   if (tb) tb.addEventListener("scroll", closeMenu);
@@ -2104,8 +2771,9 @@ function switchView(v){
   $("view-review").hidden = (v !== "review");
   $("view-board").hidden = (v !== "board");
   $("view-set").hidden = (v !== "set");
+  $("view-grid").hidden = (v !== "grid");
   if (v === "board") loadBoard();
-  if (v === "set") renderSet();
+  if (v === "set") { renderSet(); loadParams(); }
   if (v === "review") switchRvTab(RVTAB);
   if (v === "pick") loadCand();
   if (v === "detail"){
@@ -2114,6 +2782,7 @@ function switchView(v){
     setTimeout(drawDetail, 160);
   }
   if (v === "watch") setTimeout(drawK, 30);
+  if (v === "grid") setTimeout(gridPaint, 30);
 }
 
 /* ---------------- 交互 ---------------- */
@@ -2948,6 +3617,13 @@ function loadBoard(){
 /* 从个股跳到它所在的板块（FR-154 的另一半：板块 → 个股上去，个股 → 板块下来）。
    行业名来自 row.ind，是 board.json 的 397 个行业之一；板块榜只有上榜的 189 个，
    命中不了就模糊找（"光伏设备" ↔ "光伏电池组件"这类名字相近的），还找不到就说明一句。 */
+/** 行业名归一：去掉尾部罗马级别（白酒Ⅱ→白酒）与分隔符。
+    个股 ind 来自东财 f127（申万「白酒Ⅱ」），板块清单来自 board.json（「白酒Ⅲ」「食品饮料」），
+    两套名字本来就不同级；不归一就会点开"所属板块"落到"不在今天上榜"的提示上。 */
+function bkNorm(s){
+  return String(s || "").replace(/[\s·]/g, "").replace(/[ⅠⅡⅢⅣⅤ]+$/, "").trim();
+}
+
 function openBoardOf(ind){
   if (!ind) return;
   switchView("board");
@@ -2956,12 +3632,20 @@ function openBoardOf(ind){
     var hit = null, bs = BD.boards || [];
     for (var i=0;i<bs.length;i++) if (bs[i].n === ind){ hit = bs[i].n; break; }
     if (!hit){
+      // 第二层：归一化后精确相等（「白酒Ⅱ」对「白酒Ⅲ」走的就是这一层）
+      var nd = bkNorm(ind);
+      if (nd){
+        for (var k2=0;k2<bs.length;k2++) if (bkNorm(bs[k2].n) === nd){ hit = bs[k2].n; break; }
+      }
+    }
+    if (!hit){
       // 名字相近的兜底：包含关系取成分最少的那个（越具体越对得上）
-      var best = null;
+      var best = null, ni = bkNorm(ind) || ind;
       for (var j=0;j<bs.length;j++){
         var n = bs[j].n || "";
         if (!n) continue;
-        if (n.indexOf(ind) >= 0 || ind.indexOf(n) >= 0){
+        var nn = bkNorm(n) || n;
+        if (nn.indexOf(ni) >= 0 || ni.indexOf(nn) >= 0){
           if (!best || Number(bs[j].c||0) < Number(best.c||0)) best = bs[j];
         }
       }
@@ -3411,6 +4095,12 @@ function boot(){
       switchRvTab(hv.slice(7));
     }
     else if (hv === "set") switchView("set");
+    // #grid 直达多股同列；?gn=2|3 定列数（截图用）
+    else if (hv === "grid"){
+      var qn2 = Number((location.search.match(/[?&]gn=(\d)/) || [])[1]);
+      if (qn2 === 2 || qn2 === 3) GRID.n = qn2;
+      switchView("grid");
+    }
     // #board/食品饮料：直接打开并展开这个板块（收藏夹/截图/贴给人看都能用）
     else if (hv === "board" || hv.indexOf("board/") === 0){
       var qt = (location.search.match(/[?&]t=([a-zA-Z0-9_\-]+)/) || [])[1];
@@ -3437,6 +4127,38 @@ else boot();
   </div>
 </div>
 <div class="menu" id="menu" hidden></div>
+<!-- T-40：批量操作条（Ctrl/Shift 选中多行才出现） -->
+<div id="msbar">
+  <span>已选 <b id="msn">0</b> 只</span>
+  <button id="mscopy">复制 TSV</button>
+  <button id="msgrpw">设为观察</button>
+  <button id="msgrpm">设为主线</button>
+  <button id="msrm" class="dan">批量移出</button>
+  <span class="sp"></span>
+  <button id="msclr">取消选择</button>
+</div>
+<!-- T-42：快捷键面板（按 ? 打开） -->
+<div class="mask" id="helpmask" hidden>
+  <div class="dlg" role="dialog" aria-label="快捷键">
+    <div class="dh"><span>快捷键与操作</span><i class="sp"></i><button class="x" id="helpx" title="关闭（Esc）">×</button></div>
+    <div style="padding:10px 12px 12px">
+      <div class="kbh">表格：点选看详情；Ctrl+点击多选，Shift+点击连选，Ctrl+A 全选</div>
+      <table class="kb">
+        <tr><td><kbd>?</kbd> / <kbd>F1</kbd></td><td>开关这张表</td></tr>
+        <tr><td><kbd>Ctrl</kbd>+<kbd>C</kbd></td><td>复制选中行（多选时为 TSV，可直接贴 Excel）</td></tr>
+        <tr><td><kbd>Ctrl</kbd>+<kbd>A</kbd></td><td>全选当前表格</td></tr>
+        <tr><td><kbd>Ctrl</kbd>+<kbd>1</kbd>…<kbd>6</kbd></td><td>切到 盯盘 / 选股 / 板块 / 复盘 / 设置 / 详情</td></tr>
+        <tr><td><kbd>↑</kbd> <kbd>↓</kbd></td><td>上下移动选中行</td></tr>
+        <tr><td><kbd>Enter</kbd></td><td>打开选中行详情</td></tr>
+        <tr><td><kbd>F5</kbd></td><td>重载页面</td></tr>
+        <tr><td><kbd>Esc</kbd></td><td>关弹层 / 清多选</td></tr>
+        <tr><td>双击行</td><td>看详情</td></tr>
+        <tr><td>右键行</td><td>详情 / 板块 / 公告 / 自选 / 代码 / 导出 / 移出</td></tr>
+      </table>
+      <div class="kbh" style="margin-top:10px">导出：设置页「导出 CSV」可按当前表/选股/候选/台账导出 UTF-8 CSV</div>
+    </div>
+  </div>
+</div>
 <div class="toast" id="toast"></div>
 
 </body>

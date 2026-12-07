@@ -32,6 +32,15 @@ public class Serve {
     static volatile boolean STOP = false;
     static volatile Process CUR;
 
+    /* ---- 扫描进度（T-45 / FR-124）----
+       Runner 起的是独立进程，能看见的只有它往 stdout 打的 `STAGE i n 名称`。
+       这里把最近一条记下来，配 t0/ms 算"跑到哪了、还剩多久"，前端据此画细进度条。 */
+    static volatile boolean SCAN_RUN = false;
+    static volatile long SCAN_T0 = 0;
+    static volatile int SCAN_I = 0, SCAN_N = 0;
+    static volatile String SCAN_NAME = "";
+    static volatile boolean SCAN_CANCEL = false;
+
     static Path root, dataDir, webDir, assets;
     static volatile String pool;                 // 可被"加股票/移出"改，跑轮时在另一个线程读
     static volatile org.json.JSONObject NAMES;
@@ -462,6 +471,142 @@ public class Serve {
         }
     }
 
+    /**
+     * T-40：改分组（watch / main）。
+     * pool.txt 每行是 code:status:qty:group，这里只换第 4 段，其余原样保留——
+     * 用「删掉再按默认值加回来」会把 status/qty 一起抹平。
+     */
+    static String poolGroupJson(String qs) {
+        String code = qp(qs, "code").trim();
+        String grp = qp(qs, "group").trim();
+        if (!code.matches("\\d{6}")) return poolErr("代码要 6 位数字");
+        if (!"watch".equals(grp) && !"main".equals(grp)) return poolErr("group 只能是 watch 或 main");
+        synchronized (POOL_LOCK) {
+            List<String> lines = poolLines();
+            int hit = -1;
+            for (int i = 0; i < lines.size(); i++) {
+                String[] p = lines.get(i).split(":");
+                if (p[0].equals(code)) { hit = i; break; }
+            }
+            if (hit < 0) return poolErr("不在池子里");
+            String[] p = lines.get(hit).split(":");
+            lines.set(hit, p[0] + ":" + (p.length > 1 && !p[1].isEmpty() ? p[1] : "observe")
+                    + ":" + (p.length > 2 && !p[2].isEmpty() ? p[2] : "0") + ":" + grp);
+            try {
+                poolWrite(lines);
+            } catch (Exception e) {
+                return poolErr("写 pool.txt 失败：" + e.getMessage());
+            }
+            System.out.println("POOL ~ " + code + " → " + grp);
+            return poolOk();
+        }
+    }
+
+    /* ---------------- /api/params（T-44：参数面板 + 版本存档） ----------------
+       五个硬条件 + 加分门槛本来就在 Store（PC 端落 .prefs）里，Opt.cur 每轮读一次。
+       之前只能改代码重编译，现在给它一个读写口。
+       改完必须重跑一轮才生效——所以回包里明说 need，不做"改完自动跑"（盘中重跑会打断定时轮）。 */
+    static final String[] P_KEYS = {"opt_chg_min", "opt_chg_max", "opt_turn_min", "opt_turn_max", "opt_amt", "opt_bonus_min"};
+    static final String[] P_NAMES = {"涨幅下限%", "涨幅上限%", "换手下限%", "换手上限%", "成交额下限(亿)", "加分门槛"};
+    static final double[] P_DEF = {2.0, 7.5, 2.0, 18.0, 0.8, 2.0};
+
+    static android.content.Context octx() {
+        return new android.content.Context(root.toFile());
+    }
+
+    static String paramsJson() {
+        android.content.Context c = octx();
+        org.json.JSONObject o = new org.json.JSONObject();
+        o.put("schema", 1);
+        org.json.JSONArray a = new org.json.JSONArray();
+        for (int i = 0; i < P_KEYS.length; i++) {
+            org.json.JSONObject x = new org.json.JSONObject();
+            x.put("k", P_KEYS[i]);
+            x.put("name", P_NAMES[i]);
+            x.put("v", Store.dbl(c, P_KEYS[i], P_DEF[i]));
+            x.put("def", P_DEF[i]);
+            x.put("set", Store.prefs(c).contains(P_KEYS[i]));
+            a.put(x);
+        }
+        o.put("params", a);
+        o.put("fp", Journal.fp());
+        o.put("n_ver", paramsVers().size());
+        return o.toString();
+    }
+
+    /** 存档：一行一版，只追加；回滚读最后一行 */
+    static java.util.List<org.json.JSONObject> paramsVers() {
+        java.util.List<org.json.JSONObject> out = new java.util.ArrayList<org.json.JSONObject>();
+        Path f = dataDir.resolve("params/versions.jsonl");
+        if (!Files.isRegularFile(f)) return out;
+        try {
+            for (String ln : Files.readAllLines(f, StandardCharsets.UTF_8)) {
+                if (ln.trim().isEmpty()) continue;
+                try { out.add(new org.json.JSONObject(ln)); } catch (Throwable ignore) { }
+            }
+        } catch (Throwable ignore) { }
+        return out;
+    }
+
+    static void paramsPush(android.content.Context c, String why) {
+        try {
+            org.json.JSONObject o = new org.json.JSONObject();
+            o.put("t", Fmt.now());          // yyyy-MM-dd HH:mm:ss
+            o.put("why", why);
+            o.put("fp", Journal.fp());
+            org.json.JSONObject p = new org.json.JSONObject();
+            for (int i = 0; i < P_KEYS.length; i++) p.put(P_KEYS[i], Store.dbl(c, P_KEYS[i], P_DEF[i]));
+            o.put("p", p);
+            Path f = dataDir.resolve("params/versions.jsonl");
+            Files.createDirectories(f.getParent());
+            Files.write(f, (o.toString() + "\n").getBytes(StandardCharsets.UTF_8),
+                    java.nio.file.StandardOpenOption.CREATE, java.nio.file.StandardOpenOption.APPEND);
+        } catch (Throwable ignore) { }
+    }
+
+    static String paramsSetJson(String qs) {
+        android.content.Context c = octx();
+        // 先验一遍再落盘：六个参数里只要有一个非法，整批不改（免得改一半）
+        double[] nv = new double[P_KEYS.length];
+        int n = 0;
+        for (int i = 0; i < P_KEYS.length; i++) {
+            nv[i] = Store.dbl(c, P_KEYS[i], P_DEF[i]);
+            String v = qp(qs, P_KEYS[i]);
+            if (v == null || v.trim().isEmpty()) continue;
+            double d;
+            try {
+                d = Double.parseDouble(v.trim());
+            } catch (Throwable t) {
+                return poolErr(P_NAMES[i] + " 不是数字：" + v);
+            }
+            if (d < 0 || d > 1000) return poolErr(P_NAMES[i] + " 超出 0~1000");
+            nv[i] = d;
+            n++;
+        }
+        if (n == 0) return poolErr("没有要改的参数");
+        if (nv[0] >= nv[1]) return poolErr("涨幅下限要小于上限");
+        if (nv[2] >= nv[3]) return poolErr("换手下限要小于上限");
+        paramsPush(c, "before-set");
+        for (int i = 0; i < P_KEYS.length; i++) Store.setDbl(c, P_KEYS[i], nv[i]);
+        System.out.println("PARAMS 改 " + n + " 项 → " + paramsJson());
+        return "{\"schema\":1,\"ok\":true,\"n\":" + n + ",\"fp\":\"" + Journal.fp() + "\","
+                + "\"need\":\"改完要重跑一轮才生效\"}";
+    }
+
+    static String paramsRollbackJson() {
+        android.content.Context c = octx();
+        java.util.List<org.json.JSONObject> all = paramsVers();
+        if (all.isEmpty()) return poolErr("还没有历史版本可回滚");
+        org.json.JSONObject last = all.get(all.size() - 1);
+        org.json.JSONObject p = last.optJSONObject("p");
+        if (p == null) return poolErr("最后一版存档没有参数");
+        paramsPush(c, "before-rollback");
+        for (int i = 0; i < P_KEYS.length; i++)
+            Store.setDbl(c, P_KEYS[i], p.optDouble(P_KEYS[i], P_DEF[i]));
+        return "{\"schema\":1,\"ok\":true,\"from\":\"" + last.optString("t", "") + "\","
+                + "\"need\":\"回滚后要重跑一轮才生效\"}";
+    }
+
     static String poolRemoveJson(String qs) {
         String code = qp(qs, "code").trim();
         if (!code.matches("\\d{6}")) return poolErr("代码要 6 位数字");
@@ -576,6 +721,8 @@ public class Serve {
                 javaBin, "-Dfile.encoding=UTF-8", "-cp", classpath,
                 "com.doubao.chanlun.Runner",
                 dataDir.toString(), assets.toString(), pool, "auto"));
+        SCAN_RUN = true; SCAN_T0 = System.currentTimeMillis();
+        SCAN_I = 0; SCAN_N = 0; SCAN_NAME = "启动"; SCAN_CANCEL = false;
         try {
             ProcessBuilder pb = new ProcessBuilder(cmd);
             pb.directory(root.toFile());
@@ -589,10 +736,27 @@ public class Serve {
             while ((ln = r.readLine()) != null) {
                 System.out.println("  | " + ln);
                 if (ln.startsWith("OK ")) okLine = ln;
+                else if (ln.startsWith("STAGE ")) {
+                    // STAGE i n 名称
+                    String[] seg = ln.split(" ", 4);
+                    if (seg.length >= 4) {
+                        try {
+                            SCAN_I = Integer.parseInt(seg[1]);
+                            SCAN_N = Integer.parseInt(seg[2]);
+                        } catch (NumberFormatException ignore) { }
+                        SCAN_NAME = seg[3];
+                    }
+                }
             }
             r.close();
             boolean done = p.waitFor(900, TimeUnit.SECONDS);
             CUR = null;
+            if (SCAN_CANCEL) {
+                if (!done) p.destroy();
+                ERR = "已取消（本轮没落账，下一轮照常）";
+                System.out.println("[runner] " + ERR);
+                return false;
+            }
             if (!done) {
                 p.destroy();
                 ERR = "Runner 超时（900 秒）";
@@ -629,7 +793,41 @@ public class Serve {
             ERR = "启动失败：" + e.getMessage();
             System.out.println("[runner] " + ERR);
             return false;
+        } finally {
+            SCAN_RUN = false;
         }
+    }
+
+    /** 扫描进度（FR-124）。elapsed/last 都是毫秒；pct 只是粗估，别当承诺。 */
+    static String scanJson() {
+        org.json.JSONObject o = new org.json.JSONObject();
+        o.put("schema", 1);
+        o.put("running", SCAN_RUN);
+        o.put("i", SCAN_I);
+        o.put("n", SCAN_N);
+        o.put("name", SCAN_NAME);
+        o.put("canceled", SCAN_CANCEL);
+        long el = SCAN_RUN && SCAN_T0 > 0 ? System.currentTimeMillis() - SCAN_T0 : 0;
+        o.put("elapsed", el);
+        o.put("last_ms", LAST_MS);
+        int pct = 0;
+        if (SCAN_N > 0 && SCAN_I > 0) pct = Math.min(99, SCAN_I * 100 / SCAN_N);
+        if (SCAN_RUN && pct == 0 && LAST_MS > 0) pct = (int) Math.min(60, el * 60 / LAST_MS);
+        o.put("pct", pct);
+        o.put("err", ERR);
+        return o.toString();
+    }
+
+    /** 取消在跑的那一轮：只 kill 子进程，账本/视图一律不动——半轮数据不该进事实源。 */
+    static String scanCancelJson() {
+        if (!SCAN_RUN) { SCAN_CANCEL = false; return poolErr("现在没有在跑的扫描"); }
+        SCAN_CANCEL = true;
+        Process p = CUR;
+        System.out.println("SCAN 取消请求（pid=" + (p == null ? "-" : "有") + "）");
+        if (p != null) {
+            try { p.destroy(); } catch (Throwable ignore) { }
+        }
+        return "{\"schema\":1,\"ok\":true,\"canceled\":true}";
     }
 
     /** 今天 journal 末行；没有就是 null。缓存丢了的时候，页面靠它还能出表。 */
@@ -713,9 +911,28 @@ public class Serve {
                 send(s, "204 No Content", null, new byte[0]);
                 return;
             }
-            if ("POST".equals(method) && !path.startsWith("/api/pool/") && !"/api/refresh".equals(path)) {
+            if ("POST".equals(method) && !path.startsWith("/api/pool/")
+                    && !"/api/refresh".equals(path) && !"/api/params".equals(path)
+                    && !"/api/scan".equals(path)) {
                 send(s, "405 Method Not Allowed", "text/plain; charset=utf-8",
                         "这个地址只收 GET".getBytes(StandardCharsets.UTF_8));
+                return;
+            }
+            if ("/api/params".equals(path)) {
+                if ("POST".equals(method)) {
+                    String g = writeGuard(origin, host, ctype);
+                    if (g != null) {
+                        send(s, "403 Forbidden", "application/json; charset=utf-8",
+                                poolErr(g).getBytes(StandardCharsets.UTF_8));
+                        return;
+                    }
+                    String body = qp(qs, "rollback").equals("1") ? paramsRollbackJson() : paramsSetJson(qs);
+                    send(s, body.contains("\"ok\":true") ? "200 OK" : "400 Bad Request",
+                            "application/json; charset=utf-8", body.getBytes(StandardCharsets.UTF_8));
+                    return;
+                }
+                send(s, "200 OK", "application/json; charset=utf-8",
+                        paramsJson().getBytes(StandardCharsets.UTF_8));
                 return;
             }
             if ("/api/names".equals(path)) {
@@ -730,7 +947,9 @@ public class Serve {
             }
             // 只校验写请求的来路；GET 打写接口仍然走下面的 405，不在这里报 403
             if ("POST".equals(method)
-                    && ("/api/pool/add".equals(path) || "/api/pool/remove".equals(path) || "/api/refresh".equals(path))) {
+                    && ("/api/pool/add".equals(path) || "/api/pool/remove".equals(path)
+                        || "/api/pool/group".equals(path) || "/api/refresh".equals(path)
+                        || "/api/scan".equals(path))) {
                 String g = writeGuard(origin, host, ctype);
                 if (g != null) {
                     send(s, "403 Forbidden", "application/json; charset=utf-8",
@@ -738,16 +957,29 @@ public class Serve {
                     return;
                 }
             }
-            if ("/api/pool/add".equals(path) || "/api/pool/remove".equals(path)) {
+            if ("/api/pool/add".equals(path) || "/api/pool/remove".equals(path)
+                    || "/api/pool/group".equals(path)) {
                 if (!"POST".equals(method)) {
                     send(s, "405 Method Not Allowed", "application/json; charset=utf-8",
-                            "{\"schema\":1,\"ok\":false,\"err\":\"加票/移出请用 POST\"}".getBytes(StandardCharsets.UTF_8));
+                            "{\"schema\":1,\"ok\":false,\"err\":\"加票/移出/改分组请用 POST\"}".getBytes(StandardCharsets.UTF_8));
                     return;
                 }
-                String body = "/api/pool/add".equals(path) ? poolAddJson(qs) : poolRemoveJson(qs);
+                String body = "/api/pool/add".equals(path) ? poolAddJson(qs)
+                        : ("/api/pool/remove".equals(path) ? poolRemoveJson(qs) : poolGroupJson(qs));
                 // 回包里的 ok 决定状态码：400 时前端直接把 err 弹出来
                 send(s, body.contains("\"ok\":true") ? "200 OK" : "400 Bad Request",
                         "application/json; charset=utf-8", body.getBytes(StandardCharsets.UTF_8));
+                return;
+            }
+            if ("/api/scan".equals(path)) {
+                if ("POST".equals(method)) {
+                    String body = scanCancelJson();
+                    send(s, body.contains("\"ok\":true") ? "200 OK" : "400 Bad Request",
+                            "application/json; charset=utf-8", body.getBytes(StandardCharsets.UTF_8));
+                    return;
+                }
+                send(s, "200 OK", "application/json; charset=utf-8",
+                        scanJson().getBytes(StandardCharsets.UTF_8));
                 return;
             }
             if ("/api/refresh".equals(path)) {

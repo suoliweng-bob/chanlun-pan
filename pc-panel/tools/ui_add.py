@@ -199,10 +199,14 @@ try:
     click(r[0], r[1], "right")
     time.sleep(0.35)
     chk("右键菜单弹出", ev("document.getElementById('menu').hidden"), False)
-    chk("菜单 4 项", ev("document.querySelectorAll('#menu .mi').length"), 4)
+    chk("菜单 7 项", ev("document.querySelectorAll('#menu .mi').length"), 7)
     chk("菜单在视口内", ev("(function(){var r=document.getElementById('menu').getBoundingClientRect();"
                         "return r.right<=innerWidth && r.bottom<=innerHeight && r.left>=0 && r.top>=0;})()"), True)
     chk("菜单有移出项", ev("(document.querySelector('#menu .mi.dan')||{}).textContent||''").find("移出池子") >= 0, True)
+    # T-40：清单 FR-106 要求的 7 项，缺哪项都算没做完
+    for nm, sel in [("看公告", "ann"), ("自选", "fav"), ("导出这一行", "exp")]:
+        chk("菜单有%s项" % nm,
+            (ev("(document.querySelector('#menu .mi[data-a=%s]')||{}).textContent||''" % sel) or "").find(nm) >= 0, True)
 
     # 10 Esc 关菜单
     key("Escape", "Escape", 27)

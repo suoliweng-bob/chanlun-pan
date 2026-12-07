@@ -500,16 +500,27 @@ public class Data {
         return code != null && code.startsWith("em") ? code.substring(2) : code;
     }
 
+    /** T-37：北交所判定。8/4 开头的老板段 + 2024 年起统一启用的 920 段。
+     *  920 不判成沪市：'9' 在沪深只有 900 沪B，北交所把老代码全迁到了 920。 */
+    static boolean isBJ(String code) {
+        if (code == null || code.length() < 3) return false;
+        return code.startsWith("920") || code.charAt(0) == '8' || code.charAt(0) == '4';
+    }
+
     static String secid(String code) {
         // 8.9.48：指数用带前缀的代码（sh000001 / sz399001 / sz399006），前缀优先
         if (code.startsWith("sh") || code.startsWith("sz")) {
             return (code.startsWith("sh") ? "1." : "0.") + code.substring(2);
         }
+        // T-37：东财把北交所挂在 0 市场。实测该市场下北交所快照/K线仍返回空，
+        // 所以北交所的行情实际走腾讯/新浪；这里只为拼串一致性，不作为取数依据。
+        if (isBJ(code)) return "0." + code;
         return (code.startsWith("6") || code.startsWith("9") ? "1." : "0.") + code;
     }
 
     static String mkt(String code) {
-        if (code.startsWith("sh") || code.startsWith("sz")) return code.substring(0, 2);
+        if (code.startsWith("sh") || code.startsWith("sz") || code.startsWith("bj")) return code.substring(0, 2);
+        if (isBJ(code)) return "bj";
         return code.startsWith("6") || code.startsWith("9") ? "sh" : "sz";
     }
 
@@ -1339,9 +1350,9 @@ public class Data {
     static String sinaSym(String code) {
         if (code == null || code.length() < 6) return code;
         if (code.startsWith("sh") || code.startsWith("sz") || code.startsWith("bj")) return code;
+        if (isBJ(code)) return "bj" + code;            // T-37：920/8/4 走北交所
         char c0 = code.charAt(0);
         if (c0 == '6' || c0 == '9' || c0 == '5') return "sh" + code;
-        if (c0 == '4' || c0 == '8') return "bj" + code;
         return "sz" + code;
     }
 
@@ -2471,7 +2482,8 @@ public class Data {
         if (code == null || code.length() != 6) return;
         synchronized (CHARC) { if (CHARC.containsKey(code)) return; }
         try {
-            String sym = (code.startsWith("6") || code.startsWith("5")) ? "sh" + code : "sz" + code;
+            String sym = isBJ(code) ? "bj" + code
+                    : ((code.startsWith("6") || code.startsWith("5")) ? "sh" + code : "sz" + code);
             String s = http("https://quotes.sina.cn/cn/api/json_v2.php/CN_MarketDataService.getKLineData?symbol="
                     + sym + "&scale=240&ma=no&datalen=600", "https://finance.sina.com.cn", "UTF-8");
             JSONArray a = new JSONArray(s);
@@ -3984,9 +3996,10 @@ public class Data {
 
     static void aStock(Row r, double[] c, double[] h, double[] l, double[] am, int m) {
         double limPct = 9.7;
-        if (r.code.startsWith("300") || r.code.startsWith("301") || r.code.startsWith("688") || r.code.startsWith("689")) limPct = 19.6;
-        if (r.code.startsWith("8") || r.code.startsWith("4")) limPct = 29.6;
-        if (r.chgp >= limPct) r.lim = (r.chgp >= limPct + 3 ? "涨停20cm" : "涨停");
+        if (isBJ(r.code)) limPct = 29.6;                 // T-37：北交所 30%
+        else if (r.code.startsWith("300") || r.code.startsWith("301") || r.code.startsWith("688") || r.code.startsWith("689")) limPct = 19.6;
+        String limWord = isBJ(r.code) ? "涨停30cm" : "涨停20cm";
+        if (r.chgp >= limPct) r.lim = (r.chgp >= limPct + 3 ? limWord : "涨停");
         else if (r.chgp <= -limPct) r.lim = "跌停";
         int lb = 0;
         for (int i = m - 1; i > 0 && i > m - 8; i--) {

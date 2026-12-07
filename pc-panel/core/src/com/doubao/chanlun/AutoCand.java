@@ -307,7 +307,7 @@ public class AutoCand {
 
     static boolean passPool(Context ctx, String code, String name, double price, double chg, double turn, double amt, double vr) {
         if (code == null || code.length() != 6 || name == null || name.isEmpty()) return false;
-        if (code.startsWith("688") || code.startsWith("8") || code.startsWith("4")) return false;
+        if (code.startsWith("688") || Data.isBJ(code)) return false;   // T-37：科创 + 北交所(8/4/920) 不进选股池
         if (name.contains("ST") || name.contains("退")) return false;
         if (name.startsWith("N") || name.startsWith("C")) return false;
         if (price < 3 || price > 150) return false;
