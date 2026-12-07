@@ -95,17 +95,28 @@ try:
 
     # ---- 主题 ----
     chk("默认是深色", ev("document.documentElement.getAttribute('data-theme')"), "dark")
+    # 底色必须在点之前取：点完再取，拿到的已经是灰了（踩过一次，断言变成"灰 vs 灰"）
+    dark_bg = ev("getComputedStyle(document.body).backgroundColor")
     xy = rect("#theme")
     click(xy[0], xy[1])
     time.sleep(0.3)
-    chk("点一次变浅色", ev("document.documentElement.getAttribute('data-theme')"), "light")
-    chk("按钮文案跟着变", ev("document.getElementById('theme').textContent"), "主题 浅")
-    chk("浅色下 body 底色变浅",
-        ev("getComputedStyle(document.body).backgroundColor"), "rgb(244, 246, 250)")
-    chk("浅色存进 localStorage", ev("localStorage.getItem('v4.theme')"), "light")
+    # T-56 起是三态循环（深 → 灰 → 浅 → 深），这里只验"点了会换、会记住、能绕回来"，
+    # 三档各自的观感在 ui_theme.py 里逐条验，不重复
+    chk("点一次变灰", ev("document.documentElement.getAttribute('data-theme')"), "gray")
+    chk("按钮文案跟着变", ev("document.getElementById('theme').textContent"), "主题 灰")
+    gray_bg = ev("getComputedStyle(document.body).backgroundColor")
+    chk("灰底与深底不同", gray_bg != dark_bg, True)
+    if gray_bg == dark_bg:
+        print("         深 %s / 灰 %s" % (dark_bg, gray_bg))
+    chk("选择存进 localStorage", ev("localStorage.getItem('v4.theme')"), "gray")
     click(xy[0], xy[1])
     time.sleep(0.3)
-    chk("再点回深色", ev("document.documentElement.getAttribute('data-theme')"), "dark")
+    chk("再点变浅色", ev("document.documentElement.getAttribute('data-theme')"), "light")
+    chk("浅色下 body 底色变浅",
+        ev("getComputedStyle(document.body).backgroundColor"), "rgb(244, 246, 250)")
+    click(xy[0], xy[1])
+    time.sleep(0.3)
+    chk("三下绕回深色", ev("document.documentElement.getAttribute('data-theme')"), "dark")
 
     # ---- 多股同列 ----
     chk("grid 视图默认隐藏", ev("document.getElementById('view-grid').hidden"), True)

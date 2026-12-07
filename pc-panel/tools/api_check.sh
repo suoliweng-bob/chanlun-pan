@@ -820,6 +820,11 @@ grep -q 'new XMLSerializer().serializeToString' "$IDX" && ok "DOM 走 XMLSeriali
 grep -q 'toDataURL("image/png")' "$IDX" && ok "canvas 内容会被搬进导出图" || bad "canvas 没搬"
 grep -q 'Shift</kbd>+<kbd>S' "$IDX" && ok "帮助面板写了 Ctrl+Shift+S" || bad "快捷键没进帮助面板"
 
+# ---------- §5z 多股同列共享时间轴（T-58 / FR-309） ----------
+grep -q 'function gridAxisBuild' "$IDX" && ok "有公共时间轴的构建" || bad "缺 gridAxisBuild"
+grep -q 'GRID.idxOf\[b.d\]\|idx\[b.d\]' "$IDX" && ok "蜡烛按日期定位（不是按序号均分）" || bad "还按序号均分"
+grep -q 'id="gaxis"' "$IDX" && ok "工具条能写出对齐的日期" || bad "缺 #gaxis"
+
 rm -f /tmp/_pool_bak.$$
 
 echo "===== $PASS 通过 / $FAIL 失败 ====="

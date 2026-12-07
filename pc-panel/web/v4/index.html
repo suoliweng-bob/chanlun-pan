@@ -138,6 +138,8 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 .gch .gpx{margin-left:auto;font-variant-numeric:tabular-nums}
 .gcv{flex:1;min-height:0;display:block;width:100%}
 .ghint{color:var(--t3);font-size:11px;padding:2px 2px 0}
+.gaxis{margin-left:auto;color:var(--t3);font-size:11px;font-variant-numeric:tabular-nums}
+.gaxis b{color:var(--gold);font-weight:600}
 
 /* ---------- 选股工作区 ---------- */
 .funnel{
@@ -953,6 +955,7 @@ html[data-theme="light"] .mbx{background:#F1F5FB}
         <button class="btn" id="gn2" data-n="2">2 列</button>
         <button class="btn" id="gn3" data-n="3">3 列</button>
         <span class="ghint" id="ghint">买点：先在盯盘台 Ctrl 点选 2~3 只，再点这里；没选就按表里前几只</span>
+        <span class="gaxis" id="gaxis"></span>
       </div>
       <div class="gcells n2" id="gcells"></div>
     </div>
@@ -2207,7 +2210,7 @@ function kickRefresh(n){
    用途是"同时看几张图对齐形态"，不是替代右栏：
    格子只画静态图（蜡烛/笔/中枢/现价线），不接十字光标，也不做任何判定渲染。
    数据仍走 /api/kline，和右栏同一个口径；有缓存就不重复取。 */
-var GRID = { n:2, K:{} };
+var GRID = { n:2, K:{}, axis:[], idxOf:{}, cur:-1, raf:0 };
 
 function gridCodes(){
   var list = msCount() ? msCodes().slice() : [];
@@ -2235,6 +2238,8 @@ function gridPaint(){
   }
   if (!codes.length) h = '<div class="gcell"><div class="gch">池子是空的</div></div>';
   box.innerHTML = h;
+  GRID.axis = []; GRID.idxOf = {}; GRID.cur = -1;
+  $("gaxis") && ($("gaxis").textContent = "");
   for (var j=0;j<codes.length;j++) gridLoad(codes[j]);
 }
 
@@ -2244,20 +2249,72 @@ function gridLoad(code){
   var cv = cell.querySelector(".gcv");
   if (GRID.K[code]){
     // 一定要等一帧再画：innerHTML 刚写进去，canvas 还没布局，clientWidth=0 会画成空白
-    requestAnimationFrame(function(){ paintMini(cv, GRID.K[code]); });
+    requestAnimationFrame(function(){ paintMini(cv, GRID.K[code], GRID.cur); });
     return;
   }
   get("/api/kline/" + code + "?p=day&n=140").then(function(d){
     GRID.K[code] = d;
-    var c2 = $("gcells").querySelector('.gcell[data-code="' + code + '"] .gcv') || cv;
-    paintMini(c2, d);
+    // 每来一格就重建公共轴、把所有格重画一遍：
+    // 先到的格子是照"只有自己"的轴画的，轴一长，它也得跟着重排，否则三格对不上
+    gridAfterData();
   }).catch(function(){
     requestAnimationFrame(function(){ paintMini(cv, null); });
   });
 }
 
-/** 一格的静态图：中枢带 → 蜡烛 → 笔 → 现价虚线。没有坐标轴刻度，只标最新价。 */
-function paintMini(cv, d){
+/**
+ * 共享时间轴（T-58 / FR-309 补齐）。
+ * 原来每格把"自己那 140 根"均分到宽度：三只票只要有一根缺（停牌/次新），
+ * 后面所有蜡烛就整体错位，"同一天"不在同一条竖线上——同列看形态就失效了。
+ * 现在按日期建一条公共轴（各格日期取并集、升序），每格按日期找位置，
+ * 缺的那天就空着。这样跨格竖直对齐的是同一个交易日。
+ */
+/** 轴上的日期是 20261204 这种 8 位数字，上屏只留 MM-DD（空格子少占地方）。 */
+function mdy(s){
+  s = String(s || "");
+  if (/^\d{8}$/.test(s)) return s.slice(4,6) + "-" + s.slice(6);
+  return s;
+}
+
+function gridAxisBuild(){
+  var seen = {}, list = [];
+  for (var c in GRID.K){
+    var bs = (GRID.K[c] && GRID.K[c].bars) || [];
+    for (var i=0;i<bs.length;i++){
+      var dd = bs[i].d;
+      if (dd && !seen[dd]){ seen[dd] = 1; list.push(dd); }
+    }
+  }
+  list.sort();
+  GRID.axis = list;
+  GRID.idxOf = {};
+  for (var j=0;j<list.length;j++) GRID.idxOf[list[j]] = j;
+}
+
+function gridRepaint(){
+  var cs = document.querySelectorAll("#gcells .gcell");
+  for (var i=0;i<cs.length;i++){
+    var code = cs[i].getAttribute("data-code");
+    var cv = cs[i].querySelector(".gcv");
+    if (code && cv && GRID.K[code]) paintMini(cv, GRID.K[code], GRID.cur);
+  }
+  var ax = $("gaxis");
+  if (ax){
+    if (!GRID.axis.length) ax.textContent = "";
+    else if (GRID.cur >= 0 && GRID.cur < GRID.axis.length)
+      ax.innerHTML = "对齐 <b>" + esc(mdy(GRID.axis[GRID.cur])) + "</b> · 公共轴 " + GRID.axis.length + " 天";
+    else ax.innerHTML = "公共轴 " + GRID.axis.length + " 天（" + esc(mdy(GRID.axis[0])) + " → "
+      + esc(mdy(GRID.axis[GRID.axis.length-1])) + "）";
+  }
+}
+
+function gridAfterData(){
+  gridAxisBuild();
+  gridRepaint();
+}
+
+/** 一格里的静态图：中枢带 → 蜡烛 → 笔 → 现价虚线；cur>=0 时叠一条竖光标（各格同一条）。 */
+function paintMini(cv, d, cur){
   if (!cv) return;
   var dpr = window.devicePixelRatio || 1;
   var W = cv.clientWidth || 0, H = cv.clientHeight || 0;
@@ -2272,17 +2329,26 @@ function paintMini(cv, d){
     g.fillStyle = "#5F6E7E"; g.font = "11px 'Microsoft YaHei',sans-serif";
     g.textAlign = "center"; g.fillText("K 线加载中…", W/2, H/2); return;
   }
-  var n = bars.length, padL = 4, padR = 42, padT = 8, padB = 8;
+  var padL = 4, padR = 42, padT = 8, padB = 15;
   var iw = W - padL - padR, ih = H - padT - padB;
+
+  // 公共轴：还没建好时（单格刚加载）用本格日期兜底，建好之后一律按轴定位
+  var ax = GRID.axis, idx = GRID.idxOf;
+  if (!ax || !ax.length){
+    ax = []; idx = {};
+    for (var t0=0;t0<bars.length;t0++){ ax.push(bars[t0].d); idx[bars[t0].d] = t0; }
+  }
+  var n = ax.length;
+  var step = iw / n;
+  var X = function(ai){ return padL + (ai + 0.5) * step; };
+
   var hi = -1e9, lo = 1e9;
-  for (var i=0;i<n;i++){
+  for (var i=0;i<bars.length;i++){
     if (bars[i].h > hi) hi = bars[i].h;
     if (bars[i].l < lo) lo = bars[i].l;
   }
   if (hi <= lo) hi = lo + 1;
   var sp = hi - lo; hi += sp*0.05; lo -= sp*0.05;
-  var step = iw / n;
-  var X = function(i){ return padL + (i + 0.5) * step; };
   var Y = function(v){ return padT + (hi - v) / (hi - lo) * ih; };
 
   var zs = (d.zs || []);
@@ -2295,36 +2361,68 @@ function paintMini(cv, d){
   }
 
   var bw = Math.max(1, step * 0.62);
-  for (var q=0;q<n;q++){
-    var b = bars[q], upBar = b.c >= b.o;
-    var x = X(q), yo = Y(b.o), yc = Y(b.c);
+  var curBar = null;
+  for (var q=0;q<bars.length;q++){
+    var b = bars[q], ai = idx[b.d];
+    if (ai == null) continue;                 // 这天它没交易（停牌/未上市），空着才对
+    var upBar = b.c >= b.o;
+    var x = X(ai), yo = Y(b.o), yc = Y(b.c);
+    if (cur >= 0 && ai === cur) curBar = b;
     g.strokeStyle = g.fillStyle = upBar ? "#F04A4F" : "#1FBF87";
     g.lineWidth = 1;
     g.beginPath(); g.moveTo(x, Y(b.h)); g.lineTo(x, Y(b.l)); g.stroke();
     g.fillRect(x - bw/2, Math.min(yo, yc), bw, Math.max(1, Math.abs(yc - yo)));
   }
 
+  // 笔：s/e 是 bars 下标，先还原成日期再落到轴上，缺日也不会串位
   var bi = (d.bi || []), from = d.from || 0, started = false;
   if (bi.length > 1){
     g.strokeStyle = "#D9A441"; g.lineWidth = 1.2;
     g.beginPath();
     for (var k=0;k<bi.length;k++){
       var sb = bi[k].s - from, eb = bi[k].e - from;
-      if (eb < 0 || sb > n-1) continue;
-      var sx = X(Math.max(0, Math.min(n-1, sb))), sy = Y(bi[k].sx);
-      var ex = X(Math.max(0, Math.min(n-1, eb))), ey = Y(bi[k].ex);
+      if (eb < 0 || sb > bars.length-1) continue;
+      var sBar = bars[Math.max(0, Math.min(bars.length-1, sb))];
+      var eBar = bars[Math.max(0, Math.min(bars.length-1, eb))];
+      var sai = sBar ? idx[sBar.d] : null, eai = eBar ? idx[eBar.d] : null;
+      if (sai == null || eai == null) continue;
+      var sx = X(sai), sy = Y(bi[k].sx), ex = X(eai), ey = Y(bi[k].ex);
       if (!started){ g.moveTo(sx, sy); started = true; }
       g.lineTo(ex, ey);
     }
     g.stroke();
   }
 
-  var last = bars[n-1], yl = Y(last.c);
+  var last = bars[bars.length-1], yl = Y(last.c);
   g.strokeStyle = "rgba(200,170,90,.6)"; g.setLineDash([3,3]); g.lineWidth = 1;
   g.beginPath(); g.moveTo(padL, yl); g.lineTo(padL + iw, yl); g.stroke();
   g.setLineDash([]);
   g.fillStyle = "#C8AA5A"; g.font = "10px 'Segoe UI',sans-serif"; g.textAlign = "left";
   g.fillText(last.c.toFixed(2), padL + iw + 3, yl + 3);
+
+  // 轴两端日期：三个格子写的是同一条轴的两端，一眼能看出对齐没对齐
+  g.font = "9.5px 'Segoe UI',sans-serif"; g.fillStyle = "#6C7A88";
+  g.textAlign = "left";  g.fillText(mdy(ax[0]), padL, H - 3);
+  g.textAlign = "right"; g.fillText(mdy(ax[n-1]), padL + iw, H - 3);
+
+  if (cur >= 0 && cur < n){
+    var cx = X(cur);
+    g.strokeStyle = "rgba(206,218,230,.5)"; g.setLineDash([2,3]); g.lineWidth = 1;
+    g.beginPath(); g.moveTo(cx, padT); g.lineTo(cx, padT + ih); g.stroke();
+    g.setLineDash([]);
+    g.font = "9.5px 'Segoe UI',sans-serif"; g.textAlign = "center";
+    var ds = mdy(ax[cur]);
+    var dw = g.measureText(ds).width + 8;
+    var dx = Math.max(padL + dw/2, Math.min(padL + iw - dw/2, cx));
+    g.fillStyle = "rgba(20,26,34,.85)"; g.fillRect(dx - dw/2, H - 14, dw, 13);
+    g.fillStyle = "#C8AA5A"; g.fillText(ds, dx, H - 3);
+    if (curBar){
+      g.textAlign = "left"; g.fillStyle = "rgba(20,26,34,.85)";
+      var ps = curBar.c.toFixed(2), pwd = g.measureText(ps).width + 8;
+      g.fillRect(padL + iw + 1, Y(curBar.c) - 7, pwd, 13);
+      g.fillStyle = "#C8AA5A"; g.fillText(ps, padL + iw + 4, Y(curBar.c) + 3);
+    }
+  }
 }
 
 // 定时轮（worker）不是从页面点的，也要能看见进度：低频空转一次，只在没在跑的时候问
@@ -2901,6 +2999,29 @@ function bindAdd(){
     var code = cell.getAttribute("data-code");
     if (code){ select(code); switchView("watch"); }
   };
+  // 十字光标：鼠标在哪一格都算，三格一起竖线；位置由"日期"决定，不是像素比例，
+  // 所以格子宽窄不同也对得上。用 rAF 节流，一次移动最多重画一帧。
+  if ($("gcells")) $("gcells").addEventListener("mousemove", function(ev){
+    var cell = ev.target.closest ? ev.target.closest(".gcell") : null;
+    if (!cell) return;
+    var cv = cell.querySelector(".gcv");
+    var ax = GRID.axis;
+    if (!cv || !ax || !ax.length) return;
+    var r = cv.getBoundingClientRect();
+    var W = cv.clientWidth, padL = 4, padR = 42;
+    var step = (W - padL - padR) / ax.length;
+    if (step <= 0) return;
+    var i = Math.floor((ev.clientX - r.left - padL) / step);
+    i = Math.max(0, Math.min(ax.length - 1, i));
+    if (i === GRID.cur) return;
+    GRID.cur = i;
+    if (GRID.raf) return;
+    GRID.raf = requestAnimationFrame(function(){ GRID.raf = 0; gridRepaint(); });
+  });
+  if ($("gcells")) $("gcells").addEventListener("mouseleave", function(){
+    if (GRID.cur < 0) return;
+    GRID.cur = -1; gridRepaint();
+  });
   // ---- 扫描取消（T-45） ----
   if ($("sccancel")) $("sccancel").onclick = function(){
     post("/api/scan").then(function(){ toast("已请求取消，等当前这一步收尾"); scanPoll(); })
