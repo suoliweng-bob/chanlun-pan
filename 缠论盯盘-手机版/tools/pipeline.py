@@ -235,10 +235,14 @@ LAYERS = [
       [["gen_lhb.py"],
        ["gen_lhb5.py", "--days", "10"],
        ["gen_boardhot.py"],
+       ["gen_flow.py"],
        ["gen_seat.py", "90"]],
-      ["../assets/lhb.json", "../assets/lhb5.json", "../assets/boardhot.json", "../assets/seats.json"],
+      ["../assets/lhb.json", "../assets/lhb5.json", "../assets/boardhot.json",
+       "../assets/boardflow.json", "../assets/seats.json"],
       note="东财榜单 18:00 后才齐；本层只算不发，日期一致性由 L5 的发布校验把关。"
-           "11.15.4 起席位画像也进来——它原来只在发版时手跑，页面上的「次日中位」会静默过期"),
+           "11.15.4 起席位画像也进来——它原来只在发版时手跑，页面上的「次日中位」会静默过期。"
+           "12-07 起 gen_flow.py（板块主力净额 boardflow.json）也并进来：它此前不在任何层，"
+           "表停在旧日期，靠 L5 的日期校验才暴露，只能人工补跑。代价约 +110 秒"),
 
     L("L5", "发布（清单 + APK 内置兜底表）", ["L4", "L6"], "meta",
       [["__publish__"]],

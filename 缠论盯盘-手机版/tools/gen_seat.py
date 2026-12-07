@@ -89,11 +89,36 @@ def api(rn, date):
         return []
 
 
+def _kl_need():
+    """缓存该更新到哪一天：优先问交易日历（与 pipeline 同一口径），取不到再自己按收盘时间判。
+
+    12-07 修：这里原来只在「文件不存在」时联网，等于缓存一旦落盘就永久有效。
+    指数日线停在 12-04，整张席位画像就跟着停在 12-04（L5 的日期校验才发现），
+    而页面上的「次日中位」看着是新的——属于静默过期。
+    """
+    try:
+        import trade_calendar
+        v = str((trade_calendar.latest_trade_day(probe=False) or {}).get("latest") or "")
+        if v.isdigit():
+            return "%s-%s-%s" % (v[:4], v[4:6], v[6:8])
+    except Exception:
+        pass
+    if time.strftime("%H%M") >= "1505":
+        return time.strftime("%Y-%m-%d")
+    return ""
+
+
 def kline(code):
     p = os.path.join(CACHE, code + ".json")
+    need = _kl_need()
     if os.path.exists(p):
         try:
-            return json.load(io.open(p, encoding="utf-8"))
+            j = json.load(io.open(p, encoding="utf-8"))
+            fresh = (time.time() - os.path.getmtime(p)) < 6 * 3600
+            last = max(j) if j else ""
+            # 两个条件都用上：末根已达 need 且缓存不过期；need 取不到时只看 6 小时 TTL
+            if last and (last >= need if need else fresh):
+                return j
         except Exception:
             pass
     out = {}
@@ -108,6 +133,12 @@ def kline(code):
         out = {}
     if out:
         io.open(p, "w", encoding="utf-8").write(json.dumps(out))
+    elif os.path.exists(p):
+        # 拉取失败时退回旧缓存，别让整层因为一次网络抖动就没数据
+        try:
+            return json.load(io.open(p, encoding="utf-8"))
+        except Exception:
+            pass
     return out
 
 

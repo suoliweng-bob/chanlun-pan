@@ -159,9 +159,15 @@ def main(argv):
         print("✗ 取不到目标交易日：pick.json 无 day，且未传 --asof"); return 2
 
     ok_dg, msg_dg = check_digest()
-    print(("✓ " if ok_dg else "✗ ") + "指纹清单：" + msg_dg)
-    if not ok_dg:
-        return 3
+    if map_only:
+        # 12-07 修：--map-only 的语义是「只验可达、不比对内容」，而指纹清单本质是
+        # 本地表 vs cdn_map 的内容比对——本任务只算不发，本地表刚重算、CDN 还是上一版，
+        # 必然不一致。原来这里一律 return 3，导致可达性那一步根本没执行（空跑）。
+        print(("· " if not ok_dg else "✓ ") + "指纹清单（仅提示，map-only 不拦截）：" + msg_dg)
+    else:
+        print(("✓ " if ok_dg else "✗ ") + "指纹清单：" + msg_dg)
+        if not ok_dg:
+            return 3
 
     items = collect()
     if only:
