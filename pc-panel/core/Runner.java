@@ -565,13 +565,16 @@ public class Runner {
             java.time.LocalDate ld;
             try { ld = java.time.LocalDate.parse(d.substring(0, 10)); } catch (Throwable t) { continue; }
             String key = ld.getYear() + "-W" + String.format("%02d", ld.get(java.time.temporal.WeekFields.ISO.weekOfWeekBasedYear()));
+            // 量能（T-69）：周线量 = 当周各日量之和，不做平均——"这周放量没"看总量才对
+            double vv = b.optDouble("volume", 0);
             Object[] a = m.get(key);
-            if (a == null) a = new Object[]{d, o, h, l, c};
+            if (a == null) a = new Object[]{d, o, h, l, c, vv};
             else {
                 a[0] = d;
                 a[2] = Math.max((Double) a[2], h);
                 a[3] = Math.min((Double) a[3], l);
                 a[4] = c;
+                a[5] = ((Double) a[5]) + vv;
             }
             m.put(key, a);
         }
@@ -583,6 +586,7 @@ public class Runner {
             JSONObject o = new JSONObject();
             o.put("day", a[0]);
             o.put("open", a[1]); o.put("high", a[2]); o.put("low", a[3]); o.put("close", a[4]);
+            o.put("volume", a[5]);
             out.put(o);
         }
         return out;
@@ -600,7 +604,9 @@ public class Runner {
         try {
             if (f.exists()) {
                 old = new JSONObject(new String(Files.readAllBytes(f.toPath()), StandardCharsets.UTF_8));
-                if (qday.equals(old.optString("d", ""))) return old;
+                // T-69 起 k 里多了 v（成交量）。旧缓存没这个字段，页面会画成一条平线，
+                // 所以不认它当今日缓存，重新取一次；断网时下面还有 stale 兜底。
+                if (qday.equals(old.optString("d", "")) && old.has("v")) return old;
             }
         } catch (Throwable ignore) { }
         try {
@@ -745,7 +751,7 @@ public class Runner {
                 return null;
             }
             JSONArray t = new JSONArray(), oo = new JSONArray(), hh = new JSONArray(),
-                      ll = new JSONArray(), cc = new JSONArray();
+                      ll = new JSONArray(), cc = new JSONArray(), vv = new JSONArray();
             String last = "";
             for (int i = 0; i < ks.length(); i++) {
                 JSONObject b = ks.optJSONObject(i);
@@ -757,6 +763,7 @@ public class Runner {
                 if (scale == 240) t.put(d.length() >= 10 ? d.substring(5, 10) : d);
                 else t.put(d.length() >= 16 ? d.substring(5, 16) : d);
                 oo.put(round2(op)); hh.put(round2(hi)); ll.put(round2(lo)); cc.put(round2(cl));
+                vv.put((long) b.optDouble("volume", 0));
                 last = d;
             }
             if (cc.length() < 5) { if (old != null) { old.put("stale", 1); return old; } return null; }
@@ -764,6 +771,7 @@ public class Runner {
             c.put("d", qday);
             c.put("last", last);
             c.put("t", t); c.put("o", oo); c.put("h", hh); c.put("l", ll); c.put("c", cc);
+            c.put("v", vv);
             if (!dir.exists()) dir.mkdirs();
             writeUtf8(f, c.toString());
             return c;

@@ -535,6 +535,17 @@ html[data-theme="light"] .mbx{background:#F1F5FB}
 .sec h4{
   margin:0 0 6px;font-size:10.5px;color:var(--t3);font-weight:500;letter-spacing:.5px;
 }
+/* 右侧各段可折叠（T-69）。起因：1425×522 的小窗里，判定 186 + 三周期中枢 120 +
+   五价位 142 + 公告 100 + 读法 401 = 949px 内容，塞进 358px 的视口，
+   用户只看见"判定"下面一片被切断的东西，以为界面坏了。读法/公告这种长解释文本
+   矮屏默认收起，标题随时点开。 */
+.sec > h4{cursor:pointer;user-select:none;display:flex;align-items:baseline;gap:6px}
+.sec > h4::after{content:"收起";font-size:9.5px;color:#46525F;font-weight:400;opacity:0;transition:opacity .12s}
+.sec > h4:hover::after{opacity:1}
+.sec.fold > h4::after{content:"展开";opacity:.7}
+.sec.fold > *:not(h4){display:none}
+/* 右栏还能往下滚时，底边给一道压暗，别让人以为下面没东西了 */
+.dright.more,.right.more{box-shadow:inset 0 -18px 18px -18px #000}
 .kv{display:flex;align-items:baseline;justify-content:space-between;height:22px;font-size:11.5px;gap:10px}
 .kv.wrap{height:auto;align-items:flex-start;padding:2px 0}
 .kv.wrap .v{text-align:right;font-weight:400;color:#8A99A8;font-size:10.5px;line-height:1.5;flex:1 1 auto;min-width:0;word-break:break-word}
@@ -776,6 +787,7 @@ html[data-theme="light"] .mbx{background:#F1F5FB}
     <button class="btn addbtn" id="addbtn" title="搜代码或名称加进池子（也可按 A 键）">＋ 加股票</button>
     <div class="grp" id="grp"></div>
     <div class="grow"></div>
+    <button class="btn" id="kvol" title="K 线下面的成交量副图。关掉只留价格；矮窗口下面它自己会让位">量</button>
     <div class="meta" id="sizes"></div>
   </div>
 
@@ -1836,6 +1848,49 @@ var QN = Number((location.search.match(/[?&]n=(\d+)/) || [])[1]) || 250;   // �
 var QBENCH = /[?&]bench=1/.test(location.search);
 var KCACHE = null, KKEY = "", KVIEW = null;   // 离屏缓存 / 缓存键 / 本帧坐标映射
 
+/* ---------------- 量能副图（T-69） ----------------
+   为什么高度给死、不给比例：这套图在 1425×522 的小窗里主图只剩 358px，
+   按 30% 切给量，蜡烛会细得看不清。所以量区是"固定像素 + 矮屏自动降级"：
+   高的窗口 52、矮的 34、再矮干脆不画（那时候价格比量重要）。 */
+var KVOL = true;
+try { KVOL = localStorage.getItem("v4.kvol") !== "0"; } catch(e){}
+
+function volH(H){
+  if (!KVOL) return 0;
+  if (H < 200) return 0;        // 太矮，画了也是几条毛，不如留给蜡烛
+  if (H < 460) return 26;
+  if (H < 620) return 34;
+  return 52;
+}
+/* 量柱的尺子：直接拿最大值，遇到一根 5 倍爆量会把别的柱全压成毛。
+   取 90 分位×2.2 封顶，超出的柱顶到框顶——读数仍是真值，只是上限收一下 */
+function volMax(arr){
+  var a = [], i;
+  for (i=0;i<arr.length;i++){ var v = Number(arr[i]) || 0; if (v > 0) a.push(v); }
+  if (!a.length) return 1;
+  a.sort(function(x,y){ return x - y; });
+  var p90 = a[Math.min(a.length-1, Math.floor(a.length*0.9))];
+  return Math.max(1, Math.min(a[a.length-1], p90*2.2));
+}
+/* 量：万 / 亿。东财给的是手、新浪给的是股，口径不统一，所以这里只写数值不带单位，
+   免得"12.4 万手"和"1240 万股"混着看让人以为差 100 倍 */
+function volTxt(v){
+  var x = Number(v) || 0;
+  if (x >= 1e8) return (x/1e8).toFixed(2) + "亿";
+  if (x >= 1e4) return Math.round(x/1e4) + "万";
+  return String(Math.round(x));
+}
+/* 均量数组：前 k-1 根用已有根数平均，不从第 5 根才开始有值 */
+function volMA(arr, k){
+  var out = [], sum = 0;
+  for (var i=0;i<arr.length;i++){
+    sum += Number(arr[i]) || 0;
+    if (i >= k) sum -= Number(arr[i-k]) || 0;
+    out.push(sum / Math.min(i+1, k));
+  }
+  return out;
+}
+
 /**
  * 主图分两层：
  *   底层（#kcanvas）画网格/中枢/蜡烛/笔，结果缓存进离屏 canvas，只在数据或尺寸变了才重画；
@@ -1866,8 +1921,10 @@ function drawK(force){
     return;
   }
 
+  // KVOL 必须进键：开关不改画布尺寸，键里不带它就点了按钮画面不动（这个坑踩过一次）
   var key = [SEL, K.bars.length, K.etag || "", K.from == null ? "" : K.from,
-             pw, ph, (K.zs || []).length, (K.bi || []).length].join("|");
+             pw, ph, (K.zs || []).length, (K.bi || []).length,
+             KVOL ? "v1" : "v0", volH(H)].join("|");
   if (force || key !== KKEY || !KCACHE){
     KCACHE = renderStatic(W, H, dpr);
     KKEY = key;
@@ -1884,7 +1941,11 @@ function renderStatic(W, H, dpr){
 
   var bars = K.bars, n = bars.length;
   var padL = 4, padR = 46, padT = 10, padB = 16;
-  var iw = W - padL - padR, ih = H - padT - padB;
+  var hasV = false;
+  for (var z0=0;z0<n;z0++){ if ((Number(bars[z0].v) || 0) > 0){ hasV = true; break; } }
+  var vh = hasV ? volH(H) : 0, vgap = vh ? 8 : 0;
+  var volBot = vh ? (H - padB) : 0, volTop = vh ? (volBot - vh) : 0;
+  var iw = W - padL - padR, ih = H - padT - padB - (vh ? vh + vgap : 0);
 
   var hi = -1e9, lo = 1e9;
   for (var i=0;i<n;i++){
@@ -1901,7 +1962,8 @@ function renderStatic(W, H, dpr){
   var Y = function(v){ return padT + (hi - v) / (hi - lo) * ih; };
 
   KVIEW = {padL:padL, padT:padT, padR:padR, padB:padB, iw:iw, ih:ih,
-           n:n, step:step, hi:hi, lo:lo, W:W, H:H, X:X, Y:Y};
+           n:n, step:step, hi:hi, lo:lo, W:W, H:H, X:X, Y:Y,
+           vh:vh, volTop:volTop, volBot:volBot, vmax:1};
 
   // 网格 + 右侧价格
   g.strokeStyle = "#1A232E"; g.lineWidth = 1;
@@ -1973,6 +2035,46 @@ function renderStatic(W, H, dpr){
     g.stroke();
   }
 
+  // ---- 量能副图 ----
+  if (vh){
+    var vmax = volMax(bars.map(function(b){ return b.v; }));
+    KVIEW.vmax = vmax;
+    // 量区与价格区的分隔线：不给的话柱子上沿会看成价格支撑
+    g.strokeStyle = "#1E2833"; g.lineWidth = 1;
+    g.beginPath(); g.moveTo(padL, volTop - 4.5); g.lineTo(padL + iw, volTop - 4.5); g.stroke();
+    for (var i2=0;i2<n;i2++){
+      var vb = bars[i2], vv2 = Number(vb.v) || 0;
+      var hgt = Math.min(vh - 2, vv2 / vmax * (vh - 2));
+      g.fillStyle = (vb.c >= vb.o) ? "rgba(240,74,79,0.85)" : "rgba(31,191,135,0.85)";
+      g.fillRect(X(i2) - bw/2, volBot - hgt, Math.max(0.8, bw), hgt);
+    }
+    // 5 日均量线：只给一根，多了整片糊
+    var vs = [], s5 = 0;
+    for (i2=0;i2<n;i2++){
+      var a5 = Number(bars[i2].v) || 0; s5 += a5;
+      if (i2 >= 5) s5 -= (Number(bars[i2-5].v) || 0);
+      vs.push(s5 / Math.min(i2+1, 5));
+    }
+    g.strokeStyle = "rgba(217,164,65,0.75)"; g.lineWidth = 1;
+    g.beginPath();
+    for (i2=0;i2<n;i2++){
+      var vy = volBot - Math.min(vh - 2, vs[i2] / vmax * (vh - 2));
+      if (i2 === 0) g.moveTo(X(0), vy); else g.lineTo(X(i2), vy);
+    }
+    g.stroke();
+    // 读数：最后一根的量 + 相对 5 日均量。写"倍"不写"量比"——
+    // 量比是盘中口径（截至此刻 vs 过去 5 日同刻），这里算的是收盘口径，叫法不能混
+    var lastV = Number(bars[n-1].v) || 0, ma5 = vs[n-1] || 0;
+    var txt = "量 " + volTxt(lastV) + (ma5 > 0 ? " · 5日均 " + volTxt(ma5)
+              + " · " + (lastV/ma5).toFixed(2) + "×" : "");
+    g.font = "9px 'Segoe UI',sans-serif"; g.textAlign = "left";
+    var tw = g.measureText(txt).width;
+    g.fillStyle = "rgba(11,16,22,0.82)";
+    g.fillRect(padL, volTop - 1, tw + 6, 11);
+    g.fillStyle = "#7C8B9A";
+    g.fillText(txt, padL + 3, volTop + 8);
+  }
+
   // 日期刻度
   g.fillStyle = "#5F6E7E"; g.font = "9.5px 'Segoe UI',sans-serif";
   g.textAlign = "left";  g.fillText(bars[0].d, padL, H-4);
@@ -1999,7 +2101,10 @@ function drawCursorAt(mx, my){
 
   var v = KVIEW;
   g.setTransform(dpr,0,0,dpr,0,0);
-  if (mx < v.padL || mx > v.padL + v.iw || my < v.padT || my > v.padT + v.ih) return;
+  // 有量区的时候，光标要能滑进去——不然用户想看某根的量，鼠标一往下线就没了
+  var bot = v.vh ? v.volBot : (v.padT + v.ih);
+  if (mx < v.padL || mx > v.padL + v.iw || my < v.padT || my > bot) return;
+  var inPrice = (my <= v.padT + v.ih);
 
   var idx = Math.floor((mx - v.padL) / v.step);
   if (idx < 0) idx = 0;
@@ -2010,16 +2115,26 @@ function drawCursorAt(mx, my){
   var cx = v.X(idx);
   g.strokeStyle = "rgba(160,175,190,0.55)"; g.lineWidth = 1;
   g.setLineDash([3,3]);
-  g.beginPath(); g.moveTo(cx+0.5, v.padT); g.lineTo(cx+0.5, v.padT + v.ih); g.stroke();
-  g.beginPath(); g.moveTo(v.padL, my+0.5); g.lineTo(v.padL + v.iw, my+0.5); g.stroke();
+  g.beginPath(); g.moveTo(cx+0.5, v.padT); g.lineTo(cx+0.5, bot); g.stroke();
+  if (inPrice){
+    g.beginPath(); g.moveTo(v.padL, my+0.5); g.lineTo(v.padL + v.iw, my+0.5); g.stroke();
+  }
   g.setLineDash([]);
 
-  // 右侧价格小标
-  var pv = v.hi - (my - v.padT) / v.ih * (v.hi - v.lo);
+  // 右侧小标：价格区给价格，量区给那根的量
   g.fillStyle = "#0B1016";
   g.fillRect(v.padL + v.iw + 1, my - 7, 44, 14);
-  g.fillStyle = "#C8AA5A"; g.font = "9.5px 'Segoe UI',sans-serif"; g.textAlign = "left";
-  g.fillText(pv.toFixed(2), v.padL + v.iw + 4, my + 3);
+  g.font = "9.5px 'Segoe UI',sans-serif"; g.textAlign = "left";
+  if (inPrice){
+    var pv = v.hi - (my - v.padT) / v.ih * (v.hi - v.lo);
+    g.fillStyle = "#C8AA5A";
+    g.fillText(pv.toFixed(2), v.padL + v.iw + 4, my + 3);
+  } else {
+    var vbar = (Number(bar.v) || 0) / (v.vmax || 1) * (v.vh - 2);
+    var vTopY = Math.max(v.volTop + 7, v.volBot - vbar);   // 标在柱顶，别顶出量区
+    g.fillStyle = "#7C8B9A";
+    g.fillText(volTxt(bar.v), v.padL + v.iw + 4, vTopY);
+  }
 
   if (tip){
     var chg = (bar.o > 0) ? (bar.c - bar.o) / bar.o * 100 : 0;
@@ -2027,7 +2142,8 @@ function drawCursorAt(mx, my){
     tip.innerHTML = '<b>' + esc(bar.d) + '</b>　开 ' + Number(bar.o).toFixed(2)
       + '　高 ' + Number(bar.h).toFixed(2) + '　低 ' + Number(bar.l).toFixed(2)
       + '　收 <b>' + Number(bar.c).toFixed(2) + '</b>　'
-      + '<span style="color:' + col + '">' + (chg>=0?"+":"") + chg.toFixed(2) + '%</span>';
+      + '<span style="color:' + col + '">' + (chg>=0?"+":"") + chg.toFixed(2) + '%</span>'
+      + '　量 ' + volTxt(bar.v);
     tip.hidden = false;
     // 跟随鼠标，右侧/下方放不下就翻到另一侧，别盖住光标本身
     var tw = tip.offsetWidth, th = tip.offsetHeight;
@@ -2534,7 +2650,12 @@ function paintMini(cv, d, cur){
     g.textAlign = "center"; g.fillText("K 线加载中…", W/2, H/2); return;
   }
   var padL = 4, padR = 42, padT = 8, padB = 15;
-  var iw = W - padL - padR, ih = H - padT - padB;
+  // 多股同列里量只给 24px：格子本来就不高，再厚就看不见形状了，只用来对比"谁放量"
+  var hasV = false;
+  for (var z1=0;z1<bars.length;z1++){ if ((Number(bars[z1].v) || 0) > 0){ hasV = true; break; } }
+  var vh = (KVOL && hasV && H >= 220) ? (H >= 320 ? 34 : 24) : 0;
+  var volBot = vh ? (H - padB) : 0, volTop = vh ? (volBot - vh) : 0;
+  var iw = W - padL - padR, ih = H - padT - padB - (vh ? vh + 5 : 0);
 
   // 公共轴：还没建好时（单格刚加载）用本格日期兜底，建好之后一律按轴定位
   var ax = GRID.axis, idx = GRID.idxOf;
@@ -2578,6 +2699,21 @@ function paintMini(cv, d, cur){
     g.fillRect(x - bw/2, Math.min(yo, yc), bw, Math.max(1, Math.abs(yc - yo)));
   }
 
+  // 量柱（按公共轴定位，跟蜡烛同一列）
+  if (vh){
+    var vmax2 = volMax(bars.map(function(b){ return b.v; }));
+    var qi;
+    g.strokeStyle = "#1E2833"; g.lineWidth = 1;
+    g.beginPath(); g.moveTo(padL, volTop-3.5); g.lineTo(padL+iw, volTop-3.5); g.stroke();
+    for (qi=0;qi<bars.length;qi++){
+      var bb = bars[qi], ai2 = idx[bb.d];
+      if (ai2 == null) continue;
+      var hv2 = Math.min(vh - 1, (Number(bb.v) || 0) / vmax2 * (vh - 1));
+      g.fillStyle = (bb.c >= bb.o) ? "rgba(240,74,79,.8)" : "rgba(31,191,135,.8)";
+      g.fillRect(X(ai2) - bw/2, volBot - hv2, Math.max(0.8, bw), hv2);
+    }
+  }
+
   // 笔：s/e 是 bars 下标，先还原成日期再落到轴上，缺日也不会串位
   var bi = (d.bi || []), from = d.from || 0, started = false;
   if (bi.length > 1){
@@ -2612,7 +2748,7 @@ function paintMini(cv, d, cur){
   if (cur >= 0 && cur < n){
     var cx = X(cur);
     g.strokeStyle = "rgba(206,218,230,.5)"; g.setLineDash([2,3]); g.lineWidth = 1;
-    g.beginPath(); g.moveTo(cx, padT); g.lineTo(cx, padT + ih); g.stroke();
+    g.beginPath(); g.moveTo(cx, padT); g.lineTo(cx, vh ? volBot : padT + ih); g.stroke();
     g.setLineDash([]);
     g.font = "9.5px 'Segoe UI',sans-serif"; g.textAlign = "center";
     var ds = mdy(ax[cur]);
@@ -4279,10 +4415,80 @@ function switchView(v){
   }
   if (v === "watch") setTimeout(drawK, 30);
   if (v === "grid") setTimeout(gridPaint, 30);
+  // 换页后右栏才可见，这时候才知道内容有没有溢出、要不要给底边压暗
+  setTimeout(function(){ applyFold(); }, 0);
 }
 
 /* ---------------- 交互 ---------------- */
+/* T-69 右侧各段折叠。键用段标题文字（"判定"/"五价位"/"读法"…），
+   这样重渲染 DOM 也不丢状态；矮屏（<=620 高）第一次进来默认收起长文本段，
+   之后一律听用户点过的。 */
+var FOLDKEY = "v4.secfold";
+function foldStore(){
+  try { return JSON.parse(localStorage.getItem(FOLDKEY) || "{}") || {}; } catch(e){ return {}; }
+}
+function foldSave(k, v){
+  try { var m = foldStore(); if (v) m[k] = 1; else delete m[k];
+        localStorage.setItem(FOLDKEY, JSON.stringify(m)); } catch(e){}
+}
+function applyFold(){
+  var mem = foldStore();
+  var small = window.innerHeight <= 620;
+  var secs = document.querySelectorAll(".right .sec, .dright .sec");
+  for (var i=0;i<secs.length;i++){
+    var h = secs[i].querySelector("h4");
+    if (!h) continue;
+    var k = (h.textContent || "").trim();
+    if (!k) continue;
+    var on;
+    if (k in mem) on = !!mem[k];
+    else on = small && (k === "读法" || k === "公告");   // 只有这两段是长解释文本
+    secs[i].classList.toggle("fold", on);
+    if (!h.getAttribute("data-fold")){
+      h.setAttribute("data-fold", "1");
+      h.onclick = function(){
+        var sec = this.parentNode, key = (this.textContent || "").trim();
+        var now = !sec.classList.contains("fold");
+        sec.classList.toggle("fold", now);
+        foldSave(key, now);
+      };
+    }
+  }
+  markMore();
+}
+/* 滚动到底就把底边压暗撤掉——"下面没内容了"这件事得让用户看得见 */
+function markMore(){
+  var boxes = document.querySelectorAll(".right, .dright");
+  for (var i=0;i<boxes.length;i++){
+    var b = boxes[i];
+    var has = b.scrollHeight - b.scrollTop - b.clientHeight > 4;
+    b.classList.toggle("more", has);
+    if (!b.getAttribute("data-more")){
+      b.setAttribute("data-more", "1");
+      b.addEventListener("scroll", markMore);
+    }
+  }
+}
+window.addEventListener("resize", function(){ applyFold(); });
+
+/* 量能开关：一次设置管三处（盯盘右栏 / 个股页 / 多股同列），存 localStorage 记住 */
+function paintVolBtn(){
+  var b = $("kvol");
+  if (b) b.classList.toggle("on", KVOL);
+}
+function toggleVol(){
+  KVOL = !KVOL;
+  try { localStorage.setItem("v4.kvol", KVOL ? "1" : "0"); } catch(e){}
+  paintVolBtn();
+  drawK(true);                     // force：开关不改画布尺寸，不 force 会命中旧缓存
+  if (VIEWCUR === "detail") drawDetail();
+  if (VIEWCUR === "grid") gridRepaint();
+}
+
 function bind(){
+  applyFold();
+  paintVolBtn();
+  if ($("kvol")) $("kvol").onclick = toggleVol;
   $("refresh").onclick = function(){ refreshAll(); if (VIEWCUR==="pick") loadCand(); };
   if ($("bell")) $("bell").onclick = toggleNotify;
   if ($("d-ind")) $("d-ind").onclick = function(){
@@ -4457,6 +4663,7 @@ function loadDetail(code){
     setLite(false);
     DET = d.row || null; DETCODE = code;
     renderDetail();
+    healVol(code, seq);
   }).catch(function(e){
     if (seq !== DETSEQ) return;
     // 404 不是错误，是"这票不在今日池子"。退回 lite：取日线画图，判定栏写清楚
@@ -4467,6 +4674,33 @@ function loadDetail(code){
     $("d-src").textContent = e.message;
     drawDetail();
   });
+}
+
+/* T-69：池内票的 K 线来自扫描时落盘的 row.k，T-69 之前的缓存没有 v。
+   不补的话老用户点开就是"有价格没量"。这里按需补一次日线量，按 MM-DD 对齐塞进 DET.k，
+   只对"缺 v"的缓存发生，所以正常情况一次都不会发。 */
+function healVol(code, seq){
+  var k = DET && DET.k;
+  if (!k || !k.t || !k.t.length) return;
+  var v = k.v || [], has = false;
+  for (var i=0;i<v.length;i++){ if ((Number(v[i]) || 0) > 0){ has = true; break; } }
+  if (has) return;
+  get("/api/kline/" + code + "?p=day&n=140").then(function(d){
+    if (seq !== DETSEQ || DETCODE !== code) return;   // 回来晚了、已经换票就丢
+    var bs = (d && d.bars) || [], m = {};
+    for (var i=0;i<bs.length;i++){
+      var dd = String(bs[i].d || "");
+      if (dd.length === 8) m[dd.slice(4,6) + "-" + dd.slice(6,8)] = bs[i].v;
+    }
+    var t = DET.k && DET.k.t || [], out = [], hit = 0;
+    for (var j=0;j<t.length;j++){
+      var vv = m[t[j]];
+      if (vv == null){ out.push(0); } else { out.push(vv); hit++; }
+    }
+    if (!hit) return;                     // 一根都对不上就别改，宁可空着
+    DET.k.v = out;
+    drawDetail();
+  }).catch(function(){});
 }
 
 function loadDetailLite(code, seq){
@@ -4677,7 +4911,12 @@ function drawCandles(g, K, W, H, zs){
   var n = (K.c||[]).length;
   if (!n){ g.fillStyle="#5F6E7E"; g.textAlign="center"; g.fillText("无 K 线", W/2, H/2); return; }
   var padL = 6, padR = 52, padT = 12, padB = 18;
-  var iw = W - padL - padR, ih = H - padT - padB;
+  // 老缓存（T-69 之前的 data/kline/*.json）没有 v：宁可空着那块，也不画一排 0 高的柱子假装有量
+  var kva = K.v || [], hasV = false;
+  for (var z0=0;z0<kva.length;z0++){ if ((Number(kva[z0]) || 0) > 0){ hasV = true; break; } }
+  var vh = hasV ? volH(H) : 0, vgap = vh ? 8 : 0;
+  var volBot = vh ? (H - padB) : 0, volTop = vh ? (volBot - vh) : 0;
+  var iw = W - padL - padR, ih = H - padT - padB - (vh ? vh + vgap : 0);
   var hi = -1e9, lo = 1e9;
   for (var i=0;i<n;i++){
     var h = K.h[i], l = K.l[i];
@@ -4723,6 +4962,37 @@ function drawCandles(g, K, W, H, zs){
     g.beginPath(); g.moveTo(x, Y(hh)); g.lineTo(x, Y(ll)); g.stroke();
     var yA = Y(Math.max(o,c)), yB = Y(Math.min(o,c));
     g.fillRect(x-bw/2, yA, bw, Math.max(1, yB-yA));
+  }
+
+  // 量能副图（与盯盘右栏同一套口径：固定高度、柱子跟涨跌同色、一根 5 日均量线）
+  if (vh){
+    var varr = K.v || [], vmax = volMax(varr), j;
+    g.strokeStyle = "#1E2833"; g.lineWidth = 1;
+    g.beginPath(); g.moveTo(padL, volTop-4.5); g.lineTo(padL+iw, volTop-4.5); g.stroke();
+    for (j=0;j<n;j++){
+      var hv = Math.min(vh - 2, (Number(varr[j]) || 0) / vmax * (vh - 2));
+      var xj = padL + iw*(j+0.5)/n;
+      g.fillStyle = (K.c[j] >= K.o[j]) ? "rgba(224,75,75,0.85)" : "rgba(47,163,107,0.85)";
+      g.fillRect(xj - bw/2, volBot - hv, Math.max(1, bw), hv);
+    }
+    var ma = volMA(varr, 5);
+    g.strokeStyle = "rgba(217,164,65,0.75)"; g.lineWidth = 1;
+    g.beginPath();
+    for (j=0;j<n;j++){
+      var ym = volBot - Math.min(vh - 2, ma[j] / vmax * (vh - 2));
+      var xm = padL + iw*(j+0.5)/n;
+      if (j === 0) g.moveTo(xm, ym); else g.lineTo(xm, ym);
+    }
+    g.stroke();
+    var lv = Number(varr[n-1]) || 0, m5 = ma[n-1] || 0;
+    var txt2 = "量 " + volTxt(lv) + (m5 > 0 ? " · 5日均 " + volTxt(m5)
+               + " · " + (lv/m5).toFixed(2) + "×" : "");
+    g.font = "9px 'Segoe UI',sans-serif"; g.textAlign = "left";
+    var tw2 = g.measureText(txt2).width;
+    g.fillStyle = "rgba(11,16,22,0.82)";
+    g.fillRect(padL, volTop-1, tw2 + 6, 11);
+    g.fillStyle = "#7C8B9A";
+    g.fillText(txt2, padL+3, volTop+8);
   }
 
   // 时间轴
