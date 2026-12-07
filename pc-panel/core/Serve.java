@@ -34,12 +34,20 @@ public class Serve {
 
     static Path root, dataDir, webDir, assets;
     static volatile String pool;                 // 可被"加股票/移出"改，跑轮时在另一个线程读
-    static volatile org.json.JSONObject NAMES;    // 全市场 code->名称，启动载一次（5194 条 / 130KB）
+    static volatile org.json.JSONObject NAMES;
+    /** code -> 大写拼音首字母（离线由 tools/gen_pinyin.py 生成）；缺失时首字母搜索自动关闭 */
+    static volatile org.json.JSONObject PY;    // 全市场 code->名称，启动载一次（5194 条 / 130KB）
     static final int POOL_MAX = 20;               // 每只票每轮要拉一遍 K 线，池子太大一轮就跑到下一轮去了
     // 手动"立刻跑一轮"要跨线程交接：主线程抢到、跑轮的线程释放。
     // ReentrantLock 只许持有者自己释放（第一版用它，结果每次都抛
     // IllegalMonitorStateException 把锁永久占死），Semaphore 才允许跨线程 release
     static final java.util.concurrent.Semaphore RUNLOCK = new java.util.concurrent.Semaphore(1);
+    /** 池子读改写一把锁：add/remove 撞一起时，后写的会把先写的那只覆盖掉 */
+    static final Object POOL_LOCK = new Object();
+    /** pool.txt 的 mtime，用于发现"有人手改了文件" */
+    static volatile long POOL_MT;
+    /** 最近一轮实际用的池指纹（不是"现在的池"），前端靠它判断追平没有 */
+    static volatile String USED_REV = "";
     static int interval = 30;
     static String javaBin, classpath;
 
@@ -66,6 +74,16 @@ public class Serve {
         classpath = root.resolve("core/out") + File.pathSeparator + root.resolve("core/json.jar");
         pool = readPool();
         loadNames();
+        loadPinyin();
+        try {
+            POOL_MT = Files.getLastModifiedTime(root.resolve("pool.txt")).toMillis();
+        } catch (Throwable ignore) { }
+        try {
+            Path uf = root.resolve("data/pool_used.txt");
+            if (Files.isRegularFile(uf)) {
+                USED_REV = new String(Files.readAllBytes(uf), StandardCharsets.UTF_8).trim();
+            }
+        } catch (Throwable ignore) { }
 
         System.out.println("缠论盯盘 · 本地服务");
         System.out.println("  根目录 " + root);
@@ -191,6 +209,63 @@ public class Serve {
         }
     }
 
+    static void loadPinyin() {
+        try {
+            Path p = assets.resolve("pinyin.json");
+            if (!Files.isRegularFile(p)) return;
+            org.json.JSONObject o = new org.json.JSONObject(
+                    new String(Files.readAllBytes(p), StandardCharsets.UTF_8));
+            org.json.JSONObject m = o.optJSONObject("p");
+            if (m != null && m.length() > 0) PY = m;
+        } catch (Throwable t) {
+            System.out.println("pinyin.json 读不了（首字母搜索关闭）：" + t.getMessage());
+        }
+    }
+
+    static String pyOf(String code) {
+        return PY == null ? "" : PY.optString(code, "");
+    }
+
+    /**
+     * 写接口的来路校验。挡的是"浏览器里另一个网页顺手打 127.0.0.1"，不是本机程序——
+     * 本机程序本来就有文件权限，拦不住也不必拦。
+     *  · Origin 有值就必须是本机：跨源页面一定带 Origin，同源 POST 浏览器通常不带
+     *  · Host 必须是 127.0.0.1 / localhost：防 DNS rebinding 把恶意域名解析到本机
+     *  · Content-Type 必须是 application/json：不允许 text/plain，
+     *    否则跨源页面能用"简单请求"绕开预检直接 POST 进来
+     */
+    static String writeGuard(String origin, String host, String ctype) {
+        if (origin != null && !origin.isEmpty()
+                && !(origin.startsWith("http://127.0.0.1") || origin.startsWith("http://localhost")
+                     || origin.startsWith("http://[::1]"))) {
+            return "跨站请求被拒（Origin " + origin + "）";
+        }
+        if (host != null && !host.isEmpty()) {
+            String hp = host.startsWith("[") ? host.substring(0, Math.max(0, host.indexOf(']')) + 1)
+                                            : host.split(":")[0];
+            if (!(hp.equals("127.0.0.1") || hp.equals("localhost") || hp.equals("[::1]"))) {
+                return "Host 不对（" + host + "）";
+            }
+        }
+        if (ctype == null || ctype.toLowerCase().indexOf("application/json") < 0) {
+            return "写接口要 Content-Type: application/json";
+        }
+        return null;
+    }
+
+    /** 池子内容指纹：前端靠它判断"这一轮用的池"是不是"我现在看到的池" */
+    static String poolRev() {
+        try {
+            byte[] d = java.security.MessageDigest.getInstance("SHA-1")
+                    .digest(pool.getBytes(StandardCharsets.UTF_8));
+            StringBuilder b = new StringBuilder();
+            for (int i = 0; i < 4; i++) b.append(String.format("%02x", d[i] & 0xff));
+            return b.toString();
+        } catch (Throwable t) {
+            return "";
+        }
+    }
+
     // ================= 池子增删 =================
 
     static String qp(String qs, String key) {
@@ -204,7 +279,24 @@ public class Serve {
         return "";
     }
 
+    /** 手改 pool.txt 之后不用重启：每次取池子前比一下 mtime，变了就重读 */
+    static void reloadPoolIfChanged() {
+        try {
+            Path f = root.resolve("pool.txt");
+            if (!Files.isRegularFile(f)) return;
+            long mt = Files.getLastModifiedTime(f).toMillis();
+            if (mt == POOL_MT) return;
+            POOL_MT = mt;
+            String now = new String(Files.readAllBytes(f), StandardCharsets.UTF_8).trim();
+            if (!now.equals(pool)) {
+                pool = now;
+                System.out.println("POOL 从文件重读（" + pool.split("\\n").length + " 行）");
+            }
+        } catch (Throwable ignore) { }
+    }
+
     static List<String> poolLines() {
+        reloadPoolIfChanged();
         List<String> out = new ArrayList<>();
         for (String ln : pool.split("\n")) {
             ln = ln.trim();
@@ -245,12 +337,13 @@ public class Serve {
         o.put("ok", true);
         o.put("n", arr.length());
         o.put("max", POOL_MAX);
+        o.put("rev", poolRev());
         o.put("pool", arr);
         return o.toString();
     }
 
     /** 落盘：先写临时文件再 rename，避免"写到一半断电"留下半只票 */
-    static synchronized void poolWrite(List<String> lines) throws Exception {
+    static void poolWrite(List<String> lines) throws Exception {
         Path f = root.resolve("pool.txt");
         Path tmp = root.resolve("pool.txt.tmp");
         Files.write(tmp, (String.join("\n", lines) + "\n").getBytes(StandardCharsets.UTF_8));
@@ -260,37 +353,71 @@ public class Serve {
             Files.move(tmp, f, StandardCopyOption.REPLACE_EXISTING);
         }
         pool = String.join("\n", lines);
+        try { POOL_MT = Files.getLastModifiedTime(f).toMillis(); } catch (Throwable ignore) { }
     }
 
-    /** 搜索：6 位代码前缀优先，其次名称包含。已在池子里的带 in=true，让前端别让人加第二遍 */
+    /**
+     * 搜索：代码 > 名称 > 首字母，六层桶，出结果时跨桶去重。
+     * 桶序即优先级：代码精确 / 代码前缀 / 名称精确 / 首字母前缀 / 名称包含 / 首字母包含。
+     * 最后一层让"mt"也能命中贵州茅台（GZMT），不只认从第一个字开始打。
+     */
     static String namesJson(String qs) {
         String q = qp(qs, "q").trim();
         int max = 8;
         try { max = Math.min(20, Math.max(1, Integer.parseInt(qp(qs, "n")))); } catch (Throwable ignore) { }
+
         org.json.JSONArray hits = new org.json.JSONArray();
         int total = 0;
         if (!q.isEmpty() && NAMES != null) {
-            List<String> byCode = new ArrayList<>();
-            List<String> byName = new ArrayList<>();
+            final String QU = q.toUpperCase();
+            List<String> b0 = new ArrayList<>();   // 代码精确
+            List<String> b1 = new ArrayList<>();   // 代码前缀
+            List<String> b2 = new ArrayList<>();   // 名称精确
+            List<String> b3 = new ArrayList<>();   // 首字母前缀
+            List<String> b4 = new ArrayList<>();   // 名称包含
+            List<String> b5 = new ArrayList<>();   // 首字母包含
+
             for (String code : NAMES.keySet()) {
                 String nm = NAMES.optString(code, "");
-                if (code.startsWith(q)) byCode.add(code);
-                else if (!nm.isEmpty() && nm.contains(q)) byName.add(code);
+                if (code.equals(q)) b0.add(code);
+                else if (code.startsWith(q)) b1.add(code);
+                if (!nm.isEmpty()) {
+                    if (nm.equals(q)) b2.add(code);
+                    else if (nm.contains(q)) b4.add(code);
+                }
+                String py = pyOf(code);
+                if (!py.isEmpty()) {
+                    if (py.startsWith(QU)) b3.add(code);
+                    else if (py.contains(QU)) b5.add(code);
+                }
             }
-            Collections.sort(byCode);
+
+            Collections.sort(b0);
+            Collections.sort(b1);
             // 名字命中的按名字长度排：搜"银行"时"XX银行"要排在"XX银行股份有限公司"前面
-            byName.sort((a, b) -> {
+            b2.sort((a, b) -> a.compareTo(b));
+            b4.sort((a, b) -> {
                 int c = Integer.compare(NAMES.optString(a, "").length(), NAMES.optString(b, "").length());
                 return c != 0 ? c : a.compareTo(b);
             });
-            total = byCode.size() + byName.size();
-            for (String code : byCode) {
-                if (hits.length() >= max) break;
-                hits.put(named(code));
-            }
-            for (String code : byName) {
-                if (hits.length() >= max) break;
-                hits.put(named(code));
+            // 首字母短的在前面：打 gz 时 GZMT 要压在 GZMTJY 上面
+            b3.sort((a, b) -> {
+                int c = Integer.compare(pyOf(a).length(), pyOf(b).length());
+                return c != 0 ? c : a.compareTo(b);
+            });
+            b5.sort((a, b) -> {
+                int c = Integer.compare(pyOf(a).length(), pyOf(b).length());
+                return c != 0 ? c : a.compareTo(b);
+            });
+
+            java.util.Set<String> seen = new java.util.HashSet<>();
+            java.util.List<java.util.List<String>> buckets = Arrays.asList(b0, b1, b2, b3, b4, b5);
+            for (java.util.List<String> bk : buckets) {
+                for (String code : bk) {
+                    if (!seen.add(code)) continue;   // 同一只票可能同时落进代码桶和名称桶
+                    total++;
+                    if (hits.length() < max) hits.put(named(code));
+                }
             }
         }
         org.json.JSONObject o = new org.json.JSONObject();
@@ -306,6 +433,8 @@ public class Serve {
         h.put("code", code);
         h.put("name", NAMES == null ? "" : NAMES.optString(code, ""));
         h.put("in", inPool(code));
+        String py = pyOf(code);
+        if (!py.isEmpty()) h.put("py", py);   // 前端在命中的行尾显示，让人知道"原来可以这么打"
         return h;
     }
 
@@ -314,39 +443,45 @@ public class Serve {
         String grp = qp(qs, "group").trim();
         if (!code.matches("\\d{6}")) return poolErr("代码要 6 位数字");
         if (NAMES != null && !NAMES.has(code)) return poolErr("没有这个代码：" + code);
-        if (inPool(code)) return poolErr((NAMES == null ? code : NAMES.optString(code, code)) + " 已经在池子里了");
-        List<String> lines = poolLines();
-        if (lines.size() >= POOL_MAX) return poolErr("池子最多 " + POOL_MAX + " 只，先移出一只");
-        if (!"watch".equals(grp)) grp = "main";
-        lines.add(code + ":observe:0:" + grp);
-        try {
-            poolWrite(lines);
-        } catch (Exception e) {
-            return poolErr("写 pool.txt 失败：" + e.getMessage());
+        // 读、判重、写必须在同一把锁里：两次 add 撞一起时，
+        // 各自读到同一份旧池子再各自写回，后写的会把先加的那只覆盖掉（静默丢票）
+        synchronized (POOL_LOCK) {
+            if (inPool(code)) return poolErr((NAMES == null ? code : NAMES.optString(code, code)) + " 已经在池子里了");
+            List<String> lines = poolLines();
+            if (lines.size() >= POOL_MAX) return poolErr("池子最多 " + POOL_MAX + " 只，先移出一只");
+            if (!"watch".equals(grp)) grp = "main";
+            lines.add(code + ":observe:0:" + grp);
+            try {
+                poolWrite(lines);
+            } catch (Exception e) {
+                return poolErr("写 pool.txt 失败：" + e.getMessage());
+            }
+            String nm = NAMES == null ? "" : NAMES.optString(code, "");
+            System.out.println("POOL + " + code + " " + nm + " (" + grp + ")，现 " + lines.size() + " 只");
+            return poolOk();
         }
-        String nm = NAMES == null ? "" : NAMES.optString(code, "");
-        System.out.println("POOL + " + code + " " + nm + " (" + grp + ")，现 " + lines.size() + " 只");
-        return poolOk();
     }
 
     static String poolRemoveJson(String qs) {
         String code = qp(qs, "code").trim();
         if (!code.matches("\\d{6}")) return poolErr("代码要 6 位数字");
-        if (!inPool(code)) return poolErr("不在池子里");
-        List<String> lines = poolLines();
-        if (lines.size() <= 1) return poolErr("最后一只不能移出——池子空了每一轮都跑不起来");
-        List<String> keep = new ArrayList<>();
-        for (String ln : lines) {
-            if (!ln.split(":")[0].equals(code)) keep.add(ln);
+        synchronized (POOL_LOCK) {
+            if (!inPool(code)) return poolErr("不在池子里");
+            List<String> lines = poolLines();
+            if (lines.size() <= 1) return poolErr("最后一只不能移出——池子空了每一轮都跑不起来");
+            List<String> keep = new ArrayList<>();
+            for (String ln : lines) {
+                if (!ln.split(":")[0].equals(code)) keep.add(ln);
+            }
+            try {
+                poolWrite(keep);
+            } catch (Exception e) {
+                return poolErr("写 pool.txt 失败：" + e.getMessage());
+            }
+            String nm = NAMES == null ? "" : NAMES.optString(code, "");
+            System.out.println("POOL - " + code + " " + nm + "，现 " + keep.size() + " 只");
+            return poolOk();
         }
-        try {
-            poolWrite(keep);
-        } catch (Exception e) {
-            return poolErr("写 pool.txt 失败：" + e.getMessage());
-        }
-        String nm = NAMES == null ? "" : NAMES.optString(code, "");
-        System.out.println("POOL - " + code + " " + nm + "，现 " + keep.size() + " 只");
-        return poolOk();
     }
 
     /**
@@ -430,6 +565,13 @@ public class Serve {
     }
 
     static boolean runOnce() {
+        // 先记"这一轮用的是哪个池子"，再起 Runner：中途失败也算数，
+        // 前端要的是"这版池子已经被跑过"，不是"这版池子跑成功了"（成功与否看 v 和 err）
+        String rev = poolRev();
+        USED_REV = rev;
+        try {
+            Files.write(root.resolve("data/pool_used.txt"), rev.getBytes(StandardCharsets.UTF_8));
+        } catch (Throwable ignore) { }
         List<String> cmd = new ArrayList<>(Arrays.asList(
                 javaBin, "-Dfile.encoding=UTF-8", "-cp", classpath,
                 "com.doubao.chanlun.Runner",
@@ -543,13 +685,17 @@ public class Serve {
             String method = parts[0];
             String path = parts[1];
             String h;
-            String inm = null;
-            // 请求头只要一个：If-None-Match。304 靠它，其它照旧吃掉。
+            String inm = null, origin = null, host = null, ctype = null;
+            // If-None-Match 管 304；另外三个管写接口的来路校验，见 writeGuard
             while ((h = readLine(in)) != null && !h.isEmpty()) {
                 int c = h.indexOf(':');
-                if (c > 0 && "if-none-match".equalsIgnoreCase(h.substring(0, c).trim())) {
-                    inm = h.substring(c + 1).trim();
-                }
+                if (c <= 0) continue;
+                String k = h.substring(0, c).trim().toLowerCase();
+                String v = h.substring(c + 1).trim();
+                if (k.equals("if-none-match")) inm = v;
+                else if (k.equals("origin")) origin = v;
+                else if (k.equals("host")) host = v;
+                else if (k.equals("content-type")) ctype = v;
             }
             // POST 只给写接口（加票/移出/立刻跑一轮）。其它一律 405：
             // 读接口被 POST 打进来本身无害，但让"哪些能动状态"一目了然
@@ -581,6 +727,16 @@ public class Serve {
                 send(s, "200 OK", "application/json; charset=utf-8",
                         poolOk().getBytes(StandardCharsets.UTF_8));
                 return;
+            }
+            // 只校验写请求的来路；GET 打写接口仍然走下面的 405，不在这里报 403
+            if ("POST".equals(method)
+                    && ("/api/pool/add".equals(path) || "/api/pool/remove".equals(path) || "/api/refresh".equals(path))) {
+                String g = writeGuard(origin, host, ctype);
+                if (g != null) {
+                    send(s, "403 Forbidden", "application/json; charset=utf-8",
+                            poolErr(g).getBytes(StandardCharsets.UTF_8));
+                    return;
+                }
             }
             if ("/api/pool/add".equals(path) || "/api/pool/remove".equals(path)) {
                 if (!"POST".equals(method)) {
@@ -631,7 +787,11 @@ public class Serve {
                         // 上一轮每一跳打到的站点、各自的峰值并发与请求数（T-28）。
                         // 想确认"是不是被上游限速了"不用翻 serve.log，一条 curl 就能看。
                         + ",\"host\":" + J(Data.hostStat())
-                        + ",\"fp\":\"" + Journal.fp() + "\"}";
+                        + ",\"fp\":\"" + Journal.fp() + "\""
+                        // poolRev 是"现在的池子"，usedRev 是"上一轮实际用的池子"。
+                        // 两者一致才算加票那一轮跑完了——比拿行数猜可靠：
+                        // 池子里有一只取数失败，行数永远追不上，会白踢好几轮。
+                        + ",\"poolRev\":\"" + poolRev() + "\",\"usedRev\":\"" + USED_REV + "\"}";
                 send(s, "200 OK", "application/json; charset=utf-8", js.getBytes(StandardCharsets.UTF_8));
                 return;
             }
@@ -1696,6 +1856,11 @@ public class Serve {
         gs.put("watch", watch);
         gs.put("main", main);
         o.put("groups", gs);
+        // 真实池子只数取自 pool.txt，不取自 view.rows：
+        // 加完票那一轮还没跑，view 里还是旧的，页面上的"池子 N"会少一只
+        o.put("poolN", poolLines().size());
+        o.put("max", POOL_MAX);
+        o.put("rev", poolRev());
 
         org.json.JSONObject p2 = new org.json.JSONObject();
         p2.put("n", pk == null ? 0 : pk.optInt("n_pick", 0));

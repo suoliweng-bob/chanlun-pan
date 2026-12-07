@@ -23,7 +23,9 @@ def http_json(path, method="GET"):
 
 
 def api(path, method="GET"):
-    req = urllib.request.Request(API + path, method=method)
+    # 写接口要求 Content-Type: application/json（防跨站"简单请求"），这里必须带上
+    hdr = {"Content-Type": "application/json"} if method == "POST" else {}
+    req = urllib.request.Request(API + path, method=method, headers=hdr)
     try:
         return json.loads(urllib.request.urlopen(req, timeout=10).read().decode())
     except urllib.error.HTTPError as e:
@@ -112,6 +114,7 @@ try:
 
     # 池子大小动态取：这台机器上池子可能不是 3 只，写死会误报
     BASE = (api("/api/pool") or {}).get("n") or 0
+    MAXP = (api("/api/pool") or {}).get("max") or 20
     print("池子初始 %d 只，表里 %d 行" % (BASE, ev("document.querySelectorAll('#tbody .row').length")))
 
     # 1 工具栏按钮
@@ -122,7 +125,7 @@ try:
     r = rect("#addbtn"); click(r[0], r[1])
     chk("点按钮弹层打开", ev("document.getElementById('addmask').hidden"), False)
     chk("打开时输入框聚焦", ev("document.activeElement.id"), "addq")
-    chk("底部池子计数", ev("document.getElementById('addtip').textContent"), "池子 %d / 20" % BASE)
+    chk("底部池子计数", ev("document.getElementById('addtip').textContent"), "池子 %d / %d" % (BASE, MAXP))
 
     # 3 搜"茅台"：命中且标已在池
     typ("茅台")
@@ -135,6 +138,28 @@ try:
     n = ev("document.querySelectorAll('#addhits .hit').length")
     chk("搜 6005 有候选", n > 0, True)
     chk("默认高亮第一条", ev("document.querySelectorAll('#addhits .hit.on').length"), 1)
+
+    # 4b 拼音首字母：整串 / 大写 / 中段 / 别家
+    ev("document.getElementById('addq').value=''")
+    typ("gzmt")
+    chk("搜 gzmt 命中贵州茅台",
+        ev("(document.querySelector('#addhits .hit b')||{}).textContent||''"), "600519")
+    chk("命中行显示首字母",
+        ev("(document.querySelector('#addhits .hit .hp')||{}).textContent||''"), "GZMT")
+    ev("document.getElementById('addq').value=''")
+    typ("PAYH")
+    chk("大写 PAYH 命中平安银行",
+        ev("(document.querySelector('#addhits .hit .hn')||{}).textContent||''"), "平安银行")
+    ev("document.getElementById('addq').value=''")
+    typ("xgmt")
+    chk("打错一个字母（xgmt）不误中茅台",
+        ev("(document.querySelector('#addhits .hit b')||{}).textContent||''") != "600519", True)
+    ev("document.getElementById('addq').value=''")
+    typ("cjdl")
+    chk("多音字长江电力 cjdl", ev("(document.querySelector('#addhits .hit .hn')||{}).textContent||''"), "长江电力")
+    ev("document.getElementById('addq').value=''")
+    typ("cqpj")
+    chk("多音字重庆啤酒 cqpj", ev("(document.querySelector('#addhits .hit .hn')||{}).textContent||''"), "重庆啤酒")
 
     # 5 搜不存在的
     ev("document.getElementById('addq').value=''")
@@ -151,6 +176,8 @@ try:
     chk("加完弹层自动关", ev("document.getElementById('addmask').hidden"), True)
     chk("弹了成功提示", ev("(document.getElementById('toast').className||'').indexOf('on')>=0"), True)
     chk("pool.txt 多一行", len([x for x in open("pool.txt", encoding="utf-8").read().split("\n") if x.strip()]), BASE + 1)
+    chk("表下出现排队条", ev("document.getElementById('pending').hidden"), False)
+    chk("排队条写了票名", (ev("document.getElementById('pending').textContent") or "").find("平安银行") >= 0, True)
 
     # 7 等这一轮跑完，表里出现新行
     t0 = time.time(); got = 0

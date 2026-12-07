@@ -113,7 +113,10 @@ KBARS=$(grep '^BARS:' /tmp/_k.txt | cut -d: -f2)
 eq "kline 返回 n=60 根" "$KBARS" "60"
 KLAST=$(grep '^LAST:' /tmp/_k.txt | cut -d: -f2)
 SDATE_C=$(echo "$SDATE" | tr -d '-')
-eq "kline 末根日期与 shell.date 一致" "$KLAST" "$SDATE_C"
+# 开盘前跑这一轮时，页面已经是"今天"（交易日），但今天的日 K 还没有，
+# 末根必然是上一交易日。断言本意是"K 线不能跑到页面日期后头"，所以只比大小。
+if [ "$KLAST" \> "$SDATE_C" ]; then bad "kline 末根 $KLAST 晚于 shell.date $SDATE_C"
+else ok "kline 末根不晚于 shell.date（$KLAST ≤ $SDATE_C）"; fi
 echo "$KJ" | grep -q '"bi":\[' && ok "kline 带笔序列" || bad "kline 缺笔序列"
 echo "$KJ" | grep -q '"zs":\[' && ok "kline 带中枢" || bad "kline 缺中枢"
 KETAG=$(grep '^ETAG:' /tmp/_k.txt | cut -d: -f2)
@@ -522,27 +525,27 @@ eq "GET 打 add 回 405" "$(curl -s -o /dev/null -w "%{http_code}" "$B/api/pool/
 eq "GET 打 remove 回 405" "$(curl -s -o /dev/null -w "%{http_code}" "$B/api/pool/remove?code=000001")" "405"
 
 echo "  ---- 加一只 ----"
-AD=$(curl -s -X POST "$B/api/pool/add?code=000001")
+AD=$(curl -s -X POST -H "Content-Type: application/json" "$B/api/pool/add?code=000001")
 echo "$AD" | grep -q '"ok":true' && ok "POST add 成功" || bad "add 失败：$AD"
 eq "加完 n 加一" "$(echo "$AD" | grep -o '"n":[0-9]*' | head -1 | cut -d: -f2)" "$((PN0+1))"
 eq "pool.txt 真多一行" "$(grep -c '[0-9]' pool.txt)" "$((PN0+1))"
 grep -q '^000001:observe:0:main$' pool.txt && ok "落盘格式仍是四段 code:status:pin:group" || bad "落盘行格式变了：$(grep 000001 pool.txt)"
-DP=$(curl -s -X POST "$B/api/pool/add?code=000001")
-eq "重复加回 400" "$(curl -s -o /dev/null -w "%{http_code}" -X POST "$B/api/pool/add?code=000001")" "400"
+DP=$(curl -s -X POST -H "Content-Type: application/json" "$B/api/pool/add?code=000001")
+eq "重复加回 400" "$(curl -s -o /dev/null -w "%{http_code}" -X POST -H "Content-Type: application/json" "$B/api/pool/add?code=000001")" "400"
 echo "$DP" | grep -q '已经在池子里' && ok "重复加有明确文案" || bad "重复加文案不对：$DP"
-eq "不存在的代码回 400" "$(curl -s -o /dev/null -w "%{http_code}" -X POST "$B/api/pool/add?code=999999")" "400"
-eq "非 6 位回 400" "$(curl -s -o /dev/null -w "%{http_code}" -X POST "$B/api/pool/add?code=6005")" "400"
+eq "不存在的代码回 400" "$(curl -s -o /dev/null -w "%{http_code}" -X POST -H "Content-Type: application/json" "$B/api/pool/add?code=999999")" "400"
+eq "非 6 位回 400" "$(curl -s -o /dev/null -w "%{http_code}" -X POST -H "Content-Type: application/json" "$B/api/pool/add?code=6005")" "400"
 
 echo "  ---- 再移出 ----"
-RM=$(curl -s -X POST "$B/api/pool/remove?code=000001")
+RM=$(curl -s -X POST -H "Content-Type: application/json" "$B/api/pool/remove?code=000001")
 echo "$RM" | grep -q '"ok":true' && ok "POST remove 成功" || bad "remove 失败：$RM"
 eq "移出后 n 回原值" "$(echo "$RM" | grep -o '"n":[0-9]*' | head -1 | cut -d: -f2)" "$PN0"
 eq "pool.txt 回原样" "$(diff -q pool.txt /tmp/_pool_bak.$$ >/dev/null && echo same)" "same"
-eq "移出不在池的回 400" "$(curl -s -o /dev/null -w "%{http_code}" -X POST "$B/api/pool/remove?code=000001")" "400"
+eq "移出不在池的回 400" "$(curl -s -o /dev/null -w "%{http_code}" -X POST -H "Content-Type: application/json" "$B/api/pool/remove?code=000001")" "400"
 
 # /api/refresh 只验方法守卫：真跑一轮要 4~8 秒还会写账本，那是 ui_add.py 的活
 eq "GET 打 refresh 回 405" "$(curl -s -o /dev/null -w "%{http_code}" "$B/api/refresh")" "405"
-eq "其它接口不吃 POST" "$(curl -s -o /dev/null -w "%{http_code}" -X POST "$B/api/version")" "405"
+eq "其它接口不吃 POST" "$(curl -s -o /dev/null -w "%{http_code}" -X POST -H "Content-Type: application/json" "$B/api/version")" "405"
 
 # 并发：手动轮与定时轮必须互斥，否则两边同时打上游、白烧一轮
 grep -q 'static final java.util.concurrent.Semaphore RUNLOCK' core/Serve.java \
@@ -552,6 +555,70 @@ grep -q 'Semaphore RUNLOCK' core/Serve.java \
   && ok "没有残留 ReentrantLock 版 RUNLOCK" || bad "还有 ReentrantLock 版 RUNLOCK"
 grep -q '"/api/pool/add".equals(path)' core/Serve.java \
   && ok "路由里接了 /api/pool/add" || bad "没接 add 路由"
+
+# 池指纹：前端靠 poolRev/usedRev 判断"这一轮跑的池子"是不是"现在这版池子"，
+# 不再拿行数去猜（池里有一只取数失败，行数永远追不上，会白踢八轮）
+echo "$PS" | grep -q '"rev":"[0-9a-f]\{8\}"' && ok "/api/pool 带池指纹 rev" || bad "/api/pool 缺 rev"
+VJ=$(curl -s "$B/api/version")
+echo "$VJ" | grep -q '"poolRev":"[0-9a-f]\{8\}"' && ok "version 带 poolRev" || bad "version 缺 poolRev"
+echo "$VJ" | grep -q '"usedRev"' && ok "version 带 usedRev" || bad "version 缺 usedRev"
+eq "poolRev 与 /api/pool 的 rev 一致" \
+   "$(echo "$VJ" | grep -o '"poolRev":"[^"]*"' | cut -d'"' -f4)" \
+   "$(echo "$PS" | grep -o '"rev":"[^"]*"' | cut -d'"' -f4)"
+
+# 写接口来路校验：挡"浏览器里另一个网页顺手打 127.0.0.1"
+eq "无 Content-Type 的 POST 回 403" \
+   "$(curl -s -o /dev/null -w "%{http_code}" -X POST "$B/api/refresh")" "403"
+eq "text/plain 的 POST 回 403" \
+   "$(curl -s -o /dev/null -w "%{http_code}" -X POST -H "Content-Type: text/plain" "$B/api/refresh")" "403"
+eq "跨站 Origin 回 403" \
+   "$(curl -s -o /dev/null -w "%{http_code}" -X POST -H "Content-Type: application/json" \
+      -H "Origin: http://evil.example" "$B/api/refresh")" "403"
+eq "本机 Origin 放行（撞锁回 400 而不是 403）" \
+   "$(curl -s -o /dev/null -w "%{http_code}" -X POST -H "Content-Type: application/json" \
+      -H "Origin: http://127.0.0.1:$PORT" "$B/api/pool/add?code=6005")" "400"
+
+# 手改 pool.txt 即时生效：以前内存里只有启动时读的那份，改了文件必须重启
+echo "  ---- 手改 pool.txt ----"
+cp pool.txt /tmp/_p2.$$
+printf "600036:observe:0:main\n" >> pool.txt
+sleep 0.3
+eq "手加一行后 /api/pool 立刻看见" \
+   "$(curl -s "$B/api/pool" | grep -o '"n":[0-9]*' | head -1 | cut -d: -f2)" "$((PN0+1))"
+cp /tmp/_p2.$$ pool.txt
+sleep 0.3
+eq "还原文件后立刻回原值" \
+   "$(curl -s "$B/api/pool" | grep -o '"n":[0-9]*' | head -1 | cut -d: -f2)" "$PN0"
+rm -f /tmp/_p2.$$
+
+echo "== 5q 搜索：代码 / 名称 / 首字母（T-36）"
+# 首字母是离线生成 assets/pinyin.json（tools/gen_pinyin.py），运行时只查表。
+# 多音字靠 pypinyin 的词组模式：银行→YH、重庆→CQ、厦门→XM。
+NQ() { curl -s -G --data-urlencode "q=$1" "$B/api/names"; }
+NP() { NQ "$1" | python3 -c 'import sys,json;d=json.load(sys.stdin);print((d["hits"][0].get("code") if d["hits"] else ""))'; }
+NPY(){ NQ "$1" | python3 -c 'import sys,json;d=json.load(sys.stdin);print((d["hits"][0].get("py") if d["hits"] else ""))'; }
+NT() { NQ "$1" | python3 -c 'import sys,json;print(json.load(sys.stdin).get("total",-1))'; }
+NHAS(){ curl -s -G --data-urlencode "q=$1" --data-urlencode "n=20" "$B/api/names" \
+          | python3 -c 'import sys,json;d=json.load(sys.stdin);print(1 if any(h["code"]=="'"$2"'" for h in d["hits"]) else 0)'; }
+
+eq "gzmt → 贵州茅台" "$(NP gzmt)" "600519"
+eq "大写 GZMT 一样" "$(NP GZMT)" "600519"
+eq "命中项带首字母串" "$(NPY gzmt)" "GZMT"
+eq "payh → 平安银行（多音字 行→h）" "$(NP payh)" "000001"
+eq "cqpj → 重庆啤酒（多音字 重→c）" "$(NP cqpj)" "600132"
+eq "xmwy → 厦门钨业（多音字 厦→x）" "$(NP xmwy)" "600549"
+eq "cjdl → 长江电力（多音字 长→c）" "$(NP cjdl)" "600900"
+eq "jsyh 同时命中江苏/建设银行" "$(NT jsyh)" "2"
+eq "中段匹配 mt 能捞到茅台" "$(NHAS mt 600519)" "1"
+eq "代码精确优先" "$(NP 600519)" "600519"
+eq "名称仍能搜" "$(NP 茅台)" "600519"
+T6005=$(NT 6005)
+[ "$T6005" -ge 50 ] 2>/dev/null && ok "代码前缀 6005 仍能搜（$T6005 条）" || bad "6005 前缀命中异常：$T6005"
+eq "乱码不误报" "$(NT zzzzzz)" "0"
+test -f assets/pinyin.json && ok "pinyin.json 在仓库里" || bad "pinyin.json 缺失"
+python3 -c 'import json;d=json.load(open("assets/pinyin.json",encoding="utf-8"));n=json.load(open("assets/names.json",encoding="utf-8"))["n"];assert d["n"]>=len(n)*0.99' \
+  && ok "名表 99% 以上取到了首字母" || bad "首字母覆盖率不足"
+
 rm -f /tmp/_pool_bak.$$
 
 echo "===== $PASS 通过 / $FAIL 失败 ====="

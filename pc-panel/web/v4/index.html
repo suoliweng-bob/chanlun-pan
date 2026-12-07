@@ -527,15 +527,23 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 .hit.on{background:#182430;box-shadow:inset 2px 0 0 var(--gold)}
 .hit b{color:var(--t2);font-weight:400;width:52px}
 .hit .hn{color:var(--t1);flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hit .hp{color:var(--t3);font-size:10px;letter-spacing:.4px;opacity:.75;font-variant-numeric:tabular-nums}
 .hit .hs{color:var(--t3);font-size:10.5px}
+.hempty .hsub{color:var(--t3);font-size:10.5px;opacity:.8}
 .hit:not(.dis):hover .hs{color:var(--gold)}
 .hit.dis{cursor:default;opacity:.55}
-.hempty{height:56px;display:flex;align-items:center;justify-content:center;color:var(--t3);font-size:11.5px}
+.hempty{min-height:56px;display:flex;flex-direction:column;align-items:center;justify-content:center;
+  gap:3px;padding:10px 12px;text-align:center;color:var(--t3);font-size:11.5px;line-height:1.5}
 .hmore{height:24px;display:flex;align-items:center;justify-content:center;color:var(--t3);font-size:10.5px}
 .df{height:26px;display:flex;align-items:center;gap:8px;padding:0 12px;border-top:1px solid var(--line2);
   font-size:10.5px;color:var(--t3);background:var(--panel3)}
 .df .sp{flex:1}
 .df .dg{color:#465361}
+.pending{display:flex;align-items:center;gap:8px;height:30px;padding:0 12px;
+  font-size:11.5px;color:var(--gold);border-top:1px solid var(--line);background:rgba(200,160,80,.05)}
+.pending .pendot{width:9px;height:9px;border:1.5px solid var(--gold);border-right-color:transparent;
+  border-radius:50%;animation:pspin .8s linear infinite;flex:0 0 auto}
+@keyframes pspin{to{transform:rotate(360deg)}}
 .toast{position:fixed;left:50%;bottom:34px;transform:translateX(-50%) translateY(8px);padding:7px 14px;
   background:#1d2833;border:1px solid var(--line2);border-radius:4px;font-size:12px;color:var(--t1);
   opacity:0;pointer-events:none;transition:opacity .16s,transform .16s;z-index:90;max-width:70vw}
@@ -585,6 +593,7 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
       <div class="tbody" id="tbody">
         <div class="empty">正在连接…</div>
       </div>
+      <div class="pending" id="pending" hidden></div>
     </section>
 
     <aside class="right" id="right">
@@ -1128,7 +1137,8 @@ function renderChrome(){
   if (qc){ qc.classList.toggle("stale", lv === "warn"); qc.title = fm || ""; }
   $("src").textContent = [f.quote, f.kline, f.ann].filter(Boolean).join(" / ") || "—";
   $("ms").textContent = (MS_LAST==null?"—":MS_LAST+"ms");
-  $("sizes").textContent = "池子 " + (SH.pool?SH.pool.length:0)
+  // poolN 来自 pool.txt，pool 数组来自上一轮 view——加完票到跑完之间两者会差一只
+  $("sizes").textContent = "池子 " + (SH.poolN != null ? SH.poolN : (SH.pool?SH.pool.length:0))
     + " · 候选 " + ((SH.pick&&SH.pick.n_cand)||0)
     + " · 跳过 " + ((SH.pick&&SH.pick.n_skip)||0);
   var failed = f.failed || [];
@@ -1504,8 +1514,31 @@ function toast(msg, bad){
   toast._t = setTimeout(function(){ t.className = "toast"; }, bad ? 4200 : 2600);
 }
 
+// 加完票到表里真出这一行为止，中间那十几秒总得让人看见在动。
+// 以前只弹一条 2.6 秒的 toast，之后就白屏——撞上定时轮时能等 15 秒。
+var PEND = {};
+function pendPaint(){
+  var el = $("pending"); if (!el) return;
+  var ks = Object.keys(PEND);
+  if (!ks.length){ el.hidden = true; el.innerHTML = ""; return; }
+  var names = ks.map(function(c){ return (PEND[c].name || "") + " " + c; }).join("、");
+  var sec = Math.max(1, Math.round((Date.now() - PEND[ks[0]].t0) / 1000));
+  el.hidden = false;
+  el.innerHTML = '<i class="pendot"></i><span>' + esc(names) + ' 排队中 · 已等 ' + sec
+    + ' 秒（一轮约 7 秒，撞上定时轮会更久）</span>';
+}
+function pendAdd(code, name){
+  PEND[code] = {name: name || "", t0: Date.now()};
+  pendPaint();
+}
+function pendClear(code){
+  if (code) delete PEND[code]; else PEND = {};
+  pendPaint();
+}
+
 function post(url){
-  return fetch(url, {method:"POST", cache:"no-store"}).then(function(r){
+  // 服务端要求写接口带 application/json：跨源页面没法用"简单请求"绕过预检
+  return fetch(url, {method:"POST", cache:"no-store", headers:{"Content-Type":"application/json"}}).then(function(r){
     return r.json().catch(function(){ return {ok:false, err:"HTTP " + r.status}; })
       .then(function(d){
         if (!d.ok) { var e = new Error(d.err || ("HTTP " + r.status)); e.soft = true; throw e; }
@@ -1519,7 +1552,8 @@ function openAdd(){
   $("addmask").hidden = false;
   var q = $("addq");
   q.value = ""; ADD.hits = []; ADD.idx = 0;
-  $("addhits").innerHTML = '<div class="hempty">输入代码或名称开始搜</div>';
+  $("addhits").innerHTML = '<div class="hempty">代码、名称、首字母都能搜<br>'
+      + '<span class="hsub">600519 / 茅台 / gzmt / payh</span></div>';
   upAddTip();
   q.focus();
 }
@@ -1529,8 +1563,9 @@ function closeAdd(){
 }
 
 function upAddTip(){
-  var n = (SH && SH.pool) ? SH.pool.length : 0;
-  $("addtip").textContent = "池子 " + n + " / 20" + (n >= 20 ? " · 已满，先移出一只" : "");
+  var n = (SH && SH.poolN != null) ? SH.poolN : ((SH && SH.pool) ? SH.pool.length : 0);
+  var mx = (SH && SH.max) ? SH.max : 20;   // 别写死 20：后端改 POOL_MAX 时前端不会跟着错
+  $("addtip").textContent = "池子 " + n + " / " + mx + (n >= mx ? " · 已满，先移出一只" : "");
 }
 
 function searchAdd(){
@@ -1551,8 +1586,10 @@ function renderHits(){
   var hs = ADD.hits, els = $("addhits");
   if (!hs.length){
     var q = $("addq").value.trim();
-    els.innerHTML = q ? '<div class="hempty">没找到「' + esc(q) + '」</div>'
-                      : '<div class="hempty">输入代码或名称开始搜</div>';
+    els.innerHTML = q ? '<div class="hempty">没找到「' + esc(q) + '」<br>'
+                           + '<span class="hsub">代码要 6 位；名称打两个字以上；首字母如 600519→gzmt</span></div>'
+                      : '<div class="hempty">代码、名称、首字母都能搜<br>'
+                           + '<span class="hsub">600519 / 茅台 / gzmt / payh</span></div>';
     return;
   }
   var h = "";
@@ -1561,6 +1598,7 @@ function renderHits(){
     h += '<div class="hit' + (i === ADD.idx ? " on" : "") + (x.in ? " dis" : "")
        + '" data-code="' + esc(x.code) + '" data-i="' + i + '">'
        + '<b>' + esc(x.code) + '</b><span class="hn">' + esc(x.name || "—") + '</span>'
+       + '<span class="hp">' + esc(x.py || "") + '</span>'
        + '<span class="hs">' + (x.in ? "已在池" : "＋ 加入") + '</span></div>';
   }
   if (ADD.total > hs.length) h += '<div class="hmore">还有 ' + (ADD.total - hs.length) + ' 条，多打几个字缩小范围</div>';
@@ -1577,34 +1615,37 @@ function paintHit(){
   for (var i=0;i<list.length;i++) list[i].classList.toggle("on", +list[i].getAttribute("data-i") === ADD.idx);
 }
 
-// 等这一轮真跑完：盯 /api/version 的 v，v 涨了才重取。
-// 不能用固定几秒——一轮 3~8 秒都会出现，收盘数据没变那轮还会 skip 得更快，
-// 猜时间会"加进去了但表里一直没这行"。
-function waitRound(v0, n){
-  n = n || 0;
+// 等这一轮真跑完：盯 /api/version 的 usedRev（上一轮实际用的池）和 poolRev（现在的池）。
+// 一开始是拿"表里行数 < 池子只数"猜的，可只要有一只票取数失败、行数永远追不上，
+// 就会白踢八轮、白跑八次上游。指纹对上了才算数。
+function waitRound(v0, rev0, n, k){
+  n = n || 0; k = k || 0;
   get("/api/version").then(function(d){
-    if (d.v > v0 || n > 30){
-      refreshAll().then(function(){
-        // 行数还追不上池子，说明刚跑完那轮用的是改之前的池子，再踢一次
-        var want = (SH && SH.pool) ? SH.pool.length : 0;
-        if (want && ROWS0.length < want && n < 30){
-          kickRefresh().then(function(){ setTimeout(function(){ waitRound(d.v || 0, n + 1); }, 1500); });
-        }
+    var want = d.poolRev || rev0 || "";
+    if (want && d.usedRev === want && d.v > v0){ PEND = {}; pendPaint(); refreshAll(); return; }
+    if (want && d.v > v0 && d.usedRev !== want && k < 3){
+      // 刚跑完那轮还是旧池（加票时撞上了正在跑的一轮），再请一轮
+      kickRefresh().then(function(){
+        setTimeout(function(){ waitRound(d.v, want, n + 1, k + 1); }, 1500);
       });
       return;
     }
-    setTimeout(function(){ waitRound(v0, n + 1); }, 1200);
+    if (n > 45){ toast("这一轮还没跑完，稍后会自动刷新", true); PEND = {}; pendPaint(); return; }
+    setTimeout(function(){ waitRound(v0, want, n + 1, k); }, 900);
   }).catch(function(){
-    if (n > 30){ refreshAll(); return; }
-    setTimeout(function(){ waitRound(v0, n + 1); }, 1500);
+    if (n > 45) return;
+    setTimeout(function(){ waitRound(v0, rev0, n + 1, k); }, 1500);
   });
 }
 
 function addCode(code){
   if (ADD.busy || !code) return;
   ADD.busy = true;
+  var nm = "";
+  for (var i=0;i<ADD.hits.length;i++) if (ADD.hits[i].code === code) nm = ADD.hits[i].name || "";
   post("/api/pool/add?code=" + encodeURIComponent(code)).then(function(d){
     toast("已加入，池子 " + d.n + " / " + d.max + "，正在跑一轮…");
+    pendAdd(code, nm);
     closeAdd();
     loadShell().then(loadRows);   // 先把池子数刷过来，表里那行要等这一轮出数
     return get("/api/version").then(function(v){
@@ -1613,6 +1654,7 @@ function addCode(code){
     });
   }).catch(function(e){
     toast(e.message, true);
+    pendClear(code);
   }).then(function(){ ADD.busy = false; });
 }
 
@@ -1785,6 +1827,7 @@ function bindAdd(){
   document.addEventListener("keydown", function(ev){
     if (ev.key === "Escape") closeMenu();
   });
+  setInterval(pendPaint, 1000);
   if (tb) tb.addEventListener("scroll", closeMenu);
   window.addEventListener("resize", closeMenu);
 }
@@ -3388,7 +3431,7 @@ else boot();
 <div class="mask" id="addmask" hidden>
   <div class="dlg" role="dialog" aria-label="加进池子">
     <div class="dh"><span>加进池子</span><i class="sp"></i><button class="x" id="addx" title="关闭（Esc）">×</button></div>
-    <input class="di" id="addq" placeholder="输入代码或名称，如 600519 / 茅台" autocomplete="off" spellcheck="false">
+    <input class="di" id="addq" placeholder="代码 / 名称 / 首字母，如 600519、茅台、gzmt" autocomplete="off" spellcheck="false">
     <div class="hits" id="addhits"></div>
     <div class="df"><span id="addtip">池子 —</span><i class="sp"></i><span class="dg">↑↓ 选 · Enter 加入 · Esc 取消</span></div>
   </div>
