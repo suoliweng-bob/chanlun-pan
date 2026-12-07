@@ -51,6 +51,12 @@ def wait_port(t=20):
     return False
 
 
+SCAN_DAY = ""
+_fd = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "data", "flow")
+if os.path.isdir(_fd):
+    _ds = sorted(f[:-5] for f in os.listdir(_fd) if f.endswith(".json") and len(f) == 13)
+    SCAN_DAY = _ds[-1] if _ds else ""
+
 profile = "/tmp/cdp-sh-%d" % os.getpid()
 shutil.rmtree(profile, ignore_errors=True)
 chrome = shutil.which("chromium") or shutil.which("google-chrome")
@@ -298,9 +304,15 @@ try:
         chk("Σ成分净额 == 板块净额（恒等式）", abs(sm - float(c["bf"]["mf"])) <= 0.05, True)
         chk("净额明细带日期", len(c.get("fo") or "") == 8, True)
         chk("top3 与明细同源", all(any(r["c"] == t[0] for r in c["rows"]) for t in c["bf"]["top"]), True)
-    ev("(function(){return window.__bd.toggle('食品饮料');})()")
-    time.sleep(1.5)
+    # 展开是开关：先确认当前展开的是不是它，是就别再点一次（点两次等于收起，断言会假失败）
+    st = ev("(function(){return (window.__bd.state()||{}).exp;})()")
+    if st != "食品饮料":
+        ev("(function(){return window.__bd.toggle('食品饮料');})()")
+        time.sleep(1.5)
     fy = ev("(function(){var e=document.querySelector('.shp.fz');return e?e.textContent.replace(/\\s+/g,' ').trim():'';})()") or ""
+    print("DBG fy=", repr(fy)[:120])
+    print("DBG page=", ev("(function(){var b=document.querySelector('#bd-rows .rowb[data-b=\'食品饮料\']');return b?b.textContent.replace(/\\s+/g,' ').slice(0,80):'NOROW';})()"))
+    print("DBG bcm=", ev("(function(){return JSON.stringify(window.__bd.state()).slice(0,120);})()"))
     chk("展开页有「资金」行", fy.startswith("资金"), True)
     chk("资金行写了明细日期", (c.get("fo") or "x")[4:6] + "-" + (c.get("fo") or "xx")[6:8] in fy, True)
     top_name = ""
@@ -333,6 +345,22 @@ try:
     chk("每个板块序列长度 = days", badlen[:3], [])
     chk("hist 板块数 > 100", (h.get("nb") or 0) > 100, True)
 
+    # T-76：收盘资金扫描上线后，资金口径要能走到"今天"，且四条一致性必须成立
+    fd = d.get("flowDay") or ""
+    bd_date = d.get("date") or ""
+    chk("资金口径 = 当日扫描日期", fd, SCAN_DAY[4:6] + "-" + SCAN_DAY[6:8])
+    chk("板块净额 189 个全在", sum(1 for b in bs if b.get("mf") is not None) >= 180, True)
+    one2 = api("/api/money?seg=one&c=600519")
+    chk("个股资金卡与板块页同一份明细", one2.get("fo"), SCAN_DAY)
+    bb = next((b for b in bs if b["n"] == "食品饮料"), None) or bs[0]
+    cc = api("/api/bcomps?b=" + urllib.parse.quote(bb["n"]))
+    chk("成分明细日期 = 扫描日期", cc.get("fo"), SCAN_DAY)
+    ssum = sum(float(r["mf"]) for r in cc["rows"] if r.get("mf") is not None)
+    chk("Σ成分 ≈ 板块净额（当日口径，容差 0.05 亿）",
+        abs(ssum - float(cc["bf"]["mf"])) < 0.05, True)
+    if fd and bd_date and fd != ("20" + bd_date[0:2] + bd_date[5:7] + bd_date[8:10]):
+        chk("跨日时不出形态码（不许拿昨天的价配今天的钱）",
+            sum(1 for b in bs if b.get("sh")), 0)
     chk("1280 下不横向溢出",
         ev("document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1"), True)
 

@@ -85,6 +85,8 @@ public class Serve {
         // T-73：全市场现价扫描自己转（守护线程，180 秒一轮，休市退到 10 分钟）。
         // 不放进主轮次：一轮结构重算十几秒，行情扫描 2~8 秒，绑在一起会互相拖。
         Live.start(assets, dataDir);
+        // T-76：收盘资金扫描（新浪逐股，一日一次）。和 Live 一样自己转，不占主轮次。
+        FlowScan.start(assets, dataDir);
 
         String jh = System.getProperty("java.home");
         boolean win = System.getProperty("os.name", "").toLowerCase().contains("win");
@@ -1056,7 +1058,8 @@ public class Serve {
             if ("POST".equals(method) && !path.startsWith("/api/pool/")
                     && !"/api/refresh".equals(path) && !"/api/params".equals(path)
                     && !"/api/scan".equals(path) && !"/api/journal/prune".equals(path)
-                    && !"/api/names/reload".equals(path)) {
+                    && !"/api/names/reload".equals(path)
+                    && !"/api/flowscan".equals(path)) {
                 send(s, "405 Method Not Allowed", "text/plain; charset=utf-8",
                         "这个地址只收 GET".getBytes(StandardCharsets.UTF_8));
                 return;
@@ -1253,6 +1256,14 @@ public class Serve {
             if (path.startsWith("/api/board")) {
                 String[] r = boardJson();
                 send(s, r[0], "application/json; charset=utf-8", r[1].getBytes(StandardCharsets.UTF_8));
+                return;
+            }
+            // T-76：手动触发一次收盘资金扫描（几十秒，立即返回）。日常由 FlowScan 线程在 15:05 后自己跑。
+            if (path.startsWith("/api/flowscan")) {
+                boolean started = FlowScan.requestScan();
+                String body = "{\"schema\":1,\"started\":" + started
+                        + ",\"d\":\"" + FlowScan.day() + "\",\"n\":" + FlowScan.got() + "}";
+                send(s, "200 OK", "application/json; charset=utf-8", body.getBytes(StandardCharsets.UTF_8));
                 return;
             }
             if (path.startsWith("/api/money")) {

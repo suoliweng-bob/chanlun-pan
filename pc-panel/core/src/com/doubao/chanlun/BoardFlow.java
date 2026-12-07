@@ -8,6 +8,9 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.Iterator;
 
 /**
@@ -79,12 +82,37 @@ public final class BoardFlow {
 
     public static boolean load(Context c) {
         if (ok) return true;
+        // T-76：先看当天扫描落盘（data/flow/YYYYMMDD.json）。有就用它，没有才用产线包内那份。
+        // 为什么必须同源：板块净额与个股净额（StockFlow）要满足「Σ成分 == 板块 mf」这条恒等式，
+        // 一边读 12-04、另一边读今天，页面上两个数就对不上——那不是数据错，是取数口径分家。
+        Path f = FlowScan.latest();
+        if (f != null) {
+            try {
+                JSONObject j = new JSONObject(new String(
+                        Files.readAllBytes(f), StandardCharsets.UTF_8));
+                if (apply(j, true)) {
+                    ok = !BM.isEmpty();
+                    return ok;
+                }
+            } catch (Throwable e) {
+                System.err.println("BOARDFLOW 读当日扫描失败: " + e);
+            }
+        }
         String s = null;
         try { s = WrSync.assetTxt(c, "boardflow.json"); } catch (Throwable ignore) { }
         if (s == null || s.length() < 20) return false;
         try {
-            JSONObject j = new JSONObject(s);
-            date = j.optString("date", "");
+            return apply(new JSONObject(s), false);
+        } catch (Throwable t) {
+            ok = false;
+            return false;
+        }
+    }
+
+    /** fromScan=true 时键名是扫描落盘那套（boards/themes + d），包内那份是（boards/themes + date）。 */
+    static boolean apply(JSONObject j, boolean fromScan) {
+        try {
+            date = fromScan ? j.optString("d", "") : j.optString("date", "");
             stocks = j.optInt("stocks", 0);
             got = j.optInt("got", 0);
             minN = j.optInt("min_n", 5);

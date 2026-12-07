@@ -396,11 +396,15 @@ public class Runner {
     private static JSONObject buildBoards(File base, Context ctx) {
         try {
             if (!BoardHot.load(ctx)) return null;
+            // T-76：子进程也得知道 data 在哪，否则读不到 Serve 扫出来的当日资金
+            FlowScan.setDirs(null, base.toPath());   // base 就是 data 目录本身，不是项目根
             BoardFlow.load(ctx);
             // T-73：本进程是 Serve 拉起的子 JVM，Live 的内存态不共享，只能读 Serve 落盘的那份
             Live.loadFromDisk(base.toPath());
 
             String d = BoardHot.date();
+            // 资金口径与本轮热度快照是不是同一天（收盘扫描会把资金推进到当天）
+            boolean sameDay = BoardFlow.ok() && d.equals(BoardFlow.date());
             String day = d.length() == 8 ? d.substring(4, 6) + "-" + d.substring(6, 8) : d;
 
             JSONObject o = new JSONObject();
@@ -464,7 +468,11 @@ public class Runner {
                 // 12.7：形态码。热度分只回答"今天多热"，不回答"这是哪一种热"——
                 // 同样是 80 分，普涨和"一只票拉停、其余在跌"是两种完全不同的短线环境。
                 // 码在服务端算（阈值只有一处），文案在前端表里（改文不用重编译）。
-                JSONArray sh = shapes(b, mf);
+                //
+                // T-76：形态码是「钱 × 价」的联合判断，两个口径必须同一天。收盘资金扫描上线后，
+                // mf 可能已经是今天、而涨幅中位还是产线快照那一天（12-04），这时算出来的码
+                // 是"昨天的价 + 今天的钱"，看着像结论其实是拼接。宁可这一栏空着，也不出拼接结论。
+                JSONArray sh = sameDay ? shapes(b, mf) : new JSONArray();
                 if (sh.length() > 0) x.put("sh", sh);
                 // T-73：今日现价扫描出来的中位与上涨占比。和上面那批字段不同日——m1 是产线
                 // 快照（上一交易日收盘），lm1 是此刻扫的全市场。分开命名，前端分两列，

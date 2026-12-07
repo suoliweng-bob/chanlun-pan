@@ -4,6 +4,9 @@ import android.content.Context;
 
 import org.json.JSONObject;
 
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.Iterator;
@@ -55,16 +58,46 @@ public final class StockFlow {
         o.put("fon", n);
     }
 
-    /** 一次读全量（129KB），之后走内存。日期跟着文件走，不跟本地时钟。 */
+    /**
+     * 读全量：优先当天扫描落盘（data/flow/YYYYMMDD.json），没有再退产线包内那份。
+     *
+     * 为什么要有"当天的"：产线那份是发版那一刻的日期（12-04），页面顶上是"资金口径 12-04"，
+     * 旁边「今日中位」是 16:15 的现价。同屏两个时点，用户第一问就是"今天的钱呢"。
+     * FlowScan 收盘后扫一份写进 data/flow，这里的日期就跟着走到今天。
+     *
+     * 两份文件 schema 同构（s + b），所以读法共用；差的是可信时间，谁新用谁。
+     * 按 mtime 判断要不要重读：服务常驻，扫完一轮不必重启就能看见新日期。
+     */
+    static volatile long fmtime = -1L;
+
     public static boolean load(Context c) {
+        Path f = FlowScan.latest();
+        if (f != null) {
+            long m = f.toFile().lastModified();
+            if (m != fmtime) {
+                try {
+                    if (parse(new String(Files.readAllBytes(f), StandardCharsets.UTF_8))) {
+                        fmtime = m;
+                        return true;
+                    }
+                } catch (Throwable e) {
+                    System.err.println("STOCKFLOW 读当日扫描失败: " + e);
+                }
+            } else if (ok) {
+                return true;
+            }
+        }
         if (ok) return true;
         String s = null;
         try { s = WrSync.assetTxt(c, "stockflow.json"); } catch (Throwable ignore) { }
         if (s == null || s.length() < 20) return false;
+        return parse(s);
+    }
+
+    static boolean parse(String s) {
         try {
             JSONObject j = new JSONObject(s);
-            d = j.optString("d", "");
-            n = j.optInt("n", 0);
+            String nd = j.optString("d", "");
             Map<String, Double> m = new HashMap<String, Double>();
             JSONObject so = j.optJSONObject("s");
             Iterator<?> it = so == null ? null : so.keys();
@@ -83,6 +116,8 @@ public final class StockFlow {
             if (m.isEmpty()) return false;
             S = m;
             B = bm;
+            d = nd;
+            n = j.optInt("n", m.size());
             ok = true;
             return true;
         } catch (Throwable e) {
