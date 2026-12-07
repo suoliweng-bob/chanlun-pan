@@ -336,6 +336,34 @@ try:
     chk("1280 下不横向溢出",
         ev("document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1"), True)
 
+    # T-75：详情页「今日资金」三层链条的最后一层。
+    # 用板块页里净额最大的那只票点进去：三件事必须同时成立——
+    #   ① 卡片在，数值和 /api/money?seg=one 一致（同一份明细，不许前端另算）
+    #   ② 板块名和排名与 bcomps 的 bf 对得上（Σ成分 == 板块净额 那条恒等式的界面侧证据）
+    #   ③ 上榜票要出买卖席位，未上榜票要明说"看不到席位"，不许拿 0 顶
+    one = api("/api/money?seg=one&c=" + (bestc if have_mf else "600398"))
+    chk("one 段 seg=one", one.get("seg"), "one")
+    ev("(function(){return window.__bd.open('" + (bestc if have_mf else "600398") + "','');})()")
+    time.sleep(2.6)
+    fy2 = ev("document.querySelector('#d-flow').textContent") or ""
+    chk("详情页有今日资金卡", len(fy2.strip()) > 10, True)
+    if one.get("sf") is not None:
+        chk("卡片净额 = 接口净额", ("%+.2f亿" % float(one["sf"])) in fy2, True)
+    if one.get("bd", {}).get("n"):
+        chk("卡片写出板块名", one["bd"]["n"] in fy2, True)
+    if one.get("onb"):
+        chk("上榜票有买方席位组", "买方前五" in fy2, True)
+        chk("上榜票有卖方席位组", "卖方前五" in fy2, True)
+    else:
+        chk("未上榜明说看不到席位", "未上龙虎榜" in fy2, True)
+    chk("卡片带口径尾注", "Σ成分" in fy2, True)
+    # 空响应不许把上一只票的卡留在那儿
+    ev("(function(){return window.__bd.open('600398','');})()")
+    time.sleep(1.8)
+    fy3 = ev("document.querySelector('#d-flow').textContent") or ""
+    chk("换票后卡片跟着换（不残留旧票席位）",
+        ("云鼎科技" not in fy3 and "中泰邹城东滩路" not in fy3), True)
+
     ok = sum(1 for x in res if x)
     print("\n%d 条断言 / %d 通过 / %d 失败" % (len(res), ok, len(res) - ok))
     if ok != len(res): sys.exit(1)

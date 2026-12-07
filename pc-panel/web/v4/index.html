@@ -613,6 +613,18 @@ html[data-theme="light"] .mbx{background:#F1F5FB}
 .kv .v.r{color:var(--up)}
 .kv .v.d{color:var(--dn)}
 .price5{display:grid;grid-template-columns:1fr 1fr;gap:2px 12px}
+/* T-75 详情页「今日资金」：三层链条的最后一层。344px 宽，一列到底，买卖各一组 */
+#d-flow .l{font-size:11px;line-height:1.7;color:var(--t2);display:flex;align-items:baseline;gap:5px}
+#d-flow .l b{font-weight:600;color:var(--t1)}
+#d-flow .sep2{height:1px;background:var(--line);margin:5px 0}
+#d-flow .sgrp{margin-top:4px}
+#d-flow .sh{font-size:9.5px;color:#46525F;letter-spacing:.4px;margin-bottom:1px}
+#d-flow .srow{display:flex;align-items:baseline;justify-content:space-between;gap:8px;
+  font-size:10.5px;line-height:1.55}
+#d-flow .srow .nm{color:#8A99A8;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+#d-flow .srow b{font-weight:500;flex:0 0 auto;font-variant-numeric:tabular-nums}
+#d-flow .ft{margin-top:5px;padding-top:4px;border-top:1px dashed var(--line);
+  font-size:9.5px;line-height:1.5;color:#46525F}
 .wl{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;text-align:center}
 .wl div{background:var(--panel2);border:1px solid var(--line);border-radius:3px;padding:4px 0}
 .wl b{display:block;font-size:12px;color:var(--t1);font-weight:500}
@@ -1167,6 +1179,7 @@ html[data-theme="light"] .mbx{background:#F1F5FB}
           <div class="sec"><h4>判定</h4><div id="d-judge"></div></div>
           <div class="sec"><h4>三周期中枢</h4><div id="d-zs3"></div></div>
           <div class="sec"><h4>五价位</h4><div id="d-price5"></div></div>
+          <div class="sec"><h4>今日资金</h4><div id="d-flow"></div></div>
           <div class="sec"><h4>公告</h4><div id="d-ann"></div></div>
           <div class="sec"><h4>读法</h4><div class="dtx" id="d-dtx"></div></div>
         </aside>
@@ -4279,12 +4292,12 @@ function mNote(){
     info.textContent = mdate(dt) + " 截止 · 近 " + win + " 个交易日 · " + (d.n||0) + " 只";
     note.innerHTML = '<b>多日榜</b>：窗口内上榜 ≥1 次的 ' + (d.n||0) + " 只，按累计净买降序。"
       + "「净买天 / 净卖天」分开给——<b>净买不是建仓</b>，同一只票今天净买明天净卖很常见。"
-      + "净额单位万元，是上榜席位的<b>下限</b>（只有买卖前五看得见）。";
+      + "净额按亿/万自适应显示（产线原单位万元），是上榜席位的<b>下限</b>（只有买卖前五看得见）。";
     return;
   }
   info.textContent = dt + " 盘后 · " + (d.n||0) + " 只上榜 · 席位名来自交易所";
   note.innerHTML = '<b>资金榜</b>：' + dt + " 盘后龙虎榜，" + (d.n||0) + " 只上榜。"
-    + "净额单位万元，<b>只含进买卖前五的席位</b>，是下限不是全市场主力净额；"
+    + "净额按亿/万自适应显示（产线原单位万元），<b>只含进买卖前五的席位</b>，是下限不是全市场主力净额；"
     + "点任意一行看<b>买卖对照</b>（谁在买、谁在卖、两边各占多少）。"
     + "「10日」是<b>上榜日</b>净额（不是连续 10 天）；「距20线」是收盘对 MA20 的偏离；标「新」= 10 日内首次上榜。";
 }
@@ -4504,6 +4517,7 @@ function switchView(v){
   if (v === "pick") loadCand();
   if (v === "detail"){
     loadDetail(SEL);
+    if (SEL) loadDFlow(SEL);
     setTimeout(drawDetail, 30);
     setTimeout(drawDetail, 160);
   }
@@ -4956,8 +4970,109 @@ function kv(k, v, wrap){
   return '<div class="kv'+(wrap?" wrap":"")+'"><span class="k">'+k+'</span><b class="v">'+v+'</b></div>';
 }
 
-function renderDAnn(ann, lhb){
+/* T-75：详情页「今日资金」卡 —— 资金三层链条的最下一层。
+   板块页看板块净额 → 展开看板块里哪些票在扛 → 点进某只票，就是这里。
+   往下本来没有了，只剩席位；而席位只有上榜票有、只有买卖前五，所以两种口径并排，
+   并且把"看不到"和"没有"分开写：未上榜写"看不到席位"，不写 0。 */
+var DFLOW = null, DFLOWC = "";
+
+function loadDFlow(code){
+  DFLOW = null; DFLOWC = "";
+  var box = $("d-flow");
+  if (box) box.innerHTML = '<div class="mut" style="font-size:10.5px">读取中…</div>';
+  get("/api/money?seg=one&c=" + code).then(function(d){
+    if (code !== SEL) return;          // 回来晚了、已经换票就丢
+    DFLOW = d; DFLOWC = code;
+    renderDFlow();
+  }).catch(function(e){
+    if (code !== SEL) return;
+    if (box) box.innerHTML = '<div class="mut" style="font-size:10.5px">资金段取不到（'
+      + esc(e.message || "") + '）</div>';
+  });
+}
+
+function dflowSeat(nm, v0, v1){
+  return '<div class="srow"><span class="nm" title="' + esc(nm) + '">' + esc(nm) + '</span>'
+    + '<b class="' + cls(v1) + '">' + mnum(v1) + '</b></div>';
+}
+
+function renderDFlow(){
+  var box = $("d-flow");
+  if (!box) return;
+  var d = DFLOW;
+  if (!d){ box.innerHTML = ""; return; }
   var h = '';
+
+  // ① 全市场大单净额（亿）：和板块页同一份明细
+  if (d.sf == null){
+    h += '<div class="l mut">全市场净额未取到（stockflow 里没有这只）</div>';
+  } else {
+    h += '<div class="l"><b class="' + cls(d.sf) + '">' + (d.sf>0?"+":"") + Number(d.sf).toFixed(2)
+      + '亿</b> 全市场大单净额 <span class="mut">' + mdate(d.fo || "") + '</span></div>';
+  }
+
+  // ② 它在板块里的位置
+  var bd = d.bd || null;
+  if (bd && bd.n){
+    h += '<div class="l">板块 <b>' + esc(bd.n) + '</b> '
+      + (bd.mf==null ? '' : '<span class="' + cls(bd.mf) + '">' + (bd.mf>0?"+":"") + Number(bd.mf).toFixed(2) + '亿</span> ')
+      + (bd.c ? '<span class="mut">' + bd.in + '/' + bd.c + ' 家流入</span>' : '')
+      + (bd.rank ? ' · 本票第 <b>' + bd.rank + '</b> 大流入' : '')
+      + '</div>';
+  } else {
+    h += '<div class="l mut">板块归属未知（board.json 里没有这只）</div>';
+  }
+
+  // ③ 席位：只有上榜票有
+  h += '<div class="sep2"></div>';
+  if (!d.onb){
+    h += '<div class="mut" style="font-size:10.5px;line-height:1.65">'
+      + (d.d ? mdate(d.d) + ' 未上龙虎榜' : '没有龙虎榜表') + '：看不到席位——'
+      + '龙虎榜只有买卖前五，没上榜就是没有明细可给，不是"没有资金"。'
+      + '这只票能看到的只有上面那个大单净额。</div>'
+      + '<div class="ft">口径：大单净额与板块页同源（Σ成分 = 板块净额）；'
+      + '龙虎榜只含买卖前五，是<b>下限</b>。</div>';
+    box.innerHTML = h;
+    return;
+  }
+  h += '<div class="l">龙虎榜净额 <b class="' + cls(d.net) + '">' + mnum(d.net) + '</b>'
+    + ' <span class="mut">' + mdate(d.d) + '</span></div>';
+  h += '<div class="l" style="flex-wrap:wrap;gap:2px 8px">'
+    + '<span>机构 <b class="' + cls(d.org) + '">' + mcell(d.org) + '</b></span>'
+    + '<span>股通 <b class="' + cls(d.north) + '">' + mcell(d.north) + '</b></span>'
+    + '<span>营业部 <b class="' + cls(d.brk) + '">' + mcell(d.brk) + '</b></span>'
+    + (d.lb > 0 ? '<span class="mut">' + d.lb + ' 连板</span>' : '')
+    + '</div>';
+  if (d.why) h += '<div class="mut" style="font-size:10.5px;line-height:1.55">' + esc(d.why) + '</div>';
+
+  var b = d.b || [], s = d.s || [], i;
+  // 两条口径打架时必须说出来：大单净额为正、龙虎榜净额为负（或反过来）是很常见的，
+  // 因为一个是全天逐笔大单、一个是买卖前五席位，两边不能相抵，硬合成一个数就是伪信息。
+  if (d.sf != null && d.sf !== 0 && d.net != null && d.net !== 0 && (d.sf > 0) !== (d.net > 0)){
+    h += '<div class="l" style="color:var(--gold)">两条口径方向相反：逐笔大单 '
+      + (d.sf>0?"净流入":"净流出") + '、龙虎榜席位 ' + (d.net>0?"净买":"净卖")
+      + '。席位只看前五，别拿它推翻全天口径。</div>';
+  }
+  h += '<div class="sgrp"><div class="sh">买方前五（净额，买得比卖得少就为负）</div>';
+  if (!b.length) h += '<div class="srow"><span class="nm mut">无</span></div>';
+  for (i=0;i<b.length && i<5;i++) h += dflowSeat(b[i][0], b[i][2], b[i][2]);
+  h += '</div><div class="sgrp"><div class="sh">卖方前五（净额）</div>';
+  if (!s.length) h += '<div class="srow"><span class="nm mut">无</span></div>';
+  for (i=0;i<s.length && i<5;i++) h += dflowSeat(s[i][0], s[i][2], s[i][2]);
+  h += '</div>';
+
+  if (d.n5 > 0){
+    var seq = [], k;
+    for (k=0;k<(d.d5||[]).length;k++) seq.push((d.d5[k][1]>0?"+":"") + Number(d.d5[k][1]).toFixed(0));
+    h += '<div class="mut" style="font-size:10.5px;line-height:1.6">近 10 日上榜 <b>' + d.n5
+      + '</b> 次 · 逐次净额（万）' + esc(seq.join(" / ")) + '</div>';
+  }
+  h += '<div class="ft">口径：大单净额与板块页同源（Σ成分 = 板块净额）；'
+    + '席位只含买卖前五，net 是<b>下限</b>；机构/股通是通道，不是一个人。</div>';
+  box.innerHTML = h;
+}
+
+function renderDAnn(ann, lhb){  var h = '';
   if (lhb) h += '<div style="font-size:10.5px;color:#8A99A8;line-height:1.6;margin-bottom:6px">龙虎榜 '+esc(lhb)+'</div>';
   var a = (ann && ann.a) || [];
   if (!a.length){

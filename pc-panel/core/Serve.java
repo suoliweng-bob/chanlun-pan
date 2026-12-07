@@ -1568,13 +1568,14 @@ public class Serve {
     }
 
     static String[] moneyJson(String qs) {
-        String seg = "today", winS = "";
+        String seg = "today", winS = "", code = "";
         for (String kv : (qs == null ? "" : qs).split("&")) {
             int e = kv.indexOf('=');
             if (e < 0) continue;
             String k = kv.substring(0, e), v = kv.substring(e + 1).trim();
             if ("seg".equals(k)) seg = v;
             else if ("win".equals(k)) winS = v;
+            else if ("c".equals(k)) code = v;
         }
         int win = 1;
         try {
@@ -1583,6 +1584,7 @@ public class Serve {
         }
         if (win != 1 && win != 3 && win != 5 && win != 10)
             return new String[]{"400 Bad Request", "{\"schema\":1,\"err\":\"win 只收 1/3/5/10\"}"};
+        if ("one".equals(seg)) return moneyOne(code);
         if ("seat".equals(seg)) return moneySeat();
         if ("board".equals(seg)) return moneyBoard(win);
         return moneyToday(win);
@@ -1590,6 +1592,112 @@ public class Serve {
 
     static double r2(double v) {
         return Math.round(v * 100.0) / 100.0;
+    }
+
+    /** 代码 → 板块名（board.json 的反向索引，bkIndex 建的时候顺手填） */
+    static Map<String, String> BKC = null;
+
+    /**
+     * T-75：一只票的钱——资金三层链条的最下一层。
+     *
+     * 链条是：板块（/api/board 的 mf）→ 板块里的票（/api/bcomps 的 rows[].mf）→ 单只票（这里）。
+     * 前两层都是别人已经算好的聚合，点到票本来就没有第四层了。往下只剩一种更细的口径——席位，
+     * 而席位只有上龙虎榜的票才有，且只有买卖前五。所以这里把两种口径**并排**给，并明说哪一段是断的：
+     *
+     *   ① 全市场大单净额（stockflow.json，亿）：和板块净额同源，Σ成分 == 板块 mf 是恒等式；
+     *      5194 只全都有，但它是"大单净额"，不是主力持仓、不是北向、不是龙虎榜。
+     *   ② 龙虎榜席位（lhb.json，万元）：只有上榜票有，只有买卖前五，net 是**下限**。
+     *
+     * 未上榜就只给 ① 并把 onb=false：页面写"看不到席位"，不写 0，不写"无资金"。
+     */
+    static String[] moneyOne(String code) {
+        code = (code == null ? "" : code.trim());
+        if (code.length() != 6 || !code.matches("[0-9]{6}"))
+            return new String[]{"400 Bad Request", "{\"schema\":1,\"err\":\"c 要 6 位代码\"}"};
+        org.json.JSONObject o = new org.json.JSONObject();
+        StockFlow.load(octx());     // 与板块页同一份明细：同一只票在两页上的净额必须一模一样
+        o.put("schema", 1);
+        o.put("seg", "one");
+        o.put("c", code);
+        String nm = (NAMES == null ? "" : NAMES.optString(code, ""));
+        o.put("nm", nm);
+
+        // ① 全市场净额（亿）。没有就是 null —— 0 会被读成"资金持平"，那是另一回事。
+        Double sf = StockFlow.of(code);
+        o.put("fo", StockFlow.date());
+        if (sf == null) o.put("sf", org.json.JSONObject.NULL);
+        else o.put("sf", r2(sf.doubleValue()));
+
+        // 它属于哪个板块、这个板块里排第几大流入
+        String ind = null;
+        try {
+            bkIndex();
+            if (BKC != null) ind = BKC.get(code);
+        } catch (Throwable ignore) {
+        }
+        if (ind != null && !ind.isEmpty()) {
+            org.json.JSONObject bd = new org.json.JSONObject();
+            bd.put("n", ind);
+            org.json.JSONObject bf = StockFlow.board(ind);
+            if (bf != null) {
+                bd.put("mf", r2(bf.optDouble("mf", 0)));
+                bd.put("in", bf.optInt("in", 0));
+                bd.put("c", bf.optInt("n", 0));
+                bd.put("tot", bf.optInt("tot", 0));
+                int rank = 0;
+                org.json.JSONArray top = bf.optJSONArray("top");
+                for (int i = 0; top != null && i < top.length(); i++) {
+                    org.json.JSONArray a = top.optJSONArray(i);
+                    if (a != null && code.equals(a.optString(0, ""))) { rank = i + 1; break; }
+                }
+                if (rank > 0) bd.put("rank", rank);
+            }
+            o.put("bd", bd);
+        }
+
+        // ② 席位：只有上榜票有
+        org.json.JSONObject lh = assetDoc("lhb.json");
+        org.json.JSONObject st = (lh == null) ? null : lh.optJSONObject("stocks");
+        org.json.JSONObject x = (st == null) ? null : st.optJSONObject(code);
+        o.put("d", lh == null ? "" : lh.optString("date", ""));
+        o.put("onb", x != null);
+        if (x != null) {
+            if (nm.isEmpty()) o.put("nm", x.optString("nm", ""));
+            o.put("chg", x.optDouble("chg", 0));
+            o.put("net", r2(x.optDouble("net", 0)));
+            o.put("amt", r2(x.optDouble("amt", 0)));
+            o.put("why", x.optString("why", ""));
+            o.put("org", r2(x.optDouble("org", 0)));
+            o.put("north", r2(x.optDouble("north", 0)));
+            o.put("brk", r2(x.optDouble("brk", 0)));
+            o.put("orgs", r2(x.optDouble("orgs", Math.abs(x.optDouble("org", 0)))));
+            o.put("norths", r2(x.optDouble("norths", Math.abs(x.optDouble("north", 0)))));
+            o.put("brks", r2(x.optDouble("brks", x.optDouble("brk", 0))));
+            o.put("lb", x.optInt("lb", -1));
+            o.put("m20", x.has("m20") && !x.isNull("m20")
+                    ? x.optDouble("m20", 0) : org.json.JSONObject.NULL);
+            o.put("b", x.optJSONArray("b") == null ? new org.json.JSONArray() : x.optJSONArray("b"));
+            o.put("s", x.optJSONArray("s") == null ? new org.json.JSONArray() : x.optJSONArray("s"));
+        }
+        // 10 日上榜史：只给「几天 + 每天的净额」，够画一根迷你柱，不搬整份明细
+        org.json.JSONObject l5 = assetDoc("lhb5.json");
+        org.json.JSONObject st5 = (l5 == null) ? null : l5.optJSONObject("st");
+        org.json.JSONObject x5 = (st5 == null) ? null : st5.optJSONObject(code);
+        org.json.JSONArray hist = new org.json.JSONArray();
+        if (x5 != null) {
+            org.json.JSONArray dd = x5.optJSONArray("d");
+            for (int i = 0; dd != null && i < dd.length(); i++) {
+                org.json.JSONArray a2 = dd.optJSONArray(i);
+                if (a2 == null || a2.length() < 2) continue;
+                org.json.JSONArray one = new org.json.JSONArray();
+                one.put(a2.optString(0, ""));
+                one.put(r2(a2.optDouble(1, 0)));
+                hist.put(one);
+            }
+        }
+        o.put("n5", x5 == null ? 0 : x5.optInt("n", hist.length()));
+        o.put("d5", hist);
+        return new String[]{"200 OK", o.toString()};
     }
 
     /** 单日榜：lhb.json 原样（含买卖五档，E6 的买卖对照表就吃这份） */
@@ -2060,6 +2168,11 @@ public class Serve {
                 a.add(code);
             }
             for (java.util.List<String> a : rev.values()) java.util.Collections.sort(a);
+            // 反向索引顺手一起建：查「这只票属于哪个板块」不必再扫 5194 条
+            Map<String, String> revc = new HashMap<String, String>();
+            for (Map.Entry<String, java.util.List<String>> e : rev.entrySet())
+                for (String c : e.getValue()) revc.put(c, e.getKey());
+            BKC = revc;
         }
         BKIX = rev;
         return BKIX;
