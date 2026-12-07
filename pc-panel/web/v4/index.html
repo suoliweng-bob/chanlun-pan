@@ -833,6 +833,19 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
             一天一个文件，正常十几 KB；真到了几百 MB 再来点这个按钮。
           </div>
         </div>
+        <div class="setsec">
+          <h4>名单（T-53 / 新股搜不到看这里）</h4>
+          <div id="s-nm"><div class="dim">读取中…</div></div>
+          <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap">
+            <button class="sbtn" id="nm-reload">重读名单（不用重启）</button>
+          </div>
+          <div class="shint">
+            搜索认的是 <code>assets/names.json</code>（代码→名称）与 <code>pinyin.json</code>（首字母）。
+            名单由 <code>tools/merge_bj_names.py</code> / <code>gen_pinyin.py</code> 生成，
+            <strong>新股上市或改名后要重跑一次</strong>，再点上面的「重读名单」——服务会就地重读，不用重启。<br>
+            提示：快照日期超过 7 天这里会变琥珀色，意思是"这段时间上市的新票，这里搜不到"。
+          </div>
+        </div>
       </div>
     </div>
 
@@ -2430,12 +2443,40 @@ function loadJournal(){
     box.innerHTML = '<div class="dim">读取失败：' + esc(e.message) + '</div>';
   });
 }
-function pruneJournal(){
-  var btn = $("jr-prune");
+function pruneJournal(){  var btn = $("jr-prune");
   if (btn) btn.disabled = true;
   post("/api/journal/prune?keep=180").then(function(d){
     toast("归档 " + d.moved + " 天（" + humanBytes(d.moved_bytes) + "）到 journal_archive");
     loadJournal();
+  }).catch(function(e){
+    toast(e.message, true);
+  }).then(function(){ if (btn) btn.disabled = false; });
+}
+
+/* 名单（T-53 / E9）：能搜到几只、名单是哪天的、要不要重读 */
+function loadNamesStat(){
+  var box = $("s-nm");
+  if (!box) return;
+  box.innerHTML = '<div class="dim">读取中…</div>';
+  get("/api/names/stat").then(function(d){
+    var cov = (d.n ? (d.py_cov || 0).toFixed(1) : "0.0") + "%";
+    var age = (d.age_days == null || d.age_days < 0) ? "—" : (d.age_days + " 天前");
+    box.innerHTML =
+        '<div class="jrow"><span>可搜代码</span><b>' + d.n + ' 只</b></div>'
+      + '<div class="jrow"><span>首字母</span><b>' + d.py_n + ' 条（覆盖 ' + cov + '）</b></div>'
+      + '<div class="jrow"><span>快照日期</span><b>' + esc(d.snap || "—") + '　' + esc(age) + '</b></div>'
+      + '<div class="jrow"><span>名单文件</span><b>' + esc(d.gen || "—") + '</b></div>'
+      + (d.stale ? '<div class="jrow" style="color:#d9a441"><span>提醒</span><b>名单已超 7 天，新股可能搜不到</b></div>' : '');
+  }).catch(function(e){
+    box.innerHTML = '<div class="dim">读取失败：' + esc(e.message) + '</div>';
+  });
+}
+function reloadNames(){
+  var btn = $("nm-reload");
+  if (btn) btn.disabled = true;
+  post("/api/names/reload").then(function(d){
+    toast("已重读：" + d.n + " 只 / 首字母 " + d.py_n + " 条");
+    loadNamesStat();
   }).catch(function(e){
     toast(e.message, true);
   }).then(function(){ if (btn) btn.disabled = false; });
@@ -2577,6 +2618,7 @@ function bindAdd(){
   // ---- 数据维护（T-51） ----
   if ($("jr-prune"))  $("jr-prune").onclick = pruneJournal;
   if ($("jr-reload")) $("jr-reload").onclick = loadJournal;
+  if ($("nm-reload")) $("nm-reload").onclick = reloadNames;
   if ($("theme")) $("theme").onclick = toggleTheme;
   // ---- 多股同列（T-47） ----
   if ($("grid")) $("grid").onclick = function(){
@@ -2917,7 +2959,7 @@ function switchView(v){
   $("view-set").hidden = (v !== "set");
   $("view-grid").hidden = (v !== "grid");
   if (v === "board") loadBoard();
-  if (v === "set") { renderSet(); loadParams(); loadJournal(); }
+  if (v === "set") { renderSet(); loadParams(); loadJournal(); loadNamesStat(); }
   if (v === "review") switchRvTab(RVTAB);
   if (v === "pick") loadCand();
   if (v === "detail"){

@@ -684,6 +684,57 @@ public class Serve {
                 + ",\"moved_bytes\":" + movedBytes + ",\"cut\":\"" + cut + "\"}";
     }
 
+    /**
+     * 名单（T-53 / E9）：能搜到几只、名单是哪天的、有没有过期。
+     * 以前这套东西只有"生成脚本 + 重启服务"两条路，页面上完全看不出来——
+     * 新股上市搜不到时，用户只会以为"这只票系统不认识"。
+     */
+    static String namesStatJson() {
+        int n = (NAMES == null) ? 0 : NAMES.length();
+        int pn = (PY == null) ? 0 : PY.length();
+        String gen = "", snap = "";
+        long age = -1;
+        try {
+            Path p = assets.resolve("names.json");
+            if (Files.isRegularFile(p)) {
+                gen = java.time.LocalDateTime.ofInstant(Files.getLastModifiedTime(p).toInstant(),
+                        java.time.ZoneId.of("Asia/Shanghai"))
+                        .format(java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm"));
+            }
+        } catch (Throwable ignore) { }
+        try {
+            Path p = assets.resolve("snapshot_date.txt");
+            if (Files.isRegularFile(p)) snap = new String(Files.readAllBytes(p), StandardCharsets.UTF_8).trim();
+        } catch (Throwable ignore) { }
+        // 快照日期两种写法都见过：20261204 与 2026-12-04
+        try {
+            String t = snap.replace("-", "");
+            if (t.length() >= 8) {
+                java.time.LocalDate d = java.time.LocalDate.parse(t.substring(0, 8),
+                        java.time.format.DateTimeFormatter.ofPattern("yyyyMMdd"));
+                age = java.time.temporal.ChronoUnit.DAYS.between(d,
+                        java.time.LocalDate.now(java.time.ZoneId.of("Asia/Shanghai")));
+            }
+        } catch (Throwable ignore) { age = -1; }
+        return "{\"schema\":1,\"n\":" + n + ",\"py_n\":" + pn
+                + ",\"py_cov\":" + pRound(n == 0 ? 0 : (pn * 100.0 / n))
+                + ",\"snap\":\"" + snap + "\",\"gen\":\"" + gen + "\""
+                + ",\"age_days\":" + age + ",\"stale\":" + (age >= 0 && age > 7) + "}";
+    }
+
+    /** 重读 names.json / pinyin.json：手工换完名单不用重启服务 */
+    static String namesReloadJson() {
+        NAMES = null;
+        PY = null;
+        loadNames();
+        loadPinyin();
+        int n = (NAMES == null) ? 0 : NAMES.length();
+        int pn = (PY == null) ? 0 : PY.length();
+        System.out.println("NAMES 重读 " + n + " 只 / 首字母 " + pn + " 条");
+        if (n == 0) return poolErr("names.json 读不出来，搜索会退化成只认 6 位代码");
+        return "{\"schema\":1,\"ok\":true,\"n\":" + n + ",\"py_n\":" + pn + "}";
+    }
+
     static String poolRemoveJson(String qs) {
         String code = qp(qs, "code").trim();
         if (!code.matches("\\d{6}")) return poolErr("代码要 6 位数字");
@@ -995,12 +1046,35 @@ public class Serve {
             }
             if ("POST".equals(method) && !path.startsWith("/api/pool/")
                     && !"/api/refresh".equals(path) && !"/api/params".equals(path)
-                    && !"/api/scan".equals(path) && !"/api/journal/prune".equals(path)) {
+                    && !"/api/scan".equals(path) && !"/api/journal/prune".equals(path)
+                    && !"/api/names/reload".equals(path)) {
                 send(s, "405 Method Not Allowed", "text/plain; charset=utf-8",
                         "这个地址只收 GET".getBytes(StandardCharsets.UTF_8));
                 return;
             }
             // 注意别跟下面的 /api/journal（台账查询，带 from/to/code）撞车：统计另起一段
+            if ("/api/names/stat".equals(path)) {
+                send(s, "200 OK", "application/json; charset=utf-8",
+                        namesStatJson().getBytes(StandardCharsets.UTF_8));
+                return;
+            }
+            if ("/api/names/reload".equals(path)) {
+                if (!"POST".equals(method)) {
+                    send(s, "405 Method Not Allowed", "application/json; charset=utf-8",
+                            "{\"schema\":1,\"ok\":false,\"err\":\"重读名单请用 POST\"}".getBytes(StandardCharsets.UTF_8));
+                    return;
+                }
+                String g = writeGuard(origin, host, ctype);
+                if (g != null) {
+                    send(s, "403 Forbidden", "application/json; charset=utf-8",
+                            poolErr(g).getBytes(StandardCharsets.UTF_8));
+                    return;
+                }
+                String body = namesReloadJson();
+                send(s, body.contains("\"ok\":true") ? "200 OK" : "400 Bad Request",
+                        "application/json; charset=utf-8", body.getBytes(StandardCharsets.UTF_8));
+                return;
+            }
             if ("/api/journal/stat".equals(path)) {
                 send(s, "200 OK", "application/json; charset=utf-8",
                         journalStatJson().getBytes(StandardCharsets.UTF_8));

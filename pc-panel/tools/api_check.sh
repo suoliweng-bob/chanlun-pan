@@ -668,6 +668,23 @@ grep -q 'for (var i=0;i<vs.length;i++) a.push(vs\[i\].w' "$IDX" && ok "列宽也
 grep -q 'id="s-compact"' "$IDX" && grep -q 'id="s-allcol"' "$IDX" && ok "设置页有两个预设按钮" || bad "设置页缺预设按钮"
 grep -q 'accent-color' "$IDX" && ok "列开关有可见样式（不靠默认灰点）" || bad "列开关没样式"
 
+# ---- 名单（T-53 / E9）----
+NS=$(curl -s "$B/api/names/stat")
+echo "$NS" | grep -q '"schema":1' && ok "GET /api/names/stat 给名单统计" || bad "名单统计不对：$NS"
+echo "$NS" | python3 -c '
+import sys,json
+d=json.load(sys.stdin)
+assert isinstance(d.get("n"),int) and d["n"]>=5000, "n"
+assert isinstance(d.get("py_n"),int) and d["py_n"]>=d["n"]*0.99, "py_n"
+assert d.get("snap"), "snap"
+assert isinstance(d.get("age_days"),int) and d["age_days"]>=0, "age_days"
+print("OK")' > /tmp/_nm.txt
+[ "$(cat /tmp/_nm.txt)" = "OK" ] && ok "名单字段齐（n/py_n/snap/age_days，覆盖≥99%）" || bad "名单字段缺：$(cat /tmp/_nm.txt)"
+NL=$(curl -s -X POST -H "Content-Type: application/json" "$B/api/names/reload")
+echo "$NL" | grep -q '"ok":true' && ok "POST /api/names/reload 就地重读（不用重启）" || bad "重读失败：$NL"
+eq "GET 打 reload 回 405" "$(curl -s -o /dev/null -w '%{http_code}' "$B/api/names/reload")" "405"
+grep -q 'id="s-nm"' "$IDX" && grep -q 'function loadNamesStat' "$IDX" && ok "设置页有名单块" || bad "设置页缺名单块"
+
 rm -f /tmp/_pool_bak.$$
 
 echo "===== $PASS 通过 / $FAIL 失败 ====="
