@@ -239,10 +239,18 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
      在 82px 里被截成 "+27.94…"，vm 上却刚好放得下——截图两边的差异只有真机能暴露。
      12.7 第二次：涨幅中位列 58→70，同样是 4 个汉字的表头在雅黑下被截成「涨幅中…」。
      规律：凡 4 汉字表头、或"数字+徽章"的列，按 vm 量出来的宽度都要再留 ~20%。 */
-  grid-template-columns:minmax(120px,220px) 52px 70px 68px 54px 58px 44px 48px 100px 72px 44px 42px 1fr;
+  /* 12.8（T-73）：涨幅中位后面插一列「今日中位」84px。这一列装两个值（今日中位 + 上涨占比），
+     所以按"数字+徽章"的规律再加 20%：vm 上 68px 就够，真机雅黑要给到 84。 */
+  grid-template-columns:minmax(120px,220px) 52px 70px 84px 68px 54px 58px 44px 48px 100px 72px 44px 42px 1fr;
   font-size:11.5px;
 }
 .bdgrid>div{padding:2px 6px;line-height:1.42;border-bottom:1px solid #12181F;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* 今日中位：主值用正常字号带涨跌色，上涨占比缩成 10px 灰字跟在后面。
+   两个值放一格是因为它们必须一起读——只报中位会被"一只票拉起来"骗过去。 */
+.bdgrid .lmc b{font-weight:500}
+.bdgrid .lmc s{font-size:10px;color:var(--t3);text-decoration:none;margin-left:3px}
+.lvchip{font-size:10.5px;color:#8FA0B2;border:1px solid #1E2A36;border-radius:3px;padding:0 5px;white-space:nowrap}
+.lvchip.off{color:#C08A3E;border-color:#3A2C18}
 .bdgrid .hd{color:var(--t3);font-size:10.5px;background:#0E1319;position:sticky;top:0;z-index:1}
 .sec[hidden],.sixbox[hidden]{display:none}
 .bdgrid>div.rowb{cursor:pointer}
@@ -254,7 +262,9 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 .bwh b{color:var(--t1);font-size:12px}
 .bwh .x{margin-left:auto;cursor:pointer;color:var(--t3)}
 .bwh .x:hover{color:var(--t1)}
-.bwg{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:3px 8px}
+/* T-74：150 → 190。一格现在装四样东西（代码/名称/涨幅/净额），150px 里名称只剩 2 个字，
+   "潮宏基"被截成"潮…"——名字是这一屏最不能省的东西，宁可一行少放两格。 */
+.bwg{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:3px 8px}
 /* 12.7：热度分拆成四项百分位。一个 87 分可能是"涨停堆的"，也可能是"普涨堆的"，
    这两种在短线里完全不是一回事，所以把加权前的四项摆出来给人自己看。 */
 .cmp{display:flex;flex-wrap:wrap;align-items:center;gap:5px 16px;font-size:11px;color:var(--t2);
@@ -286,6 +296,7 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 .shp .vd.k-lead{color:var(--gold)}
 .shp.td{border-left-color:#31547A}
 .shp.st{margin-top:-3px;border-left-color:#3C4A58}
+.shp.fz{border-left-color:#2F5340}
 .bc{display:flex;align-items:baseline;gap:6px;padding:2px 5px;border-radius:3px;cursor:pointer;
     font-size:11.5px;line-height:1.5;overflow:hidden}
 .bc:hover{background:#18212B}
@@ -294,6 +305,13 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 .bc .p{font-variant-numeric:tabular-nums}
 .bc .p.up{color:var(--up)} .bc .p.dn{color:var(--dn)} .bc .p.fl{color:var(--t3)}
 .bc.nop .n{color:var(--t3)}
+/* 成分 chip 里的净额：10px 灰底等宽，和涨跌幅并排但字号小一档——
+   两个数不是一回事（一个是价变了多少，一个是钱进了多少），不能看起来一样重 */
+.bc .f{font-size:10px;color:var(--t3);font-variant-numeric:tabular-nums}
+.bc .f.up{color:var(--up)} .bc .f.dn{color:var(--dn)}
+.bwh .bs{cursor:pointer;color:var(--t3);border:1px solid transparent;border-radius:3px;padding:0 4px}
+.bwh .bs:hover{color:var(--t1)}
+.bwh .bs.on{color:var(--t1);border-color:#2A3846;background:#141B23}
 .bdgrid .hd.sortable{cursor:pointer}
 .bdgrid .hd.sortable:hover{color:var(--gold)}
 .bdgrid .hd.on{color:var(--gold)}
@@ -1086,6 +1104,7 @@ html[data-theme="light"] .mbx{background:#F1F5FB}
       <div class="bdbar">
         <span id="bd-head">—</span>
         <span class="warn" id="bd-flowday"></span>
+        <span class="lvchip" id="bd-live" title="全市场现价扫描的时间与覆盖面"></span>
         <div class="grow"></div>
         <span>热度 = 四项百分位（跨天可比）　资金 = 当日收盘快照（与盘中实时不同时点）</span>
       </div>
@@ -5700,6 +5719,32 @@ function compBars(b){
   return h + '</div>';
 }
 
+var BCS = "chgp";     // 成分排序键：chgp 涨幅 / mf 净额
+
+/** 板块的钱在哪几只票里（表内快照那一天的明细）。
+ *  只回答一件事：这个板块的净额是不是一只票撑起来的，以及是哪一只。
+ *  三个数同源（stockflow.json），Σ成分 == 板块净额是恒等式，所以这里不做任何"取整补差"。 */
+function flowNote(b, d){
+  var bf = d && d.bf;
+  if (!bf || bf.mf == null) return "";
+  var day = (d.fo && d.fo.length === 8) ? (d.fo.slice(4,6) + '-' + d.fo.slice(6,8)) : "";
+  var nmOf = {};
+  for (var i=0;i<(d.rows||[]).length;i++) nmOf[d.rows[i].c] = d.rows[i].n;
+  var tp = bf.top || [], seg = [];
+  for (var k=0;k<tp.length;k++){
+    var code = tp[k][0], v = Number(tp[k][1]);
+    if (!(v > 0)) continue;                    // 只列流入的票：把流出的票列进"钱主要在"是反的
+    seg.push(esc(nmOf[code] || code) + ' <i class="n ' + cls(v) + '">+' + v.toFixed(2) + '亿</i>');
+  }
+  var h = '<div class="shp fz"><b>资金</b> ';
+  h += '<span class="sp">' + day + ' 净额 <i class="n ' + cls(bf.mf) + '">' + (bf.mf>0?'+':'') + Number(bf.mf).toFixed(2) + '亿</i></span>';
+  h += '<span class="sp">' + (bf.in||0) + '/' + (bf.tot||bf.n||0) + ' 家在流入</span>';
+  if (seg.length) h += '<span class="sp">钱主要在 ' + seg.join('、') + '</span>';
+  h += '<span class="sep">｜</span><span class="k">大单口径，Σ成分即板块净额</span>';
+  h += '</div>';
+  return h;
+}
+
 function compsHtml(b){
   var d = BCM[b.n];
   var h = '<div class="bw">';
@@ -5712,21 +5757,36 @@ function compsHtml(b){
       h += '<span>行情 ' + d.qt.slice(4,6) + '-' + d.qt.slice(6,8) + ' '
          + d.qt.slice(8,10) + ':' + d.qt.slice(10,12) + '</span>';
     }
-    h += '<span>按涨幅降序 · 无价的沉底</span>';
+    // 成分按什么排，取决于问题是什么：看今天谁在涨按涨幅，看钱进了谁按净额。
+    // 两个键都在，不替用户决定——「钱在哪些票里」这个问题，按涨幅排是答不出来的。
+    h += '<span class="bs' + (BCS==="chgp"?" on":"") + '" data-k="chgp">涨幅 ↓</span>'
+       + '<span class="bs' + (BCS==="mf"?" on":"") + '" data-k="mf">净额 ↓</span>';
     if (d.err) h += '<span class="warn">' + esc(d.err) + '</span>';
   }
   h += '<span class="x">收起 ✕</span></div>';
   h += shNote(b);
+  h += flowNote(b, d);
   h += structHtml(b, d);
   h += compBars(b);
   if (d && d.rows && d.rows.length){
+    var rs = d.rows.slice();
+    // 缺值沉底：按净额排序时，没有净额的票（取不到）不能当 0 混在中间
+    rs.sort(function(x,y){
+      var ax = x[BCS], bx = y[BCS];
+      if (ax == null && bx == null) return 0;
+      if (ax == null) return 1;
+      if (bx == null) return -1;
+      return Number(bx) - Number(ax);
+    });
     h += '<div class="bwg">';
-    for (var i=0;i<d.rows.length;i++){
-      var r = d.rows[i], noP = (r.p == null);
-      h += '<div class="bc' + (noP ? ' nop' : '') + '" data-code="' + esc(r.c) + '" data-nm="' + esc(r.n || '') + '">'
+    for (var i=0;i<rs.length;i++){
+      var r = rs[i], noP = (r.p == null);
+      h += '<div class="bc' + (noP ? ' nop' : '') + '" data-code="' + esc(r.c) + '" data-nm="' + esc(r.n || '') + '"'
+         + ' title="' + esc((r.n||r.c) + (r.mf==null ? '' : ' · 主力净额 ' + (r.mf>0?'+':'') + Number(r.mf).toFixed(2) + ' 亿')) + '">'
          + '<span class="c">' + esc(r.c) + '</span>'
          + '<span class="n">' + esc(r.n || '无名称') + '</span>'
          + '<span class="p ' + (noP ? 'fl' : cls(r.chgp)) + '">' + (noP ? '—' : pct(r.chgp)) + '</span>'
+         + (r.mf == null ? '' : '<span class="f ' + cls(r.mf) + '">' + (r.mf>0?'+':'') + Number(r.mf).toFixed(2) + '</span>')
          + '</div>';
     }
     h += '</div>';
@@ -5772,12 +5832,42 @@ window.__bd = {
   openBoardOf: function(ind){ return openBoardOf(ind); }
 };
 
+/** 今日格子的悬浮说明：值本身在格子里，这里只补"什么时点、多少只算出这个数、表内是多少"。
+ *  表内那一项是刻意带的——两列并排就是为了让人看见"昨天 -2.17、今天 +0.98"这件事。 */
+function lmTip(b){
+  var t = "今日现价";
+  if (BD.lqt && BD.lqt.length >= 12) t += " " + BD.lqt.substr(8,2) + ":" + BD.lqt.substr(10,2);
+  t += " 中位 " + pct(b.lm1);
+  if (b.lu != null) t += " · 上涨 " + Number(b.lu).toFixed(0) + "%";
+  if (b.c != null) t += " · 成分 " + b.c + " 只";
+  if (b.m1 != null) t += " · 表内 " + pct(b.m1);
+  return t;
+}
+
 function renderBoard(){
   if (!BD) return;
   $("bd-head").textContent = BD.head || "—";
   $("bd-flowday").textContent = BD.degraded
     ? "（降级：没有 board 段）"
     : (BD.flowDay ? "资金口径 " + BD.flowDay : "资金口径缺数据");
+
+  // 今日这一列是不是可信、是什么时点，必须写在页面上，不能让人猜。
+  var lv = $("bd-live");
+  if (lv){
+    if (BD.lok && BD.lqt && BD.lqt.length >= 12){
+      lv.className = "lvchip";
+      lv.textContent = "今日 " + BD.lqt.substr(8,2) + ":" + BD.lqt.substr(10,2) + " 现价 · " + (BD.ln||0) + " 只";
+      lv.title = "全市场现价扫描（盘中每 3 分钟一轮，休市退到 10 分钟）· "
+        + BD.lqt.substr(0,4) + "-" + BD.lqt.substr(4,2) + "-" + BD.lqt.substr(6,2) + " "
+        + BD.lqt.substr(8,2) + ":" + BD.lqt.substr(10,2) + ":" + BD.lqt.substr(12,2)
+        + "，取到 " + (BD.ln||0) + " 只有效价"
+        + (BD.lfail ? "，本批 " + BD.lfail + " 个请求失败（成分缺三成的板块不出数）" : "");
+    } else {
+      lv.className = "lvchip off";
+      lv.textContent = "今日现价未就绪";
+      lv.title = "扫描线程还没跑出结果（或本轮全部失败）。「今日中位」列留空，不拿别的数替它。";
+    }
+  }
 
   var ts = (BD.themes || []).slice().sort(function(a,b){ return (b.s||0)-(a.s||0); });
   var h = "";
@@ -5801,8 +5891,13 @@ function renderBoard(){
 
   var lbs = (BD.boards || []).filter(function(b){ return BDT==="all" || b.t===BDT; });
   lbs.sort(function(a,b){
-    var x = Number(a[BDS]||0), y = Number(b[BDS]||0);
-    return y - x;
+    // 缺值一律沉底。原来写 Number(a[BDS]||0)：没数变成 0，会排到 -3% 前面，
+    // 看着像"这个板块今天正好没动"。这一列的全部意义就是区分强弱，不能拿 0 冒充没数。
+    var ax = a[BDS], bx = b[BDS];
+    if (ax == null && bx == null) return 0;
+    if (ax == null) return 1;
+    if (bx == null) return -1;
+    return Number(bx) - Number(ax);
   });
 
   var hd = function(k, label, extra){
@@ -5812,7 +5907,14 @@ function renderBoard(){
   // 中位数天生抗极值，"一只票涨停、其余平淡"在均值上会显得板块很热，在中位上不会。
   // 这个区别恰好是下面形态标签要表达的东西，所以列头必须写准。
   var g = '<div class="hd">板块</div>'
-    + hd("s","热度") + hd("m1","涨幅中位") + hd("m5","5日") + '<div class="hd r">上涨%</div>'
+    + hd("s","热度") + hd("m1","涨幅中位")
+    // T-73：今日 = 全市场现价扫描（此刻）。和左边「涨幅中位」不是同一天，必须分两列，
+    // 谁都不许拿一个去填另一个——这是这张表唯一会同时出现"两个日期的同一个指标"的地方。
+    + hd("lm1","今日中位", ' title="此刻全市场现价算出的中位涨幅，可按此列排序"')
+    + hd("m5","5日")
+    // 这一列是表内（上一交易日）的上涨占比，和「今日中位」格子里那个小字不是同一天。
+    // 表头装不下"表内"两个字，就用 title 说清，别让人以为两个百分比是同一时点。
+    + '<div class="hd r" title="表内快照当日的上涨占比（与「今日中位」格内的小字不是同一天）">上涨%</div>'
     + hd("a","额环比") + '<div class="hd r">涨停</div><div class="hd r">在榜</div>'
     + hd("mf","净额 亿") + '<div class="hd r">流入</div><div class="hd r">成分</div>'
     + '<div class="hd r">候选</div><div class="hd"></div>';
@@ -5827,6 +5929,13 @@ function renderBoard(){
        + esc(b.n||"") + shChip(b) + (isOn?' <span class="tiny">▲</span>':'') + '</div>'
       + '<div class="r'+(BDS==="s"?" ":"")+'">'+(b.s==null?"—":Number(b.s).toFixed(1))+'</div>'
       + '<div class="r '+cls(b.m1)+'">'+pct(b.m1)+'</div>'
+      // 主值中位 + 小字上涨占比：两个值必须一起看。+0.98% 配 55% 是普涨，配 20% 是少数票拉的，
+      // 只给中位会被后者骗过去。样本不足的板块后端不给数，这里就显示 —，不猜。
+      + '<div class="r lmc"'+(b.lm1==null?'':' title="'+esc(lmTip(b))+'">')
+      + (b.lm1==null ? '—'
+          : '<b class="'+cls(b.lm1)+'">'+pct(b.lm1)+'</b>'
+            + (b.lu==null?'':'<s>'+Number(b.lu).toFixed(0)+'%</s>'))
+      + '</div>'
       + '<div class="r '+cls(b.m5)+'">'+(b.m5==null?"—":pct(b.m5))+'</div>'
       + '<div class="r">'+(b.u==null?"—":Number(b.u).toFixed(0)+"%")+'</div>'
       // a 是 boardhot 的 amtR（成交额环比），不是占比：1.01 表示今天的额是上一日的 1.01 倍。
@@ -5849,6 +5958,10 @@ function renderBoard(){
   var rbs = $("bd-rows").querySelectorAll(".rowb");
   for (var w=0;w<rbs.length;w++){
     rbs[w].onclick = function(){ toggleComps(this.getAttribute("data-b")); };
+  }
+  var sbs = $("bd-rows").querySelectorAll(".bwh .bs");
+  for (var sb=0;sb<sbs.length;sb++){
+    sbs[sb].onclick = function(ev){ ev.stopPropagation(); BCS = this.getAttribute("data-k"); renderBoard(); };
   }
   var xb = $("bd-rows").querySelectorAll(".bw .x");
   for (var x=0;x<xb.length;x++){

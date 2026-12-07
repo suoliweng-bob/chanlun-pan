@@ -397,6 +397,8 @@ public class Runner {
         try {
             if (!BoardHot.load(ctx)) return null;
             BoardFlow.load(ctx);
+            // T-73：本进程是 Serve 拉起的子 JVM，Live 的内存态不共享，只能读 Serve 落盘的那份
+            Live.loadFromDisk(base.toPath());
 
             String d = BoardHot.date();
             String day = d.length() == 8 ? d.substring(4, 6) + "-" + d.substring(6, 8) : d;
@@ -464,6 +466,14 @@ public class Runner {
                 // 码在服务端算（阈值只有一处），文案在前端表里（改文不用重编译）。
                 JSONArray sh = shapes(b, mf);
                 if (sh.length() > 0) x.put("sh", sh);
+                // T-73：今日现价扫描出来的中位与上涨占比。和上面那批字段不同日——m1 是产线
+                // 快照（上一交易日收盘），lm1 是此刻扫的全市场。分开命名，前端分两列，
+                // 谁都不许拿一个去填另一个。
+                Live.Agg la = Live.get(b.name);
+                if (la != null) {
+                    x.put("lm1", round2(la.m1));
+                    x.put("lu", round1(la.up));
+                }
                 bs.put(x);
             }
             // 每个板块今天有几只进了候选池（读 cand.json，没有就跳过）
@@ -490,6 +500,8 @@ public class Runner {
                 if (c != null) x.put("cn", c);
             }
             o.put("boards", bs);
+            // 今日扫描的元信息：前端据此说清"这一列是什么时候的价"，取数失败要能被看见
+            Live.putMeta(o);
             // 12.7：每天留一份板块快照。轮动（新进/连榜/掉出）现在全系统算不出来——
             // 每一轮都只看当天截面，昨天的榜到第二天就没了。攒历史只能从今天开始，
             // 晚接一天就少一天，所以先落盘，界面下一轮再接。

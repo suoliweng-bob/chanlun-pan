@@ -158,6 +158,25 @@ def main():
             d["mfr"] = round(mf / amt[bname], 2)
         boards[bname] = d
 
+    # T-74：把「个股明细」也落一份，PC 端才能回答「这钱在哪些票里」。
+    # 板块净额本来就是 Σ 成分算出来的，明细落盘后 Σ成分 == mf 就是恒等式，
+    # 界面上两个数相加不相等就是 bug，可以直接当断言。
+    # 体积：5194 只 × ~20B + 189 个板块的 top3 ≈ 130KB，整包能接受。
+    out = {"ver": "STOCKFLOW-1", "d": date, "n": len(got), "s": {}, "b": {}}
+    for c, v in got.items():
+        out["s"][c] = round(v / 1e8, 4)
+    for bname, cs in b2c.items():
+        if bname not in bsum:
+            continue
+        r = sorted([(c, got[c]) for c in cs if c in got], key=lambda x: -x[1])
+        out["b"][bname] = {
+            "top": [[c, round(v / 1e8, 3)] for c, v in r[:3]],
+            "in": bin_[bname], "n": len(r), "tot": btot[bname],
+            "mf": round(bsum[bname] / 1e8, 4)}
+    io.open(os.path.join(ASSETS, "stockflow.json"), "w", encoding="utf-8").write(
+        json.dumps(out, ensure_ascii=False, separators=(",", ":")))
+    print("个股明细 -> assets/stockflow.json（%d 只 / %d 板块）" % (len(out["s"]), len(out["b"])))
+
     # 主题聚合：板块 → 主题（theme_map 的 map），不会重复计数
     tsum, tin, tn = {}, {}, {}
     for bname, s in bsum.items():

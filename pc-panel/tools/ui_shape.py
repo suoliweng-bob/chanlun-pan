@@ -22,7 +22,7 @@
 容差 0.06pp：盘中价会动，页面渲染到测试复算是两次取数，收盘后两者相同，
 盘中允许这点漂移；判"对不上"的阈值放大到 0.06 而不是让测试跟着行情闪。
 """
-import json, os, re, shutil, statistics, subprocess, sys, time, urllib.parse, urllib.request
+import json, math, os, re, shutil, urllib.parse, statistics, subprocess, sys, time, urllib.parse, urllib.request
 from websocket import create_connection
 
 PORT = 9385
@@ -210,6 +210,120 @@ try:
         else:
             chk("展开页有「今日」行（样本不足时不显示）", th.strip() == "", True)
 
+    # ---- T-73：今日列（全市场现价扫描） ----
+    bs_all = bs
+    # 这一列的问法只有一种：格子里的数是不是接口那一刻的数。所以按 data-b 逐个对，
+    # 而不是抽查几行——189 行里错一行，说明合并的时候漏了某个板块。
+    load("#board")
+    heads = ev("(function(){var a=[],h=document.querySelectorAll('#bd-rows .hd');"
+               "for(var i=0;i<h.length;i++)a.push(h[i].textContent.trim());return a;})()") or []
+    chk("表头含「今日中位」", "今日中位" in heads, True)
+    chk("今日中位列紧挨涨幅中位", heads.index("今日中位") - heads.index("涨幅中位"), 1)
+    rows = ev("""(function(){
+      var out=[], cur=null, kids=document.getElementById('bd-rows').children;
+      for (var i=0;i<kids.length;i++){
+        var e=kids[i], c=String(e.className||"");
+        if (c.indexOf("rowb")>=0){ cur={n:e.getAttribute("data-b"),cells:[]}; out.push(cur); continue; }
+        if (!cur || c.indexOf("bw")>=0 || c.indexOf("hd")>=0) continue;
+        cur.cells.push(e.textContent.trim());
+      }
+      return out;
+    })()""") or []
+    chk("今日列 行数 = 板块行数", len(rows), len(bs_all))
+    live_rows = [r for r in rows if r["cells"] and len(r["cells"]) > 3]
+    # rowb 之后 13 格：s/m1/lm1/m5/u/a/zt/onb/mf/流入/成分/候选/尾格
+    chk("每行 13 个格子（原 12 + 今日列）", sorted(set(len(r["cells"]) for r in live_rows)), [13])
+
+    api_lm = {b["n"]: b for b in bs_all}
+    bad_v, bad_u, bad_dash, miss = [], [], [], []
+    for r in live_rows:
+        b = api_lm.get(r["n"])
+        if not b: continue
+        cell = r["cells"][2]
+        if b.get("lm1") is None:
+            if cell != "—": bad_dash.append(r["n"])
+            continue
+        if not re.match(r"^[+-]?\d+\.\d{2}%", cell):
+            bad_v.append((r["n"], cell)); continue
+        if abs(float(cell.split("%")[0]) - float(b["lm1"])) > 0.005:
+            bad_v.append((r["n"], cell, b["lm1"]))
+        m = re.search(r"(\d+)%$", cell)
+        if b.get("lu") is not None:
+            # JS 的 toFixed(0) 是四舍五入（62.5→63），Python 的 round 是银行家舍入（62.5→62）。
+            # 拿 round 对会误报一批 .5 的板块，这里必须用同一个口径。
+            if not m or int(m.group(1)) != int(math.floor(float(b["lu"]) + 0.5)):
+                bad_u.append((r["n"], cell, b["lu"]))
+        else:
+            if m: bad_u.append((r["n"], cell, "lu 缺失却有小字"))
+    chk("今日中位格 = 接口 lm1", bad_v[:3], [])
+    chk("今日小字 = 接口 lu（取整）", bad_u[:3], [])
+    chk("接口没给的板块显示 —，不填 0", bad_dash[:3], [])
+    chk("有今日数的板块数 = 接口", sum(1 for r in live_rows if r["cells"][2] != "—"),
+        sum(1 for b in bs_all if b.get("lm1") is not None))
+    chk("今日数覆盖过半（扫描真跑过）", sum(1 for b in bs_all if b.get("lm1") is not None) > 100, True)
+
+    # 顶部胶囊：这一列是什么时点、多少只，必须写在页面上
+    cap = ev("(function(){var e=document.getElementById('bd-live');return e?e.textContent.trim():'';})()") or ""
+    q = d.get("lqt") or ""
+    if d.get("lok") and len(q) >= 12:
+        chk("胶囊写了行情时点", (q[8:10] + ":" + q[10:12]) in cap, True)
+        chk("胶囊写了有效价只数", str(d.get("ln") or 0) in cap, True)
+    else:
+        chk("没跑出数时胶囊明说未就绪", "未就绪" in cap, True)
+
+    # 按今日排序：首行必须是接口里 lm1 最大的那个，且缺值的行不能混进头部
+    have = [b for b in bs_all if b.get("lm1") is not None]
+    if have:
+        top = max(have, key=lambda b: b["lm1"])
+        ev("(function(){var h=document.querySelectorAll('#bd-rows .hd.sortable');"
+           "for(var i=0;i<h.length;i++){if(h[i].getAttribute('data-s')==='lm1'){h[i].click();return 1;}}"
+           "return 0;})()")
+        time.sleep(0.5)
+        first = ev("(function(){var e=document.querySelector('#bd-rows .rowb');"
+                   "return e?e.getAttribute('data-b'):'';})()") or ""
+        chk("按今日排序首行 = 接口 lm1 最大者", first, top["n"])
+        last = ev("(function(){var a=document.querySelectorAll('#bd-rows .rowb');"
+                  "return a.length?a[a.length-1].getAttribute('data-b'):'';})()") or ""
+        chk("缺值的板块排在最后（不拿 0 冒充没数）",
+            (api_lm.get(last) or {}).get("lm1") is not None or len(have) == len(bs_all), True)
+
+    # ---- T-74：板块的钱拆到票（净额） ----
+    # 这条链上最容易出的错是"两个数各自对、加起来不等"，所以只验一件事：
+    # 成分净额相加 == 板块净额，且页面上的每个数都等于接口的数。
+    c = api("/api/bcomps?b=" + urllib.parse.quote("食品饮料"))
+    have_mf = [r for r in (c.get("rows") or []) if "mf" in r]
+    chk("成分行带净额", len(have_mf) > 0, True)
+    if have_mf:
+        sm = sum(float(r["mf"]) for r in have_mf)
+        chk("Σ成分净额 == 板块净额（恒等式）", abs(sm - float(c["bf"]["mf"])) <= 0.05, True)
+        chk("净额明细带日期", len(c.get("fo") or "") == 8, True)
+        chk("top3 与明细同源", all(any(r["c"] == t[0] for r in c["rows"]) for t in c["bf"]["top"]), True)
+    ev("(function(){return window.__bd.toggle('食品饮料');})()")
+    time.sleep(1.5)
+    fy = ev("(function(){var e=document.querySelector('.shp.fz');return e?e.textContent.replace(/\\s+/g,' ').trim():'';})()") or ""
+    chk("展开页有「资金」行", fy.startswith("资金"), True)
+    chk("资金行写了明细日期", (c.get("fo") or "x")[4:6] + "-" + (c.get("fo") or "xx")[6:8] in fy, True)
+    top_name = ""
+    if have_mf and c.get("bf", {}).get("top"):
+        top_name = next((r.get("n") or "" for r in c["rows"] if r["c"] == c["bf"]["top"][0][0]), "")
+    if top_name:
+        chk("资金行点了第一名的名字", top_name in fy, True)
+    chip = ev("(function(){var a=document.querySelectorAll('.bc');"
+              "for(var i=0;i<a.length;i++){if(a[i].getAttribute('data-code')==='" +
+              (c["bf"]["top"][0][0] if c.get("bf", {}).get("top") else "") + "'){"
+              "var f=a[i].querySelector('.f');return f?f.textContent.trim():'';}}return '';})()") or ""
+    chk("成分 chip 上带净额", chip.startswith("+") or chip.startswith("-"), True)
+    # 切换按净额排：第一格必须是接口里净额最大的那只
+    ev("(function(){var a=document.querySelectorAll('.bwh .bs');"
+       "for(var i=0;i<a.length;i++){if(a[i].getAttribute('data-k')==='mf'){a[i].click();return 1;}}return 0;})()")
+    time.sleep(0.6)
+    firstc = ev("(function(){var e=document.querySelector('.bc');return e?e.getAttribute('data-code'):'';})()") or ""
+    bestc = max(have_mf, key=lambda r: float(r["mf"]))["c"] if have_mf else ""
+    chk("按净额排序首格 = 净额最大者", firstc, bestc)
+    ev("(function(){var a=document.querySelectorAll('.bwh .bs');"
+       "for(var i=0;i<a.length;i++){if(a[i].getAttribute('data-k')==='chgp'){a[i].click();return 1;}}return 0;})()")
+    ev("(function(){return window.__bd.toggle('食品饮料');})()")
+
     # 轮动落盘：days 与序列长度必须对齐（缺日留 null，不插值）
     h = api("/api/board/hist?n=5")
     days = h.get("days") or []
@@ -222,7 +336,7 @@ try:
     chk("1280 下不横向溢出",
         ev("document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1"), True)
 
-    ok = sum(1 for x in res)
+    ok = sum(1 for x in res if x)
     print("\n%d 条断言 / %d 通过 / %d 失败" % (len(res), ok, len(res) - ok))
     if ok != len(res): sys.exit(1)
 finally:

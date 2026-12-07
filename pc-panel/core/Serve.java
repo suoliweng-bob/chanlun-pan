@@ -82,6 +82,9 @@ public class Serve {
         }
         Files.createDirectories(dataDir);
         setupLog(dataDir);
+        // T-73：全市场现价扫描自己转（守护线程，180 秒一轮，休市退到 10 分钟）。
+        // 不放进主轮次：一轮结构重算十几秒，行情扫描 2~8 秒，绑在一起会互相拖。
+        Live.start(assets, dataDir);
 
         String jh = System.getProperty("java.home");
         boolean win = System.getProperty("os.name", "").toLowerCase().contains("win");
@@ -1494,6 +1497,13 @@ public class Serve {
         o.put("boards", flowName(bs));
         o.put("n_theme", ts == null ? 0 : ts.length());
         o.put("n_board", bs == null ? 0 : bs.length());
+        // T-73：今日扫描的元信息跟着一起出去。少了它，前端没法说清"今日"这一列是几点几分
+        // 的价，也没法区分"这一列本来就没有"和"取数失败了"——两种空长得一样，用户会当成 0。
+        o.put("lok", bd.optBoolean("lok", false));
+        String lqt = bd.optString("lqt", "");
+        if (!lqt.isEmpty()) o.put("lqt", lqt);
+        o.put("ln", bd.optInt("ln", 0));
+        if (bd.has("lfail")) o.put("lfail", bd.optInt("lfail", 0));
         return new String[]{"200 OK", o.toString()};
     }
 
@@ -2259,6 +2269,8 @@ public class Serve {
      * 这里不做任何并发保护，它只负责"把一个板块的价钱取回来并拼成响应"。
      */
     static String[] bcFetch(String b, java.util.List<String> codes) {
+            // T-74：个股净额全量只读一次（129KB），之后走内存
+            StockFlow.load(octx());
             // 腾讯批量，60 只一组
             Map<String, String[]> q = new HashMap<String, String[]>();
             int netErr = 0;
@@ -2304,6 +2316,9 @@ public class Serve {
                         r.put("turn", round2(Fmt.num(f[38])));
                         r.put("vr", round2(Fmt.num(f[49])));
                         r.put("amt", round2(Fmt.num(f[37]) / 1e4));   // 万元 → 亿
+                        // T-74：这只票当日主力净额（亿）。停牌/取不到就不给，不补 0。
+                        Double nf = StockFlow.of(c);
+                        if (nf != null) r.put("mf", round2(nf.doubleValue()));
                     }
                 }
                 rows.put(r);
@@ -2337,6 +2352,11 @@ public class Serve {
             if (qtTime != null) o.put("qt", qtTime);
             o.put("cached", false);
             if (netErr > 0) o.put("err", "有 " + netErr + " 批行情没取到，缺价的显示为—");
+            // T-74：净额明细的日期与板块汇总（top3 票 / 流入家数）。日期来自文件，不跟本地时钟——
+            // 隔天打开页面，这些净额仍然是那一天收盘的数，必须照实说，不能让人当今天。
+            StockFlow.putMeta(o);
+            org.json.JSONObject bf = StockFlow.board(b);
+            if (bf != null) o.put("bf", bf);
             o.put("rows", outRows);
             return new String[]{"200 OK", o.toString()};
     }

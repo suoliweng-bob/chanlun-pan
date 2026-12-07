@@ -6,7 +6,7 @@
 前置：服务在 8897 起着（norun 即可）。
 
 验什么（都拿 /api/board 当真值）：
-  1. 表头 13 列，含「5日」「额环比」，不再有「额占比」
+  1. 表头 14 列（T-73 加了「今日中位」），含「5日」「额环比」，不再有「额占比」
   2. 点「5日」表头按 m5 降序，首行 = 接口 m5 最大者
   3. 5 日单元格不截断（scrollWidth <= clientWidth）
   4. 「在榜」列大部分有数字（这批数据接口里 onb 大多有值；全 "—" 说明读错了字段名）
@@ -108,7 +108,7 @@ try:
 
     heads = ev("(function(){var a=[],h=document.querySelectorAll('#bd-rows .hd');"
                "for(var i=0;i<h.length;i++)a.push(h[i].textContent.trim());return a;})()")
-    chk("表头 13 列", len(heads), 13)
+    chk("表头 14 列", len(heads), 14)
     chk("含「5日」", "5日" in heads, True)
     chk("含「额环比」", "额环比" in heads, True)
     chk("不再有「额占比」", ("额占比" in heads), False)
