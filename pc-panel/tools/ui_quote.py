@@ -133,7 +133,15 @@ try:
             break
         time.sleep(1)
     chk("6 秒内顶栏出行情时点", len(ev("(document.getElementById('qlive')||{}).textContent") or ""), 8)
-    chk("心跳间隔是 5 秒", ev("window.__quote.state().ms"), 5000)
+    # 盘中 5 秒；收盘后页面自己降到 60 秒（T-64 的省电口径）。断言必须跟着时段走，
+    # 否则下午三点以后跑这套会必红一条
+    try:
+        _d = json.loads(urllib.request.urlopen(
+            API + "/api/quote?codes=600519,000001", timeout=15).read().decode("utf-8"))
+        _live = bool(_d.get("live"))
+    except Exception:
+        _live = True
+    chk("心跳间隔跟随交易时段", ev("window.__quote.state().ms"), 5000 if _live else 60000)
 
     # 判定列用"整行去掉价格三格后的 html"来比，不按列索引——列序是用户可自定义的
     SIG = ("(function(){var r=document.querySelector('#tbody .row');if(!r)return null;"

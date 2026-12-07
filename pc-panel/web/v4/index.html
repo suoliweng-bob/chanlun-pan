@@ -75,6 +75,9 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
   display:inline-flex;align-items:center;gap:4px;font-size:10.5px;color:var(--t2);
 }
 .chip b{color:var(--t1);font-weight:500}
+/* [hidden] 的 UA 样式是 display:none，但会被 .chip 的 inline-flex 盖掉；
+   需要显式写一条，否则 JS 里设 hidden 完全没效果 */
+.chip[hidden]{display:none}
 .spacer{flex:1}
 .btn{
   height:24px;padding:0 10px;border:1px solid var(--line2);border-radius:3px;
@@ -740,6 +743,10 @@ html[data-theme="light"] .mbx{background:#F1F5FB}
     <!-- T-64：价格心跳。左边是行情时点（腾讯 f[30]），不是"我们什么时候取的" -->
     <div class="chip" id="qtick" title="价格每 5 秒直取一次；买点/中枢这些判定仍按一轮扫描更新">
       价 <b id="qlive">—</b>
+    </div>
+    <!-- T-68：下一轮倒计时。没有它，界面上"不动"和"卡死"长得一模一样 -->
+    <div class="chip" id="qnext" title="每一轮要把全池的 K 线重算成笔/中枢/买卖点，右侧判定列按这个节拍更新；价格是另一条 5 秒通道，不等它">
+      结构 <b id="qnextv"></b>
     </div>
     <div class="chip" id="qchip">数据 <b id="qdate">—</b></div>
     <div class="spacer"></div>
@@ -1640,11 +1647,25 @@ function qLocate(){
         return;
       }
       var x = hs[0];
-      QH.code = x.in ? "" : x.code;
+      // 库里命中、而且这只本来就在池里：直接跳过去，不要再弹一条提示。
+      // 原来这里会说"池里没有 · 301095 广立微 已经在池里"——拼音（glw）也会命中库，
+      // 于是同一行里前后两个半句互相打脸。这是用户截图抓到的原话。
+      // 在池里 = 一句话都不说，直接把人送到那只票上（用户的原话："在池子里直接跳过去就行了"）。
+      // 不再要求这一轮必须取到行数据：当前在选股/板块页时 ROWS 是空的，但照样该跳得过去，
+      // 右栏和 K 线都是按 code 单独取，不缺盯盘表那一行。
+      if (x.in){
+        QH.code = "";
+        qHintClear();
+        if (VIEWCUR !== "watch") switchView("watch");
+        select(x.code, true);
+        $("q").value = "";
+        return;
+      }
+      QH.code = x.code;
       e.hidden = false;
       // 代码 + 名称都写出来：用户打的是"广立微"，得让他看见命中的是 301095 广立微
       e.innerHTML = "池里没有 · " + esc(x.code) + " " + esc(x.name || "—")
-        + (x.in ? '<i>已经在池里</i>' : '<b class="qadd">加入</b>');
+        + '<b class="qadd">加入</b>';
     }).catch(function(){});
   }, 140);
 }
@@ -2056,11 +2077,39 @@ function get(url){
   });
 }
 
+/* T-68 下一轮倒计时。
+   数据来源只有一处：服务端 SSE 帧里的 next（距下一轮还有几秒）。不额外轮询——
+   为一个装饰性数字每分钟多打 20 次请求，是这条链路上最不划算的开销。
+   本地按秒递减，收到新帧就重置；口径与服务端一致，不自己猜间隔。 */
+var NX = { t: 0, s: -1 };
+function applyNext(sec){
+  if (sec == null) return;
+  NX.t = Date.now();
+  NX.s = (sec < 0) ? -1 : sec;   // -1 = 服务端不自动跑（norun / 手动模式）
+  paintNext();
+}
+function paintNext(){
+  var el = $("qnext"), v = $("qnextv");
+  if (!el || !v) return;
+  // 注意：.chip 是 display:flex，会盖掉浏览器默认的 [hidden]{display:none}，
+  // 只设 el.hidden 的话它会老老实实待在顶栏里显示"结构 —"（实测踩到）。
+  if (NX.s < 0) { el.hidden = true; el.style.display = "none"; return; }
+  el.hidden = false; el.style.display = "";
+  var left = NX.s - Math.floor((Date.now() - NX.t) / 1000);
+  if (left <= 0) { v.textContent = "重算中"; return; }
+  // 分界放在 120 秒而不是 60：60 秒整显示"1:00"、下一秒跳成"59s"，同一个数两种写法最刺眼。
+  // 两分钟以上才值得读成 m:ss（盘后 30 分钟就是 30:00），一分钟以内一直读秒。
+  v.textContent = (left >= 120)
+      ? (Math.floor(left / 60) + ":" + (left % 60 < 10 ? "0" : "") + (left % 60))
+      : (left + "s");
+}
+
 function loadVer(){
   return get("/api/version").then(function(d){
     MS_LAST = (d.ms==null || d.ms<=0) ? null : d.ms;   // 0 = 还没跑过一轮，不是真耗时
     if ($("ms")) $("ms").textContent = (MS_LAST==null?"—":MS_LAST+"ms");
     if ($("fp")) $("fp").textContent = d.fp || "—";
+    applyNext(d.next);
   }).catch(function(){});
 }
 
@@ -3300,7 +3349,13 @@ function bindAdd(){
       msCopy();
     }
   });
-  setInterval(pendPaint, 1000);
+  setInterval(function(){ pendPaint(); paintNext(); }, 1000);
+  // 测试钩子：倒计时的"秒"没法靠等（一轮 60 秒，测试不能等 60 秒），
+  // 只能注入。和 __perf / __nt / __quote 同性质，只在这一个全局上暴露状态。
+  window.__nx = {
+    apply: applyNext,
+    state: function(){ return { s: NX.s, t: NX.t }; }
+  };
   if (tb) tb.addEventListener("scroll", closeMenu);
   window.addEventListener("resize", closeMenu);
 }
@@ -3519,6 +3574,8 @@ function openStream(){
         refreshAll();
       }
       if (d.cycle != null) $("cycle").textContent = d.cycle;
+      // 帧里带着"距下一轮还有几秒"：每收到一帧就重置本地倒计时，包括 15 秒保活帧
+      if (d.next != null) applyNext(d.next);
     } catch(e){}
   };
   EV.onerror = function(){

@@ -3040,8 +3040,10 @@ public class Serve {
             o.flush();
             // 断线 3 秒重连；浏览器原生 EventSource 认这个字段
             o.write("retry: 3000\n\n".getBytes(StandardCharsets.UTF_8));
+            // T-68：帧里带上"距下一轮还有几秒"。倒计时是用户唯一能看见的"服务还活着、
+            // 正在数秒"的证据；单独开一个接口轮询它，等于为了一个装饰性数字每分钟多打 20 次请求。
             int seen = V;
-            o.write(("data: {\"v\":" + seen + ",\"cycle\":" + CYCLE + "}\n\n").getBytes(StandardCharsets.UTF_8));
+            o.write(("data: {\"v\":" + seen + ",\"cycle\":" + CYCLE + ",\"next\":" + NEXT + "}\n\n").getBytes(StandardCharsets.UTF_8));
             o.flush();
             long lastPing = System.currentTimeMillis();
             while (!STOP) {
@@ -3061,7 +3063,7 @@ public class Serve {
                 int nv = V;
                 if (nv != seen) {
                     seen = nv;
-                    o.write(("data: {\"v\":" + nv + ",\"cycle\":" + CYCLE + "}\n\n").getBytes(StandardCharsets.UTF_8));
+                    o.write(("data: {\"v\":" + nv + ",\"cycle\":" + CYCLE + ",\"next\":" + NEXT + "}\n\n").getBytes(StandardCharsets.UTF_8));
                     o.flush();
                     lastPing = System.currentTimeMillis();
                 } else if (System.currentTimeMillis() - lastPing >= 15000) {
@@ -3070,7 +3072,7 @@ public class Serve {
                     // 触发 onmessage，前端的看门狗就永远不知道"对面还活着"，休眠唤醒后
                     // 半开连接会一直显示绿灯（T-27）。
                     // 顺带捎上当前版本号：假活期间丢掉的更新，下一次心跳就能补上。
-                    o.write(("data: {\"ping\":1,\"v\":" + nv + ",\"cycle\":" + CYCLE + "}\n\n")
+                    o.write(("data: {\"ping\":1,\"v\":" + nv + ",\"cycle\":" + CYCLE + ",\"next\":" + NEXT + "}\n\n")
                             .getBytes(StandardCharsets.UTF_8));
                     o.flush();
                     lastPing = System.currentTimeMillis();

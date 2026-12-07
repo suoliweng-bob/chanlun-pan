@@ -128,9 +128,12 @@ try:
     chk("池内命中：不出提示", ev("document.getElementById('qhint').hidden"), True)
 
     # 2 池外命中 → 说明 + 加入
-    typ(out_name[:2] if len(out_name) >= 2 else out_code)
+    # 用完整代码输入：名称打两个字（如"中国"）会同时命中十几只，hits[0] 未必是本次挑的那只，
+    # 断言就跟着飘了。代码精确，断言才咬得住。
+    typ(out_code)
     txt = ev("document.getElementById('qhint').textContent") or ""
     chk("池外：提示写明池里没有", "池里没有" in txt, True)
+    if out_code not in txt: print("  ·debug out=%r txt=%r" % (out_code, txt))
     chk("池外：提示带代码", out_code in txt, True)
     chk("池外：有加入按钮", ev("!!document.querySelector('#qhint .qadd')"), True)
 
@@ -149,6 +152,39 @@ try:
     # 5 清空 → 提示消失
     typ("")
     chk("清空后提示收掉", ev("document.getElementById('qhint').hidden"), True)
+
+    # 6 拼音 → 已在池（用户截图抓到的自相矛盾：池里没有 · 301095 广立微 已经在池里）
+    #   同步匹配只认代码前缀和名称片段，拼音必须走 /api/names；返回的票可能本就在池里，
+    #   旧文案却固定写"池里没有"。这一条专门盯这条路径。
+    try:
+        pj = json.loads(urllib.request.urlopen(API + "/api/names?q=glw", timeout=10)
+                        .read().decode("utf-8"))
+    except Exception:
+        pj = {}
+    ph = [h for h in (pj.get("hits") or []) if h.get("code") == "301095"]
+    chk("拼音 glw 能查到 301095", bool(ph), True)
+    if ph and not ph[0].get("in"):
+        urllib.request.urlopen(urllib.request.Request(
+            API + "/api/pool/add?code=301095", method="POST"), timeout=10)
+        ADDED.append("301095")
+        time.sleep(0.8)
+    # 重进页面：让 shell 里有这只。norun 下它没有行数据，正好覆盖"在池里但这一轮没取到"
+    call("Page.navigate", {"url": BASE})
+    t0 = time.time()
+    while time.time() - t0 < 40:
+        if ev("document.querySelectorAll('#tbody .row').length") or 0:
+            break
+        time.sleep(0.5)
+    time.sleep(1.2)
+    typ("glw")
+    t2 = ev("document.getElementById('qhint').textContent") or ""
+    chk("已在池：不说「池里没有」", "池里没有" in t2, False)
+    # 现在的口径：在池里就一句话不说，直接跳（用户："在池子里直接跳过去就行了"）
+    chk("已在池：提示栏收着（一句话都不说）",
+        ev("document.getElementById('qhint').hidden"), True)
+    chk("已在池：不给「加入」按钮", ev("!!document.querySelector('#qhint .qadd')"), False)
+    chk("不会同屏出现「池里没有」和「已经在池里」",
+        ("池里没有" in t2) and ("已经在池里" in t2), False)
 finally:
     for c in ADDED:
         try:

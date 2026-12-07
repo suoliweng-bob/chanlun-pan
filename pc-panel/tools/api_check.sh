@@ -857,6 +857,13 @@ grep -q 'function openMenuPick' "$IDX" && ok "候选行有独立右键菜单" ||
 grep -q 'data-a="pmain"' "$IDX" && ok "候选菜单能给「加进主线」" || bad "缺 pmain"
 grep -q 'score_det' "$IDX" && grep -q "hover 就知道" "$IDX" && ok "可做列挂了评分构成" || bad "可做列没挂明细"
 
+# ---------- §6g 下一轮倒计时（T-68） ----------
+NV=$(curl -s "$B/api/version" 2>/dev/null)
+echo "$NV" | grep -q '"next":-\?[0-9]' && ok "version 带 next（负=不自动跑）" || bad "version 没带 next：${NV:0:80}"
+SF=$(curl -s -N --max-time 4 "$B/api/stream" 2>/dev/null | head -3)
+echo "$SF" | grep -q '"next"' && ok "SSE 首帧自带 next（不为一个数字单开轮询）" || bad "SSE 帧没带 next"
+grep -q 'id="qnext"' "$IDX" && ok "顶栏有下一轮倒计时 chip" || bad "缺 qnext"
+
 rm -f /tmp/_pool_bak.$$
 
 echo "===== $PASS 通过 / $FAIL 失败 ====="
