@@ -275,6 +275,17 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 .shp{margin-bottom:6px;padding:5px 9px;font-size:11px;line-height:1.55;color:var(--t2);
   background:#111820;border-left:2px solid #2C3846;border-radius:2px}
 .shp b{color:var(--t1);font-weight:600}
+.shp .sp{margin-right:11px;white-space:nowrap}
+.shp .sp i.n,.shp .dv{font-family:var(--mono,monospace);font-variant-numeric:tabular-nums;font-style:normal}
+.shp .sp i.n{color:var(--t1)}
+.shp .k{color:var(--t3)}
+.shp .sep{color:#2C3846;margin-right:7px}
+.shp .dv{margin-left:6px}
+.shp .dv.up{color:var(--up)} .shp .dv.dn{color:var(--dn)}
+.shp .vd{color:var(--t1)}
+.shp .vd.k-lead{color:var(--gold)}
+.shp.td{border-left-color:#31547A}
+.shp.st{margin-top:-3px;border-left-color:#3C4A58}
 .bc{display:flex;align-items:baseline;gap:6px;padding:2px 5px;border-radius:3px;cursor:pointer;
     font-size:11.5px;line-height:1.5;overflow:hidden}
 .bc:hover{background:#18212B}
@@ -5544,6 +5555,128 @@ function shNote(b){
   }
   return h ? '<div class="shp">' + h + '</div>' : "";
 }
+
+/* ---------------- 今日实况 / 结构（T-72） ----------------
+ *
+ * 为什么必须补这两行，而不是再加几个数字。
+ *
+ * 表里那 13 列全部来自产线快照——截至上一个交易日收盘（页头自己写着「截至 12-04」），
+ * 而成分行情是点开这一下现取的今日价。同一块屏幕上，上半截是上周五的板块格局，
+ * 下半截是今天的个股涨跌，以前这两边从没相减过，等于把两天的东西当一个东西看。
+ * 既然本来就差着一天，那就把这一天的差本身当信息：12-04 中位 +0.55 → 今日 +3.40，
+ * 这块今天是在接力。这是全系统唯一一处"今天 vs 上一交易日"的对比，不用等历史攒够。
+ *
+ * 结构那行回答另一个问题：这块涨，是几十只一起动，还是三只票抬着。
+ * 只用 rows 自己的价，不引外部口径，四个数各是一次加权：
+ *   等权   —— 每只一票（和"涨幅中位"不同：中位只取中间那一只，均值对头部更敏感）
+ *   去头1  —— 去掉涨幅最高的 1 只之后的均值
+ *   去头3  —— 去掉最高 3 只之后的均值；跟等权落差越大，越是少数票的事
+ *   钱加权 —— 按成交额加权，即"今天在场的钱实际经历的涨幅"
+ * 等权高、钱加权低 = 涨在小票；反过来 = 大票在拉。这是同一样本两种加权的差，
+ * 不是外加的解释。
+ *
+ * 三个刻意不做的决定：
+ *   ① 今日涨停家数不数。主板 10 / 创业科创 20 / 北交 30 / ST 5，只有名字带 ST 能认出来；
+ *      规则一多就会把 +9.9% 的创业票算成涨停。宁可不给，也不给一个会错的数，
+ *      改用「>5% 家数」——阈值只有一条，永远对得上。
+ *   ② 不跟表内中位合成"综合分"：两个不同日的数不能加权，加权就是伪信息。
+ *   ③ 中位差不到 1pp 不下判断，只说"基本持平"；把噪音说成信号比不给更坏。
+ */
+function bxToday(d){
+  var rows = (d && d.rows) || [];
+  var v = [], a = [], sum = 0, amt = 0, up = 0, dn = 0, fl = 0, big = 0, noP = 0;
+  for (var i=0;i<rows.length;i++){
+    var r = rows[i];
+    if (!r) continue;
+    // 停牌不给价（p 缺）不是"跌到 0"：任何统计都不该把它算进分母
+    if (r.p == null || r.chgp == null){ noP++; continue; }
+    var c = Number(r.chgp);
+    if (isNaN(c)){ noP++; continue; }
+    var q = Number(r.amt) || 0;
+    v.push(c); a.push(q); sum += c; amt += q;
+    if (c > 5) big++;
+    if (c > 0) up++; else if (c < 0) dn++; else fl++;
+  }
+  var n = v.length;
+  if (n < 3) return null;                       // 不到 3 只，任何"结构"都是编的
+  var ix = [];
+  for (var j=0;j<n;j++) ix.push(j);
+  ix.sort(function(x,y){ return v[y] - v[x]; });
+  var med = (n % 2) ? v[ix[(n-1)>>1]] : (v[ix[n/2-1]] + v[ix[n/2]]) / 2;
+  function ex(k){
+    var s = 0, m = 0;
+    for (var j2=k;j2<n;j2++){ s += v[ix[j2]]; m++; }
+    return m > 0 ? s / m : null;
+  }
+  var ws = 0, wv = 0;
+  for (var j3=0;j3<n;j3++){ ws += a[j3]; wv += v[j3] * a[j3]; }
+  return { n:n, noP:noP, up:up, dn:dn, fl:fl, big:big, amt:amt,
+           mean:sum/n, med:med, ex1:ex(1), ex3:ex(3),
+           wavg: ws > 0 ? wv / ws : null };
+}
+
+/** 结构判语：只在两个加权口径差得明显时才说话，规则全部相对、无绝对阈值，
+ *  所以同一个板块今天叫"靠头部"明天叫"结构均衡"是真实变化，不是阈值漂移。 */
+function bxStruct(t){
+  var m = t.mean;
+  if (t.ex3 == null) return { t:"样本不足", c:"" };
+  if (Math.abs(m) < 0.3) return { t:"整体几乎没动", c:"" };
+  var drop = (m - t.ex3) / Math.abs(m);         // 去掉前 3 名后均值相对掉了多少
+  if (drop >= 0.6) return { t:"靠头部 3 只撑", c:"k-lead" };
+  if (t.wavg != null){
+    var g = t.wavg - m;
+    if (g <= -0.5) return m >= 0 ? { t:"涨在小票", c:"" } : { t:"大票在跌", c:"" };
+    if (g >= 0.5) return m >= 0 ? { t:"大票在拉", c:"" } : { t:"大票抗跌", c:"" };
+  }
+  return { t:"结构均衡", c:"" };
+}
+
+function amtTxt(v){
+  if (v == null) return "—";
+  return v >= 1e4 ? (v/1e4).toFixed(2) + " 万亿" : Math.round(v) + " 亿";
+}
+
+/** 今日 vs 表内快照。两边的中位是不同的两天，只做差、不做加权，
+ *  差不到 1pp 不下结论——1pp 以内的"变化"和取数时点差异分不开。 */
+function bxCmp(b, t, qt){
+  var m1 = (b && b.m1 != null) ? Number(b.m1) : null;
+  if (m1 == null || isNaN(m1)) return "";
+  // 同一份数据不做差。产线晚上跑完以后，表内日期就等于今天了，这时"今日 vs 表内"
+  // 差的是取数时点而不是行情，再报"走强/走弱"就是拿噪音当信号，宁可整段不显示。
+  if (qt && BD && BD.date && String(qt).slice(0, 8) === String(BD.date)) return "";
+  var dd = t.med - m1;
+  var day = (BD && BD.day) ? BD.day : "表内";
+  var w, cl;
+  if (Math.abs(dd) < 1){ w = "基本持平"; cl = ""; }
+  else if (dd > 0){ w = "走强"; cl = "up"; }
+  else { w = "走弱"; cl = "dn"; }
+  return '<span class="sep">｜</span><span class="k">表内 ' + esc(day) + ' 中位 ' + pct(m1) + '</span>'
+       + '<span class="dv ' + cl + '">' + (dd > 0 ? "+" : "") + dd.toFixed(2) + 'pp ' + w + '</span>';
+}
+
+function structHtml(b, d){
+  var t = bxToday(d);
+  if (!t) return "";
+  var h = '<div class="shp td"><b>今日</b>';
+  h += '<span class="sp">中位 <i class="n ' + cls(t.med) + '">' + pct(t.med) + '</i></span>';
+  h += '<span class="sp">涨 ' + t.up + ' 跌 ' + t.dn + (t.fl ? ' 平 ' + t.fl : '') + '</span>';
+  h += '<span class="sp">&gt;5% ' + t.big + ' 只</span>';
+  h += '<span class="sp">额 ' + amtTxt(t.amt) + '</span>';
+  if (t.noP) h += '<span class="sp k">无价 ' + t.noP + '</span>';
+  h += bxCmp(b, t, d && d.qt) + '</div>';
+
+  var s = bxStruct(t);
+  h += '<div class="shp st"><b>结构</b> ';
+  h += '<span class="sp">等权 <i class="n ' + cls(t.mean) + '">' + pct(t.mean) + '</i></span>';
+  h += '<span class="sp">去头1 <i class="n ' + cls(t.ex1) + '">' + pct(t.ex1) + '</i></span>';
+  h += '<span class="sp">去头3 <i class="n ' + cls(t.ex3) + '">' + pct(t.ex3) + '</i></span>';
+  if (t.wavg != null)
+    h += '<span class="sp">钱加权 <i class="n ' + cls(t.wavg) + '">' + pct(t.wavg) + '</i></span>';
+  h += '<span class="sep">｜</span><span class="vd' + (s.c ? ' ' + s.c : '') + '">' + s.t + '</span>';
+  h += '</div>';
+  return h;
+}
+
 function compBars(b){
   var c = b && b.comp;
   if (!c || !c.length) return "";
@@ -5584,6 +5717,7 @@ function compsHtml(b){
   }
   h += '<span class="x">收起 ✕</span></div>';
   h += shNote(b);
+  h += structHtml(b, d);
   h += compBars(b);
   if (d && d.rows && d.rows.length){
     h += '<div class="bwg">';

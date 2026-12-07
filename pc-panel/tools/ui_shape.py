@@ -14,9 +14,15 @@
      —— 这条是防"前端文案对、后端阈值被改"的两边分家
   5. 展开板块能看到 .shp 说明，且说明里的数字来自接口（不是前端另算一份）
   6. /api/board/hist 的 days 与每个板块序列长度对齐，缺日留 null 不插值
-  7. 1280 下不横向溢出
+  7. 展开页「今日 / 结构」两行（T-72）：今日中位/涨跌家数/>5%/额全部由成分现价现算，
+     与直接读 /api/bcomps 复算一致；结构四数同理，且去头1>=去头3（排序方向没反）；
+     判语必须和同一行显示的数自洽（落差>=60% 才叫"靠头部"），不许是另一套数算出来的
+  8. 1280 下不横向溢出
+
+容差 0.06pp：盘中价会动，页面渲染到测试复算是两次取数，收盘后两者相同，
+盘中允许这点漂移；判"对不上"的阈值放大到 0.06 而不是让测试跟着行情闪。
 """
-import json, os, shutil, subprocess, sys, time, urllib.request
+import json, os, re, shutil, statistics, subprocess, sys, time, urllib.parse, urllib.request
 from websocket import create_connection
 
 PORT = 9385
@@ -152,6 +158,57 @@ try:
         if k0 == "lead":
             chk("说明里的涨停家数=接口 zt", ("涨停 %d 家" % tgt.get("zt", 0)) in note, True)
             chk("说明里的上涨占比=接口 u", ("只有 %d%% 在涨" % round(tgt.get("u") or 0)) in note, True)
+
+    # 装 展开页「今日 / 结构」两行（T-72）
+    th = ev("(function(){var e=document.querySelector('#bd-rows .shp.td');return e?e.textContent:'';})()") or ""
+    st = ev("(function(){var e=document.querySelector('#bd-rows .shp.st');return e?e.textContent:'';})()") or ""
+    if tgt:
+        chk("展开页有「今日」行", bool(th.strip()), True)
+        chk("展开页有「结构」行", bool(st.strip()), True)
+        bc = api("/api/bcomps?b=" + urllib.parse.quote(tgt["n"]))
+        rows = [r for r in (bc.get("rows") or []) if r.get("p") is not None and r.get("chgp") is not None]
+        ch = sorted((r["chgp"] for r in rows), reverse=True)
+        n = len(ch)
+        if n >= 3:
+            med = statistics.median(ch)
+            mean = sum(ch) / n
+            wsum = sum((r.get("amt") or 0) for r in rows)
+            wv = sum(r["chgp"] * (r.get("amt") or 0) for r in rows)
+            wavg = wv / wsum if wsum else None
+            ex = lambda k: (sum(ch[k:]) / len(ch[k:])) if len(ch) > k else None
+            g = lambda s, pat: (re.search(pat, s).group(1) if re.search(pat, s) else None)
+            g2 = lambda s, pat: (re.search(pat, s).groups() if re.search(pat, s) else None)
+            near = lambda a, b: a is not None and b is not None and abs(float(a) - float(b)) <= 0.06
+            chk("今日中位 = 成分现算中位", near(g(th, r"中位\s*([+-]?[\d.]+)%"), med), True)
+            chk("今日涨跌家数 = 成分现算", g2(th, r"涨 (\d+) 跌 (\d+)"),
+                (str(sum(1 for x in ch if x > 0)), str(sum(1 for x in ch if x < 0))))
+            chk("今日 >5% 家数 = 成分现算", g(th, r">5% (\d+) 只"), str(sum(1 for x in ch if x > 5)))
+            chk("结构 等权 = 成分现算均值", near(g(st, r"等权\s*([+-]?[\d.]+)%"), mean), True)
+            chk("结构 去头1 = 现算", near(g(st, r"去头1\s*([+-]?[\d.]+)%"), ex(1)), True)
+            chk("结构 去头3 = 现算", near(g(st, r"去头3\s*([+-]?[\d.]+)%"), ex(3)), True)
+            if wavg is not None:
+                chk("结构 钱加权 = 现算", near(g(st, r"钱加权\s*([+-]?[\d.]+)%"), wavg), True)
+            # 单调性：去掉的是涨幅最高的几只，均值只能往下走。这条不依赖任何外部数，
+            # 便宜且能抓住"取错排序方向"这类错误。
+            a1, a3, am = (g(st, r"等权\s*([+-]?[\d.]+)%"), g(st, r"去头3\s*([+-]?[\d.]+)%"),
+                          g(st, r"去头1\s*([+-]?[\d.]+)%"))
+            if None not in (a1, a3, am):
+                chk("去头1 >= 去头3（排序方向没反）", float(am) >= float(a3) - 0.02, True)
+                chk("等权 >= 去头1", float(a1) >= float(am) - 0.02, True)
+            # 判语必须和同一行显示的三个数自洽：判语是规则产物，不是另一个数
+            vd = ev("(function(){var e=document.querySelector('#bd-rows .shp.st .vd');return e?e.textContent.trim():'';})()") or ""
+            chk("结构判语是已知的一种", vd in ("靠头部 3 只撑", "涨在小票", "大票在跌", "大票在拉",
+                                             "大票抗跌", "结构均衡", "整体几乎没动", "样本不足"), True)
+            if None not in (a1, a3) and abs(float(a1)) >= 0.3:
+                drop = (float(a1) - float(a3)) / abs(float(a1))
+                chk("判语与去头3 落差自洽", (vd == "靠头部 3 只撑") == (drop >= 0.6), True)
+            # 表内对比：必须写出快照日期，且日期来自 /api/board 的 day 字段
+            day = d.get("day") or ""
+            chk("表内对比带快照日期", (("表内 " + day) in th) if day else True, True)
+            if tgt.get("m1") is not None:
+                chk("表内对比引用表内中位", near(g(th, r"表内 [\d-]+ 中位\s*([+-]?[\d.]+)%"), tgt["m1"]), True)
+        else:
+            chk("展开页有「今日」行（样本不足时不显示）", th.strip() == "", True)
 
     # 轮动落盘：days 与序列长度必须对齐（缺日留 null，不插值）
     h = api("/api/board/hist?n=5")
