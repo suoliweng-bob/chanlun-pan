@@ -2123,8 +2123,12 @@ public class Serve {
      * 按「文件名 + 大小 + mtime」缓存：补扫一天，索引自动重建，不用重启。
      */
     static java.util.Map<String, java.util.List<org.json.JSONObject>> SEAT_IX = null;
+    /** "code|YYYYMMDD" → 当天同一只票上榜的**营业部**名单（通道席位不入），只用来算「常同场」 */
+    static java.util.Map<String, java.util.LinkedHashSet<String>> SEAT_CO = null;
     static String SEAT_IX_KEY = "";
     static int SEAT_IX_N = 0;
+    /** 本机明细里一共多少「票×日」——算同场期望值（随机情况下该碰几次）的分母 */
+    static int SEAT_IX_DAYS = 0;
 
     static synchronized java.util.Map<String, java.util.List<org.json.JSONObject>> seatIndex() {
         Path dir = LhbScan.lhbDir();
@@ -2152,6 +2156,9 @@ public class Serve {
         if (SEAT_IX != null && key.toString().equals(SEAT_IX_KEY)) return SEAT_IX;
         HashMap<String, java.util.List<org.json.JSONObject>> ix =
                 new HashMap<String, java.util.List<org.json.JSONObject>>();
+        HashMap<String, java.util.LinkedHashSet<String>> co =
+                new HashMap<String, java.util.LinkedHashSet<String>>();
+        SEAT_CO = co;      // 边扫边填：seatCo 读的是这个静态引用，别等扫完才挂上
         for (Path p : fs) {
             String d8 = p.getFileName().toString().substring(0, 8);
             try {
@@ -2159,6 +2166,7 @@ public class Serve {
                         new String(Files.readAllBytes(p), StandardCharsets.UTF_8));
                 org.json.JSONObject st = d.optJSONObject("stocks");
                 if (st == null) continue;
+                SEAT_IX_DAYS += st.length();
                 java.util.Iterator<String> it = st.keys();
                 while (it.hasNext()) {
                     String code = it.next();
@@ -2166,14 +2174,39 @@ public class Serve {
                     if (x == null) continue;
                     seatRec(ix, code, x, d8, "buy", x.optJSONArray("b"));
                     seatRec(ix, code, x, d8, "sell", x.optJSONArray("s"));
+                    seatCo(code, d8, x.optJSONArray("b"), x.optJSONArray("s"));
                 }
             } catch (Throwable ignore) {
             }
         }
+        SEAT_CO = co;
         SEAT_IX = ix;
         SEAT_IX_KEY = key.toString();
         SEAT_IX_N = fs.size();
         return ix;
+    }
+
+    /**
+     * 同场记录：一只票、一天，同时上榜的营业部有哪些。
+     * 只收营业部（tag=游）：机构专用 / 沪深股通 / 总部 跟谁都同场，算进来会把名单冲淡成"人人都是搭档"。
+     * 这是"同一只票同一天两个营业部都进了前五"，不证明是同一伙钱——页面必须这么写。
+     */
+    static void seatCo(String code, String d8, org.json.JSONArray b, org.json.JSONArray s) {
+        if (SEAT_CO == null) return;
+        java.util.LinkedHashSet<String> set = new java.util.LinkedHashSet<String>();
+        org.json.JSONArray[] arrs = new org.json.JSONArray[]{b, s};
+        for (org.json.JSONArray arr : arrs) {
+            if (arr == null) continue;
+            for (int i = 0; i < arr.length(); i++) {
+                org.json.JSONArray a = arr.optJSONArray(i);
+                if (a == null || a.length() < 2) continue;
+                if (!"游".equals(a.optString(1, ""))) continue;
+                String nm = a.optString(0, "").trim();
+                if (!nm.isEmpty()) set.add(nm);
+            }
+        }
+        if (set.size() < 2) return;
+        SEAT_CO.put(code + "|" + d8, set);
     }
 
     static void seatRec(java.util.Map<String, java.util.List<org.json.JSONObject>> ix,
@@ -2202,6 +2235,14 @@ public class Serve {
             }
             l.add(r);
         }
+    }
+
+    /** 一个席位在明细里出现过多少个「票×日」（不是笔数：同一票同日买卖两边各列一条，只算一天） */
+    static int seatDayCount(java.util.List<org.json.JSONObject> l) {
+        if (l == null) return 0;
+        java.util.HashSet<String> st = new java.util.HashSet<String>();
+        for (org.json.JSONObject r : l) st.add(r.optString("c") + "|" + r.optString("d"));
+        return st.size();
     }
 
     static String[] seatJson(String qs) {
@@ -2292,6 +2333,57 @@ public class Serve {
         o.put("sell_amt", r2(sell));
         o.put("net", r2(buy + sell));
         o.put("codes", al.size());
+        // 常同场：把这个席位每一条上榜记录所在的 (票,日) 摊开，数一数还有谁在
+        java.util.LinkedHashMap<String, int[]> coN = new java.util.LinkedHashMap<String, int[]>();
+        java.util.HashMap<String, String> coLast = new java.util.HashMap<String, String>();
+        if (SEAT_CO != null) {
+            java.util.HashSet<String> seenKey = new java.util.HashSet<String>();
+            for (org.json.JSONObject r : l) {
+                String key = r.optString("c") + "|" + r.optString("d");
+                if (!seenKey.add(key)) continue;
+                java.util.LinkedHashSet<String> set = SEAT_CO.get(key);
+                if (set == null) continue;
+                for (String nm2 : set) {
+                    if (nm2.equals(name)) continue;
+                    int[] c0 = coN.get(nm2);
+                    if (c0 == null) { c0 = new int[1]; coN.put(nm2, c0); }
+                    c0[0]++;
+                    String ld = coLast.get(nm2);
+                    if (ld == null || r.optString("d").compareTo(ld) > 0) coLast.put(nm2, r.optString("d"));
+                }
+            }
+        }
+        ArrayList<String> coKeys = new ArrayList<String>(coN.keySet());
+        java.util.Collections.sort(coKeys, new java.util.Comparator<String>() {
+            @Override
+            public int compare(String a, String b) {
+                return Integer.compare(coN.get(b)[0], coN.get(a)[0]);
+            }
+        });
+        int aDay = seatDayCount(l);
+        org.json.JSONArray coArr = new org.json.JSONArray();
+        for (int i = 0; i < coKeys.size() && i < 10; i++) {
+            String k2 = coKeys.get(i);
+            org.json.JSONObject c1 = new org.json.JSONObject();
+            c1.put("s", k2);
+            c1.put("n", coN.get(k2)[0]);
+            c1.put("last", coLast.get(k2));
+            java.util.List<org.json.JSONObject> hl = SEAT_IX.get(k2);
+            c1.put("hits", hl == null ? 0 : hl.size());
+            int bDay = seatDayCount(hl);
+            c1.put("days2", bDay);
+            // 随机情况下两个人该碰几次 = A × B ÷ 总票日数。只报倍数，不报"必然结伙"：
+            // 高频席位本来就到处出现，不给这个分母，10 次同场听起来比 1 次可怕得多。
+            double exp = (SEAT_IX_DAYS > 0 && aDay > 0 && bDay > 0)
+                    ? (double) aDay * bDay / SEAT_IX_DAYS : 0;
+            c1.put("exp", Math.round(exp * 10.0) / 10.0);
+            c1.put("lift", exp > 0 ? Math.round(coN.get(k2)[0] / exp * 10.0) / 10.0 : 0);
+            coArr.put(c1);
+        }
+        o.put("co", coArr);
+        o.put("co_n", coN.size());
+        o.put("all_days", SEAT_IX_DAYS);
+        o.put("my_days", aDay);
         org.json.JSONArray ag = new org.json.JSONArray();
         for (org.json.JSONObject a : al) ag.put(a);
         o.put("agg", ag);

@@ -313,6 +313,67 @@ try:
     seat_rows = api("/api/money?seg=seat").get("rows") or []
     chk("席位画像行带近 20 日上榜次数 h20", sum(1 for r in seat_rows if "h20" in r) > 0, True)
 
+    # T-86：席位画像「近20日」列 + 席位反查的筛选与常同场
+    hd = ev("(function(){var a=[],h=document.querySelectorAll('#mhead > div'),i;"
+            "for(i=0;i<h.length;i++)a.push(h[i].textContent.replace(/[↑↓ ]/g,''));return a;})()")
+    chk("席位画像列头含「近20日」", bool(hd) and ("近20日" in hd), True)
+    chk("席位画像列头与行格数一致", bool(hd) and hd and ev(
+        "document.querySelector('#mbody .mrow').children.length") == len(hd), True)
+    chk("近20日列的值=接口 h20", ev(
+        "(function(){var r=document.querySelector('#mbody .mrow');"
+        "return r.children[3].textContent.trim()===\"" + str(seat_rows[0].get("h20")) + "\";})()"), True)
+
+    co = api("/api/seat?name=" + urllib.parse.quote("华泰深圳彩田路"))
+    chk("席位反查带常同场 co", bool(co.get("co")) and len(co["co"]) > 0, True)
+    chk("常同场给了期望次数与倍数", ("exp" in co["co"][0]) and ("lift" in co["co"][0]), True)
+    chk("常同场不含自己", all(x["s"] != "华泰深圳彩田路" for x in co["co"]), True)
+    chk("常同场不含通道席位", all("专用" not in x["s"] and "总部" not in x["s"] for x in co["co"]), True)
+
+    ev("window.__bd.openSeat('华泰深圳彩田路')")
+    time.sleep(1.4)
+    fch = ev("(function(){var a=document.querySelectorAll('#sbfilt .fch'),o=[],i;"
+             "for(i=0;i<a.length;i++)o.push(a[i].textContent.trim());return o;})()")
+    chk("浮层有筛选条（全部 + 板块）", bool(fch) and len(fch) >= 3 and ("全部" in fch[0]), True)
+    chips = ev("(function(){var a=document.querySelectorAll('#sbt .coch');return a.length;})()")
+    chk("浮层有常同场标签", chips >= 3, True)
+    # 点第二个板块 chip → 票表只剩这个板块
+    flt = ev("(function(){var a=document.querySelectorAll('#sbfilt .fch'),t=null,i;"
+             "for(i=2;i<a.length;i++)if(a[i].getAttribute('data-f')==='ind'){t=a[i];break;}"
+             "if(!t)return null;t.click();"
+             "var ind=t.getAttribute('data-v'),rs=document.querySelectorAll('#sbt tr'),bad=0,n=0;"
+             "for(var j=0;j<rs.length;j++){var td=rs[j].children[1];"
+             "if(rs[j].children.length===7&&/^[0-9]{6}/.test(rs[j].children[0].textContent)){n++;"
+             "if(td.textContent.trim()!==ind)bad++;}}"
+             "return [ind,n,bad,t.className.indexOf('on')>=0];})()")
+    chk("点板块 chip 后票表只剩该板块", bool(flt) and flt[1] > 0 and flt[2] == 0, True)
+    chk("挑中的 chip 高亮（重渲染后仍在）", ev(
+        "(function(){var a=document.querySelectorAll('#sbfilt .fch'),i;"
+        "for(i=0;i<a.length;i++)if(a[i].getAttribute('data-f')==='ind'&&a[i].className.indexOf('on')>=0)"
+        "return true;return false;})()"), True)
+    # 只看池内：先清掉板块筛选，再点池内开关，剩下的每只都得带「池」标
+    npool = len((api("/api/shell").get("pool") or []))
+    # 池内开关只在「这个席位确实买过你池子里的票」时才出现——换一个确定有的席位来测
+    ev("window.__bd.openSeat('机构专用')")
+    time.sleep(1.4)
+    pool_chip = ev("(function(){var a=document.querySelectorAll('#sbfilt .fch'),i;"
+                   "for(i=0;i<a.length;i++)if(a[i].getAttribute('data-f')==='all'){a[i].click();break;}"
+                   "a=document.querySelectorAll('#sbfilt .fch');"
+                   "for(i=0;i<a.length;i++)if(a[i].getAttribute('data-f')==='pool'){a[i].click();"
+                   "return a[i].textContent;}"
+                   "return '';})()")
+    chk("席位买过池内票时出现「只看池内」开关", (npool > 0) and bool(pool_chip), True)
+    if pool_chip:
+        nrow = ev("(function(){var rs=document.querySelectorAll('#sbt tr'),n=0,bad=0;"
+                  "for(var j=0;j<rs.length;j++){var c=rs[j].children;"
+                  "if(c.length===7&&/^[0-9]{6}/.test(c[0].textContent)){n++;"
+                  "if(c[0].querySelector('.pg')){}else bad++;}}return [n,bad];})()")
+        chk("只看池内：剩下的每只都带「池」标", bool(nrow) and nrow[0] > 0 and nrow[1] == 0, True)
+    co_jump = ev("(function(){var a=document.querySelector('#sbt .coch');"
+                 "var nm=a.getAttribute('data-seat');a.click();return nm;})()")
+    time.sleep(1.3)
+    chk("点常同场标签跳到那个席位", ev("document.getElementById('sbname').textContent") == co_jump, True)
+    ev("window.__bd.closeSeat()")
+
     ok = sum(1 for x in res if x)
     print("\n%d 条断言 / %d 通过 / %d 失败" % (len(res), ok, len(res) - ok))
     if ok != len(res): sys.exit(1)

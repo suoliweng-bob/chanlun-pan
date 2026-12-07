@@ -721,6 +721,16 @@ html[data-theme="light"] .mbx{background:#F1F5FB}
 #seatbox .sbm b{color:var(--gold);font-weight:600}
 #seatbox .sbm .up{color:#E06C75}#seatbox .sbm .dn{color:#4FAE6E}
 #seatbox{overflow:hidden}
+#seatbox .sbf2{display:flex;flex-wrap:wrap;gap:5px;padding:7px 10px;border-bottom:1px solid var(--line2);flex:none}
+#seatbox .fch{height:20px;line-height:18px;padding:0 7px;border:1px solid var(--line2);border-radius:10px;
+  font-size:11px;color:var(--t2);cursor:pointer;white-space:nowrap}
+#seatbox .fch:hover{border-color:var(--blue);color:var(--t1)}
+#seatbox .fch.on{background:#243447;border-color:var(--gold);color:var(--gold)}
+#seatbox .sbt th.cohd{text-align:left;color:var(--t3);font-weight:500;padding:6px 6px 2px}
+#seatbox .coline{display:flex;flex-wrap:wrap;gap:6px;padding:2px 0 6px}
+#seatbox .coch{border:1px solid var(--line2);border-radius:3px;padding:2px 6px;font-size:11px;color:var(--t2)}
+#seatbox .coch b{color:var(--gold)}
+#seatbox .coch i{font-style:normal;color:var(--t3);margin-left:5px}
 #seatbox .sbs{overflow:auto;flex:1;min-height:0;padding:0 10px 6px}
 #seatbox .sbt{width:100%;border-collapse:collapse;font-size:11.5px}
 #seatbox .sbt th{position:sticky;top:0;background:var(--panel2);color:var(--t3);font-weight:500;
@@ -4302,16 +4312,17 @@ function mcols(){
     {k:"x",t:"",w:"1fr"}
   ];
   if (msegNow() === "seat") return [
-    {k:"s",t:"席位",w:"1fr"},
-    {k:"label",t:"手法",w:"84"},
-    {k:"n",t:"上榜",w:"64",r:1},
-    {k:"seg",t:"段",w:"60",r:1},
-    {k:"nxt",t:"次日现身",w:"76",r:1},
-    {k:"two",t:"两日现身",w:"76",r:1},
-    {k:"board",t:"打板",w:"58",r:1},
-    {k:"amt",t:"均额",w:"76",r:1},
-    {k:"cl",t:"次日收",w:"70",r:1},
-    {k:"ex",t:"超额",w:"64",r:1}
+    {k:"s",t:"席位",w:"minmax(200px,1fr)"},
+    {k:"label",t:"手法",w:"76"},
+    {k:"n",t:"上榜",w:"58",r:1},
+    {k:"h20",t:"近20日",w:"64",r:1},
+    {k:"seg",t:"段",w:"52",r:1},
+    {k:"nxt",t:"次日现身",w:"70",r:1},
+    {k:"two",t:"两日现身",w:"70",r:1},
+    {k:"board",t:"打板",w:"52",r:1},
+    {k:"amt",t:"均额",w:"68",r:1},
+    {k:"cl",t:"次日收",w:"62",r:1},
+    {k:"ex",t:"超额",w:"58",r:1}
   ];
   if (msegNow() === "board") return [
     {k:"bk",t:"板块",w:"1fr"},
@@ -4416,7 +4427,9 @@ function mNote(){
       + (d.base && d.base.n ? d.base.n : "—") + " 笔样本的次日收盘中位 "
       + msig(d.base ? d.base.med : null) + "%。"
       + "卖出只有进卖五才看得见，所以「次日现身 / 两日现身」是<b>下限</b>，只能证明跑得快，不能证明长期持有；"
-      + "机构专用 / 沪股通 / 深股通 / 总部是<b>通道</b>，同日买卖来自不同客户，不贴手法标签。";
+      + "机构专用 / 沪股通 / 深股通 / 总部是<b>通道</b>，同日买卖来自不同客户，不贴手法标签。"
+      + "「近20日」是<b>本机龙虎榜明细</b>里这个席位实际露脸的次数，与左边「上榜」的样本窗口不是一回事："
+      + "左边问「他历来怎么样」，右边问「他最近还在做吗」。";
     return;
   }
   if (seg === "board"){
@@ -4579,7 +4592,16 @@ function bindSliks(root){
     }
 }
 function seatCell(v){ return '<span class="' + cls(v) + '">' + mnum(v) + '</span>'; }
+var SEATD = null, SEATF = { pool: false, ind: "" };
+/** 同场倍数只在样本够的时候才报：期望不到 1 次时，2 次同场算出 ×2 也没意义 */
+function seatCoTxt(c){
+  var n = c.n || 0, exp = c.exp || 0, lift = c.lift || 0;
+  if (exp >= 1 && n >= 3 && lift >= 2) return '<i>×' + lift.toFixed(1) + '（随机 ' + exp.toFixed(1) + ' 次）</i>';
+  if (exp < 1 && n >= 3) return '<i>几乎每次都撞上（他只有 ' + (c.days2 || 0) + ' 天上榜）</i>';
+  return '<i>随机 ' + exp.toFixed(1) + ' 次</i>';
+}
 function renderSeat(d){
+  SEATD = d;
   var a = d.agg || [], r0 = d.rows || [], i, h = "";
   var dm = function(x){ return x ? String(x).slice(4,6) + "-" + String(x).slice(6,8) : "—"; };
   var pool = (SH && SH.pool) ? SH.pool : [], inPool = [];
@@ -4592,7 +4614,52 @@ function renderSeat(d){
     + seatCell(d.net) + '（买 ' + mnum(d.buy_amt) + ' · 卖 ' + mnum(d.sell_amt) + '）· 涉及 <b>'
     + d.codes + '</b> 只票'
     + (inPool.length ? ' · 其中 <b>' + inPool.length + '</b> 只在你池子里：' + inPool.join(" ") : '');
-  var top = a.slice(0, 24);
+
+  // 筛选条：板块按只数排，只给前 6 个（再多就没人看了），池内是开关
+  var byInd = {}, inds = [];
+  for (i=0;i<a.length;i++){
+    var k = a[i].ind || "—";
+    if (!byInd[k]){ byInd[k] = 0; inds.push(k); }
+    byInd[k]++;
+  }
+  inds.sort(function(x, y){ return byInd[y] - byInd[x]; });
+  var chips = '<span class="fch' + (!SEATF.pool && !SEATF.ind ? ' on' : '') + '" data-f="all">全部 ' + a.length + '</span>';
+  if (inPool.length) chips += '<span class="fch' + (SEATF.pool ? ' on' : '') + '" data-f="pool">只看池内 ' + inPool.length + '</span>';
+  for (i=0;i<inds.length && i<6;i++){
+    chips += '<span class="fch' + (SEATF.ind === inds[i] ? ' on' : '') + '" data-f="ind" data-v="'
+           + esc(inds[i]) + '">' + esc(inds[i]) + ' ' + byInd[inds[i]] + '</span>';
+  }
+  $("sbfilt").innerHTML = chips;
+  var fch = $("sbfilt").querySelectorAll(".fch");
+  for (i=0;i<fch.length;i++){
+    fch[i].onclick = function(){
+      var f = this.getAttribute("data-f");
+      if (f === "all"){ SEATF = { pool: false, ind: "" }; }
+      else if (f === "pool"){ SEATF.pool = !SEATF.pool; SEATF.ind = ""; }
+      else { var v = this.getAttribute("data-v"); SEATF.ind = (SEATF.ind === v ? "" : v); SEATF.pool = false; }
+      renderSeat(SEATD);
+    };
+  }
+
+  var view = [];
+  for (i=0;i<a.length;i++){
+    if (SEATF.pool && inPool.indexOf(a[i].c) < 0) continue;
+    if (SEATF.ind && (a[i].ind || "—") !== SEATF.ind) continue;
+    view.push(a[i]);
+  }
+  // 常同场：同票同日一起进前五的营业部。给期望次数做对照，否则"同场 10 次"听着比"1 次"可怕得多
+  var co = d.co || [];
+  if (co.length){
+    h += '<tr><th colspan="7" class="cohd">常同场 · 同票同日一起上榜的营业部（同一只票同一天都进了前五，不证明是同一伙钱）</td></tr>'
+       + '<tr><td colspan="7"><div class="coline">';
+    for (i=0;i<co.length && i<8;i++){
+      h += '<a href="javascript:;" class="coch slk" data-seat="' + esc(co[i].s) + '"><b>'
+         + esc(co[i].s) + '</b> 同场 ' + co[i].n + ' 次' + seatCoTxt(co[i]) + '</a>';
+    }
+    h += '</div></td></tr>';
+  }
+
+  var top = view.slice(0, 24);
   h += '<tr><th>票</th><th>板块</th><th>上榜</th><th>买</th><th>卖</th><th>净额</th><th>最后</th></tr>';
   for (i=0;i<top.length;i++){
     var x = top[i];
@@ -4607,8 +4674,11 @@ function renderSeat(d){
        + '<td class="mut">' + dm(x.last) + ' <span class="' + cls(x.chg_last) + '">'
        + pct(x.chg_last) + '</span></td></tr>';
   }
-  if (a.length > top.length)
-    h += '<tr><td colspan="7" class="mut cap">还有 ' + (a.length - top.length) + ' 只没列，按上榜次数排的，前 24 只已经覆盖主要动作</td></tr>';
+  if (view.length > top.length)
+    h += '<tr><td colspan="7" class="mut cap">筛后 ' + view.length + ' 只，只列前 24（按上榜次数）</td></tr>';
+  if (!view.length)
+    h += '<tr><td colspan="7" class="mut">这个筛法下没有票（他上榜的票不在这段条件里）</td></tr>';
+
   h += '<tr><td colspan="7" class="cap">最近 ' + Math.min(12, r0.length) + ' 笔逐笔</td></tr>'
      + '<tr><th>日期</th><th>票</th><th>方向</th><th>金额</th><th>当日涨幅</th><th colspan="2">板块 / 连板</th></tr>';
   for (i=0;i<r0.length && i<12;i++){
@@ -4621,12 +4691,14 @@ function renderSeat(d){
        + '<td class="' + cls(y.chg) + '">' + pct(y.chg) + '</td>'
        + '<td colspan="2" class="mut">' + esc(y.ind || "—") + (y.lb ? ' · 连板 ' + y.lb : '') + '</td></tr>';
   }
-  if (!a.length) h += '<tr><td colspan="7" class="mut">这段区间里他没有进过买卖前五</td></tr>';
   $("sbt").innerHTML = h;
+  bindSliks($("seatbox"));
 }
 function openSeat(name){
   if (!name) return;
+  if (name !== SEATNM) SEATF = { pool: false, ind: "" };   // 换席位就回到「全部」
   SEATNM = name;
+  SEATD = null;
   $("seatbox").hidden = false;
   $("sbname").textContent = name;
   $("sbmeta").innerHTML = '<span class="mut">读取中…</span>';
@@ -4669,6 +4741,9 @@ function renderMoney(){
         + esc(r.s) + '</a></div>'
         + '<div' + (r.label==="--"?' class="mut"':'') + '>' + esc(r.label) + '</div>'
         + '<div class="r">' + r.n + '</div>'
+        + '<div class="r" title="' + (r.hlast ? "本机龙虎榜明细里最近一次露脸 " + r.hlast : "本机明细里没再露过面")
+        + '；样本窗口与左下角「样本 xxx」不同，这一列只看最近这些天">'
+        + (r.h20 ? r.h20 : '<span class="mut">0</span>') + '</div>'
         + '<div class="r">' + r.seg + '</div>'
         + '<div class="r">' + mpctOr(r.nxt) + '</div>'
         + '<div class="r">' + mpctOr(r.two) + '</div>'
@@ -6962,6 +7037,7 @@ else boot();
 <div id="seatbox" hidden>
   <div class="sbh"><b>席位反查</b><span class="sn" id="sbname"></span><span class="x" id="sbx" title="关闭">×</span></div>
   <div class="sbm" id="sbmeta">—</div>
+  <div class="sbf2" id="sbfilt"></div>
   <div class="sbs"><table class="sbt" id="sbt"></table></div>
   <div class="sbf">口径：只算进买卖前五的那几笔（万元，带东财原符号）；这是「谁在买」的痕迹，不是买入信号。</div>
 </div>
