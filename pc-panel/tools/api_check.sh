@@ -814,6 +814,12 @@ grep -q 'html\[data-theme="gray"\]' "$IDX" && ok "前端有深灰主题的变量
 grep -q 'THEME_ORDER = \["dark", "gray", "light"\]' "$IDX" && ok "主题循环是三档（深→灰→浅）" || bad "THEME_ORDER 不是三档"
 grep -q 'theme=(dark|gray|light)' "$IDX" && ok "可用 ?theme= 指定三套之一（出图/分享）" || bad "?theme= 不认 gray"
 
+# ---------- §5y 截图当前视图（T-57 / FR-310） ----------
+grep -q 'id="shot-top"' "$IDX" && ok "顶栏有截图入口" || bad "缺顶栏截图按钮"
+grep -q 'new XMLSerializer().serializeToString' "$IDX" && ok "DOM 走 XMLSerializer（不闭合标签不会炸）" || bad "还在用 innerHTML 拼 SVG"
+grep -q 'toDataURL("image/png")' "$IDX" && ok "canvas 内容会被搬进导出图" || bad "canvas 没搬"
+grep -q 'Shift</kbd>+<kbd>S' "$IDX" && ok "帮助面板写了 Ctrl+Shift+S" || bad "快捷键没进帮助面板"
+
 rm -f /tmp/_pool_bak.$$
 
 echo "===== $PASS 通过 / $FAIL 失败 ====="

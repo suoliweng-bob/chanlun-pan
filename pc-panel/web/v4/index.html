@@ -713,6 +713,7 @@ html[data-theme="light"] .mbx{background:#F1F5FB}
     <div class="meta" id="envmini"></div>
     <button class="btn" id="grid" title="多股同列：2/3 格并排看 K 线（Ctrl+G）">同列</button>
     <button class="btn" id="theme" title="切换深色/浅色主题（Ctrl+Shift+L）">主题 深</button>
+    <button class="btn" id="shot-top" title="把当前这一屏存成 PNG，带时间戳与免责（Ctrl+Shift+S）">截图</button>
     <button class="btn" id="bell" title="新票进池时弹桌面通知（需要 http 模式打开）">提醒 —</button>
     <button class="btn" id="refresh">刷新 F5</button>
   </header>
@@ -927,6 +928,19 @@ html[data-theme="light"] .mbx{background:#F1F5FB}
             <strong>列是先定好的白名单</strong>——一行里上百个字段全导出去没法看，只留要跟人对的那几个。
             文件带 BOM，中文 Windows 的 Excel 打开不会是乱码。<br>
             只想复制表里几行：盯盘台 Ctrl/Shift 选行后 <kbd>Ctrl</kbd>+<kbd>C</kbd>，粘出来是 TSV。
+          </div>
+        </div>
+        <div class="setsec">
+          <h4>截图当前视图（FR-310）</h4>
+          <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap">
+            <button class="sbtn" id="shot-view">保存当前视图 PNG</button>
+          </div>
+          <div class="shint">
+            截的是<strong>屏幕上正显示的这一屏</strong>（1280×672 就是 1280×672），不重排、不补全，
+            右下角带时间戳与「不构成投资建议」，发给别人时不会看着像实盘承诺。<br>
+            和系统截屏的区别：不用切窗口、不用手动加水印，文件名带日期时分
+            （<code>chanlun-shot-20261207-1530.png</code>），一次点击直接落地。<br>
+            K 线是 <code>&lt;canvas&gt;</code> 画的，导出时会先把画布内容转成图再拼——所以图上的 K 线跟你看到的一致。
           </div>
         </div>
       </div>
@@ -2600,6 +2614,123 @@ function exportCsv(what){
   toast("开始导出" + nm + "（文件名带数据日期）");
 }
 
+/**
+ * 截图当前视图（FR-310）。
+ * 不用系统截屏，也不用后端：浏览器里把 DOM 克隆一份塞进 SVG 的 <foreignObject>，
+ * 位图化之后就是一张能发给别人的 PNG。
+ *
+ * 三个坑：
+ * ① K 线是 <canvas>，克隆 DOM 不会带上画面 —— 必须逐个 toDataURL 换成 <img>，
+ *    否则导出的图里 K 线位置全是空白。
+ * ② 页面 CSS 全内联在 <head>，可以整段搬进 foreignObject；但选择器写的是
+ *    `html[data-theme="light"]`，SVG 里没有 html 元素，得替换成 `[data-theme=...]`
+ *    并在外层 div 上带同一属性，浅色/灰主题才不会截出一张深色底。
+ * ③ body 的底色与字体不会继承进去（foreignObject 里没有 body），
+ *    用 getComputedStyle(document.body) 把这几项写成 inline。
+ * 水印直接画在输出画布上，不进 DOM —— 免得"截图时正好被 toFramed 掉"。
+ */
+function shotStamp(){
+  function p2(n){ return (n < 10 ? "0" : "") + n; }
+  var d = new Date();
+  return d.getFullYear() + p2(d.getMonth()+1) + p2(d.getDate()) + "-" + p2(d.getHours()) + p2(d.getMinutes());
+}
+function shotCssText(){
+  var out = [], ss = document.querySelectorAll("style");
+  for (var i=0;i<ss.length;i++) out.push(ss[i].textContent || "");
+  // SVG 里没有 html 元素：把 html[data-theme=...] 降级成 [data-theme=...]
+  return out.join("\n").replace(/html\[data-theme/g, "[data-theme");
+}
+function shotPage(){
+  var de = document.documentElement;
+  var W = de.clientWidth, H = de.clientHeight;
+  var sy = window.scrollY || 0;
+  var theme = de.getAttribute("data-theme") || "dark";
+  var cs = getComputedStyle(document.body);
+  var k = Math.min(window.devicePixelRatio || 1, 2);
+  try {
+    var clone = document.body.cloneNode(true);
+    var oc = document.body.querySelectorAll("canvas");
+    var cc = clone.querySelectorAll("canvas");
+    for (var i=0;i<cc.length;i++){
+      var src = oc[i], dst = cc[i], im = null;
+      if (src && src.width && src.height){
+        try {
+          im = document.createElement("img");
+          im.src = src.toDataURL("image/png");
+          im.setAttribute("style", "width:" + src.clientWidth + "px;height:" + src.clientHeight
+            + "px;display:block;object-fit:contain");
+        } catch(e){ im = null; }
+      }
+      if (im) dst.parentNode.replaceChild(im, dst); else dst.parentNode.removeChild(dst);
+    }
+    var junk = clone.querySelectorAll("script");
+    for (var j=0;j<junk.length;j++) junk[j].parentNode.removeChild(junk[j]);
+    // ④ 不能用 clone.innerHTML：页面里有 <br>、<input>、<img> 这类不闭合标签，
+    //    SVG 里那一段是 XML，必须自闭合，否则整张图解析失败（表现是 img.onerror）。
+    //    交给 XMLSerializer，它按 XML 规则输出（<br />），CSS 里的 > 会转成 &gt;，
+    //    解析时再还原，不影响选择器。
+    var wp = document.createElement("div");
+    wp.setAttribute("data-theme", theme);
+    wp.setAttribute("class", "__shot");
+    // ⑤ foreignObject 里没有 body，得把 body 的排版方式一起抄过来。
+    //    只抄颜色和字号不够——body 是 flex 列布局，少了 display/flex-direction，
+    //    下半部分会按块级重排，露出一条不该有的底色（第一版就截出了那个灰条）。
+    var BP = ["display","flexDirection","flexWrap","justifyContent","alignItems","gap",
+              "boxSizing","padding","margin","overflow","position","textAlign"];
+    var bst = "width:" + W + "px;height:" + H + "px;overflow:hidden;position:relative;"
+      + "background:" + cs.backgroundColor + ";color:" + cs.color
+      + ";font-family:" + cs.fontFamily + ";font-size:" + cs.fontSize
+      + ";line-height:" + cs.lineHeight + ";letter-spacing:" + cs.letterSpacing;
+    for (var bi=0;bi<BP.length;bi++){
+      var bv = cs[BP[bi]];
+      if (bv && bv !== "auto" && bv !== "normal") bst += ";" + BP[bi] + ":" + bv;
+    }
+    wp.setAttribute("style", bst);
+    var sty = document.createElement("style");
+    // ⑥ 滚动条：页面是靠浏览器启动参数 --hide-scrollbars 藏起来的，
+    //    foreignObject 里不吃那个参数，会画出一条横向滚动条槽（第一版底部那条灰条）。
+    sty.textContent = shotCssText()
+      + "\n.__shot,.__shot *{scrollbar-width:none;-ms-overflow-style:none}"
+      + "\n.__shot ::-webkit-scrollbar{display:none;width:0;height:0}";
+    wp.appendChild(sty);
+    var grow = document.createElement("div");
+    grow.setAttribute("style", "margin-top:" + (-sy) + "px");
+    while (clone.firstChild) grow.appendChild(clone.firstChild);
+    wp.appendChild(grow);
+    var inner = new XMLSerializer().serializeToString(wp);
+    var svg = '<svg xmlns="http://www.w3.org/2000/svg" width="' + W + '" height="' + H + '">'
+      + '<foreignObject x="0" y="0" width="100%" height="100%">'
+      // inner 已经是 XMLSerializer 的输出，自带 xmlns，别再补一个（重复属性会让 XML 直接解析失败）
+      + inner
+      + '</foreignObject></svg>';
+    var img = new Image();
+    img.onload = function(){
+      var cv = document.createElement("canvas");
+      cv.width = Math.round(W * k); cv.height = Math.round(H * k);
+      var cx = cv.getContext("2d");
+      cx.scale(k, k);
+      cx.fillStyle = cs.backgroundColor; cx.fillRect(0, 0, W, H);
+      cx.drawImage(img, 0, 0, W, H);
+      var txt = "chanlun-pc · " + new Date().toLocaleString("zh-CN") + " · 仅供信息整理，不构成投资建议";
+      cx.font = "11px " + cs.fontFamily;
+      var tw = cx.measureText(txt).width;
+      cx.fillStyle = "rgba(0,0,0,0.55)";
+      cx.fillRect(W - tw - 18, H - 21, tw + 12, 15);
+      cx.fillStyle = "rgba(255,255,255,0.88)";
+      cx.fillText(txt, W - tw - 12, H - 10);
+      var a = document.createElement("a");
+      a.href = cv.toDataURL("image/png");
+      a.download = "chanlun-shot-" + shotStamp() + ".png";
+      document.body.appendChild(a); a.click(); a.remove();
+      toast("已导出当前视图 PNG（" + W + "×" + H + "）");
+    };
+    img.onerror = function(){ toast("截图失败：DOM 转 SVG 没渲染成功（看控制台）", true); };
+    img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
+  } catch(e){
+    toast("截图失败：" + e.message, true);
+  }
+}
+
 function reloadNames(){
   var btn = $("nm-reload");
   if (btn) btn.disabled = true;
@@ -2755,6 +2886,8 @@ function bindAdd(){
       bs[i].onclick = function(){ exportCsv(this.getAttribute("data-exp")); };
     }
   })();
+  if ($("shot-view")) $("shot-view").onclick = shotPage;
+  if ($("shot-top")) $("shot-top").onclick = shotPage;
   if ($("theme")) $("theme").onclick = toggleTheme;
   // ---- 多股同列（T-47） ----
   if ($("grid")) $("grid").onclick = function(){
@@ -2781,6 +2914,11 @@ function bindAdd(){
     // Ctrl+Shift+L 切主题：打字时也放行（这是全局外观，跟输入内容无关）
     if (ev.ctrlKey && ev.shiftKey && (ev.key === "L" || ev.key === "l")){
       ev.preventDefault(); toggleTheme(); return;
+    }
+    // Ctrl+Shift+S 截图：浏览器自己也可能占这个组合（另存为/网页捕获），
+    // 拦住之后照样出图；万一被浏览器抢走，顶栏「截图」按钮永远在
+    if (ev.ctrlKey && ev.shiftKey && (ev.key === "S" || ev.key === "s")){
+      ev.preventDefault(); shotPage(); return;
     }
     if (ev.ctrlKey && !ev.shiftKey && (ev.key === "g" || ev.key === "G")){
       ev.preventDefault(); switchView(VIEWCUR === "grid" ? "watch" : "grid"); return;
@@ -4887,11 +5025,15 @@ else boot();
         <tr><td><kbd>↑</kbd> <kbd>↓</kbd></td><td>上下移动选中行</td></tr>
         <tr><td><kbd>Enter</kbd></td><td>打开选中行详情</td></tr>
         <tr><td><kbd>F5</kbd></td><td>重载页面</td></tr>
+        <tr><td><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>L</kbd></td><td>切主题（深 → 灰 → 浅）</td></tr>
+        <tr><td><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>S</kbd></td><td>把当前这一屏存成 PNG（同顶栏「截图」）</td></tr>
         <tr><td><kbd>Esc</kbd></td><td>关弹层 / 清多选</td></tr>
         <tr><td>双击行</td><td>看详情</td></tr>
         <tr><td>右键行</td><td>详情 / 板块 / 公告 / 自选 / 代码 / 导出 / 移出</td></tr>
       </table>
       <div class="kbh" style="margin-top:10px">导出：设置页「导出 CSV」可按当前表/选股/候选/台账导出 UTF-8 CSV</div>
+      <div class="kbh" style="margin-top:6px">截图：顶栏「截图」或 <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>S</kbd>，
+        存的是屏幕上这一屏（带时间戳与免责），不用系统截屏再手动加水印</div>
     </div>
   </div>
 </div>
