@@ -708,7 +708,7 @@ html[data-theme="light"] .mbx{background:#F1F5FB}
   <!-- 顶栏 -->
   <header class="topbar">
     <div class="logo"><i>◧</i> 缠论盯盘</div>
-    <div class="chip">ver <b id="ver">—</b></div>
+    <div class="chip" title="数据版本：每成功跑完一轮扫描 +1，用来判断页面数据新旧">参数 <b id="ver">—</b></div>
     <div class="chip">轮次 <b id="cycle">—</b></div>
     <div class="chip" id="qchip">数据 <b id="qdate">—</b></div>
     <div class="spacer"></div>
@@ -930,6 +930,16 @@ html[data-theme="light"] .mbx{background:#F1F5FB}
             <strong>列是先定好的白名单</strong>——一行里上百个字段全导出去没法看，只留要跟人对的那几个。
             文件带 BOM，中文 Windows 的 Excel 打开不会是乱码。<br>
             只想复制表里几行：盯盘台 Ctrl/Shift 选行后 <kbd>Ctrl</kbd>+<kbd>C</kbd>，粘出来是 TSV。
+          </div>
+        </div>
+        <div class="setsec">
+          <h4>关于</h4>
+          <div id="s-about" style="margin-top:10px"><div class="dim">读取中…</div></div>
+          <div class="shint">
+            <strong>两条版本线</strong>：PC 端走 <code>4.x</code>（本页），手机 App 走 <code>11.x</code>，
+            编号不共用——两边的功能集合和发版节奏不一样，合成一个号只会让"这是哪个端的问题"更难问清。<br>
+            顶栏那个 <strong>参数 vN</strong> 是数据版本号，每成功跑完一轮扫描 +1，跟产品版本无关。<br>
+            报问题时把这三行抄下来（产品版本 / 数据版本 / 数据日期）就能定位到具体是哪一版。
           </div>
         </div>
         <div class="setsec">
@@ -1565,10 +1575,36 @@ function renderMarket(){
     + " · 上限 " + (e.pos_cap==null?"—":e.pos_cap+"%");
 }
 
+/* ---------------- 关于（E11 版本号） ----------------
+   三个数并列写，报问题时抄这三行就够定位：产品版本决定"哪套界面/接口"，
+   数据版本决定"这一屏是第几轮算出来的"，数据日期决定"行情是哪天的"。 */
+function renderAbout(){
+  var el = $("s-about"); if (!el) return;
+  var q = SH.quote || {};
+  var d8 = (q.time||SH.date||"").replace(/^(\d{4})(\d{2})(\d{2}).*$/,"$1-$2-$3");
+  var lv = (SH.feed||{}).level||"", fm = (SH.feed||{}).msg||"";
+  var rows = [
+    ["产品版本", SH.app ? "PC 端 v"+SH.app : "—", SH.build ? "构建 "+SH.build : ""],
+    ["数据版本", SH.v==null ? "—" : "参数 v"+SH.v, "每成功跑完一轮扫描 +1"],
+    ["数据日期", d8 || "—", SH.date ? "journal "+SH.date : ""],
+    ["运行状态", lv==="warn" ? "需注意" : "正常", fm || ""]
+  ];
+  var h = '<table style="border-collapse:collapse;font-size:12px">';
+  for (var i=0;i<rows.length;i++){
+    var r = rows[i];
+    h += '<tr><td style="padding:3px 12px 3px 0;color:var(--dim)">'+r[0]+'</td>'
+       + '<td style="padding:3px 12px 3px 0"><b>'+r[1]+'</b></td>'
+       + '<td style="padding:3px 0;color:var(--dim)">'+(r[2]||"")+'</td></tr>';
+  }
+  h += '</table>';
+  el.innerHTML = h;
+}
+
 /* ---------------- 顶栏 / 状态栏 ---------------- */
 function renderChrome(){
   if (!SH) return;
   $("ver").textContent = "v" + (SH.v==null?"—":SH.v);
+  renderAbout();
   $("cycle").textContent = SH.cycle==null?"—":SH.cycle;
   var q = SH.quote || {};
   var d = (q.time||SH.date||"").replace(/^(\d{4})(\d{2})(\d{2}).*$/,"$1-$2-$3");

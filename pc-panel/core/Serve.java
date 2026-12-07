@@ -23,6 +23,12 @@ public class Serve {
     static final Object LK = new Object();
     // 版本变了就叫醒 SSE 线程，别让它等下一次 sleep 到点
     static final Object VCHG = new Object();
+    /* 产品版本号（E11）。PC 端是一条独立版本线 v4.x，跟手机 App 的 11.x 不共用编号，
+       两边的功能集合、发布节奏都不一样，硬合并只会让"这是哪个端的问题"更难问清。
+       前端顶栏那个 "ver v12" 是**数据版本号**（每跑一轮 +1），跟这个不是一回事，
+       容易看错，所以顶栏改叫"参数"，产品版本挪到设置页「关于」。 */
+    static final String APP = "4.0.0";
+    static final String BUILD = "20261207";
     static volatile int V = 0;          // 数据版本号，前端靠它判断要不要重拉
     static volatile int CYCLE = 0;      // 已成功跑过几轮
     static volatile int NEXT = 0;       // 距下一轮还有几秒（-1 = 不自动跑）
@@ -2711,6 +2717,8 @@ public class Serve {
     static String shellJson() {
         org.json.JSONObject o = new org.json.JSONObject();
         o.put("schema", 1);
+        o.put("app", APP);          // 产品版本（E11），与 v（数据版本）分开
+        o.put("build", BUILD);
         o.put("v", V);
         o.put("cycle", CYCLE);
         org.json.JSONObject v = viewOrJournal();

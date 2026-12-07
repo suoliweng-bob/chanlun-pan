@@ -825,6 +825,13 @@ grep -q 'function gridAxisBuild' "$IDX" && ok "有公共时间轴的构建" || b
 grep -q 'GRID.idxOf\[b.d\]\|idx\[b.d\]' "$IDX" && ok "蜡烛按日期定位（不是按序号均分）" || bad "还按序号均分"
 grep -q 'id="gaxis"' "$IDX" && ok "工具条能写出对齐的日期" || bad "缺 #gaxis"
 
+# ---------- §6a 版本号（E11） ----------
+APPV=$(echo "$SH" | python3 -c 'import sys,json;print(json.load(sys.stdin).get("app",""))' 2>/dev/null)
+echo "$APPV" | grep -qE '^4\.[0-9]+\.[0-9]+$' && ok "shell.app 是 4.x 产品版本（$APPV）" || bad "shell.app 不是 4.x：$APPV"
+echo "$SH" | python3 -c 'import sys,json;print(json.load(sys.stdin).get("build",""))' | grep -qE '^[0-9]{8}$' && ok "shell.build 是 8 位日期" || bad "shell.build 格式不对"
+grep -q 'id="s-about"' "$IDX" && ok "设置页有关于块" || bad "缺关于块"
+grep -q 'title="数据版本' "$IDX" && ok "顶栏改名「参数」并注明是数据版本" || bad "顶栏还是 ver"
+
 rm -f /tmp/_pool_bak.$$
 
 echo "===== $PASS 通过 / $FAIL 失败 ====="
