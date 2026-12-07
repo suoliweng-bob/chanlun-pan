@@ -738,6 +738,8 @@ html[data-theme="light"] .mbx{background:#F1F5FB}
 #seatbox .indt em.bad{font-style:normal;color:#e8734a}
 #seatbox .indt td.dim{color:var(--t3)}
 #seatbox .indmore td{color:var(--t3);font-size:11px;padding:3px 6px 0}
+#seatbox .rh{display:block;font-size:10px;line-height:11px;color:var(--t3);font-style:normal}
+#seatbox .rh.on{color:var(--gold)}
 #seatbox .coch{border:1px solid var(--line2);border-radius:3px;padding:2px 6px;font-size:11px;color:var(--t2)}
 #seatbox .coch b{color:var(--gold)}
 #seatbox .coch i{font-style:normal;color:var(--t3);margin-left:5px}
@@ -4697,15 +4699,29 @@ function renderSeat(d){
     h += '</div></td></tr>';
   }
 
+  // 节奏：同一次数下，"连着做 8 天" 和 "20 天里零星 8 次" 是两件事，只看次数会把它们说成一件。
+  function rhythmTxt(x){
+    var nd = x.nd || 0, run = x.run || 0, span = x.span || 0;
+    if (nd < 2) return "";
+    return run >= 2 ? "连" + run + "天" : "零星" + nd + "天";
+  }
+  function rhythmTip(x){
+    if (!x.nd) return "";
+    return "这只票在他手里上过 " + x.nd + " 个交易日（" + x.n + " 次上榜），最长连着 " + x.run
+         + " 个交易日，跨度 " + x.span + " 个交易日";
+  }
   var top = view.slice(0, 24);
-  h += '<tr><th>票</th><th>板块</th><th>上榜</th><th>买</th><th>卖</th><th>净额</th><th>最后</th></tr>';
+  h += '<tr><th colspan="7" class="cohd">「上榜」下面的小字是节奏：连 N 天＝最长连着做 N 个交易日（金）；零星 N 天＝上过 N 天但没连着做</th></tr>'
+     + '<tr><th>票</th><th>板块</th><th>上榜</th><th>买</th><th>卖</th><th>净额</th><th>最后</th></tr>';
   for (i=0;i<top.length;i++){
     var x = top[i];
     h += '<tr><td><a href="javascript:;" class="slk" data-c="' + esc(x.c) + '" data-n="' + esc(x.nm)
        + '">' + esc(x.c) + ' ' + esc(x.nm) + '</a>'
        + (inPool.indexOf(x.c) >= 0 ? '<b class="pg">池</b>' : '') + '</td>'
        + '<td class="mut">' + esc(x.ind || "—") + '</td>'
-       + '<td>' + x.n + '</td>'
+       + '<td title="' + esc(rhythmTip(x)) + '">' + x.n
+       + (rhythmTxt(x) ? '<i class="rh' + (x.run === x.nd ? ' on' : '') + '">' + rhythmTxt(x) + '</i>' : '')
+       + '</td>'
        + '<td>' + (x.buy ? mnum(x.buy) : "—") + '</td>'
        + '<td>' + (x.sell ? mnum(x.sell) : "—") + '</td>'
        + '<td>' + seatCell(x.net) + '</td>'

@@ -2129,6 +2129,9 @@ public class Serve {
     static int SEAT_IX_N = 0;
     /** 本机明细里一共多少「票×日」——算同场期望值（随机情况下该碰几次）的分母 */
     static int SEAT_IX_DAYS = 0;
+    /** 本机明细覆盖的交易日，**升序**（文件名就是交易日）。算「连续几天」必须靠它：日期差 1 天不等于相邻交易日 */
+    static java.util.List<String> SEAT_DAYS = new java.util.ArrayList<String>();
+    static java.util.HashMap<String, Integer> SEAT_DAYIX = new java.util.HashMap<String, Integer>();
 
     static synchronized java.util.Map<String, java.util.List<org.json.JSONObject>> seatIndex() {
         Path dir = LhbScan.lhbDir();
@@ -2154,6 +2157,15 @@ public class Serve {
             }
         }
         if (SEAT_IX != null && key.toString().equals(SEAT_IX_KEY)) return SEAT_IX;
+        java.util.ArrayList<String> days = new java.util.ArrayList<String>();
+        java.util.HashMap<String, Integer> dayix = new java.util.HashMap<String, Integer>();
+        for (Path p : fs) {
+            String d8 = p.getFileName().toString().substring(0, 8);
+            dayix.put(d8, days.size());
+            days.add(d8);
+        }
+        SEAT_DAYS = days;
+        SEAT_DAYIX = dayix;
         HashMap<String, java.util.List<org.json.JSONObject>> ix =
                 new HashMap<String, java.util.List<org.json.JSONObject>>();
         HashMap<String, java.util.LinkedHashSet<String>> co =
@@ -2378,6 +2390,15 @@ public class Serve {
         int bn = 0, sn2 = 0;
         String d0 = "", d1 = "";
         LinkedHashMap<String, org.json.JSONObject> agg = new LinkedHashMap<String, org.json.JSONObject>();
+        // 每只票各自上过哪几天：节奏（连续/隔多久）只能按票看，不能按席位合计
+        HashMap<String, java.util.TreeSet<Integer>> codeDays = new HashMap<String, java.util.TreeSet<Integer>>();
+        for (org.json.JSONObject r : l) {
+            Integer di = SEAT_DAYIX.get(r.optString("d"));
+            if (di == null) continue;
+            java.util.TreeSet<Integer> st0 = codeDays.get(r.optString("c"));
+            if (st0 == null) { st0 = new java.util.TreeSet<Integer>(); codeDays.put(r.optString("c"), st0); }
+            st0.add(di);
+        }
         for (org.json.JSONObject r : l) {
             double v = r.optDouble("amt", 0);
             if (v >= 0) { buy += v; bn++; } else { sell += v; sn2++; }
@@ -2407,6 +2428,22 @@ public class Serve {
                 a.put("last", d);
                 a.put("chg_last", r.optDouble("chg", 0));
             }
+        }
+        // 节奏：nd=上过几天，run=最长连着几天，span=首末跨几个交易日。
+        // 「8 次上榜」既可能是连着做 8 天，也可能是 8 个月里零星 8 次——只看次数会把这两件事说成一件。
+        for (String c2 : agg.keySet()) {
+            java.util.TreeSet<Integer> ds2 = codeDays.get(c2);
+            org.json.JSONObject a = agg.get(c2);
+            if (ds2 == null || ds2.isEmpty()) continue;
+            int runMax = 1, cur = 1, prev = -9;
+            for (Integer k4 : ds2) {
+                cur = (k4 == prev + 1) ? cur + 1 : 1;
+                if (cur > runMax) runMax = cur;
+                prev = k4;
+            }
+            a.put("nd", ds2.size());
+            a.put("run", runMax);
+            a.put("span", ds2.last() - ds2.first() + 1);
         }
         ArrayList<org.json.JSONObject> al = new ArrayList<org.json.JSONObject>(agg.values());
         java.util.Collections.sort(al, new java.util.Comparator<org.json.JSONObject>() {

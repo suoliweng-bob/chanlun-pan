@@ -403,6 +403,46 @@ try:
     chk("点板块名收掉浮层", ev("document.getElementById('seatbox').hidden"), True)
     chk("点板块名切到板块页", ev('document.querySelector(".tab[data-v=\'board\']").classList.contains("on")'), True)
     chk("点板块名下钻到该板块", bool(ind1) and ind1[:2] in (ev("document.body.innerText") or ""), True)
+    # ---- T-88 同一只票的上榜节奏（同一次数下「连着做」和「零星做」是两件事）----
+    ag = st.get("agg") or []
+    chk("每只票带上榜节奏字段 nd/run/span", all(("nd" in x and "run" in x and "span" in x) for x in ag), True)
+    chk("节奏自洽：1<=run<=nd<=次数 且 上榜天数<=跨度",
+        all(1 <= x["run"] <= x["nd"] <= x["n"] and x["nd"] <= x["span"] for x in ag), True)
+    chk("同一天多次上榜不重复计天数（存在 nd<次数 的票）", any(x["nd"] < x["n"] for x in ag), True)
+
+    def want_rh(x):
+        if x["nd"] < 2: return ""
+        return ("连%d天" % x["run"]) if x["run"] >= 2 else ("零星%d天" % x["nd"])
+
+    def got_rh(code):
+        js = ("(function(){var rs=document.querySelectorAll('#sbt tr'),i;"
+              "for(i=0;i<rs.length;i++){var c=rs[i].children;"
+              "if(c.length===7&&c[0].textContent.indexOf('%s')>=0){"
+              "var r=c[2].querySelector('.rh');"
+              "return r?(r.textContent+(r.className.indexOf('on')>=0?'|on':'')):'NONE';}}return 'NA';})()") % code
+        return ev(js)
+
+    bad = []
+    for x in ag[:8]:
+        w = want_rh(x)
+        g = got_rh(x["c"])
+        if w == "":
+            if g not in ("NONE",): bad.append((x["c"], "应无小字", g))
+        elif g != (w + ("|on" if x["run"] == x["nd"] else "")):
+            bad.append((x["c"], w, g))
+    chk("每只票的节奏小字与接口一致（连续天数/零星天数/金标）", bad, [])
+
+    nrh = ev("document.querySelectorAll('#seatbox .rh').length")
+    chk("小字数量=前24里上榜天数>=2的票数",
+        nrh, sum(1 for x in ag[:24] if x["nd"] >= 2))
+    chk("票表上方有节奏说明行",
+        ev("(function(){var a=document.querySelectorAll('#sbt th.cohd');"
+           "for(var i=0;i<a.length;i++)if(a[i].textContent.indexOf('节奏')>=0)return true;return false;})()"), True)
+    chk("节奏小字没把票表挤出行宽（7 列仍在）",
+        ev("(function(){var rs=document.querySelectorAll('#sbt tr'),i;"
+           "for(i=0;i<rs.length;i++)if(rs[i].children.length===7&&"
+           "/^[0-9]{6}/.test(rs[i].children[0].textContent))return true;return false;})()"), True)
+
     ev("window.__bd.closeSeat()")
 
     ok = sum(1 for x in res if x)
