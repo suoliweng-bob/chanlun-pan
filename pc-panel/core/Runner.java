@@ -327,6 +327,72 @@ public class Runner {
         return out;
     }
 
+    /** 12.7：板块形态码。数组顺序即优先级，前端行内只显示第一个。
+     *  阈值全用硬值、各写一行理由：改成"当天分位数自适应"会让同一个板块今天叫龙头、
+     *  明天叫普涨，标签就不再可比——这类标签的价值全在跨天稳定。
+     *  mf 为 NaN 表示这个板块今天没有资金数据（不参评），涉及净额的形态一律不出。 */
+    private static JSONArray shapes(BoardHot.B b, double mf) {
+        JSONArray a = new JSONArray();
+        boolean hasMf = !Double.isNaN(mf);
+        // 价涨钱走：当日涨幅 >=1%，而板块净额 <=-3 亿。3 亿是"当日显著"的量级；
+        // 5 亿以下单票就能把板块名次翻转，所以这里只说方向，不说"出逃"
+        if (b.m1 >= 1 && hasMf && mf <= -3) a.put("walk");
+        // 龙头分化：有 >=2 家涨停，但上涨占比 <50%。涨停越多、上涨越少 = 只有头部在动
+        if (b.zt >= 2 && b.up < 50) a.put("lead");
+        // 缩量上涨：涨了，但成交额环比 <=0.9（amtR 是中位倍数，缩一成以上）
+        if (b.m1 > 0 && b.amtR > 0 && b.amtR <= 0.9) a.put("shrink");
+        // 高位回落：5 日涨 >=5%，当日已转跌 —— 涨过一波开始退
+        if (b.m5 >= 5 && b.m1 <= 0) a.put("fade");
+        // 低位启动：5 日还是 <=0，当日 >=2%
+        if (b.m5 <= 0 && b.m1 >= 2) a.put("pick");
+        return a;
+    }
+
+    /** 12.7：板块快照落盘 data/boardhist/<YYYYMMDD>.json（轮动的唯一事实来源）。
+     *  一天一份、同名覆盖：产线给的是收盘口径，同名就是同一份内容，盘中重跑也不会写坏。
+     *  每行用数组不用对象——189 个板块 × 20 天，键名重复 189 遍纯属浪费。
+     *  行序：名 / 热度 / 当日涨幅中位 / 5日 / 上涨占比 / 额环比 / 涨停 / 在榜 / 净额 */
+    private static void writeBoardHist(File base, String ymd, JSONArray bs) {
+        if (ymd == null || ymd.length() != 8 || bs == null) return;
+        try {
+            JSONArray rows = new JSONArray();
+            for (int i = 0; i < bs.length(); i++) {
+                JSONObject x = bs.optJSONObject(i);
+                if (x == null) continue;
+                JSONArray r = new JSONArray();
+                r.put(x.optString("n", ""));
+                r.put(x.has("s") ? x.optDouble("s") : JSONObject.NULL);
+                r.put(x.has("m1") ? x.optDouble("m1") : JSONObject.NULL);
+                r.put(x.has("m5") ? x.optDouble("m5") : JSONObject.NULL);
+                r.put(x.has("u") ? x.optDouble("u") : JSONObject.NULL);
+                r.put(x.has("a") ? x.optDouble("a") : JSONObject.NULL);
+                r.put(x.optInt("zt", 0));
+                r.put(x.optInt("onb", 0));
+                r.put(x.has("mf") ? x.optDouble("mf") : JSONObject.NULL);
+                rows.put(r);
+            }
+            JSONObject o = new JSONObject();
+            o.put("d", ymd);
+            o.put("n", rows.length());
+            o.put("b", rows);
+            File dir = new File(base, "boardhist");
+            if (!dir.exists()) dir.mkdirs();
+            File dst = new File(dir, ymd + ".json");
+            File tmp = new File(dir, ymd + ".json.tmp");
+            java.io.FileOutputStream fo = new java.io.FileOutputStream(tmp);
+            try {
+                fo.write(o.toString().getBytes(StandardCharsets.UTF_8));
+                fo.flush();
+                fo.getFD().sync();
+            } finally { fo.close(); }
+            java.nio.file.Files.move(tmp.toPath(), dst.toPath(),
+                    java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+        } catch (Throwable e) {
+            // 落盘失败不能连累当轮板面：页面照出，历史缺哪天由接口如实标缺失
+            System.err.println("BOARDHIST 落盘失败: " + e);
+        }
+    }
+
     private static JSONObject buildBoards(File base, Context ctx) {
         try {
             if (!BoardHot.load(ctx)) return null;
@@ -385,12 +451,19 @@ public class Runner {
                 // 12.7：热度分的四项百分位原样带出去，前端点开板块拆成横条看这分靠什么堆起来的
                 if (b.compRaw != null) x.put("comp", compShort(b.compRaw));
                 BoardFlow.F f = BoardFlow.of(b.name);
+                double mf = Double.NaN;
                 if (f != null) {
+                    mf = f.mf;
                     x.put("mf", round2(f.mf));
                     x.put("in", f.in);
                     x.put("dn", f.n);
                     if (f.top1 >= 0) x.put("t1", round2(f.top1));
                 }
+                // 12.7：形态码。热度分只回答"今天多热"，不回答"这是哪一种热"——
+                // 同样是 80 分，普涨和"一只票拉停、其余在跌"是两种完全不同的短线环境。
+                // 码在服务端算（阈值只有一处），文案在前端表里（改文不用重编译）。
+                JSONArray sh = shapes(b, mf);
+                if (sh.length() > 0) x.put("sh", sh);
                 bs.put(x);
             }
             // 每个板块今天有几只进了候选池（读 cand.json，没有就跳过）
@@ -417,6 +490,10 @@ public class Runner {
                 if (c != null) x.put("cn", c);
             }
             o.put("boards", bs);
+            // 12.7：每天留一份板块快照。轮动（新进/连榜/掉出）现在全系统算不出来——
+            // 每一轮都只看当天截面，昨天的榜到第二天就没了。攒历史只能从今天开始，
+            // 晚接一天就少一天，所以先落盘，界面下一轮再接。
+            writeBoardHist(base, d, bs);
             return o;
         } catch (Throwable e) {
             System.err.println("BOARD 失败: " + e);

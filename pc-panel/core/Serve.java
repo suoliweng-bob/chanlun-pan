@@ -1242,6 +1242,11 @@ public class Serve {
                 send(s, r[0], "application/json; charset=utf-8", r[1].getBytes(StandardCharsets.UTF_8));
                 return;
             }
+            if (path.startsWith("/api/board/hist")) {
+                String[] r = boardHistJson(qs);
+                send(s, r[0], "application/json; charset=utf-8", r[1].getBytes(StandardCharsets.UTF_8));
+                return;
+            }
             if (path.startsWith("/api/board")) {
                 String[] r = boardJson();
                 send(s, r[0], "application/json; charset=utf-8", r[1].getBytes(StandardCharsets.UTF_8));
@@ -1374,6 +1379,97 @@ public class Serve {
      *   mf/in/n/top1 来自 boardflow，是「当日资金」收盘快照，与页面实时净额不是同一时点。
      * 混在一起看会得出"热度高=资金进"的错误结论，所以字段名不合并，页面也分两栏。
      */
+    /* ---------------- /api/board/hist（12.7：轮动的时间轴） ----------------
+     * 只读 data/boardhist/*.json（Runner 每轮按产线日期落一份收盘快照）。
+     * 参数 n = 取最近几份，缺省 10，上限 20。
+     * 缺哪天就如实留空：不按前后日插值，也不拿今天的数冒充昨天——
+     * "这个板块昨天在不在榜" 这种判断，错一天比没有更糟。 */
+    static String[] boardHistJson(String qs) {
+        int want = 10;
+        try {
+            for (String kv : (qs == null ? "" : qs).split("&")) {
+                int e = kv.indexOf('=');
+                if (e < 0) continue;
+                if ("n".equals(kv.substring(0, e))) want = Integer.parseInt(kv.substring(e + 1).trim());
+            }
+        } catch (Throwable ignore) { }
+        if (want < 1) want = 1;
+        if (want > 20) want = 20;
+
+        java.util.List<String> days = new java.util.ArrayList<String>();
+        java.util.TreeMap<String, java.io.File> fm = new java.util.TreeMap<String, java.io.File>();
+        try {
+            java.io.File d = dataDir.resolve("boardhist").toFile();
+            java.io.File[] fs = d.listFiles();
+            for (int i = 0; fs != null && i < fs.length; i++) {
+                String n = fs[i].getName();
+                if (!n.endsWith(".json") || n.length() != 13) continue;   // yyyymmdd.json
+                fm.put(n.substring(0, 8), fs[i]);
+            }
+        } catch (Throwable ignore) { }
+
+        // 最近 want 天：从新到旧取，再按时间正序回给前端（画图要从左到右）
+        java.util.List<String> keep = new java.util.ArrayList<String>();
+        for (String k : fm.descendingKeySet()) {
+            if (keep.size() >= want) break;
+            keep.add(k);
+        }
+        java.util.Collections.sort(keep);
+
+        org.json.JSONObject o = new org.json.JSONObject();
+        o.put("schema", 1);
+        o.put("v", V);
+        org.json.JSONArray ds = new org.json.JSONArray();
+        for (int i = 0; i < keep.size(); i++) ds.put(keep.get(i));
+        o.put("days", ds);
+        o.put("n", keep.size());
+        o.put("files", fm.size());
+        if (keep.isEmpty()) {
+            o.put("rows", new org.json.JSONArray());
+            o.put("err", "还没有板块历史快照：第一份要等这一轮板面跑完落盘");
+            return new String[]{"200 OK", o.toString()};
+        }
+
+        // 同一板块在不同日期的行合并成一条序列：{名:[ [热度,涨幅,5日,上涨,额环比,涨停,在榜,净额] ... ]}
+        // 序列里某天缺了就放 null，长度与 days 对齐——前端不用自己补位
+        java.util.LinkedHashMap<String, org.json.JSONArray> ser =
+                new java.util.LinkedHashMap<String, org.json.JSONArray>();
+        for (int i = 0; i < keep.size(); i++) {
+            org.json.JSONObject one = null;
+            try {
+                one = new org.json.JSONObject(new String(
+                        java.nio.file.Files.readAllBytes(fm.get(keep.get(i)).toPath()), StandardCharsets.UTF_8));
+            } catch (Throwable e) { one = null; }
+            org.json.JSONArray rows = one == null ? null : one.optJSONArray("b");
+            if (rows == null) continue;
+            for (int j = 0; j < rows.length(); j++) {
+                org.json.JSONArray r = rows.optJSONArray(j);
+                if (r == null || r.length() < 9) continue;
+                String nm = r.optString(0, "");
+                if (nm.isEmpty()) continue;
+                org.json.JSONArray s = ser.get(nm);
+                if (s == null) {
+                    s = new org.json.JSONArray();
+                    for (int k = 0; k < keep.size(); k++) s.put(org.json.JSONObject.NULL);
+                    ser.put(nm, s);
+                }
+                // r[0] 是名字，序列里只留数值：热度/当日/5日/上涨/额环比/涨停/在榜/净额
+                org.json.JSONArray v = new org.json.JSONArray();
+                for (int k = 1; k < 9; k++) v.put(r.isNull(k) ? org.json.JSONObject.NULL : r.opt(k));
+                s.put(i, v);
+            }
+        }
+        org.json.JSONObject mo = new org.json.JSONObject();
+        int cnt = 0;
+        for (java.util.Map.Entry<String, org.json.JSONArray> e : ser.entrySet()) {
+            mo.put(e.getKey(), e.getValue());
+            cnt++;
+        }
+        o.put("b", mo);
+        o.put("nb", cnt);
+        return new String[]{"200 OK", o.toString()};
+    }
+
     static String[] boardJson() {
         org.json.JSONObject v = viewOrJournal();
         if (v == null) return new String[]{"503 Service Unavailable", "{\"err\":\"还没跑完第一轮\"}"};

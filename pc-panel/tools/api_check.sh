@@ -237,6 +237,17 @@ echo "$BD" | grep -q '"head":"截至' && ok "board 带口径抬头" || bad "boar
 BCN=$(echo "$BD" | python3 -c 'import sys,json;b=[x for x in json.load(sys.stdin)["boards"] if x.get("cn")];print(1 if b else 0)')
 eq "board 板块带候选数 cn" "$BCN" "1"
 
+echo "== 5d2 板块历史 /api/board/hist（12.7 轮动地基）"
+BH=$(curl -s "$B/api/board/hist?n=5")
+BHOK=$(echo "$BH" | python3 -c 'import sys,json
+d=json.load(sys.stdin); ds=d.get("days") or []; b=d.get("b") or {}
+bad=[k for k,v in b.items() if len(v)!=len(ds)]
+print("OK" if ds and len(b)>100 and not bad else "NG days=%d b=%d %s"%(len(ds),len(b),bad[:2]))')
+[ "$BHOK" = "OK" ] && ok "hist 日期与每板块序列对齐，缺日留 null" || bad "hist 结构异常 ${BHOK}"
+BHN=$(curl -s "$B/api/board/hist?n=999" | python3 -c 'import sys,json;print(len(json.load(sys.stdin).get("days") or []))')
+[ "$BHN" -le 20 ] && ok "hist 天数上限收到 20（请求 999 → ${BHN}）" || bad "hist 没限天数 ${BHN}"
+grep -q '"sh"' <(echo "$BD") && ok "board 带形态码 sh" || bad "board 缺形态码 sh"
+
 echo "== 5e 页面静态（T-21 布局记忆）"
 IDX=web/v4/index.html
 grep -q 'v4.layout.v1' "$IDX" && ok "布局存储键在" || bad "布局存储键丢了"

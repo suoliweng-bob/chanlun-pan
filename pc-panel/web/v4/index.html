@@ -264,6 +264,15 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 .cmp .bar i{display:block;height:100%;background:linear-gradient(90deg,#7A4E1C,var(--gold))}
 .cmp .cv{color:var(--t1);font-variant-numeric:tabular-nums;min-width:54px;text-align:right}
 .cmp .cp{color:var(--gold);font-variant-numeric:tabular-nums;min-width:26px;text-align:right}
+/* 12.7：形态标签。行内只出"特异"的三种，框而不是色块——不跟涨幅红绿抢读。 */
+.tiny.k{margin-left:4px;padding:0 3px;border-radius:2px;font-size:9.5px;line-height:13px;
+  border:1px solid #2C3846;color:var(--t2);background:#141B23}
+.tiny.k.k-lead{color:#C8D2DE;border-color:#3A4654;background:#1A232D}
+.tiny.k.k-walk{color:var(--gold);border-color:#6B4A19;background:#241A0E}
+.tiny.k.k-shrink{color:#8FA0B2;border-color:#2C3846;background:#141B23}
+.shp{margin-bottom:6px;padding:5px 9px;font-size:11px;line-height:1.55;color:var(--t2);
+  background:#111820;border-left:2px solid #2C3846;border-radius:2px}
+.shp b{color:var(--t1);font-weight:600}
 .bc{display:flex;align-items:baseline;gap:6px;padding:2px 5px;border-radius:3px;cursor:pointer;
     font-size:11.5px;line-height:1.5;overflow:hidden}
 .bc:hover{background:#18212B}
@@ -5493,6 +5502,46 @@ var BCM = {};        // 板块名 -> /api/bcomps 结果（接口自己也有 60s
  *  条长画百分位，数字给两样：左边原值、右边百分位。不画"加权后"的假分量——
  *  权重口径在产线里，页面不重算。 */
 var CMPN = { m1:"涨幅中位", ar:"额环比", up:"上涨占比", zt:"涨停家数" };
+
+/** 12.7：形态码的文案表。码在服务端算（阈值一处），文案在这里（改字不用重编译）。
+ *  行内只标三类"特异"信号：龙头/钱走/缩量——它们指向"这个板块不能整体买"。
+ *  回落/启动是位置标签，一天里 120 个板块都算"回落"，逐行标等于没标，只在展开页说。 */
+var SHN = {
+  lead: { t:"龙头", c:"k-lead", d:function(b){
+    return "涨停 " + (b.zt||0) + " 家，但只有 " + Math.round(Number(b.u||0)) + "% 在涨 —— 只有头部在动，跟风票在跌"; } },
+  walk: { t:"钱走", c:"k-walk", d:function(b){
+    return "涨 " + pct(b.m1) + "，板块净额却 " + Number(b.mf||0).toFixed(2) + " 亿 —— 价在涨、钱在走"; } },
+  shrink: { t:"缩量", c:"k-shrink", d:function(b){
+    return "涨 " + pct(b.m1) + "，成交额只有昨日 " + Number(b.a||0).toFixed(2) + " 倍 —— 缩量上涨"; } },
+  fade: { t:"回落", c:"k-fade", d:function(b){
+    return "5 日 " + pct(b.m5) + "，当日 " + pct(b.m1) + " —— 涨过一波在回落"; } },
+  pick: { t:"启动", c:"k-pick", d:function(b){
+    return "5 日 " + pct(b.m5) + "，当日 " + pct(b.m1) + " —— 低位刚启动"; } }
+};
+var SH_ROW = { lead:1, walk:1, shrink:1 };
+
+function shChip(b){
+  var a = b && b.sh;
+  if (!a) return "";
+  for (var i=0;i<a.length;i++){
+    var s = SHN[a[i]];
+    if (!s || !SH_ROW[a[i]]) continue;
+    return '<span class="tiny k ' + s.c + '" title="' + esc(s.d(b)) + '">' + s.t + '</span>';
+  }
+  return "";
+}
+
+function shNote(b){
+  var a = b && b.sh;
+  if (!a || !a.length) return "";
+  var h = "";
+  for (var i=0;i<a.length;i++){
+    var s = SHN[a[i]];
+    if (!s) continue;
+    h += (h ? "；" : "") + "<b>" + s.t + "</b>　" + esc(s.d(b));
+  }
+  return h ? '<div class="shp">' + h + '</div>' : "";
+}
 function compBars(b){
   var c = b && b.comp;
   if (!c || !c.length) return "";
@@ -5532,6 +5581,7 @@ function compsHtml(b){
     if (d.err) h += '<span class="warn">' + esc(d.err) + '</span>';
   }
   h += '<span class="x">收起 ✕</span></div>';
+  h += shNote(b);
   h += compBars(b);
   if (d && d.rows && d.rows.length){
     h += '<div class="bwg">';
@@ -5622,8 +5672,11 @@ function renderBoard(){
   var hd = function(k, label, extra){
     return '<div class="hd r sortable'+(BDS===k?" on":"")+'" data-s="'+k+'"'+(extra||"")+'>'+label+'</div>';
   };
+  // 12.7：列头「均涨」是错的——m1 是产线的 median(涨幅)，不是均值。
+  // 中位数天生抗极值，"一只票涨停、其余平淡"在均值上会显得板块很热，在中位上不会。
+  // 这个区别恰好是下面形态标签要表达的东西，所以列头必须写准。
   var g = '<div class="hd">板块</div>'
-    + hd("s","热度") + hd("m1","均涨") + hd("m5","5日") + '<div class="hd r">上涨%</div>'
+    + hd("s","热度") + hd("m1","涨幅中位") + hd("m5","5日") + '<div class="hd r">上涨%</div>'
     + hd("a","额环比") + '<div class="hd r">涨停</div><div class="hd r">在榜</div>'
     + hd("mf","净额 亿") + '<div class="hd r">流入</div><div class="hd r">成分</div>'
     + '<div class="hd r">候选</div><div class="hd"></div>';
@@ -5635,7 +5688,7 @@ function renderBoard(){
       ? '<span class="tiny" title="单只票贡献了 ≥60% 的板块净额，这个名次不是板块整体的">单票</span>' : '';
     var isOn = (BEXP === b.n);
     g += '<div class="rowb'+(isOn?" on":"")+'" data-b="'+esc(b.n||"")+'" title="点开看成分股">'
-       + esc(b.n||"") + (isOn?' <span class="tiny">▲</span>':'') + '</div>'
+       + esc(b.n||"") + shChip(b) + (isOn?' <span class="tiny">▲</span>':'') + '</div>'
       + '<div class="r'+(BDS==="s"?" ":"")+'">'+(b.s==null?"—":Number(b.s).toFixed(1))+'</div>'
       + '<div class="r '+cls(b.m1)+'">'+pct(b.m1)+'</div>'
       + '<div class="r '+cls(b.m5)+'">'+(b.m5==null?"—":pct(b.m5))+'</div>'
