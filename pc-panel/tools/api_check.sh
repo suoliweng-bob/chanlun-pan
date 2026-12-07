@@ -656,6 +656,18 @@ grep -q '"moved":1' /tmp/_pr.txt && ok "早于归档线的整份搬到 journal_a
 rm -f data/journal_archive/20200101.jsonl
 eq "keep 越界被拒" "$(curl -s -o /dev/null -w '%{http_code}' -X POST -H 'Content-Type: application/json' "$B/api/journal/prune?keep=10")" "400"
 
+# ---- 列可见性（T-52 / E7）----
+# 只做静态面：列开关是纯前端，行为面在 tools/ui_t52.py（23 条，含表头/行/--cols 三处同宽）
+grep -q 'var COMPACT_HIDE = \["zg", "zd", "s30", "hold"\]' "$IDX" \
+  && ok "1280 紧凑集定义在（zg/zd/s30/hold，省 198px）" || bad "紧凑集定义没了"
+grep -q 'function VC(' "$IDX" && ok "有可见列函数 VC()" || bad "没有 VC()"
+# 表头/行/列宽三处必须都用 VC()，只要有一处还按 COLS 全量渲染，列就会错位
+NV=$(grep -c 'var vs = VC()' "$IDX")
+[ "$NV" -ge 2 ] && ok "表头与行都按可见列渲染（$NV 处）" || bad "还有地方按全量 COLS 渲染（只剩 $NV 处）"
+grep -q 'for (var i=0;i<vs.length;i++) a.push(vs\[i\].w' "$IDX" && ok "列宽也按可见列算（否则表头与行错位）" || bad "列宽还在按全量拼"
+grep -q 'id="s-compact"' "$IDX" && grep -q 'id="s-allcol"' "$IDX" && ok "设置页有两个预设按钮" || bad "设置页缺预设按钮"
+grep -q 'accent-color' "$IDX" && ok "列开关有可见样式（不靠默认灰点）" || bad "列开关没样式"
+
 rm -f /tmp/_pool_bak.$$
 
 echo "===== $PASS 通过 / $FAIL 失败 ====="
