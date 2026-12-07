@@ -483,6 +483,64 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
   .kwrap{min-height:160px}
   .sec{padding:4px 12px}
 }
+/* ---------- 池子增删（T-34） ---------- */
+.toolbar .addbtn{height:22px;padding:0 8px;font-size:11px;border-color:var(--line2);white-space:nowrap}
+.toolbar .addbtn:hover{border-color:var(--gold);color:var(--gold)}
+.row>div.numcell{position:relative;display:flex;align-items:center;justify-content:flex-end;overflow:visible}
+.row .numcell i{font-style:normal;color:var(--t3);font-size:10.5px}
+.row:hover .numcell i{visibility:hidden}
+.row .del{position:absolute;right:2px;top:50%;margin-top:-9px;width:18px;height:18px;padding:0;
+  border:1px solid transparent;border-radius:3px;font-size:13px;line-height:15px;color:var(--t3);
+  visibility:hidden}
+.row:hover .del{visibility:visible}
+.row .del:hover{color:#E06C75;border-color:#4a2a2e;background:#221519}
+.row .del.armed{visibility:visible;width:auto;padding:0 5px;font-size:10px;color:#fff;
+  background:#a33b3b;border-color:#a33b3b;right:-4px}
+.menu{position:fixed;min-width:158px;background:var(--panel2);border:1px solid var(--line2);
+  border-radius:5px;box-shadow:0 10px 30px rgba(0,0,0,.55);padding:4px;z-index:95;font-size:12px}
+.menu[hidden]{display:none}
+.menu .mi{height:26px;display:flex;align-items:center;gap:8px;padding:0 9px;border-radius:3px;
+  color:var(--t1);cursor:pointer;white-space:nowrap}
+.menu .mi:hover{background:#1d2833}
+.menu .mi .k{margin-left:auto;color:var(--t3);font-size:10.5px;padding-left:14px}
+.menu .mi.dis{color:#465361;cursor:default}
+.menu .mi.dis:hover{background:none}
+.menu .mi.dan{color:#E06C75}
+.menu .mi.dan:hover{background:#2a1a1c}
+.menu .msep{height:1px;background:var(--line2);margin:4px 6px}
+.mask{position:fixed;left:0;top:0;right:0;bottom:0;background:rgba(6,10,14,.62);
+  display:flex;align-items:flex-start;justify-content:center;padding-top:13vh;z-index:80}
+.mask[hidden]{display:none}
+.dlg{width:430px;max-width:92vw;background:var(--panel2);border:1px solid var(--line2);border-radius:6px;
+  box-shadow:0 18px 46px rgba(0,0,0,.6);overflow:hidden}
+.dh{height:30px;display:flex;align-items:center;padding:0 6px 0 12px;background:var(--panel3);
+  border-bottom:1px solid var(--line2);font-size:12px;color:var(--t1)}
+.dh .sp{flex:1}
+.dh .x{width:20px;height:20px;padding:0;line-height:18px;font-size:15px;color:var(--t3);border-radius:3px}
+.dh .x:hover{color:var(--t1);background:#1d2833}
+.di{width:100%;height:34px;padding:0 12px;background:var(--bg);border:0;border-bottom:1px solid var(--line);
+  color:var(--t1);font-size:13px;outline:none}
+.di::placeholder{color:var(--t3)}
+.hits{max-height:264px;overflow:auto}
+.hit{height:29px;display:flex;align-items:center;gap:8px;padding:0 12px;font-size:12px;
+  cursor:pointer;border-bottom:1px solid #12181F}
+.hit.on{background:#182430;box-shadow:inset 2px 0 0 var(--gold)}
+.hit b{color:var(--t2);font-weight:400;width:52px}
+.hit .hn{color:var(--t1);flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hit .hs{color:var(--t3);font-size:10.5px}
+.hit:not(.dis):hover .hs{color:var(--gold)}
+.hit.dis{cursor:default;opacity:.55}
+.hempty{height:56px;display:flex;align-items:center;justify-content:center;color:var(--t3);font-size:11.5px}
+.hmore{height:24px;display:flex;align-items:center;justify-content:center;color:var(--t3);font-size:10.5px}
+.df{height:26px;display:flex;align-items:center;gap:8px;padding:0 12px;border-top:1px solid var(--line2);
+  font-size:10.5px;color:var(--t3);background:var(--panel3)}
+.df .sp{flex:1}
+.df .dg{color:#465361}
+.toast{position:fixed;left:50%;bottom:34px;transform:translateX(-50%) translateY(8px);padding:7px 14px;
+  background:#1d2833;border:1px solid var(--line2);border-radius:4px;font-size:12px;color:var(--t1);
+  opacity:0;pointer-events:none;transition:opacity .16s,transform .16s;z-index:90;max-width:70vw}
+.toast.on{opacity:1;transform:translateX(-50%) translateY(0)}
+.toast.bad{border-color:#a33b3b;color:#ffb9b9}
 </style>
 </head>
 <body>
@@ -512,6 +570,7 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
     <div class="tab" data-v="review">复盘</div>
     <div class="tab" data-v="set">设置</div>
     <input class="search" id="q" placeholder="代码 / 名称 定位…" autocomplete="off">
+    <button class="btn addbtn" id="addbtn" title="搜代码或名称加进池子（也可按 A 键）">＋ 加股票</button>
     <div class="grp" id="grp"></div>
     <div class="grow"></div>
     <div class="meta" id="sizes"></div>
@@ -932,7 +991,12 @@ function bclsOf(buy){
  * 想换顺序得改渲染代码，那就等于没有列序。
  */
 var CELL = {
-  no:   function(r,i){ return '<div class="r num">'+(i+1)+'</div>'; },
+  no:   function(r,i){
+    // 行首 # 平时是序号，hover 时变 ×（移出池子）——放这里而不是行尾，
+    // 是因为 1280 宽下表格要横向滚动，行尾的按钮根本看不见
+    return '<div class="r num numcell"><i>'+(i+1)+'</i>'
+      + '<button class="del" data-code="'+esc(r.code)+'" title="移出池子">×</button></div>';
+  },
   code: function(r){ return '<div class="code">'+esc(r.code)+'</div>'; },
   name: function(r){ return '<div class="name">'+esc(r.name)+'</div>'; },
   price:function(r){ return '<div class="r '+cls(r.chgp)+'">'+fmt2(r.price)+'</div>'; },
@@ -1428,6 +1492,303 @@ function select(code, force){
    这一层能优化的就是"数据到手 → 界面变样"，所以要单独量出来，别和另外两段混着谈。
    window.__perf 只给测试读，正式逻辑不依赖它（和 __bench / __nt 同性质）。 */
 var PERF = { all: null, sse: null, row: null }, PERF_T0 = null;
+/* ---------------- 池子增删（T-34） ---------------- */
+// 池子原来只能手改 pool.txt 再重启。现在：搜索 → 加 → 立刻跑一轮；行上 × 移出。
+var ADD = { hits:[], idx:0, t:0, busy:false, arm:null, armt:null };
+
+function toast(msg, bad){
+  var t = $("toast"); if (!t) return;
+  t.textContent = msg;
+  t.className = "toast on" + (bad ? " bad" : "");
+  clearTimeout(toast._t);
+  toast._t = setTimeout(function(){ t.className = "toast"; }, bad ? 4200 : 2600);
+}
+
+function post(url){
+  return fetch(url, {method:"POST", cache:"no-store"}).then(function(r){
+    return r.json().catch(function(){ return {ok:false, err:"HTTP " + r.status}; })
+      .then(function(d){
+        if (!d.ok) { var e = new Error(d.err || ("HTTP " + r.status)); e.soft = true; throw e; }
+        return d;
+      });
+  });
+}
+
+function openAdd(){
+  if (!$("addmask")) return;
+  $("addmask").hidden = false;
+  var q = $("addq");
+  q.value = ""; ADD.hits = []; ADD.idx = 0;
+  $("addhits").innerHTML = '<div class="hempty">输入代码或名称开始搜</div>';
+  upAddTip();
+  q.focus();
+}
+
+function closeAdd(){
+  if ($("addmask")) $("addmask").hidden = true;
+}
+
+function upAddTip(){
+  var n = (SH && SH.pool) ? SH.pool.length : 0;
+  $("addtip").textContent = "池子 " + n + " / 20" + (n >= 20 ? " · 已满，先移出一只" : "");
+}
+
+function searchAdd(){
+  var q = $("addq").value.trim();
+  clearTimeout(ADD.t);
+  if (!q){ ADD.hits = []; ADD.idx = 0; renderHits(); return; }
+  // 140ms 防抖：逐字打 600519 不该发 6 次请求
+  ADD.t = setTimeout(function(){
+    get("/api/names?q=" + encodeURIComponent(q)).then(function(d){
+      if ($("addq").value.trim() !== q) return;   // 回来晚了的旧结果直接扔
+      ADD.hits = d.hits || []; ADD.total = d.total || 0; ADD.idx = 0;
+      renderHits();
+    }).catch(function(e){ toast("搜索失败：" + e.message, true); });
+  }, 140);
+}
+
+function renderHits(){
+  var hs = ADD.hits, els = $("addhits");
+  if (!hs.length){
+    var q = $("addq").value.trim();
+    els.innerHTML = q ? '<div class="hempty">没找到「' + esc(q) + '」</div>'
+                      : '<div class="hempty">输入代码或名称开始搜</div>';
+    return;
+  }
+  var h = "";
+  for (var i=0;i<hs.length;i++){
+    var x = hs[i];
+    h += '<div class="hit' + (i === ADD.idx ? " on" : "") + (x.in ? " dis" : "")
+       + '" data-code="' + esc(x.code) + '" data-i="' + i + '">'
+       + '<b>' + esc(x.code) + '</b><span class="hn">' + esc(x.name || "—") + '</span>'
+       + '<span class="hs">' + (x.in ? "已在池" : "＋ 加入") + '</span></div>';
+  }
+  if (ADD.total > hs.length) h += '<div class="hmore">还有 ' + (ADD.total - hs.length) + ' 条，多打几个字缩小范围</div>';
+  els.innerHTML = h;
+  var list = els.querySelectorAll(".hit");
+  for (var j=0;j<list.length;j++){
+    list[j].onclick = function(){ addCode(this.getAttribute("data-code")); };
+    list[j].onmouseenter = function(){ ADD.idx = +this.getAttribute("data-i"); paintHit(); };
+  }
+}
+
+function paintHit(){
+  var list = $("addhits").querySelectorAll(".hit");
+  for (var i=0;i<list.length;i++) list[i].classList.toggle("on", +list[i].getAttribute("data-i") === ADD.idx);
+}
+
+// 等这一轮真跑完：盯 /api/version 的 v，v 涨了才重取。
+// 不能用固定几秒——一轮 3~8 秒都会出现，收盘数据没变那轮还会 skip 得更快，
+// 猜时间会"加进去了但表里一直没这行"。
+function waitRound(v0, n){
+  n = n || 0;
+  get("/api/version").then(function(d){
+    if (d.v > v0 || n > 30){
+      refreshAll().then(function(){
+        // 行数还追不上池子，说明刚跑完那轮用的是改之前的池子，再踢一次
+        var want = (SH && SH.pool) ? SH.pool.length : 0;
+        if (want && ROWS0.length < want && n < 30){
+          kickRefresh().then(function(){ setTimeout(function(){ waitRound(d.v || 0, n + 1); }, 1500); });
+        }
+      });
+      return;
+    }
+    setTimeout(function(){ waitRound(v0, n + 1); }, 1200);
+  }).catch(function(){
+    if (n > 30){ refreshAll(); return; }
+    setTimeout(function(){ waitRound(v0, n + 1); }, 1500);
+  });
+}
+
+function addCode(code){
+  if (ADD.busy || !code) return;
+  ADD.busy = true;
+  post("/api/pool/add?code=" + encodeURIComponent(code)).then(function(d){
+    toast("已加入，池子 " + d.n + " / " + d.max + "，正在跑一轮…");
+    closeAdd();
+    loadShell().then(loadRows);   // 先把池子数刷过来，表里那行要等这一轮出数
+    return get("/api/version").then(function(v){
+      var v0 = v.v || 0;
+      return kickRefresh().then(function(){ waitRound(v0); });
+    });
+  }).catch(function(e){
+    toast(e.message, true);
+  }).then(function(){ ADD.busy = false; });
+}
+
+function rowOf(code){
+  for (var i=0;i<ROWS0.length;i++) if (ROWS0[i].code === code) return ROWS0[i];
+  return null;
+}
+
+// 请后端跑一轮。撞上定时轮在跑（400 正在跑一轮）要退避重试——
+// 那一轮用的可能是改之前的池子，白等它等于这一轮白跑。
+function kickRefresh(n){
+  n = n || 0;
+  return post("/api/refresh").catch(function(e){
+    if (!e.soft || n >= 8) return;
+    return new Promise(function(r){ setTimeout(r, 2000); })
+      .then(function(){ return kickRefresh(n + 1); });
+  });
+}
+
+function removeNow(code){
+  var r = rowOf(code), name = r ? (r.name || "") : "";
+  return post("/api/pool/remove?code=" + encodeURIComponent(code)).then(function(d){
+    toast("已移出" + (name ? " " + name : "") + "，池子还剩 " + d.n + " 只");
+    // 先把行从本地删掉：表里的行来自上一轮的 view，等 view 更新要好几秒，
+    // 这期间那只票还挂在那儿，看着像没删成功
+    ROWS0 = ROWS0.filter(function(x){ return x.code !== code; });
+    if (SEL === code) SEL = ROWS0.length ? ROWS0[0].code : "";
+    renderGrp(); renderTable(); renderRowStat();
+    // 再在后台跑一轮，让 view/journal 跟上（撞锁会自动重试）
+    get("/api/version").then(function(v){ return kickRefresh(v.v || 0); }).catch(function(){});
+  }).catch(function(e){ toast(e.message, true); });
+}
+
+// 行首 × 做两下确认：第一下变成"确认移出"，3 秒内再点才真删。
+// 不用 confirm()：--app 无边框窗口里弹原生对话框会卡住整个页面。
+function removeCode(code, btn){
+  if (ADD.arm !== code){
+    if (ADD.armbtn) { ADD.armbtn.classList.remove("armed"); ADD.armbtn.textContent = "×"; }
+    ADD.arm = code; ADD.armbtn = btn;
+    btn.classList.add("armed"); btn.textContent = "确认移出";
+    clearTimeout(ADD.armt);
+    ADD.armt = setTimeout(function(){
+      if (ADD.armbtn){ ADD.armbtn.classList.remove("armed"); ADD.armbtn.textContent = "×"; }
+      ADD.arm = null; ADD.armbtn = null;
+    }, 3000);
+    return;
+  }
+  clearTimeout(ADD.armt);
+  ADD.arm = null; ADD.armbtn = null;
+  removeNow(code);
+}
+
+/* ---------------- 行右键菜单 ---------------- */
+// 只用自绘菜单：--app 是 Frameless 窗口，右键原生菜单在部分环境下不弹。
+var MENU = { code:"" };
+
+function openMenu(code, x, y){
+  var r = rowOf(code);
+  if (!r) return;
+  MENU.code = code;
+  var ind = r.ind || "";
+  var m = $("menu");
+  m.innerHTML =
+      '<div class="mi" data-a="detail">看个股详情<span class="k">双击</span></div>'
+    + '<div class="mi' + (ind ? "" : " dis") + '" data-a="board">看所属板块<span class="k">'
+      + (ind ? esc(ind) : "无") + '</span></div>'
+    + '<div class="mi" data-a="copy">复制代码<span class="k">' + esc(code) + '</span></div>'
+    + '<div class="msep"></div>'
+    + '<div class="mi dan" data-a="rm">移出池子<span class="k">×</span></div>';
+  m.hidden = false;
+  // 先摆上去再量宽高，否则贴边时算不对
+  var w = m.offsetWidth, h = m.offsetHeight;
+  m.style.left = Math.max(4, Math.min(x, window.innerWidth - w - 4)) + "px";
+  m.style.top  = Math.max(4, Math.min(y, window.innerHeight - h - 4)) + "px";
+  var els = m.querySelectorAll(".mi:not(.dis)");
+  for (var i=0;i<els.length;i++){
+    els[i].onclick = function(){ actMenu(this.getAttribute("data-a")); };
+  }
+}
+
+function closeMenu(){
+  var m = $("menu");
+  if (m) m.hidden = true;
+  MENU.code = "";
+}
+
+function actMenu(a){
+  var code = MENU.code, r = rowOf(code);
+  closeMenu();
+  if (!code) return;
+  if (a === "detail"){
+    select(code); DET = null; DETCODE = ""; switchView("detail");
+  } else if (a === "board"){
+    if (!r || !r.ind){ toast("这只没有板块信息", true); return; }
+    openBoardOf(r.ind);
+  } else if (a === "copy"){
+    copyText(code);
+  } else if (a === "rm"){
+    removeNow(code);
+  }
+}
+
+function copyText(t){
+  function fb(){
+    try {
+      var ta = document.createElement("textarea");
+      ta.value = t;
+      ta.style.position = "fixed"; ta.style.left = "-9999px";
+      document.body.appendChild(ta); ta.select();
+      document.execCommand("copy");
+      document.body.removeChild(ta);
+      toast("已复制 " + t);
+    } catch(e){ toast("复制失败：" + e.message, true); }
+  }
+  if (navigator.clipboard && navigator.clipboard.writeText){
+    navigator.clipboard.writeText(t).then(function(){ toast("已复制 " + t); }, fb);
+  } else fb();
+}
+
+function bindAdd(){
+  var b = $("addbtn"); if (b) b.onclick = openAdd;
+  var x = $("addx"); if (x) x.onclick = closeAdd;
+  var mask = $("addmask");
+  if (mask){
+    mask.onmousedown = function(ev){ if (ev.target === mask) closeAdd(); };
+    mask.onkeydown = function(ev){ if (ev.key === "Escape") closeAdd(); };
+  }
+  var q = $("addq");
+  if (q){
+    q.oninput = searchAdd;
+    q.onkeydown = function(ev){
+      if (ev.key === "Escape"){ ev.stopPropagation(); closeAdd(); return; }
+      if (ev.key === "ArrowDown" || ev.key === "ArrowUp"){
+        if (!ADD.hits.length) return;
+        ev.preventDefault();
+        ADD.idx = Math.max(0, Math.min(ADD.hits.length - 1, ADD.idx + (ev.key === "ArrowDown" ? 1 : -1)));
+        paintHit();
+        return;
+      }
+      if (ev.key === "Enter"){
+        ev.preventDefault();
+        var h = ADD.hits[ADD.idx];
+        if (!h) return;
+        if (h.in) toast((h.name || h.code) + " 已经在池子里了", true);
+        else addCode(h.code);
+      }
+    };
+  }
+  // 捕获阶段截住 ×，否则会先触发行的 select
+  var tb = $("tbody");
+  if (tb) tb.addEventListener("click", function(ev){
+    var t = ev.target;
+    var btn = (t && t.closest) ? t.closest(".del") : null;
+    if (!btn) return;
+    ev.preventDefault(); ev.stopPropagation();
+    removeCode(btn.getAttribute("data-code"), btn);
+  }, true);
+  // 行上右键：详情 / 板块 / 复制代码 / 移出
+  if (tb) tb.addEventListener("contextmenu", function(ev){
+    var t = ev.target;
+    var el = (t && t.closest) ? t.closest(".row") : null;
+    if (!el) return;
+    ev.preventDefault(); ev.stopPropagation();
+    openMenu(el.getAttribute("data-code"), ev.clientX, ev.clientY);
+  });
+  document.addEventListener("mousedown", function(ev){
+    var m = $("menu");
+    if (m && !m.hidden && !m.contains(ev.target)) closeMenu();
+  });
+  document.addEventListener("keydown", function(ev){
+    if (ev.key === "Escape") closeMenu();
+  });
+  if (tb) tb.addEventListener("scroll", closeMenu);
+  window.addEventListener("resize", closeMenu);
+}
+
 function refreshAll(){
   var t0 = (PERF_T0 == null) ? performance.now() : PERF_T0;
   var fromSse = (PERF_T0 != null);
@@ -1773,6 +2134,7 @@ function bind(){
       return;
     }
     if (e.key === "/"){ e.preventDefault(); $("q").focus(); return; }
+    if (e.key === "a" || e.key === "A"){ e.preventDefault(); openAdd(); return; }
     // Home/End 跳到首末行，几十行的池子比一直按 ↓ 快
     if (e.key === "Home" || e.key === "End"){
       if (!ROWS.length) return;
@@ -2979,6 +3341,7 @@ function boot(){
   buildHead();
   bind();
   bindSet();
+  bindAdd();
   refreshAll().then(function(){
     openStream();
     drawK();
@@ -2988,6 +3351,14 @@ function boot(){
     var hv = (location.hash || "").replace("#","");
     if (!hv && LAY.start && LAY.start !== "watch") hv = LAY.start;
     if (QBENCH) runBench();
+    // ?add=1 直接开加票弹层，?add=茅台 开并带上搜索词——截图和"贴给人看"用
+    var qa = (location.search.match(/[?&]add=([^&]*)/) || [])[1];
+    if (qa){
+      setTimeout(function(){
+        openAdd();
+        if (qa !== "1"){ $("addq").value = decodeURIComponent(qa); searchAdd(); }
+      }, 150);
+    }
     if (hv === "pick") switchView("pick");
     else if (hv === "detail") switchView("detail");
     else if (hv === "review") switchView("review");
@@ -3013,5 +3384,17 @@ else boot();
 
 })();
 </script>
+<!-- 加股票弹层 -->
+<div class="mask" id="addmask" hidden>
+  <div class="dlg" role="dialog" aria-label="加进池子">
+    <div class="dh"><span>加进池子</span><i class="sp"></i><button class="x" id="addx" title="关闭（Esc）">×</button></div>
+    <input class="di" id="addq" placeholder="输入代码或名称，如 600519 / 茅台" autocomplete="off" spellcheck="false">
+    <div class="hits" id="addhits"></div>
+    <div class="df"><span id="addtip">池子 —</span><i class="sp"></i><span class="dg">↑↓ 选 · Enter 加入 · Esc 取消</span></div>
+  </div>
+</div>
+<div class="menu" id="menu" hidden></div>
+<div class="toast" id="toast"></div>
+
 </body>
 </html>

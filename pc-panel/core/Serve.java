@@ -33,7 +33,13 @@ public class Serve {
     static volatile Process CUR;
 
     static Path root, dataDir, webDir, assets;
-    static String pool;
+    static volatile String pool;                 // 可被"加股票/移出"改，跑轮时在另一个线程读
+    static volatile org.json.JSONObject NAMES;    // 全市场 code->名称，启动载一次（5194 条 / 130KB）
+    static final int POOL_MAX = 20;               // 每只票每轮要拉一遍 K 线，池子太大一轮就跑到下一轮去了
+    // 手动"立刻跑一轮"要跨线程交接：主线程抢到、跑轮的线程释放。
+    // ReentrantLock 只许持有者自己释放（第一版用它，结果每次都抛
+    // IllegalMonitorStateException 把锁永久占死），Semaphore 才允许跨线程 release
+    static final java.util.concurrent.Semaphore RUNLOCK = new java.util.concurrent.Semaphore(1);
     static int interval = 30;
     static String javaBin, classpath;
 
@@ -59,6 +65,7 @@ public class Serve {
         javaBin = Paths.get(jh, "bin", win ? "java.exe" : "java").toString();
         classpath = root.resolve("core/out") + File.pathSeparator + root.resolve("core/json.jar");
         pool = readPool();
+        loadNames();
 
         System.out.println("缠论盯盘 · 本地服务");
         System.out.println("  根目录 " + root);
@@ -170,6 +177,208 @@ public class Serve {
         return "300118:observe:0\n002129:observe:0\n600519:observe:0";
     }
 
+    /** 全市场代码→名称。读不到就当空表：搜索退化为只认 6 位代码，加票照样能用 */
+    static void loadNames() {
+        try {
+            Path p = assets.resolve("names.json");
+            if (!Files.isRegularFile(p)) return;
+            org.json.JSONObject o = new org.json.JSONObject(
+                    new String(Files.readAllBytes(p), StandardCharsets.UTF_8));
+            org.json.JSONObject n = o.optJSONObject("n");
+            if (n != null && n.length() > 0) NAMES = n;
+        } catch (Throwable t) {
+            System.out.println("names.json 读不了（搜索将只认代码）：" + t.getMessage());
+        }
+    }
+
+    // ================= 池子增删 =================
+
+    static String qp(String qs, String key) {
+        for (String kv : (qs == null ? "" : qs).split("&")) {
+            int e = kv.indexOf('=');
+            if (e < 0) continue;
+            if (!kv.substring(0, e).equals(key)) continue;
+            try { return URLDecoder.decode(kv.substring(e + 1), "UTF-8"); }
+            catch (Throwable t) { return kv.substring(e + 1); }
+        }
+        return "";
+    }
+
+    static List<String> poolLines() {
+        List<String> out = new ArrayList<>();
+        for (String ln : pool.split("\n")) {
+            ln = ln.trim();
+            if (!ln.isEmpty()) out.add(ln);
+        }
+        return out;
+    }
+
+    static boolean inPool(String code) {
+        for (String ln : poolLines()) {
+            if (ln.split(":")[0].equals(code)) return true;
+        }
+        return false;
+    }
+
+    static String poolErr(String msg) {
+        org.json.JSONObject o = new org.json.JSONObject();
+        o.put("schema", 1);
+        o.put("ok", false);
+        o.put("err", msg);
+        return o.toString();
+    }
+
+    /** 当前池子（带名字与分组），加/删成功也用它回包，前端一次拿到新状态 */
+    static String poolOk() {
+        org.json.JSONArray arr = new org.json.JSONArray();
+        for (String ln : poolLines()) {
+            String[] p = ln.split(":");
+            org.json.JSONObject x = new org.json.JSONObject();
+            x.put("code", p[0]);
+            x.put("name", NAMES == null ? "" : NAMES.optString(p[0], ""));
+            x.put("status", p.length > 1 ? p[1] : "observe");
+            x.put("group", p.length > 3 ? p[3] : "");
+            arr.put(x);
+        }
+        org.json.JSONObject o = new org.json.JSONObject();
+        o.put("schema", 1);
+        o.put("ok", true);
+        o.put("n", arr.length());
+        o.put("max", POOL_MAX);
+        o.put("pool", arr);
+        return o.toString();
+    }
+
+    /** 落盘：先写临时文件再 rename，避免"写到一半断电"留下半只票 */
+    static synchronized void poolWrite(List<String> lines) throws Exception {
+        Path f = root.resolve("pool.txt");
+        Path tmp = root.resolve("pool.txt.tmp");
+        Files.write(tmp, (String.join("\n", lines) + "\n").getBytes(StandardCharsets.UTF_8));
+        try {
+            Files.move(tmp, f, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+        } catch (Exception e) {
+            Files.move(tmp, f, StandardCopyOption.REPLACE_EXISTING);
+        }
+        pool = String.join("\n", lines);
+    }
+
+    /** 搜索：6 位代码前缀优先，其次名称包含。已在池子里的带 in=true，让前端别让人加第二遍 */
+    static String namesJson(String qs) {
+        String q = qp(qs, "q").trim();
+        int max = 8;
+        try { max = Math.min(20, Math.max(1, Integer.parseInt(qp(qs, "n")))); } catch (Throwable ignore) { }
+        org.json.JSONArray hits = new org.json.JSONArray();
+        int total = 0;
+        if (!q.isEmpty() && NAMES != null) {
+            List<String> byCode = new ArrayList<>();
+            List<String> byName = new ArrayList<>();
+            for (String code : NAMES.keySet()) {
+                String nm = NAMES.optString(code, "");
+                if (code.startsWith(q)) byCode.add(code);
+                else if (!nm.isEmpty() && nm.contains(q)) byName.add(code);
+            }
+            Collections.sort(byCode);
+            // 名字命中的按名字长度排：搜"银行"时"XX银行"要排在"XX银行股份有限公司"前面
+            byName.sort((a, b) -> {
+                int c = Integer.compare(NAMES.optString(a, "").length(), NAMES.optString(b, "").length());
+                return c != 0 ? c : a.compareTo(b);
+            });
+            total = byCode.size() + byName.size();
+            for (String code : byCode) {
+                if (hits.length() >= max) break;
+                hits.put(named(code));
+            }
+            for (String code : byName) {
+                if (hits.length() >= max) break;
+                hits.put(named(code));
+            }
+        }
+        org.json.JSONObject o = new org.json.JSONObject();
+        o.put("schema", 1);
+        o.put("q", q);
+        o.put("total", total);
+        o.put("hits", hits);
+        return o.toString();
+    }
+
+    static org.json.JSONObject named(String code) {
+        org.json.JSONObject h = new org.json.JSONObject();
+        h.put("code", code);
+        h.put("name", NAMES == null ? "" : NAMES.optString(code, ""));
+        h.put("in", inPool(code));
+        return h;
+    }
+
+    static String poolAddJson(String qs) {
+        String code = qp(qs, "code").trim();
+        String grp = qp(qs, "group").trim();
+        if (!code.matches("\\d{6}")) return poolErr("代码要 6 位数字");
+        if (NAMES != null && !NAMES.has(code)) return poolErr("没有这个代码：" + code);
+        if (inPool(code)) return poolErr((NAMES == null ? code : NAMES.optString(code, code)) + " 已经在池子里了");
+        List<String> lines = poolLines();
+        if (lines.size() >= POOL_MAX) return poolErr("池子最多 " + POOL_MAX + " 只，先移出一只");
+        if (!"watch".equals(grp)) grp = "main";
+        lines.add(code + ":observe:0:" + grp);
+        try {
+            poolWrite(lines);
+        } catch (Exception e) {
+            return poolErr("写 pool.txt 失败：" + e.getMessage());
+        }
+        String nm = NAMES == null ? "" : NAMES.optString(code, "");
+        System.out.println("POOL + " + code + " " + nm + " (" + grp + ")，现 " + lines.size() + " 只");
+        return poolOk();
+    }
+
+    static String poolRemoveJson(String qs) {
+        String code = qp(qs, "code").trim();
+        if (!code.matches("\\d{6}")) return poolErr("代码要 6 位数字");
+        if (!inPool(code)) return poolErr("不在池子里");
+        List<String> lines = poolLines();
+        if (lines.size() <= 1) return poolErr("最后一只不能移出——池子空了每一轮都跑不起来");
+        List<String> keep = new ArrayList<>();
+        for (String ln : lines) {
+            if (!ln.split(":")[0].equals(code)) keep.add(ln);
+        }
+        try {
+            poolWrite(keep);
+        } catch (Exception e) {
+            return poolErr("写 pool.txt 失败：" + e.getMessage());
+        }
+        String nm = NAMES == null ? "" : NAMES.optString(code, "");
+        System.out.println("POOL - " + code + " " + nm + "，现 " + keep.size() + " 只");
+        return poolOk();
+    }
+
+    /**
+     * 手动立刻跑一轮（加完股票就不用等 30 分钟）。
+     * 用 RUNLOCK 跟定时轮互斥：拿不到锁说明正在跑，直接告诉调用方等一会儿——
+     * 两个 Runner 并行不会写坏账本（有文件锁），但会把上游翻倍、也会白烧一轮。
+     */
+    static String refreshJson() {
+        if (!RUNLOCK.tryAcquire()) return poolErr("正在跑一轮，跑完再来");
+        try {
+            Thread t = new Thread(() -> {
+                long t0 = System.currentTimeMillis();
+                try {
+                    boolean ok = runOnce();
+                    LAST_MS = System.currentTimeMillis() - t0;
+                    NEXT = ok ? interval : 10;
+                    System.out.println("REFRESH " + (ok ? "OK" : "FAIL") + " ms=" + LAST_MS);
+                } catch (Throwable e) {
+                    System.out.println("REFRESH 抛了：" + e);
+                } finally {
+                    RUNLOCK.release();
+                }
+            }, "manual");
+            t.setDaemon(true);
+            t.start();
+        } catch (Throwable e) {
+            RUNLOCK.release();
+            return poolErr("起不来：" + e.getMessage());
+        }
+        return "{\"schema\":1,\"ok\":true,\"started\":true}";
+    }
+
     static void clock() {
         while (!STOP) {
             try {
@@ -193,7 +402,17 @@ public class Serve {
     static void worker() {
         while (!STOP) {
             long t0 = System.currentTimeMillis();
-            boolean ok = runOnce();
+            boolean ok;
+            if (RUNLOCK.tryAcquire()) {
+                try {
+                    ok = runOnce();
+                } finally {
+                    RUNLOCK.release();
+                }
+            } else {
+                // 页面刚点了"立刻刷新"在跑：这一拍让给人工，别两边同时打上游
+                ok = false;
+            }
             LAST_MS = System.currentTimeMillis() - t0;
             int wait = ok ? interval : Math.min(10, interval);
             // 交易时段内按 interval 跑；收市后（含凌晨、周末）降到 idleInterval
@@ -253,8 +472,12 @@ public class Serve {
                 // 内存里 +1 会与 journal 的实际末号对不上。
                 // T-30 之后还有第三种情况：收盘后数据没变，Runner 压根不落账（日志打 skip），
                 // 这时轮次不许涨——否则页面显示 33 轮、账本只有 32 条，复盘按 cycle 查会查空。
-                int jc = lastJournalCycle();
-                CYCLE = (jc > 0) ? Math.max(CYCLE, jc) : CYCLE + 1;
+                // 轮次 = 账本最新交易日跑到第几轮，直接赋值，既不取 max 也不自增：
+                //  · 不能取 max——服务常驻跨交易日不重启，周五收在 32 的话，周一开盘第一条落账
+                //    进新分区（cycle=1），取 max 会卡在 32，一整天涨不上去。
+                //  · 不能兜底自增——收盘 skip 那轮账本一行没加，自增就成"显示多一轮、账本没这行"。
+                // 读失败（锁竞争）会是 0，下一轮自己修正；宁可短暂显示少，不要虚增。
+                CYCLE = lastJournalCycle();
                 ERR = "";
             }
             System.out.println("[runner] OK " + okLine.substring(3));
@@ -283,6 +506,9 @@ public class Serve {
     /** 今天 journal 末行的 cycle；没有就是 0。服务重启后接着往下数，不归零。 */
     static int lastJournalCycle() {
         try {
+            // 注意分区键是**数据所属交易日**，不是自然日：周末开机时数据还是上周五的，
+            // Runner 会继续往周五那个文件追加（date=20261204、cycle 33、34…）。
+            // 所以这里必须跟 Runner 用同一个口径：取最新分区的末条。
             String ymd = Journal.latestYmd(dataDir.toFile());
             if (ymd == null) return 0;
             return Journal.lastCycle(dataDir.toFile(), ymd);
@@ -325,7 +551,9 @@ public class Serve {
                     inm = h.substring(c + 1).trim();
                 }
             }
-            if (!"GET".equals(method) && !"HEAD".equals(method)) {
+            // POST 只给写接口（加票/移出/立刻跑一轮）。其它一律 405：
+            // 读接口被 POST 打进来本身无害，但让"哪些能动状态"一目了然
+            if (!"GET".equals(method) && !"HEAD".equals(method) && !"POST".equals(method)) {
                 send(s, "405 Method Not Allowed", "text/plain; charset=utf-8",
                         "只支持 GET".getBytes(StandardCharsets.UTF_8));
                 return;
@@ -337,6 +565,44 @@ public class Serve {
 
             if ("/favicon.ico".equals(path)) {
                 send(s, "204 No Content", null, new byte[0]);
+                return;
+            }
+            if ("POST".equals(method) && !path.startsWith("/api/pool/") && !"/api/refresh".equals(path)) {
+                send(s, "405 Method Not Allowed", "text/plain; charset=utf-8",
+                        "这个地址只收 GET".getBytes(StandardCharsets.UTF_8));
+                return;
+            }
+            if ("/api/names".equals(path)) {
+                send(s, "200 OK", "application/json; charset=utf-8",
+                        namesJson(qs).getBytes(StandardCharsets.UTF_8));
+                return;
+            }
+            if ("/api/pool".equals(path)) {
+                send(s, "200 OK", "application/json; charset=utf-8",
+                        poolOk().getBytes(StandardCharsets.UTF_8));
+                return;
+            }
+            if ("/api/pool/add".equals(path) || "/api/pool/remove".equals(path)) {
+                if (!"POST".equals(method)) {
+                    send(s, "405 Method Not Allowed", "application/json; charset=utf-8",
+                            "{\"schema\":1,\"ok\":false,\"err\":\"加票/移出请用 POST\"}".getBytes(StandardCharsets.UTF_8));
+                    return;
+                }
+                String body = "/api/pool/add".equals(path) ? poolAddJson(qs) : poolRemoveJson(qs);
+                // 回包里的 ok 决定状态码：400 时前端直接把 err 弹出来
+                send(s, body.contains("\"ok\":true") ? "200 OK" : "400 Bad Request",
+                        "application/json; charset=utf-8", body.getBytes(StandardCharsets.UTF_8));
+                return;
+            }
+            if ("/api/refresh".equals(path)) {
+                if (!"POST".equals(method)) {
+                    send(s, "405 Method Not Allowed", "application/json; charset=utf-8",
+                            "{\"schema\":1,\"ok\":false,\"err\":\"立刻刷新请用 POST\"}".getBytes(StandardCharsets.UTF_8));
+                    return;
+                }
+                String body = refreshJson();
+                send(s, body.contains("\"ok\":true") ? "200 OK" : "400 Bad Request",
+                        "application/json; charset=utf-8", body.getBytes(StandardCharsets.UTF_8));
                 return;
             }
             if ("/api/quit".equals(path)) {

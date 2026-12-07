@@ -467,9 +467,16 @@ grep -q 'Journal.sameData(Journal.lastRec(base), rec)' core/Runner.java \
   && ok "Runner 写账前做了同数据判断" || bad "Runner 的 sameData 判断被拆了"
 grep -q 'idleInterval' core/Serve.java && grep -q 'isTradingSession' core/Serve.java \
   && ok "Serve 非交易时段降频（idleInterval）还在" || bad "Serve 的时段降频被拆了"
-# cycle 必须跟账本末轮走：收盘后 skip 不落账时轮次不许虚涨（否则显示 33 轮、账本 32 条）
-grep -q 'CYCLE = (jc > 0) ? Math.max(CYCLE, jc) : CYCLE + 1;' core/Serve.java \
-  && ok "Serve 的 cycle 取账本末轮（skip 不虚涨）" || bad "Serve 的 cycle 又自增了"
+# cycle 必须跟账本末轮走，且是**直接赋值**：
+#  取 max 会让跨交易日卡在旧号（周五 32 -> 周一开盘 cycle=1 却显示 32）
+#  兜底自增会让收盘 skip 那轮凭空多一轮（显示多一轮、账本没这行）
+grep -q 'CYCLE = lastJournalCycle();' core/Serve.java \
+  && ok "Serve 的 cycle 直接取账本末轮" || bad "Serve 的 cycle 不是取账本末轮"
+grep -q 'Math.max(CYCLE' core/Serve.java \
+  && bad "cycle 又在取 max（跨交易日会卡住）" || ok "cycle 不取 max（跨交易日能归 1）"
+# 分区键是数据交易日，不是自然日：取数口径必须跟 Runner 一致
+grep -q 'Journal.latestYmd(dataDir.toFile())' core/Serve.java \
+  && ok "cycle 取最新分区（跟 Runner 的 date 同口径）" || bad "cycle 的分区口径被改成自然日了"
 
 echo
 echo "== 5o /api/quit：换包后能自己退（T-32）"
@@ -488,6 +495,64 @@ echo "$QY" | grep -q '"ok":true' && ok "带 yes=1 回 ok+pid" || bad "quit 没�
 sleep 1
 QC=$(curl -s -m 2 -o /dev/null -w "%{http_code}" "http://127.0.0.1:$QP/api/version")
 [ "$QC" = "000" ] && ok "退出后端口已关" || bad "进程没退，端口还回 $QC"
+
+echo
+echo "== 5p 池子增删（T-34）"
+# 原来加票只能手改 pool.txt 再重启。这组验的是"页面上能加能删"背后那四个接口。
+cp pool.txt /tmp/_pool_bak.$$ 2>/dev/null
+
+NJ=$(curl -s "$B/api/names?q=%E8%8C%85%E5%8F%B0")
+echo "$NJ" | grep -q '"code":"600519"' && ok "搜「茅台」能搜到 600519" || bad "搜名称没命中：$NJ"
+echo "$NJ" | grep -q '"in":true' && ok "已在池的候选带 in=true" || bad "没标出已在池：$NJ"
+NC=$(curl -s "$B/api/names?q=6005&n=3")
+eq "按代码前缀搜只回 3 条" "$(echo "$NC" | grep -o '"code"' | wc -l | tr -d ' ')" "3"
+echo "$NC" | grep -q '"total":[0-9]\{2,\}' && ok "total 报全部命中数（不是只报当前页）" || bad "total 不对：$NC"
+NX=$(curl -s "$B/api/names?q=zzzzzz")
+eq "搜不到时 hits 为空" "$(echo "$NX" | grep -o '"hits":\[\]' | head -1)" '"hits":[]'
+
+PS=$(curl -s "$B/api/pool")
+echo "$PS" | grep -q '"ok":true' && ok "/api/pool 回 ok" || bad "/api/pool 异常：$PS"
+echo "$PS" | grep -q '"max":20' && ok "/api/pool 带上限 20" || bad "/api/pool 没带上限"
+PN0=$(echo "$PS" | grep -o '"n":[0-9]*' | head -1 | cut -d: -f2)
+
+echo "$PS" | grep -q '"group"' && ok "池子每项带分组" || bad "池子项缺分组"
+
+# 写接口必须 POST：GET 打进来一律 405，免得浏览器预取/爬虫误改池子
+eq "GET 打 add 回 405" "$(curl -s -o /dev/null -w "%{http_code}" "$B/api/pool/add?code=000001")" "405"
+eq "GET 打 remove 回 405" "$(curl -s -o /dev/null -w "%{http_code}" "$B/api/pool/remove?code=000001")" "405"
+
+echo "  ---- 加一只 ----"
+AD=$(curl -s -X POST "$B/api/pool/add?code=000001")
+echo "$AD" | grep -q '"ok":true' && ok "POST add 成功" || bad "add 失败：$AD"
+eq "加完 n 加一" "$(echo "$AD" | grep -o '"n":[0-9]*' | head -1 | cut -d: -f2)" "$((PN0+1))"
+eq "pool.txt 真多一行" "$(grep -c '[0-9]' pool.txt)" "$((PN0+1))"
+grep -q '^000001:observe:0:main$' pool.txt && ok "落盘格式仍是四段 code:status:pin:group" || bad "落盘行格式变了：$(grep 000001 pool.txt)"
+DP=$(curl -s -X POST "$B/api/pool/add?code=000001")
+eq "重复加回 400" "$(curl -s -o /dev/null -w "%{http_code}" -X POST "$B/api/pool/add?code=000001")" "400"
+echo "$DP" | grep -q '已经在池子里' && ok "重复加有明确文案" || bad "重复加文案不对：$DP"
+eq "不存在的代码回 400" "$(curl -s -o /dev/null -w "%{http_code}" -X POST "$B/api/pool/add?code=999999")" "400"
+eq "非 6 位回 400" "$(curl -s -o /dev/null -w "%{http_code}" -X POST "$B/api/pool/add?code=6005")" "400"
+
+echo "  ---- 再移出 ----"
+RM=$(curl -s -X POST "$B/api/pool/remove?code=000001")
+echo "$RM" | grep -q '"ok":true' && ok "POST remove 成功" || bad "remove 失败：$RM"
+eq "移出后 n 回原值" "$(echo "$RM" | grep -o '"n":[0-9]*' | head -1 | cut -d: -f2)" "$PN0"
+eq "pool.txt 回原样" "$(diff -q pool.txt /tmp/_pool_bak.$$ >/dev/null && echo same)" "same"
+eq "移出不在池的回 400" "$(curl -s -o /dev/null -w "%{http_code}" -X POST "$B/api/pool/remove?code=000001")" "400"
+
+# /api/refresh 只验方法守卫：真跑一轮要 4~8 秒还会写账本，那是 ui_add.py 的活
+eq "GET 打 refresh 回 405" "$(curl -s -o /dev/null -w "%{http_code}" "$B/api/refresh")" "405"
+eq "其它接口不吃 POST" "$(curl -s -o /dev/null -w "%{http_code}" -X POST "$B/api/version")" "405"
+
+# 并发：手动轮与定时轮必须互斥，否则两边同时打上游、白烧一轮
+grep -q 'static final java.util.concurrent.Semaphore RUNLOCK' core/Serve.java \
+  && ok "跑轮用的是 Semaphore（能跨线程 release）" || bad "RUNLOCK 不是 Semaphore"
+grep -q 'Semaphore RUNLOCK' core/Serve.java \
+  && ! grep -q 'ReentrantLock RUNLOCK' core/Serve.java \
+  && ok "没有残留 ReentrantLock 版 RUNLOCK" || bad "还有 ReentrantLock 版 RUNLOCK"
+grep -q '"/api/pool/add".equals(path)' core/Serve.java \
+  && ok "路由里接了 /api/pool/add" || bad "没接 add 路由"
+rm -f /tmp/_pool_bak.$$
 
 echo "===== $PASS 通过 / $FAIL 失败 ====="
 [ "$FAIL" -eq 0 ] || exit 1
