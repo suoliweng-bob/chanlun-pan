@@ -239,9 +239,10 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
      在 82px 里被截成 "+27.94…"，vm 上却刚好放得下——截图两边的差异只有真机能暴露。
      12.7 第二次：涨幅中位列 58→70，同样是 4 个汉字的表头在雅黑下被截成「涨幅中…」。
      规律：凡 4 汉字表头、或"数字+徽章"的列，按 vm 量出来的宽度都要再留 ~20%。 */
-  /* 12.8（T-73）：涨幅中位后面插一列「今日中位」84px。这一列装两个值（今日中位 + 上涨占比），
-     所以按"数字+徽章"的规律再加 20%：vm 上 68px 就够，真机雅黑要给到 84。 */
-  grid-template-columns:minmax(120px,220px) 52px 70px 84px 68px 54px 58px 44px 48px 100px 72px 44px 42px 1fr;
+  /* 12.8（T-73）：涨幅中位后面插一列「今日中位」。这一列装两个值（今日中位 + 上涨占比），
+     按"数字+徽章"的规律要留 20%：vm 上 84px 就够，真机雅黑把「+2.39% 100%」截成了「10…」，
+     所以真机上再给 12px → 94。这是同类问题第三次（82→100、58→70、84→94），规律本身没变。 */
+  grid-template-columns:minmax(120px,220px) 52px 70px 94px 68px 54px 58px 44px 48px 100px 72px 44px 42px 1fr;
   font-size:11.5px;
 }
 .bdgrid>div{padding:2px 6px;line-height:1.42;border-bottom:1px solid #12181F;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
