@@ -273,7 +273,9 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 .bwh .x:hover{color:var(--t1)}
 /* T-74：150 → 190。一格现在装四样东西（代码/名称/涨幅/净额），150px 里名称只剩 2 个字，
    "潮宏基"被截成"潮…"——名字是这一屏最不能省的东西，宁可一行少放两格。 */
-.bwg{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:3px 8px}
+/* 12.42：一行里多了「超额 / 占板」两小字，190px 装不下会被挤成省略号，
+   所以最小列宽抬到 245；窄屏时列数变少、行数变多，但不出现截断。 */
+.bwg{display:grid;grid-template-columns:repeat(auto-fill,minmax(245px,1fr));gap:3px 8px}
 /* 12.7：热度分拆成四项百分位。一个 87 分可能是"涨停堆的"，也可能是"普涨堆的"，
    这两种在短线里完全不是一回事，所以把加权前的四项摆出来给人自己看。 */
 .cmp{display:flex;flex-wrap:wrap;align-items:center;gap:5px 16px;font-size:11px;color:var(--t2);
@@ -311,6 +313,7 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 .bc:hover{background:#18212B}
 .bc .c{color:var(--t3);font-family:var(--mono,monospace);font-size:10.5px}
 .bc .n{color:var(--t1);flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bw .bz{font-size:10px;color:#5F6E7E}
 .bc .p{font-variant-numeric:tabular-nums}
 .bc .p.up{color:var(--up)} .bc .p.dn{color:var(--dn)} .bc .p.fl{color:var(--t3)}
 .bc.nop .n{color:var(--t3)}
@@ -318,6 +321,11 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
    两个数不是一回事（一个是价变了多少，一个是钱进了多少），不能看起来一样重 */
 .bc .f{font-size:10px;color:var(--t3);font-variant-numeric:tabular-nums}
 .bc .f.up{color:var(--up)} .bc .f.dn{color:var(--dn)}
+/* 12.42：板内超额与占板。超额带符号且跟涨跌色走；占板是灰色中性值，不跟着涨跌染色 */
+.bc .ex{font-size:10px;color:var(--t3);font-variant-numeric:tabular-nums}
+.bc .ex.up{color:#7FA8C9} .bc .ex.dn{color:#C08A3E}
+.bc .ct{font-size:10px;color:#5F6E7E;font-variant-numeric:tabular-nums}
+.bc .ct.neg{color:#8A5A5A}
 .bwh .bs{cursor:pointer;color:var(--t3);border:1px solid transparent;border-radius:3px;padding:0 4px}
 .bwh .bs:hover{color:var(--t1)}
 .bwh .bs.on{color:var(--t1);border-color:#2A3846;background:#141B23}
@@ -6554,7 +6562,9 @@ function compsHtml(b){
     }
     // 成分按什么排，取决于问题是什么：看今天谁在涨按涨幅，看钱进了谁按净额。
     // 两个键都在，不替用户决定——「钱在哪些票里」这个问题，按涨幅排是答不出来的。
-    h += '<span class="bs' + (BCS==="chgp"?" on":"") + '" data-k="chgp">涨幅 ↓</span>'
+    // 12.42：把两个新小字的口径摊在块头，别让人以为"超额"是跨板块比
+    h += '<span class="bz">超额＝相对本板块涨幅中位；占板＝占本板块净额</span>'
+       + '<span class="bs' + (BCS==="chgp"?" on":"") + '" data-k="chgp">涨幅 ↓</span>'
        + '<span class="bs' + (BCS==="mf"?" on":"") + '" data-k="mf">净额 ↓</span>';
     if (d.err) h += '<span class="warn">' + esc(d.err) + '</span>';
   }
@@ -6584,6 +6594,17 @@ function compsHtml(b){
          + '<span class="n">' + esc(r.n || '无名称') + (isLead ? '<i class="ld">领头</i>' : '') + '</span>'
          + '<span class="p ' + (noP ? 'fl' : cls(r.chgp)) + '">' + (noP ? '—' : pct(r.chgp)) + '</span>'
          + (r.mf == null ? '' : '<span class="f ' + cls(r.mf) + '">' + (r.mf>0?'+':'') + Number(r.mf).toFixed(2) + '</span>')
+         // 12.42：这一行原来只回答"它涨了多少、净额多少"，答不出"这个板块靠谁撑着"。
+         // 超额 = 个股涨幅 − 板块涨幅中位（同一时点，板内的相对强弱，不是全市场比）；
+         // 占板 = 个股净额 / 板块净额（>100% 说明其余票在反向，那这个名次就不是板块的整体）。
+         // 两个都是"同一个板块内、同一份快照"的比值，口径自洽；缺一个就不算，不猜 0。
+         + (((r.chgp != null && b.m1 != null)) ?
+             '<span class="ex ' + cls(r.chgp - b.m1) + '" title="板内超额：个股涨幅 ' + pct(r.chgp)
+             + ' − 板块涨幅中位 ' + pct(b.m1) + '">超额 ' + pct(r.chgp - b.m1) + '</span>' : '')
+         + ((b.mf != null && b.mf > 0 && r.mf != null && Math.abs(Number(r.mf)) / b.mf * 100 >= 8) ?
+             '<span class="ct' + (Number(r.mf) < 0 ? ' neg' : '') + '" title="这个板块最近一天净额 '
+             + Number(b.mf).toFixed(2) + ' 亿，这只占 ' + (Number(r.mf) / b.mf * 100).toFixed(0)
+             + '%；超过 100% 说明其余票在反向">占板 ' + (Number(r.mf) / b.mf * 100).toFixed(0) + '%</span>' : '')
          + '</div>';
     }
     h += '</div>';
