@@ -29,6 +29,25 @@ html[data-theme="light"] .kb td,html[data-theme="light"] .kb th{border-color:var
 html[data-theme="light"] .row:hover{background:#EEF3FA}
 html[data-theme="light"] .row.sel{background:#E6EFFA}
 html[data-theme="light"] .row.msel{background:#EAF1FB}
+/* 深灰主题（T-56 / FR-312）：第三种配色，给"盯一整天"用。
+   深黑底（--bg #0A0E13）在暗房间里对比过强，看久了眼睛发涩；这一套把底色抬到中性灰、
+   把蓝调抽掉（深色主题的冷蓝最容易让人误判"资金是流入还是流出"这类冷色标注），
+   层级差压到最小，只靠字色和 1px 线分区。涨红跌绿的语义一律不动。 */
+html[data-theme="gray"]{
+  --bg:#16181B; --panel:#1C1F23; --panel2:#22262B; --panel3:#2A2F35;
+  --line:#2C3138; --line2:#3C434B;
+  --t1:#DDE1E6; --t2:#9AA2AB; --t3:#6B727B;
+  --up:#E45550; --dn:#3AB98C; --gold:#C6A052; --blue:#5C97D6;
+  --orange:#D08055; --red:#CE4744; --purple:#9D88CC;
+}
+html[data-theme="gray"] body{background:var(--bg)}
+html[data-theme="gray"] .toast{background:#2A2F35;border-color:var(--line2)}
+html[data-theme="gray"] #msbar{background:#1F2328;border-top:1px solid var(--line)}
+html[data-theme="gray"] .row:hover{background:#242A31}
+html[data-theme="gray"] .row.sel{background:#2A3138}
+html[data-theme="gray"] .row.msel{background:#2F363E}
+html[data-theme="gray"] .mbx{background:#202429}
+html[data-theme="gray"] .kb td,html[data-theme="gray"] .kb th{border-color:var(--line)}
 *{box-sizing:border-box}
 html,body{height:100%;margin:0}
 body{
@@ -1057,27 +1076,35 @@ html[data-theme="light"] .mbx{background:#F1F5FB}
 (function(){
 "use strict";
 
-/* ---------------- 主题（T-46 / FR-312） ----------------
+/* ---------------- 主题（T-46 / T-56 / FR-312） ----------------
    只切 html[data-theme]，颜色全部由 CSS 变量接管；存 localStorage，下次开机沿用。
-   不做"跟随系统"：盯盘多在盘中，白天系统是浅色、屏幕却是暗环境，跟随只会来回翻。 */
+   不做"跟随系统"：盯盘多在盘中，白天系统是浅色、屏幕却是暗环境，跟随只会来回翻。
+
+   三套：深（原黑蓝）、灰（T-56 新增，中性灰、抽掉蓝调，盯一整天用）、浅（白底）。
+   循环顺序按"由暗到亮"：深 → 灰 → 浅 → 深，点一次亮度上一步，不用记现在在第几档。 */
 var THEME_KEY = "v4.theme";
+var THEME_ORDER = ["dark", "gray", "light"];
+var THEME_NAME = {dark:"深", gray:"灰", light:"浅"};
 function applyTheme(t){
-  var dark = (t !== "light");
-  document.documentElement.setAttribute("data-theme", dark ? "dark" : "light");
+  if (THEME_ORDER.indexOf(t) < 0) t = "dark";
+  document.documentElement.setAttribute("data-theme", t);
   var b = document.getElementById("theme");
-  if (b) b.textContent = "主题 " + (dark ? "深" : "浅");
+  // 按钮上写明当前是哪套：只有两套时"深/浅"看一眼就知道档位，三套就得说清楚现在是"灰"
+  if (b) b.textContent = "主题 " + THEME_NAME[t];
 }
 function toggleTheme(){
-  var cur = document.documentElement.getAttribute("data-theme") === "light" ? "light" : "dark";
-  var nx = cur === "light" ? "dark" : "light";
+  var cur = document.documentElement.getAttribute("data-theme") || "dark";
+  var nx = THEME_ORDER[(THEME_ORDER.indexOf(cur) + 1) % THEME_ORDER.length];
   try { localStorage.setItem(THEME_KEY, nx); } catch(e){}
   applyTheme(nx);
+  toast("主题：" + THEME_NAME[nx]);
 }
 (function(){
   var t = "dark";
   try { t = localStorage.getItem(THEME_KEY) || "dark"; } catch(e){}
-  // ?theme=light 用来出浅色截图 / 分享固定配色，不做持久化
-  if (/[?&]theme=light\b/.test(location.search)) t = "light";
+  // ?theme=gray 用来出截图 / 分享固定配色，不做持久化
+  var m = location.search.match(/[?&]theme=(dark|gray|light)\b/);
+  if (m) t = m[1];
   applyTheme(t);
 })();
 

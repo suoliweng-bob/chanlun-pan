@@ -809,6 +809,11 @@ PY2
 eq "导出：未知 what 回 400" "$(curl -s -o /dev/null -w '%{http_code}' "$B/api/export?what=nope")" "400"
 grep -q 'data-exp="bt"' "$IDX" && grep -q 'function exportCsv' "$IDX" && ok "前端有导出入口与 exportCsv" || bad "前端缺导出入口"
 
+# ---------- §5x 三套主题（T-56 / FR-312） ----------
+grep -q 'html\[data-theme="gray"\]' "$IDX" && ok "前端有深灰主题的变量块" || bad "缺 html[data-theme=\"gray\"]"
+grep -q 'THEME_ORDER = \["dark", "gray", "light"\]' "$IDX" && ok "主题循环是三档（深→灰→浅）" || bad "THEME_ORDER 不是三档"
+grep -q 'theme=(dark|gray|light)' "$IDX" && ok "可用 ?theme= 指定三套之一（出图/分享）" || bad "?theme= 不认 gray"
+
 rm -f /tmp/_pool_bak.$$
 
 echo "===== $PASS 通过 / $FAIL 失败 ====="
