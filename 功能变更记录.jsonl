@@ -1566,3 +1566,5 @@
 {"date": "2026-12-06", "id": "ALL", "action": "校验", "source": "自动", "note": "功能表驱动校验：760 项断言，FAIL 0，manual 492", "result": "pass"}
 {"date": "2026-12-06", "id": "ALL", "action": "校验", "source": "自动", "note": "功能表驱动校验：760 项断言，FAIL 0，manual 492", "result": "pass"}
 {"date": "2026-12-06", "id": "ALL", "action": "校验", "source": "自动", "note": "功能表驱动校验：760 项断言，FAIL 0，manual 492", "result": "pass"}
+{"date": "2026-12-07", "id": "F-030~F-037,F-120~F-122", "action": "停用", "source": "人工", "note": "旧 WPF 面板已删除，11 条状态改 off（只停用不删行）；F-205 side pc→server（产线，非面板 UI）", "result": "done"}
+{"date": "2026-12-07", "id": "ALL", "action": "校验", "source": "自动", "note": "功能表驱动校验：760 项断言，FAIL 0，manual 492", "result": "pass"}
