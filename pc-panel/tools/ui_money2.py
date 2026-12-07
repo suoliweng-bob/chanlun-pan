@@ -199,6 +199,24 @@ try:
     chk("1280 下不横向溢出",
         ev("document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1"), True)
 
+    # T-80：资金榜行右键 = 加池菜单（不是直接跳详情）
+    load("#money")
+    menu = ev("(function(){var e=document.querySelector('#mbody .mrow');"
+              "if(!e)return null;"
+              "e.dispatchEvent(new MouseEvent('contextmenu',{bubbles:true,cancelable:true,clientX:120,clientY:320}));"
+              "var m=document.getElementById('menu');"
+              "return [m.hidden, m.textContent];})()")
+    chk("右键行弹出菜单", bool(menu) and menu[0] is False, True)
+    chk("菜单含「加进观察」", bool(menu) and ("加进观察" in menu[1]), True)
+    chk("菜单含「加进主线」", bool(menu) and ("加进主线" in menu[1]), True)
+    chk("菜单含「看个股详情」", bool(menu) and ("看个股详情" in menu[1]), True)
+    chk("资金榜行名称可点（带下划线类）", ev(
+        "(function(){var e=document.querySelector('#mbody .mrow .nm');"
+        "return e?e.className.indexOf('lnk')>=0:false;})()"), True)
+    # 走真实关闭路径：点菜单外面（document 上的 mousedown 监听负责收起）
+    ev("document.dispatchEvent(new MouseEvent('mousedown',{bubbles:true}))")
+    chk("关闭后菜单隐藏", ev("document.getElementById('menu').hidden"), True)
+
     ok = sum(1 for x in res if x)
     print("\n%d 条断言 / %d 通过 / %d 失败" % (len(res), ok, len(res) - ok))
     if ok != len(res): sys.exit(1)
