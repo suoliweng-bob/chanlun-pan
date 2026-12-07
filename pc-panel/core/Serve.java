@@ -343,8 +343,45 @@ public class Serve {
     }
 
     /** 当前池子（带名字与分组），加/删成功也用它回包，前端一次拿到新状态 */
+    /* T-81：入池理由。pool.txt 每行是 code:status:qty:group 四段，改分组那边是按
+       p[0]+p[1]+p[2]+grp 重建整行的，塞第五段会被静默抹掉，所以理由单独落一个文件。
+       只做加法：读不到就是没有理由，不影响任何既有逻辑。 */
+    static java.nio.file.Path poolWhyPath() {
+        return root.resolve("data/poolwhy.json");
+    }
+
+    static org.json.JSONObject poolWhyLoad() {
+        try {
+            java.nio.file.Path p = poolWhyPath();
+            if (!java.nio.file.Files.isRegularFile(p)) return new org.json.JSONObject();
+            String s2 = new String(java.nio.file.Files.readAllBytes(p), StandardCharsets.UTF_8);
+            return s2.trim().isEmpty() ? new org.json.JSONObject() : new org.json.JSONObject(s2);
+        } catch (Throwable t) { return new org.json.JSONObject(); }
+    }
+
+    static void poolWhySave(String code, String why) {
+        if (why == null || why.trim().isEmpty()) return;
+        try {
+            org.json.JSONObject o = poolWhyLoad();
+            org.json.JSONObject rec = new org.json.JSONObject();
+            rec.put("d", today8());
+            rec.put("why", why.length() > 200 ? why.substring(0, 200) : why);
+            o.put(code, rec);
+            java.nio.file.Path f = poolWhyPath();
+            java.nio.file.Files.createDirectories(f.getParent());
+            java.nio.file.Path tmp = f.resolveSibling("poolwhy.json.tmp");
+            java.nio.file.Files.write(tmp, o.toString().getBytes(StandardCharsets.UTF_8));
+            try {
+                java.nio.file.Files.move(tmp, f, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+            } catch (Exception e) {
+                java.nio.file.Files.move(tmp, f, StandardCopyOption.REPLACE_EXISTING);
+            }
+        } catch (Throwable t) { System.out.println("POOLWHY 写失败 " + t); }
+    }
+
     static String poolOk() {
         org.json.JSONArray arr = new org.json.JSONArray();
+        org.json.JSONObject whyMap = poolWhyLoad();
         for (String ln : poolLines()) {
             String[] p = ln.split(":");
             org.json.JSONObject x = new org.json.JSONObject();
@@ -352,6 +389,8 @@ public class Serve {
             x.put("name", NAMES == null ? "" : NAMES.optString(p[0], ""));
             x.put("status", p.length > 1 ? p[1] : "observe");
             x.put("group", p.length > 3 ? p[3] : "");
+            org.json.JSONObject wr = whyMap.optJSONObject(p[0]);
+            if (wr != null) x.put("why", wr.optString("why", ""));
             arr.put(x);
         }
         org.json.JSONObject o = new org.json.JSONObject();
@@ -478,6 +517,7 @@ public class Serve {
             } catch (Exception e) {
                 return poolErr("写 pool.txt 失败：" + e.getMessage());
             }
+            poolWhySave(code, qp(qs, "why"));
             String nm = NAMES == null ? "" : NAMES.optString(code, "");
             System.out.println("POOL + " + code + " " + nm + " (" + grp + ")，现 " + lines.size() + " 只");
             return poolOk();
@@ -3355,6 +3395,7 @@ public class Serve {
             }
         }
         o.put("pool", pool);
+        o.put("poolWhy", poolWhyLoad());   // T-81：入池理由（code → {d, why}），没有就是空对象
         org.json.JSONObject gs = new org.json.JSONObject();
         gs.put("all", all);
         gs.put("watch", watch);

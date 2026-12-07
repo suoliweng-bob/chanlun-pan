@@ -217,6 +217,18 @@ try:
     ev("document.dispatchEvent(new MouseEvent('mousedown',{bubbles:true}))")
     chk("关闭后菜单隐藏", ev("document.getElementById('menu').hidden"), True)
 
+    # T-81：导出按钮 + 入池理由随行带出
+    chk("工具条有「导出」按钮", ev(
+        "(function(){var b=document.getElementById('mexp');return b?b.textContent.trim():'';})()"), "导出")
+    chk("资金榜行带入池理由（data-why 非空）", ev(
+        "(function(){var r=document.querySelector('#mbody .mrow');"
+        "var w=r?r.getAttribute('data-why'):'';return !!(w&&w.length>6&&w.indexOf('龙虎榜')>=0);})()"), True)
+    ev("(function(){document.querySelector('#mseg .sg[data-s=\"all\"]').click();})()")
+    time.sleep(1.6)
+    chk("全市场行带入池理由（净额口径）", ev(
+        "(function(){var r=document.querySelector('#mbody .mrow');"
+        "var w=r?r.getAttribute('data-why'):'';return !!(w&&w.indexOf('全市场主力净额')>=0);})()"), True)
+
     ok = sum(1 for x in res if x)
     print("\n%d 条断言 / %d 通过 / %d 失败" % (len(res), ok, len(res) - ok))
     if ok != len(res): sys.exit(1)

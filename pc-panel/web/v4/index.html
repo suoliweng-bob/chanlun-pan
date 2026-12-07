@@ -480,6 +480,9 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 .sg:hover,.wn:hover{color:var(--t1)}
 .sg.on,.wn.on{background:var(--panel3);color:var(--t1);box-shadow:inset 0 0 0 1px var(--line2)}
 .mnyinfo{margin-left:auto;font-size:10.5px;color:var(--t3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mexp{margin-left:8px;flex:0 0 auto;height:22px;padding:0 10px;font-size:11px;cursor:pointer;
+  background:var(--panel2);color:var(--t2);border:1px solid var(--line2);border-radius:3px}
+.mexp:hover{color:var(--gold);border-color:var(--gold)}
 .mnyline{font-size:10.5px;color:var(--t3);line-height:1.75;padding:6px 10px;border-bottom:1px solid var(--line);flex:0 0 auto}
 .mnyline b{color:var(--t2);font-weight:400}
 .mnyhd{display:grid;grid-template-columns:var(--mcols,1fr);height:26px;flex:0 0 26px;align-items:center;
@@ -1113,6 +1116,7 @@ html[data-theme="light"] .mbx{background:#F1F5FB}
             <div class="wn" data-w="5">近 5 日</div>
           </div>
           <div class="mnyinfo" id="minfo">—</div>
+          <button class="mexp" id="mexp" title="导出当前这一段榜单为 CSV（带 BOM，Excel 直接打开不乱码）">导出</button>
         </div>
         <div class="mnyline" id="mnote"></div>
         <div class="mnyhd" id="mhead"></div>
@@ -1695,6 +1699,12 @@ function renderTable(){
       var c = this.getAttribute("data-code");
       select(c); DET = null; DETCODE = ""; switchView("detail");
     };
+    // T-81：入池理由挂在行上，鼠标停一下就知道当初为什么加这只
+    (function(r){
+      var c = r.getAttribute("data-code");
+      var w = SH && SH.poolWhy && SH.poolWhy[c];
+      if (w && w.why) r.title = "入池理由" + (w.d ? "（" + w.d + "）" : "") + "：" + w.why;
+    })(rows[j]);
   }
   renderRowStat();
   msPaint();     // 重绘后把多选高亮补回来（SSE 每轮都会重渲染整表）
@@ -2945,7 +2955,8 @@ function actMenuPick(a){
     return;
   }
   var g = (a === "pmain") ? "main" : "watch";
-  post("/api/pool/add?code=" + encodeURIComponent(code) + "&group=" + g).then(function(d){
+  var wh = MENU.why ? ("&why=" + encodeURIComponent(MENU.why)) : "";
+  post("/api/pool/add?code=" + encodeURIComponent(code) + "&group=" + g + wh).then(function(d){
     toast("已加入" + (g === "main" ? "主线" : "观察") + "，池子 " + d.n + " 只");
     // /api/shell 的 pool 是上一轮快照，本地先补一条，免得同一只票连点两次白跑
     if (SH && SH.pool && SH.pool.indexOf(code) < 0) SH.pool.push(code);
@@ -2957,10 +2968,10 @@ function actMenuPick(a){
    这两张榜上的票绝大多数**不在池里**，所以不能套盯盘台那套「对池内票做什么」的菜单；
    但也不该像候选票那样不给详情——详情页 lite 态本来就能看非池票的 K 线与快照。
    于是合并成四项：看详情 / 加进主线 / 加进观察 / 复制代码。 */
-function openMenuFlow(code, nm, x, y){
+function openMenuFlow(code, nm, x, y, why){
   var m = $("menu");
   if (!m) return;
-  MENU.code = code; MENU.nm = nm || "";
+  MENU.code = code; MENU.nm = nm || ""; MENU.why = why || "";
   m.innerHTML =
       '<div class="mi" data-a="pdetail">看个股详情<span class="k">'
         + esc(nm || "") + '</span></div>'
@@ -2981,7 +2992,7 @@ function openMenuFlow(code, nm, x, y){
 function closeMenu(){
   var m = $("menu");
   if (m) m.hidden = true;
-  MENU.code = "";
+  MENU.code = ""; MENU.nm = ""; MENU.why = "";
 }
 
 function actMenu(a){
@@ -3078,6 +3089,44 @@ function expRows(list, name){
   for (var i=0;i<list.length;i++)
     rows.push(EXP_COLS.map(function(x){ return list[i][x[1]]; }));
   downloadCsv(name, head, rows);
+}
+
+/* T-81：资金页导出。不另列字段——直接用当前这段的列定义（mcols），
+   列头、顺序、单位都跟屏幕上一模一样，不会出现「表里叫净买、导出叫 net」这种对不上。 */
+function expMoney(){
+  var seg = msegNow(), win = mwinNow(), d = MNY.data;
+  if (!d){ toast("还没有数据", true); return; }
+  var cs = mcols(), rs;
+  if (seg === "all") rs = (d.top || []).concat(d.bot || []);
+  else rs = mrowsSorted();
+  if (!rs || !rs.length){ toast("这一段没有数据", true); return; }
+  // 整列都是数组或空的（比如"10日"那列迷你走势）直接不导：留着这列也没法用
+  cs = cs.filter(function(c){
+    if (c.k === "c" || c.k === "nm") return true;
+    return rs.some(function(r){
+      var v = r[c.k];
+      return v != null && Object.prototype.toString.call(v) !== "[object Array]";
+    });
+  });
+  var head = cs.map(function(c){
+    // 屏幕上金额列的头注是"亿/万"，CSV 里得落到列名上，否则拿进 Excel 算会差一万倍
+    var u = "";
+    if (seg === "all" && (c.k === "net" || c.k === "amt")) u = "(亿)";
+    else if (seg !== "all" && (c.k === "net" || c.k === "amt" || c.k === "brk" || c.k === "org" || c.k === "north")) u = "(万)";
+    return (c.t || c.k) + u;
+  });
+  var body = rs.map(function(r){
+    return cs.map(function(c){
+      var v = r[c.k];
+      if (v == null) return "";
+      if (Object.prototype.toString.call(v) === "[object Array]") return "";   // 迷你走势列，导出只能是废话
+      if (typeof v === "object") return JSON.stringify(v);
+      return v;
+    });
+  });
+  var name = "资金_" + (seg === "all" ? "全市场" : seg === "today" ? (win > 1 ? "近" + win + "日" : "当日")
+             : seg === "seat" ? "席位画像" : "按板块") + "_" + today8() + ".csv";
+  downloadCsv(name, head, body);
 }
 
 function today8(){
@@ -3445,6 +3494,7 @@ function bindAdd(){
     if (ev.key === "Escape") closeMenu();
   });
   // ---- 批量条按钮（T-40） ----
+  if ($("mexp")) $("mexp").onclick = expMoney;
   if ($("mscopy")) $("mscopy").onclick = msCopy;
   if ($("msrm"))    $("msrm").onclick = function(){ msRemove(this); };
   if ($("msgrpw"))  $("msgrpw").onclick = function(){ msGroup("watch"); };
@@ -4348,6 +4398,27 @@ function mNote(){
     + "要看这只票本身，<b>点名称</b>（带下划线）进详情，<b>右键整行</b>可看详情 / 加进主线 / 加进观察。"
     + "「10日」是<b>上榜日</b>净额（不是连续 10 天）；「距20线」是收盘对 MA20 的偏离；标「新」= 10 日内首次上榜。";
 }
+/* T-81：一句话说清「为什么把这只加进池子」，随加池一起写进 data/poolwhy.json，
+   之后在池子行上 hover 就能看到。不留长段——这是留档，不是给人读半天。 */
+function mWhy(r, kind){
+  var dt = (MNY.data && MNY.data.date) ? MNY.data.date : "";
+  var p = [], win = mwinNow();
+  if (kind === "all"){
+    p.push(dt + " 全市场主力净额 " + (r.net > 0 ? "+" : "") + Number(r.net).toFixed(2) + "亿（新浪口径）");
+    if (r.chg != null) p.push("涨 " + Number(r.chg).toFixed(2) + "%");
+    if (r.amt != null) p.push("成交 " + Number(r.amt).toFixed(2) + "亿");
+    if (r.turn != null) p.push("换手 " + Number(r.turn).toFixed(2) + "%");
+    return p.join(" · ");
+  }
+  p.push(dt + " " + (win > 1 ? "近" + win + "日" : "") + "龙虎榜 净买 " + (r.net > 0 ? "+" : "") + mnum(r.net));
+  if (r.brk) p.push("游资 " + mcell(r.brk));
+  if (r.org) p.push("机构 " + mcell(r.org));
+  if (r.m20 != null) p.push("距20线 " + pct(r.m20));
+  if (r.top1 != null && r.top1 >= 0) p.push("单席 " + Math.round(r.top1 * 100) + "%");
+  if (r.why) p.push(r.why);
+  return p.join(" · ");
+}
+
 function mBuySell(r){
   var b = r.b || [], s = r.s || [], tot = 0, totS = 0, i;
   for (i=0;i<b.length;i++) tot += Number(b[i][2]||0);
@@ -4435,7 +4506,8 @@ function renderMoney(){
         + '<div class="mut">' + esc(r.top || "—") + '</div>'
         + '</div>';
     } else if (win > 1){
-      h += '<div class="mrow' + (on?" on":"") + '" data-k="' + esc(key) + '" data-n="' + esc(r.nm||"") + '">'
+      h += '<div class="mrow' + (on?" on":"") + '" data-k="' + esc(key) + '" data-n="' + esc(r.nm||"")
+        + '" data-why="' + esc(mWhy(r, "multi")) + '">'
         + '<div class="cd">' + esc(r.c) + '</div>'
         + '<div class="nm">' + esc(r.nm) + '</div>'
         + '<div class="mut">' + esc(r.bk || "—") + '</div>'
@@ -4451,7 +4523,8 @@ function renderMoney(){
         + '</div>';
       if (on) h += mDayList(r);
     } else {
-      h += '<div class="mrow' + (on?" on":"") + '" data-k="' + esc(key) + '" data-n="' + esc(r.nm||"") + '">'
+      h += '<div class="mrow' + (on?" on":"") + '" data-k="' + esc(key) + '" data-n="' + esc(r.nm||"")
+        + '" data-why="' + esc(mWhy(r, "today")) + '">'
         + '<div class="cd">' + esc(r.c) + '</div>'
         + '<div class="nm">' + esc(r.nm)
         + (r.n5 ?
@@ -4507,7 +4580,7 @@ function renderMoney(){
       }
       rowEl.oncontextmenu = function(ev){
         ev.preventDefault();
-        openMenuFlow(code, nm, ev.clientX, ev.clientY);
+        openMenuFlow(code, nm, ev.clientX, ev.clientY, rowEl.getAttribute("data-why") || "");
       };
     })(el);
   }
@@ -4555,7 +4628,8 @@ function renderMoneyAll(){
   h += msecRow("主力净流入前 " + arr.length, "按净额降序");
   for (i=0;i<arr.length;i++){
     var r = arr[i];
-    h += '<div class="mrow" data-c="' + esc(r.c) + '" data-n="' + esc(r.nm || "") + '">'
+    h += '<div class="mrow" data-c="' + esc(r.c) + '" data-n="' + esc(r.nm || "")
+      + '" data-why="' + esc(mWhy(r, "all")) + '">'
       + '<div class="cd">' + esc(r.c) + '</div>'
       + '<div class="nm">' + esc(r.nm || "—") + '</div>'
       + '<div class="r ' + cls(r.chg) + '">' + (r.chg==null ? "—" : pct(r.chg)) + '</div>'
@@ -4568,7 +4642,8 @@ function renderMoneyAll(){
   h += msecRow("主力净流出前 " + arr.length, "按净额升序，最流出在前");
   for (i=0;i<arr.length;i++){
     var r2 = arr[i];
-    h += '<div class="mrow" data-c="' + esc(r2.c) + '" data-n="' + esc(r2.nm || "") + '">'
+    h += '<div class="mrow" data-c="' + esc(r2.c) + '" data-n="' + esc(r2.nm || "")
+      + '" data-why="' + esc(mWhy(r2, "all")) + '">'
       + '<div class="cd">' + esc(r2.c) + '</div>'
       + '<div class="nm">' + esc(r2.nm || "—") + '</div>'
       + '<div class="r ' + cls(r2.chg) + '">' + (r2.chg==null ? "—" : pct(r2.chg)) + '</div>'
@@ -4590,7 +4665,8 @@ function renderMoneyAll(){
       var c = this.getAttribute("data-c");
       if (!c) return;
       ev.preventDefault();
-      openMenuFlow(c, this.getAttribute("data-n") || "", ev.clientX, ev.clientY);
+      openMenuFlow(c, this.getAttribute("data-n") || "", ev.clientX, ev.clientY,
+        this.getAttribute("data-why") || "");
     };
   }
 }
