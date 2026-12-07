@@ -108,7 +108,7 @@ try:
 
     heads = ev("(function(){var a=[],h=document.querySelectorAll('#bd-rows .hd');"
                "for(var i=0;i<h.length;i++)a.push(h[i].textContent.trim());return a;})()")
-    chk("表头 14 列", len(heads), 14)
+    chk("表头 15 列", len(heads), 15)   # T-89：净额后插了「资金节奏」
     chk("含「5日」", "5日" in heads, True)
     chk("含「额环比」", "额环比" in heads, True)
     chk("不再有「额占比」", ("额占比" in heads), False)
@@ -158,6 +158,74 @@ try:
     chk("百分位在 0-100 且条宽对得上", bad, 0)
     chk("1280 下不横向溢出",
         ev("document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1"), True)
+
+    # ---------------- T-89 板块资金节奏（连几天在进 / 单日冲一下） ----------------
+    # 这一列的全部价值是"钱是连着几天在进，还是单日冲一下"。所以断言分两层：
+    # 接口层先保证 st/sd/sn 与快照天数自洽；页面层再保证文字就是接口那个意思，不是自己另算一套。
+    chk("表头含「资金节奏」", "资金节奏" in heads, True)
+
+    sdays = d.get("snap_days") or []
+    chk("snap_days 升序", sdays, sorted(sdays))
+    chk("snap_n 等于实际天数", d.get("snap_n"), len(sdays))
+    # 被判定"内容同于哪天"的日期不能同时又留在保留日里——两边都算就是把同一份数据当两天
+    chk("被丢掉的同内容日不在保留日里",
+        [x["d"] for x in (d.get("snap_dup") or []) if x["d"] in sdays], [])
+
+    allb = d.get("boards") or []
+    bad = []
+    for b in allb:
+        st, snv = b.get("st"), b.get("sn")
+        if st is None or snv is None: bad.append((b["n"], "缺 st/sn")); continue
+        if snv != len(sdays): bad.append((b["n"], "sn≠快照天数"))
+        if st > snv: bad.append((b["n"], "st>sn"))
+        seq = [x for x in (b.get("seq") or []) if x is not None]
+        if seq and st and (seq[-1] > 0) != (b.get("sd") > 0): bad.append((b["n"], "sd 与最近一天不同号"))
+        if st == 0 and seq: bad.append((b["n"], "有数值却 st=0"))
+    chk("每行 st<=sn、sd 与最近一天同号", bad[:3], [])
+
+    chk("节奏格子数 = 板块行数",
+        ev("document.querySelectorAll('#bd-rows .rhy').length"),
+        ev("document.querySelectorAll('#bd-rows .rowb').length"))
+
+    def rhy(name):
+        # .rowb 往后数 10 格才是「资金节奏」（板块/热度/涨幅中位/今日中位/5日/上涨/额环比/涨停/在榜/净额）
+        # 板块名里有中文、也可能带引号，一律用 json.dumps 生成 JS 字符串，别让引号撞车
+        sel = '#bd-rows .rowb[data-b="' + name.replace('"', '\\"') + '"]'
+        return ev("(function(){var r=document.querySelector(" + json.dumps(sel) + ");"
+                  "if(!r)return null;var e=r;for(var k=0;k<10;k++)e=e.nextElementSibling;"
+                  "if(!e)return null;var q=e.querySelector('b');"
+                  "return {t:e.textContent.trim(),b:q?q.textContent.trim():'',tt:e.getAttribute('title')||'',"
+                  "sw:e.scrollWidth,cw:e.clientWidth};})()")
+
+    def want_rh(b):
+        if not b.get("st"): return "—"
+        return ("连%d" % b["st"] if b["st"] >= 2 else "单日") + ("进" if b.get("sd") > 0 else "出")
+
+    big2 = sorted(allb, key=lambda b: abs(b.get("mf") or 0))[0]
+    g1 = rhy(big2["n"])
+    chk("净额最大板块的节奏文字与接口一致", g1 and g1["b"], want_rh(big2))
+    chk("节奏格不截断", g1 and g1["sw"] <= g1["cw"] + 1, True)
+
+    over = [b for b in allb if (b.get("conc") or 0) > 100]
+    if over:
+        g2 = rhy(over[0]["n"])
+        # >100% 不能写成「集中 213%」——最大那只票比板块合计还多，含义是其余票在反向
+        chk("集中度 >100% 写「单只超额」", g2 and g2["t"].find("单只超额") >= 0, True)
+        chk("集中度 >100% 的说明写清「超过板块合计」",
+            g2 and ("超过板块合计" in (g2["tt"] or "")), True)
+    midc = [b for b in allb if 60 <= (b.get("conc") or 0) <= 100]
+    if midc:
+        g3 = rhy(midc[0]["n"])
+        chk("集中度 60-100% 显示「集中N%」",
+            g3 and ("集中%d%%" % midc[0]["conc"]) in g3["t"], True)
+
+    fd = ev("document.getElementById('bd-flowday').textContent") or ""
+    chk("页头写清本机快照天数", ("本机资金快照 %d 天" % len(sdays)) in fd, True)
+    if d.get("snap_dup"):
+        chk("页头说明被丢掉的快照", ("不当新一天" in fd), True)
+    chk("缺快照的板块标 — 而不是 0",
+        ev("(function(){var a=document.querySelectorAll('#bd-rows .rhy b'),n=0;"
+           "for(var i=0;i<a.length;i++)if(a[i].textContent.trim()==='0')n++;return n;})()"), 0)
 
     ok = sum(1 for x in res if x)
     print("\n%d 条断言 / %d 通过 / %d 失败" % (len(res), ok, len(res) - ok))

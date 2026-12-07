@@ -1612,7 +1612,9 @@ public class Serve {
         org.json.JSONArray ts = bd.optJSONArray("themes");
         org.json.JSONArray bs = bd.optJSONArray("boards");
         o.put("themes", flowName(ts));
-        o.put("boards", flowName(bs));
+        org.json.JSONArray bjn = flowName(bs);
+        boardRhy(bjn, o);
+        o.put("boards", bjn);
         o.put("n_theme", ts == null ? 0 : ts.length());
         o.put("n_board", bs == null ? 0 : bs.length());
         // T-73：今日扫描的元信息跟着一起出去。少了它，前端没法说清"今日"这一列是几点几分
@@ -1623,6 +1625,189 @@ public class Serve {
         o.put("ln", bd.optInt("ln", 0));
         if (bd.has("lfail")) o.put("lfail", bd.optInt("lfail", 0));
         return new String[]{"200 OK", o.toString()};
+    }
+
+    /* ---------------- 板块资金「节奏」：连几天在进 / 单日冲一下 ---------------- */
+
+    /**
+     * 本机有多少**真正不同**的板块资金快照，就有多少天的序列。两个来源合并：
+     *   ① data/boardhist/YYYYMMDD.json —— Runner 每轮落的收盘快照（全字段）；
+     *   ② data/flow/YYYYMMDD.json —— boardflow 当日快照（只有净额与 top1）。
+     * flow 从更早就在落，boardhist 是 12.7 才加的，只用 boardhist 会少掉历史那几天。
+     *
+     * **必须去重**：产线没刷新时，新一天的文件名里装的是上一天的数——
+     * 12-04 与 12-07 的净额序列逐项完全相同（41.11 / 41.1142 只差浮点尾巴）。
+     * 不识别这种情况，"连 2 天在进"就是拿同一份数据当两天数出来的假结论。
+     * 判据：与上一个保留日相比，重合板块里 ≥95% 的净额相同（容差 0.1%，两边精度不同）→ 视为同一份，
+     * 丢弃较晚的那天并记进 snap_dup，页面如实说明"这份快照与哪天内容一致"。
+     */
+    static java.util.LinkedHashMap<String, java.util.ArrayList<Double>> BOARD_SER = null;
+    static java.util.HashMap<String, Double> BOARD_TOP1 = new java.util.HashMap<String, Double>();
+    static java.util.ArrayList<String> BOARD_SER_DAYS = new java.util.ArrayList<String>();
+    static org.json.JSONArray BOARD_DUP = new org.json.JSONArray();
+    static String BOARD_SER_KEY = "";
+
+    static java.util.LinkedHashMap<String, java.util.ArrayList<Double>> boardMfSeries() {
+        java.io.File bh = dataDir.resolve("boardhist").toFile();
+        java.io.File fl = dataDir.resolve("flow").toFile();
+        java.util.TreeMap<String, java.io.File> pick = new java.util.TreeMap<String, java.io.File>();
+        java.io.File[][] dirs = new java.io.File[][]{{fl}, {bh}};   // 先 flow 后 boardhist：后者覆盖前者
+        StringBuilder key = new StringBuilder();
+        for (java.io.File[] dp : dirs) {
+            java.io.File[] fs = dp[0].listFiles();
+            for (int i = 0; fs != null && i < fs.length; i++) {
+                String n = fs[i].getName();
+                if (!n.endsWith(".json") || n.length() != 13) continue;
+                String d8 = n.substring(0, 8);
+                if (!d8.matches("[0-9]{8}")) continue;
+                pick.put(d8, fs[i]);
+                key.append(d8).append(':').append(fs[i].length()).append(':')
+                   .append(fs[i].lastModified()).append(';');
+            }
+        }
+        if (BOARD_SER != null && key.toString().equals(BOARD_SER_KEY)) return BOARD_SER;
+
+        java.util.ArrayList<String> all = new java.util.ArrayList<String>(pick.keySet());
+        java.util.ArrayList<String> days = new java.util.ArrayList<String>();
+        java.util.ArrayList<java.util.LinkedHashMap<String, Double>> maps =
+                new java.util.ArrayList<java.util.LinkedHashMap<String, Double>>();
+        java.util.HashMap<String, Double> t1All = new java.util.HashMap<String, Double>();
+        org.json.JSONArray dup = new org.json.JSONArray();
+        for (String d8 : all) {
+            java.io.File f = pick.get(d8);
+            org.json.JSONObject o = null;
+            try {
+                o = new org.json.JSONObject(new String(
+                        java.nio.file.Files.readAllBytes(f.toPath()), StandardCharsets.UTF_8));
+            } catch (Throwable t) { o = null; }
+            if (o == null) continue;
+            java.util.LinkedHashMap<String, Double> one = new java.util.LinkedHashMap<String, Double>();
+            java.util.HashMap<String, Double> t1 = new java.util.HashMap<String, Double>();
+            org.json.JSONArray rows = o.optJSONArray("b");          // boardhist：数组行，净额第 9 列
+            if (rows != null) {
+                for (int i = 0; i < rows.length(); i++) {
+                    org.json.JSONArray r = rows.optJSONArray(i);
+                    if (r == null || r.length() < 9) continue;
+                    String nm = r.optString(0, "");
+                    if (nm.isEmpty() || r.isNull(8)) continue;
+                    one.put(nm, r.optDouble(8));
+                }
+            }
+            org.json.JSONObject bd = o.optJSONObject("boards");      // flow：对象 {名:{mf, top1}}
+            if (bd != null) {
+                java.util.Iterator<String> it = bd.keys();
+                while (it.hasNext()) {
+                    String nm = it.next();
+                    org.json.JSONObject x = bd.optJSONObject(nm);
+                    if (x == null || !x.has("mf") || x.isNull("mf")) continue;
+                    if (!one.containsKey(nm)) one.put(nm, x.optDouble("mf"));
+                    if (x.has("top1") && !x.isNull("top1")) t1.put(nm, x.optDouble("top1"));
+                }
+            }
+            if (one.isEmpty()) continue;
+            t1All.putAll(t1);        // top1 与"算不算新的一天"无关，重复快照的也要留（集中度照算）
+            // 与上一个保留日比对：内容一致就不再算作独立的一天
+            int idx = days.size() - 1;
+            if (idx >= 0) {
+                java.util.LinkedHashMap<String, Double> prev = maps.get(idx);
+                int ov = 0, same = 0;
+                for (java.util.Map.Entry<String, Double> e : one.entrySet()) {
+                    Double b = prev.get(e.getKey());
+                    if (b == null) continue;
+                    ov++;
+                    double a0 = e.getValue();
+                    // 容差取 0.1%：boardhist 存的是产线四舍五入到分位的值（41.11），
+                    // flow 存原始值（41.1142），同一份数据在两边精度不同，不能因此当成两天。
+                    // boardhist 是四舍五入到 0.01 亿的，绝对差可以到 0.005；再给 0.1% 兜住大数。
+                    if (Math.abs(a0 - b) <= Math.max(0.0051, Math.abs(b) * 0.001)) same++;
+                }
+                if (ov > 0 && same * 100 >= ov * 95) {
+                    org.json.JSONObject x = new org.json.JSONObject();
+                    x.put("d", d8);
+                    x.put("same", days.get(idx));
+                    x.put("pct", Math.round(same * 100.0 / ov));
+                    dup.put(x);
+                    continue;
+                }
+            }
+            days.add(d8);
+            maps.add(one);
+        }
+        java.util.LinkedHashMap<String, java.util.ArrayList<Double>> ser =
+                new java.util.LinkedHashMap<String, java.util.ArrayList<Double>>();
+        java.util.HashMap<String, Double> top1 = new java.util.HashMap<String, Double>();
+        for (int i = 0; i < days.size(); i++) {
+            for (java.util.Map.Entry<String, Double> e : maps.get(i).entrySet()) {
+                java.util.ArrayList<Double> seq = ser.get(e.getKey());
+                if (seq == null) {
+                    seq = new java.util.ArrayList<Double>();
+                    for (int k = 0; k < days.size(); k++) seq.add(null);
+                    ser.put(e.getKey(), seq);
+                }
+                seq.set(i, e.getValue());
+            }
+            // top1 已在解析时统一累积（t1All），这里不再按天覆盖
+        }
+        BOARD_SER = ser;
+        BOARD_SER_KEY = key.toString();
+        BOARD_SER_DAYS = days;
+        BOARD_DUP = dup;
+        BOARD_TOP1 = t1All;
+        return ser;
+    }
+
+    /**
+     * 给板块行挂「资金节奏」：st=从最近一天往回数连续同向几天，sd=方向，sn=本机样本天数。
+     *
+     * 三条口径：
+     *   ① 中间缺一天就停——不缺位插值。缺一天说明那天没快照，不是"当天净额为 0"；
+     *   ② 净额恰好 0 也停：既不算进也不算流出；
+     *   ③ 样本不足 3 天时只给"单日"的判断，不硬说"连续"，页面另有样本天数可查。
+     */
+    static void boardRhy(org.json.JSONArray bs, org.json.JSONObject o) {
+        java.util.LinkedHashMap<String, java.util.ArrayList<Double>> ser = null;
+        try { ser = boardMfSeries(); } catch (Throwable t) { ser = null; }
+        int nd = BOARD_SER_DAYS.size();
+        o.put("snap_n", nd);
+        org.json.JSONArray sd = new org.json.JSONArray();
+        for (int i = 0; i < nd; i++) sd.put(BOARD_SER_DAYS.get(i));
+        o.put("snap_days", sd);
+        if (!BOARD_DUP.isEmpty()) o.put("snap_dup", BOARD_DUP);   // 被丢掉的"同内容新日期"，页面要如实说
+        if (ser == null || nd == 0 || bs == null) return;
+        int tail = Math.min(8, nd);
+        for (int i = 0; i < bs.length(); i++) {
+            org.json.JSONObject r = bs.optJSONObject(i);
+            if (r == null) continue;
+            String nm0 = r.optString("n", "");
+            java.util.ArrayList<Double> seq = ser.get(nm0);
+            r.put("sn", nd);
+            if (seq == null) { r.put("st", 0); r.put("sd", 0); continue; }
+            org.json.JSONArray tailArr = new org.json.JSONArray();
+            for (int k = nd - tail; k < nd; k++) {
+                Double v = seq.get(k);
+                tailArr.put(v == null ? org.json.JSONObject.NULL : (Object) v);
+            }
+            r.put("seq", tailArr);
+            int st = 0, dir = 0;
+            for (int k = nd - 1; k >= 0; k--) {
+                Double v = seq.get(k);
+                if (v == null || v == 0) break;                    // 缺档 / 平盘：连续性到此为止
+                int s1 = v > 0 ? 1 : -1;
+                if (dir == 0) { dir = s1; st = 1; }
+                else if (s1 == dir) st++;
+                else break;
+            }
+            r.put("st", st);
+            r.put("sd", dir);
+            // 集中度：当日净额里最大那只票占多少。板块净流入 5 亿、最大的票 4.5 亿，
+            // 那是"一只票在扛"，不是"这个行当在吸钱"——跟"连几天"是两个维度的问题。
+            Double t1v = BOARD_TOP1.get(nm0);
+            double mf = r.optDouble("mf", 0);
+            if (t1v != null && mf != 0 && t1v != 0 && (mf > 0) == (t1v > 0)) {
+                r.put("top1", t1v);
+                r.put("conc", Math.round(Math.abs(t1v) / Math.abs(mf) * 100));
+            }
+        }
     }
 
     /* ---------------- /api/money（资金观测，契约 6l） ---------------- */
@@ -3544,6 +3729,12 @@ public class Serve {
             }
         }
         if (hit == null) return new String[]{"404 Not Found", "{\"err\":\"该票不在当前池子里\"}"};
+        // 降级态（只读到 journal 的窄行）里没有 ind，详情页的「所属板块」就整条没了。
+        // 这个字段本机算得出来（assets/board.json 反查），缺了就补上，别让入口凭空白掉。
+        if (hit.optString("ind", "").isEmpty()) {
+            String ii = indOf(code);
+            if (!ii.isEmpty()) hit.put("ind", ii);
+        }
         // 原样返回，不裁字段：详情页要的就是完整那一份，裁了反而要再开接口
         org.json.JSONObject o = new org.json.JSONObject();
         o.put("schema", 1);

@@ -242,7 +242,7 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
   /* 12.8（T-73）：涨幅中位后面插一列「今日中位」。这一列装两个值（今日中位 + 上涨占比），
      按"数字+徽章"的规律要留 20%：vm 上 84px 就够，真机雅黑把「+2.39% 100%」截成了「10…」，
      所以真机上再给 12px → 94。这是同类问题第三次（82→100、58→70、84→94），规律本身没变。 */
-  grid-template-columns:minmax(120px,220px) 52px 70px 94px 68px 54px 58px 44px 48px 100px 72px 44px 42px 1fr;
+  grid-template-columns:minmax(120px,220px) 50px 66px 90px 64px 50px 56px 42px 44px 96px 72px 66px 40px 38px 1fr;
   font-size:11.5px;
 }
 .bdgrid>div{padding:2px 6px;line-height:1.42;border-bottom:1px solid #12181F;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -250,6 +250,9 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
    两个值放一格是因为它们必须一起读——只报中位会被"一只票拉起来"骗过去。 */
 .bdgrid .lmc b{font-weight:500}
 .bdgrid .lmc s{font-size:10px;color:var(--t3);text-decoration:none;margin-left:3px}
+.bdgrid .rhy b{font-weight:500}
+.bdgrid .rhy s{display:block;font-size:10px;line-height:11px;color:var(--t3);text-decoration:none}
+.bdgrid .rhy s.warn{color:#C08A3E}
 .lvchip{font-size:10.5px;color:#8FA0B2;border:1px solid #1E2A36;border-radius:3px;padding:0 5px;white-space:nowrap}
 .lvchip.off{color:#C08A3E;border-color:#3A2C18}
 .bdgrid .hd{color:var(--t3);font-size:10.5px;background:#0E1319;position:sticky;top:0;z-index:1}
@@ -6603,12 +6606,40 @@ function lmTip(b){
   return t;
 }
 
+/** 20261207 → 12-07（页面上的日期一律这个写法，月份不补年） */
+function dm(y8){ return (y8||"").length === 8 ? y8.substr(4,2) + "-" + y8.substr(6,2) : (y8||"?"); }
+
+/** 资金节奏：连 N 进/出 vs 单日；小字是集中度。
+ *  样本 <3 天时照实显示，靠列头说明和页面上的"本机资金快照 N 天"交代，不把单日包装成连续。 */
+function rhyCell(b){
+  if (b.st == null || !b.st) return '<div class="r rhy" title="本机还没有这个板块的资金快照">—</div>';
+  var dir = b.sd > 0 ? "进" : "出";
+  var main = b.st >= 2 ? ("连" + b.st + dir) : ("单日" + dir);
+  var t = "最近一天净额" + (b.sd > 0 ? "流入" : "流出") + "，连续 " + b.st + " 天同向（本机快照 " + (b.sn||0) + " 天）";
+  var sub = "";
+  if (b.conc != null){
+    if (b.conc > 100){ sub = "单只超额"; t += "；最大那只票的净额就超过板块合计，其余票反向"; }
+    else if (b.conc >= 60){ sub = "集中" + b.conc + "%"; t += "；集中度 " + b.conc + "%，一个行当的钱主要来自一只票"; }
+  }
+  return '<div class="r rhy" title="' + esc(t) + '"><b class="' + cls(b.mf) + '">' + main + '</b>'
+       + (sub ? '<s class="' + (sub === "单只超额" ? "warn" : "") + '">' + sub + '</s>' : '') + '</div>';
+}
+
 function renderBoard(){
   if (!BD) return;
   $("bd-head").textContent = BD.head || "—";
+  var dupTxt = "";
+  if (BD.snap_dup && BD.snap_dup.length){
+    var dp2 = [];
+    for (var di=0; di<BD.snap_dup.length; di++){
+      dp2.push(dm(BD.snap_dup[di].d) + " 与 " + dm(BD.snap_dup[di].same) + " 内容一致（" + BD.snap_dup[di].pct + "%），不当新一天");
+    }
+    dupTxt = " · " + dp2.join("；");
+  }
   $("bd-flowday").textContent = BD.degraded
     ? "（降级：没有 board 段）"
-    : (BD.flowDay ? "资金口径 " + BD.flowDay : "资金口径缺数据");
+    : (BD.flowDay ? "资金口径 " + BD.flowDay : "资金口径缺数据")
+      + " · 本机资金快照 " + (BD.snap_n || 0) + " 天" + dupTxt;
 
   // 今日这一列是不是可信、是什么时点，必须写在页面上，不能让人猜。
   var lv = $("bd-live");
@@ -6675,7 +6706,8 @@ function renderBoard(){
     // 表头装不下"表内"两个字，就用 title 说清，别让人以为两个百分比是同一时点。
     + '<div class="hd r" title="表内快照当日的上涨占比（与「今日中位」格内的小字不是同一天）">上涨%</div>'
     + hd("a","额环比") + '<div class="hd r">涨停</div><div class="hd r">在榜</div>'
-    + hd("mf","净额 亿") + '<div class="hd r">流入</div><div class="hd r">成分</div>'
+    + hd("mf","净额 亿") + hd("st","资金节奏", ' title="连 N 进/出＝从这个板块最近一天往回数，连续几天是同一个方向的净额；单日＝只有一天。小字是集中度：最大那只票占板块净额多少，过 60% 说明不是整个行当在动"')
+    + '<div class="hd r">流入</div><div class="hd r">成分</div>'
     + '<div class="hd r">候选</div><div class="hd"></div>';
 
   for (var j=0;j<lbs.length;j++){
@@ -6704,6 +6736,7 @@ function renderBoard(){
       // 后端字段是 onb（在榜天数），早先这里读 nb，整列一直是"—"——不报错，只是永远空着
       + '<div class="r">'+(b.onb==null?"—":b.onb)+'</div>'
       + '<div class="r '+cls(b.mf)+'">'+(b.mf==null?"—":(b.mf>0?"+":"")+Number(b.mf).toFixed(2))+sole+'</div>'
+      + rhyCell(b)
       + '<div class="r mono">'+(b.flow_in==null?"—":b.flow_in)+'/'+(b.flow_n==null?"—":b.flow_n)+'</div>'
       + '<div class="r">'+(b.c==null?"—":b.c)+'</div>'
       + '<div class="r">'+(b.cn==null?0:b.cn)+'</div>'

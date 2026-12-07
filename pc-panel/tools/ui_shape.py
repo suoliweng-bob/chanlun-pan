@@ -237,8 +237,9 @@ try:
     })()""") or []
     chk("今日列 行数 = 板块行数", len(rows), len(bs_all))
     live_rows = [r for r in rows if r["cells"] and len(r["cells"]) > 3]
-    # rowb 之后 13 格：s/m1/lm1/m5/u/a/zt/onb/mf/流入/成分/候选/尾格
-    chk("每行 13 个格子（原 12 + 今日列）", sorted(set(len(r["cells"]) for r in live_rows)), [13])
+    # rowb 之后 14 格：s/m1/lm1/m5/u/a/zt/onb/mf/节奏/流入/成分/候选/尾格
+    # T-89 在 mf 后面插了「资金节奏」，加一格；出现第 15 格说明有列没跟栅格对上，整表会串位
+    chk("每行 14 个格子（今日列 + 资金节奏）", sorted(set(len(r["cells"]) for r in live_rows)), [14])
 
     api_lm = {b["n"]: b for b in bs_all}
     bad_v, bad_u, bad_dash, miss = [], [], [], []
