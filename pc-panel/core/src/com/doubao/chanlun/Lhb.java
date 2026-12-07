@@ -66,11 +66,38 @@ public final class Lhb {
         return code == null ? null : M.get(code);
     }
 
+    static long fmtime = 0;
+
+    /**
+     * T-77：当日扫描优先，没有才用包内那份。
+     * 按 mtime 判断要不要重读 —— 服务常驻，扫完一轮不重启就能看见新日期。
+     */
     public static boolean load(Context c) {
+        java.nio.file.Path f = LhbScan.latest();
+        if (f != null) {
+            long m = f.toFile().lastModified();
+            if (m != fmtime) {
+                try {
+                    if (parse(new String(java.nio.file.Files.readAllBytes(f),
+                            java.nio.charset.StandardCharsets.UTF_8))) {
+                        fmtime = m;
+                        return true;
+                    }
+                } catch (Throwable e) {
+                    System.err.println("LHB 读当日扫描失败: " + e);
+                }
+            } else if (ok) {
+                return true;
+            }
+        }
         if (ok) return true;
         String s = null;
         try { s = WrSync.assetTxt(c, "lhb.json"); } catch (Throwable ignore) { }
         if (s == null || s.length() < 20) return false;
+        return parse(s);
+    }
+
+    static boolean parse(String s) {
         try {
             JSONObject j = new JSONObject(s);
             date = j.optString("date", "");

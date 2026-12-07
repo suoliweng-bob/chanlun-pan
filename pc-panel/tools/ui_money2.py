@@ -148,6 +148,20 @@ try:
 
     chk("说明写了「不是连续 10 天」",
         "不是连续 10 天" in (ev("document.getElementById('mnote').textContent") or ""), True)
+    # T-77：席位当日化——榜单日期必须等于本地最新扫描文件那天，且 10 日史里含今天
+    import glob
+    files = sorted(glob.glob("/home/user/Doubao/chats/38454381042666754/pc-panel/data/lhb/*.json"))
+    if files:
+        nm = os.path.basename(files[-1])[:8]
+        want = nm[:4] + "-" + nm[4:6] + "-" + nm[6:]
+        chk("资金榜日期 = 当日扫描文件日期", d.get("date"), want)
+        chk("页头也写这一天", want in (ev("document.getElementById('minfo').textContent") or ""), True)
+        daydoc = json.load(open(files[-1], encoding="utf-8"))
+        c0 = rows[0]["c"]
+        if c0 in (daydoc.get("stocks") or {}) and rows[0].get("sp"):
+            chk("10 日史含今天（刚上榜的票不能算 0 次）",
+                rows[0]["sp"][-1], round(daydoc["stocks"][c0].get("net") or 0, 2))
+
     chk("1280 下不横向溢出",
         ev("document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1"), True)
 

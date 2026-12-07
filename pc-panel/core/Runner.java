@@ -398,6 +398,7 @@ public class Runner {
             if (!BoardHot.load(ctx)) return null;
             // T-76：子进程也得知道 data 在哪，否则读不到 Serve 扫出来的当日资金
             FlowScan.setDirs(null, base.toPath());   // base 就是 data 目录本身，不是项目根
+            LhbScan.setDirs(null, base.toPath());    // 同上：子进程的 args[0] 是 data 目录
             BoardFlow.load(ctx);
             // T-73：本进程是 Serve 拉起的子 JVM，Live 的内存态不共享，只能读 Serve 落盘的那份
             Live.loadFromDisk(base.toPath());

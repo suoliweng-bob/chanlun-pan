@@ -87,6 +87,8 @@ public class Serve {
         Live.start(assets, dataDir);
         // T-76：收盘资金扫描（新浪逐股，一日一次）。和 Live 一样自己转，不占主轮次。
         FlowScan.start(assets, dataDir);
+        // T-77：龙虎榜当日扫描（东财三张表，18:40 后一次）。同 Live/FlowScan，自己转。
+        LhbScan.start(assets, dataDir);
 
         String jh = System.getProperty("java.home");
         boolean win = System.getProperty("os.name", "").toLowerCase().contains("win");
@@ -1059,7 +1061,8 @@ public class Serve {
                     && !"/api/refresh".equals(path) && !"/api/params".equals(path)
                     && !"/api/scan".equals(path) && !"/api/journal/prune".equals(path)
                     && !"/api/names/reload".equals(path)
-                    && !"/api/flowscan".equals(path)) {
+                    && !"/api/flowscan".equals(path)
+                    && !"/api/lhbscan".equals(path)) {
                 send(s, "405 Method Not Allowed", "text/plain; charset=utf-8",
                         "这个地址只收 GET".getBytes(StandardCharsets.UTF_8));
                 return;
@@ -1256,6 +1259,17 @@ public class Serve {
             if (path.startsWith("/api/board")) {
                 String[] r = boardJson();
                 send(s, r[0], "application/json; charset=utf-8", r[1].getBytes(StandardCharsets.UTF_8));
+                return;
+            }
+            // T-77：手动触发一次龙虎榜扫描（几秒~十几秒，立即返回）。日常由 LhbScan 线程在 18:40 后自己跑。
+            if (path.startsWith("/api/lhbscan")) {
+                // ?d=2026-12-04 补扫某天（口径回溯核对用）；不给就扫今天
+                String dv = qp(qs, "d").trim();
+                boolean back = dv.matches("[0-9]{4}-[0-9]{2}-[0-9]{2}");
+                boolean started = LhbScan.requestScan(back ? dv : null);
+                String body = "{\"schema\":1,\"started\":" + started
+                        + ",\"d\":\"" + (back ? dv : LhbScan.day()) + "\",\"n\":" + LhbScan.n() + "}";
+                send(s, "200 OK", "application/json; charset=utf-8", body.getBytes(StandardCharsets.UTF_8));
                 return;
             }
             // T-76：手动触发一次收盘资金扫描（几十秒，立即返回）。日常由 FlowScan 线程在 15:05 后自己跑。
@@ -1538,6 +1552,28 @@ public class Serve {
      */
     static final java.util.HashMap<String, Object[]> ASSET_CACHE = new java.util.HashMap<String, Object[]>();
 
+    /**
+     * T-77：龙虎榜当日表——先看当日扫描（data/lhb/YYYYMMDD.json），没有才退回包内 lhb.json。
+     * 与 StockFlow/BoardFlow 同一条规则：产线发版那天的那份，只能当兜底，不能当今天。
+     * 按 mtime 缓存，扫完一轮不重启就能看见新日期。
+     */
+    static org.json.JSONObject lhbDoc() {
+        Path f = LhbScan.latest();
+        if (f != null) {
+            try {
+                long m = f.toFile().lastModified();
+                Object[] c = ASSET_CACHE.get("lhb.scan");
+                if (c != null && ((Long) c[1]).longValue() == m) return (org.json.JSONObject) c[0];
+                org.json.JSONObject d = new org.json.JSONObject(
+                        new String(Files.readAllBytes(f), StandardCharsets.UTF_8));
+                ASSET_CACHE.put("lhb.scan", new Object[]{d, Long.valueOf(m)});
+                return d;
+            } catch (Throwable ignore) {
+            }
+        }
+        return assetDoc("lhb.json");
+    }
+
     static org.json.JSONObject assetDoc(String name) {
         try {
             Path p = assets.resolve(name);
@@ -1667,7 +1703,7 @@ public class Serve {
         }
 
         // ② 席位：只有上榜票有
-        org.json.JSONObject lh = assetDoc("lhb.json");
+        org.json.JSONObject lh = lhbDoc();
         org.json.JSONObject st = (lh == null) ? null : lh.optJSONObject("stocks");
         org.json.JSONObject x = (st == null) ? null : st.optJSONObject(code);
         o.put("d", lh == null ? "" : lh.optString("date", ""));
@@ -1691,30 +1727,51 @@ public class Serve {
             o.put("s", x.optJSONArray("s") == null ? new org.json.JSONArray() : x.optJSONArray("s"));
         }
         // 10 日上榜史：只给「几天 + 每天的净额」，够画一根迷你柱，不搬整份明细
+        org.json.JSONArray hist = hist10(code);
+        o.put("n5", hist.length());
+        o.put("d5", hist);
+        return new String[]{"200 OK", o.toString()};
+    }
+
+    /**
+     * T-77：10 日上榜史 = lhb5（产线那份，截至它自己那天）+ 当日扫描（若 lhb5 还没有今天）。
+     *
+     * 为什么必须补这一天：lhb5 是产线发版那天的快照，今天上了榜的票在它里面没有今天这一条，
+     * 于是"近 10 日上榜 N 次"会少算今天——一只刚上榜的票会显示成 0 次。
+     * 两段日期不重叠时才补（同一个日期只算一次），按日期升序，取最近 10 条。
+     */
+    static org.json.JSONArray hist10(String code) {
+        java.util.TreeMap<String, Double> m = new java.util.TreeMap<String, Double>();
         org.json.JSONObject l5 = assetDoc("lhb5.json");
         org.json.JSONObject st5 = (l5 == null) ? null : l5.optJSONObject("st");
         org.json.JSONObject x5 = (st5 == null) ? null : st5.optJSONObject(code);
-        org.json.JSONArray hist = new org.json.JSONArray();
-        if (x5 != null) {
-            org.json.JSONArray dd = x5.optJSONArray("d");
-            for (int i = 0; dd != null && i < dd.length(); i++) {
-                org.json.JSONArray a2 = dd.optJSONArray(i);
-                if (a2 == null || a2.length() < 2) continue;
-                org.json.JSONArray one = new org.json.JSONArray();
-                one.put(a2.optString(0, ""));
-                one.put(r2(a2.optDouble(1, 0)));
-                hist.put(one);
-            }
+        org.json.JSONArray dd = (x5 == null) ? null : x5.optJSONArray("d");
+        for (int i = 0; dd != null && i < dd.length(); i++) {
+            org.json.JSONArray a2 = dd.optJSONArray(i);
+            if (a2 == null || a2.length() < 2) continue;
+            m.put(a2.optString(0, ""), Double.valueOf(a2.optDouble(1, 0)));
         }
-        o.put("n5", x5 == null ? 0 : x5.optInt("n", hist.length()));
-        o.put("d5", hist);
-        return new String[]{"200 OK", o.toString()};
+        org.json.JSONObject day = lhbDoc();
+        String d8 = (day == null ? "" : day.optString("date", "")).replace("-", "");
+        org.json.JSONObject ds = (day == null) ? null : day.optJSONObject("stocks");
+        org.json.JSONObject one = (ds == null || d8.isEmpty()) ? null : ds.optJSONObject(code);
+        if (one != null && !d8.isEmpty() && !m.containsKey(d8))
+            m.put(d8, Double.valueOf(one.optDouble("net", 0)));
+        while (m.size() > 10) m.remove(m.firstKey());
+        org.json.JSONArray out = new org.json.JSONArray();
+        for (java.util.Map.Entry<String, Double> e : m.entrySet()) {
+            org.json.JSONArray a = new org.json.JSONArray();
+            a.put(e.getKey());
+            a.put(r2(e.getValue().doubleValue()));
+            out.put(a);
+        }
+        return out;
     }
 
     /** 单日榜：lhb.json 原样（含买卖五档，E6 的买卖对照表就吃这份） */
     static String[] moneyToday(int win) {
         if (win > 1) return moneyMulti(win);
-        org.json.JSONObject d = assetDoc("lhb.json");
+        org.json.JSONObject d = lhbDoc();
         if (d == null)
             return new String[]{"404 Not Found",
                 "{\"schema\":1,\"err\":\"没有 assets/lhb.json，先跑 tools/gen_lhb.py\"}"};
@@ -1760,23 +1817,15 @@ public class Serve {
                         ? x.optDouble("m20", 0) : org.json.JSONObject.NULL);
                 y.put("b", x.optJSONArray("b") == null ? new org.json.JSONArray() : x.optJSONArray("b"));
                 y.put("s", x.optJSONArray("s") == null ? new org.json.JSONArray() : x.optJSONArray("s"));
-                org.json.JSONObject x5 = (st5 == null) ? null : st5.optJSONObject(code);
-                if (x5 != null) {
-                    y.put("n5", x5.optInt("n", 0));
-                    org.json.JSONArray dd = x5.optJSONArray("d");
-                    org.json.JSONArray sp = new org.json.JSONArray();
-                    int from = Math.max(0, (dd == null ? 0 : dd.length()) - 10);
-                    for (int i = from; dd != null && i < dd.length(); i++) {
-                        org.json.JSONArray a2 = dd.optJSONArray(i);
-                        if (a2 == null || a2.length() < 2) continue;
-                        sp.put(r2(a2.optDouble(1, 0)));
-                    }
-                    y.put("sp", sp);
-                } else {
-                    // 没进过 10 日表就明说没有，不给空数组冒充"0 天"：n5=0 的意思是"一次没上榜"
-                    y.put("n5", 0);
-                    y.put("sp", new org.json.JSONArray());
+                org.json.JSONArray h10 = hist10(code);
+                y.put("n5", h10.length());
+                org.json.JSONArray sp = new org.json.JSONArray();
+                for (int i = 0; i < h10.length(); i++) {
+                    org.json.JSONArray a2 = h10.optJSONArray(i);
+                    if (a2 == null || a2.length() < 2) continue;
+                    sp.put(r2(a2.optDouble(1, 0)));
                 }
+                y.put("sp", sp);
                 tmp.add(y);
             }
         }
