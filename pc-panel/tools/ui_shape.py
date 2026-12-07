@@ -363,6 +363,15 @@ try:
     fy3 = ev("document.querySelector('#d-flow').textContent") or ""
     chk("换票后卡片跟着换（不残留旧票席位）",
         ("云鼎科技" not in fy3 and "中泰邹城东滩路" not in fy3), True)
+    # lite 态（不在池子里的票）也必须有资金卡：从板块/龙虎榜点进来看看的票，
+    # 多半不在池子里，判定可以没有，钱不能看不见。
+    ev("(function(){return window.__bd.open('000409','云鼎科技');})()")
+    time.sleep(2.2)
+    vis = ev("(function(){var s=document.querySelector('#d-flow').closest('.sec');"
+             "return s ? !s.hidden : false;})()")
+    chk("lite 态资金卡不隐藏", vis, True)
+    fy4 = ev("document.querySelector('#d-flow').textContent") or ""
+    chk("lite 态资金卡有内容", ("龙虎榜净额" in fy4 or "未上龙虎榜" in fy4), True)
 
     ok = sum(1 for x in res if x)
     print("\n%d 条断言 / %d 通过 / %d 失败" % (len(res), ok, len(res) - ok))

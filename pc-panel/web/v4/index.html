@@ -4749,8 +4749,10 @@ function setLite(on){
   var secs = document.querySelectorAll("#view-detail .dright .sec");
   for (var i=0;i<secs.length;i++){
     var h4 = secs[i].querySelector("h4");
-    var isJudge = h4 && h4.textContent === "判定";
-    secs[i].hidden = on && !isJudge;
+    // 「今日资金」在 lite 态也要留着：资金是行情属性，不依赖产线判定。
+    // 反而正是这种"不在池子、只是从板块或龙虎榜点进来看看"的票，最需要知道自己有多少钱进。
+    var keep = h4 && (h4.textContent === "判定" || h4.textContent === "今日资金");
+    secs[i].hidden = on && !keep;
   }
   var pb = document.querySelectorAll("#view-detail .pbtn");
   for (var j=0;j<pb.length;j++){
