@@ -1310,6 +1310,11 @@ public class Runner {
             o.put("live", CandBridge.live());
             o.put("n", list.size());
             o.put("d", d);
+            // B5（12-08）：漏斗第 2 段"为什么被刷掉"要能点开。这里只是把上游算好的
+            // 明细抄一份进 cand.json；不重算、不改判定。
+            o.put("drop", CandBridge.drop());
+            o.put("cut", CandBridge.cut());
+            o.put("cutList", CandBridge.cutList());
             try { writeUtf8(cf, o.toString()); } catch (Throwable ignore) { }
             System.out.println("CAND base=" + CandBridge.base() + " live=" + CandBridge.live() + " n=" + list.size());
             return o;

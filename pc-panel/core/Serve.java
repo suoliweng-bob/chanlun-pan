@@ -27,7 +27,7 @@ public class Serve {
        两边的功能集合、发布节奏都不一样，硬合并只会让"这是哪个端的问题"更难问清。
        前端顶栏那个 "ver v12" 是**数据版本号**（每跑一轮 +1），跟这个不是一回事，
        容易看错，所以顶栏改叫"参数"，产品版本挪到设置页「关于」。 */
-    static final String APP = "4.5.16";
+    static final String APP = "4.5.17";
     static final String BUILD = "20261208";
     static volatile int V = 0;          // 数据版本号，前端靠它判断要不要重拉
     static volatile int CYCLE = 0;      // 已成功跑过几轮
@@ -4473,6 +4473,10 @@ public class Serve {
         o.put("rows", rows);
         o.put("base", cd == null ? 0 : cd.optInt("base", 0));
         o.put("live", cd == null ? 0 : cd.optInt("live", 0));
+        // B5：白名单要给到，否则前端永远读不到——和 T-115 漏 trace 是同一类坑
+        o.put("drop", cd == null ? new org.json.JSONArray() : cd.optJSONArray("drop"));
+        o.put("cut", cd == null ? 0 : cd.optInt("cut", 0));
+        o.put("cutList", cd == null ? new org.json.JSONArray() : cd.optJSONArray("cutList"));
         o.put("n", cd == null ? 0 : cd.optInt("n", rows.length()));
         o.put("day", cd == null ? v.optString("date", "") : cd.optString("day", ""));
 

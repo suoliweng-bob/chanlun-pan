@@ -15,4 +15,9 @@ public class CandBridge {
     public static int base(){ return Universe.lastBase; }
     public static int live(){ return Universe.lastLive; }
     public static int deep(){ return Universe.lastDeep; }
+    /** B5：硬过滤淘汰明细（按原因聚合 + 样例），页面漏斗第 2 段点开读这一份 */
+    public static org.json.JSONArray drop(){ return Universe.lastDrop; }
+    public static int cut(){ return Universe.lastCut; }
+    /** B5：因 π 排不进前 60 被截断的名单（没被规则否定，只是名额不够） */
+    public static org.json.JSONArray cutList(){ return Universe.lastCutList; }
 }

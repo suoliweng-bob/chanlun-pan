@@ -101,7 +101,20 @@ def main():
         a("第 3 段可点", ev("!!document.querySelector('#funnel .fstep.hot[data-seg=\"2\"]')"), True)
         a("第 4 段可点", ev("!!document.querySelector('#funnel .fstep.hot[data-seg=\"3\"]')"), True)
         a("第 1 段不给点（上游才有人名单）", ev("!document.querySelector('#funnel .fstep[data-seg=\"0\"]').classList.contains('hot')"), True)
-        a("第 2 段不给点", ev("!document.querySelector('#funnel .fstep[data-seg=\"1\"]').classList.contains('hot')"), True)
+        a("第 2 段可点（B5：点开看淘汰明细）", ev("!!document.querySelector('#funnel .fstep.hot[data-seg=\"1\"]')"), True)
+
+        # ③b 第 2 段点开 → 淘汰明细（各原因分组 + 名额截断名单）
+        ev("document.querySelector('#funnel .fstep[data-seg=\"1\"]').click()")
+        time.sleep(0.6)
+        nd = len(d.get("drop") or [])
+        if nd:
+            a("第 2 段点开有淘汰分组", ev("document.querySelectorAll('#ftrace .fdh').length"), nd + (1 if d.get("cutList") else 0))
+            a("淘汰分组计数之和 == 800 - 通过数", ev("(function(){var s=0;document.querySelectorAll('#ftrace .fdh').forEach(function(h){if(/名额截断/.test(h.textContent))return;var m=/^(\\d+)/.exec(h.querySelector('span').textContent);if(m)s+=parseInt(m[1],10)});return s})()"), (d.get("base") or 0) - (d.get("live") or 0))
+            a("淘汰名单不超过 15 只/组（防撑爆）", ev("(function(){var bad=0;document.querySelectorAll('#ftrace .fdh').forEach(function(h){if(/名额截断/.test(h.textContent))return;var n=h.nextElementSibling?h.nextElementSibling.querySelectorAll('.fi').length:0;if(n>15)bad++});return bad})()"), 0)
+            a("截断名单全列（不截断）", ev("(function(){var h=null;document.querySelectorAll('#ftrace .fdh').forEach(function(x){if(/名额截断/.test(x.textContent))h=x});return h&&h.nextElementSibling?h.nextElementSibling.querySelectorAll('.fi').length:-1})()"), len(d.get("cutList") or []))
+        ev("document.querySelector('#funnel .fstep[data-seg=\"1\"]').click()")
+        time.sleep(0.4)
+        a("第 2 段再点收起", ev("document.getElementById('ftrace').hidden"), True)
 
         # ④ 第 3 段展开 / 收起
         ev("document.querySelector('#funnel .fstep[data-seg=\"2\"]').click()")
