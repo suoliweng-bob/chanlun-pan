@@ -98,6 +98,11 @@ public class Runner {
         }
 
         if (!base.exists()) base.mkdirs();
+        // T-109：这句原来在 ANN_ONLY 分支之后——预跑进程里 cacheDir() 返回 null，
+        // 于是"正文落盘 7 天"这条在预跑中整条失效：正文既读不到盘上的，也不写盘，
+        // 预跑跑完等于什么都没留下（真机 annbody 只有 1 个文件就是这么来的）。
+        // 所有模式都必须先声明数据目录，缓存路径才有根。
+        System.setProperty("chanlun.base", base.getAbsolutePath());
 
         // T-108：公告预跑（slow 组）。公告正文一天要 8 秒（冷取），落盘后跨日仍有约 4 秒（清单会变）。
         // 这活不该卡在盘中：给一个"只跑公告"的模式，收盘后 / 开机时先把它跑掉，
@@ -108,16 +113,20 @@ public class Runner {
             String[] lines0 = pool.split("\r?\n");
             String qday = Fmt.now().substring(0, 10).replace("-", "");
             long t0 = System.currentTimeMillis();
-            int ok = 0, ng = 0;
+            int ok = 0, ng = 0, filled = 0;
             for (String line : lines0) {
                 String code = line.trim().split(":")[0].trim();
                 if (code.length() != 6) continue;
                 try {
                     JSONObject o = annOf(base, ctx, code, qday);
                     if (o != null && !o.has("err")) ok++; else ng++;
+                    // T-109：清单命中时 annOf 直接返回旧对象，正文永远不会被补。
+                    // 盘中清单是当天早就取好的，于是"预跑"在真机上等于什么都没做。
+                    // 这里补一遍：凡是带 art 却没有 b 的，按 art 去取正文（有盘上缓存就直接用）。
+                    filled += annBackfill(base, ctx, code);
                 } catch (Throwable t) { ng++; }
             }
-            System.out.println("ANNPREWARM ok=" + ok + " fail=" + ng
+            System.out.println("ANNPREWARM ok=" + ok + " fail=" + ng + " body=" + filled
                     + " ms=" + (System.currentTimeMillis() - t0) + " day=" + qday);
             return;
         }
@@ -773,6 +782,43 @@ public class Runner {
      * 近 3 个交易日公告 + 前 3 条正文。跟手机端详情页读的是同一套接口（Data.annList / Data.annBody）。
      * 一天一次落 data/ann/<code>.json，按行情日失效。
      */
+    /**
+     * T-109：给已缓存的公告清单补正文。返回补了几条。
+     * 为什么单独一个方法：annOf 只在"清单没命中"时才顺手取正文，而盘中的清单是当天
+     * 早就取好的——预跑阶段永远走不到那段，正文就一直是空的，每轮还得现取。
+     */
+    private static int annBackfill(File base, Context ctx, String code) {
+        File f = new File(new File(base, "ann"), code + ".json");
+        if (!f.exists()) return 0;
+        JSONObject o;
+        try {
+            o = new JSONObject(new String(Files.readAllBytes(f.toPath()), StandardCharsets.UTF_8));
+        } catch (Throwable t) { return 0; }
+        if (o.optInt("err", 0) == 1) return 0;
+        JSONArray a = o.optJSONArray("a");
+        if (a == null || a.length() == 0) return 0;
+        int n = 0;
+        for (int i = 0; i < a.length(); i++) {
+            JSONObject x = a.optJSONObject(i);
+            if (x == null) continue;
+            String art = x.optString("art", "");
+            if (art.isEmpty() || x.optString("b", "").length() > 0) continue;
+            String b = null;
+            try { b = Data.annBody(ctx, art); } catch (Throwable ignore) { }
+            if (b == null || b.trim().isEmpty()) continue;
+            b = b.trim();
+            if (b.length() > 1800) b = b.substring(0, 1800) + "…";
+            try { x.put("b", b); n++; } catch (Throwable ignore) { }
+        }
+        if (n > 0) {
+            try {
+                o.put("ts", System.currentTimeMillis());
+                writeUtf8(f, o.toString());
+            } catch (Throwable ignore) { }
+        }
+        return n;
+    }
+
     private static JSONObject annOf(File base, Context ctx, String code, String qday) {
         if (code == null || code.isEmpty()) return null;
         File dir = new File(base, "ann");
