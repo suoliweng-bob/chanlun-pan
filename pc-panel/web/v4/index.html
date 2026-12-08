@@ -803,6 +803,18 @@ html[data-theme="light"] .mbx{background:#F1F5FB}
 .sbprof .r{font-variant-numeric:tabular-nums}
 .sbprof .r em{font-style:normal;color:var(--t3)}
 .sbprof .w{color:var(--t3);font-size:10.5px;margin-top:3px}
+/* T-107：逐日资金节奏条 —— 柱子横排，正负用红绿，高度按绝对值归一 */
+.farch{display:flex;align-items:flex-end;justify-content:flex-start;gap:3px;height:46px;margin:2px 0 3px}
+.farch .fb{flex:1 1 0;max-width:24px;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:1px;min-width:0}
+.farch .fb .bar{display:block;width:100%;border-radius:1px;background:#455}
+.farch .fb .bar.up{background:#c8493f}
+.farch .fb .bar.dn{background:#2f9e6b}
+.farch .fb .bar.fl{background:#555}
+.farch .fb s{font-size:9px;text-decoration:none;line-height:1;color:#8a94a6}
+.farch .fb s.up{color:#e06a5f}
+.farch .fb s.dn{color:#43c88e}
+.farch .fb e{font-size:9px;font-style:normal;line-height:1;color:#6b7686}
+
 /* T-85：席位反查浮层 + 可点席位名 */
 .slk{cursor:pointer;text-decoration:none;color:inherit;border-bottom:1px dashed rgba(120,170,220,.5)}
 .slk:hover{color:#8ec5ff;border-bottom-color:#8ec5ff}
@@ -1384,6 +1396,8 @@ html[data-theme="light"] .mbx{background:#F1F5FB}
           <div class="sec"><h4>三周期中枢</h4><div id="d-zs3"></div></div>
           <div class="sec"><h4>五价位</h4><div id="d-price5"></div></div>
           <div class="sec"><h4>今日资金</h4><div id="d-flow"></div></div>
+          <!-- T-107：逐日主力净额（本机归档口径，每天一行，跑几天就有几天） -->
+          <div class="sec"><h4>资金节奏 · 逐日</h4><div id="d-farch"></div></div>
           <!-- T-93：这一块回答的是"它已经连着怎么样"，而不是"今天怎么样"。 -->
           <div class="sec"><h4>节奏</h4><div id="d-rhy"></div></div>
           <div class="sec"><h4>公告</h4><div id="d-ann"></div></div>
@@ -5684,6 +5698,7 @@ function loadDetail(code){
     setLite(false);
     DET = d.row || null; DETCODE = code;
     renderDetail();
+    loadFArch(code, seq);
     healVol(code, seq);
     if (DET && DET.k){
       mergeLive(code, DET.k, seq, function(r){
@@ -6088,6 +6103,58 @@ function renderRhy(){
          + '<span>' + d8(days[n0]).slice(5) + '→' + d8(days[mf.length-1]).slice(5) + '</span></div>';
     }
   }
+  box.innerHTML = h;
+}
+
+/* T-107 逐日主力净额节奏条。
+   数据只来自本机 flow/<code>.json（Runner 每轮把当日累计净额按日归档），
+   所以起点说清楚：不是"看不见历史"，是"这台机器从哪天开始记"。 */
+var FARCH_SEQ = 0;
+function loadFArch(code, seq){
+  var box = $("d-farch");
+  if (!box) return;
+  var my = ++FARCH_SEQ;
+  box.innerHTML = '<div class="mut" style="font-size:10.5px">读取中…</div>';
+  get("/api/flow?c=" + code + "&n=20").then(function(d){
+    if (my !== FARCH_SEQ || code !== SEL) return;
+    renderFArch(d);
+  }).catch(function(e){
+    if (my !== FARCH_SEQ) return;
+    if (box) box.innerHTML = '<div class="mut" style="font-size:10.5px">取不到（' + esc(e.message||"") + '）</div>';
+  });
+}
+function renderFArch(d){
+  var box = $("d-farch");
+  if (!box) return;
+  var days = (d && d.days) || [];
+  if (!days.length){
+    box.innerHTML = '<div class="mut" style="font-size:10.5px;line-height:1.6">还没有归档：'
+      + '这只票今天第一次被跑，明天起会多一根。<br>口径是本机逐日归档，不是外部资金接口。</div>';
+    return;
+  }
+  var vs = days.map(function(x){ return x.main == null ? 0 : Number(x.main); });
+  var mx = 0.01;
+  vs.forEach(function(v){ mx = Math.max(mx, Math.abs(v)); });
+  var sum = vs.reduce(function(a,b){ return a + b; }, 0);
+  var upDays = vs.filter(function(v){ return v > 0; }).length;
+  var h = '<div class="farch">';
+  for (var i = 0; i < days.length; i++){
+    var x = days[i], v = vs[i];
+    var hgt = Math.round(Math.abs(v) / mx * 34);
+    var cls2 = v > 0 ? "up" : (v < 0 ? "dn" : "fl");
+    h += '<div class="fb" title="' + mdate(x.d) + ' 主力净额 ' + (v>0?"+":"") + v.toFixed(2)
+      + '亿 ｜ 净占比 ' + (x.mainr==null?"—":x.mainr+"%") + ' ｜ 成交 ' + (x.amt==null?"—":x.amt+"亿") + '">'
+      + '<i class="bar ' + cls2 + '" style="height:' + (hgt < 2 ? 2 : hgt) + 'px"></i>'
+      + '<s class="' + cls2 + '">' + (Math.abs(v) >= 0.1 ? v.toFixed(1) : "") + '</s>'
+      + '<e>' + String(x.d).slice(4,6) + '/' + String(x.d).slice(6,8) + '</e></div>';
+  }
+  h += '</div>';
+  h += '<div class="l" style="font-size:10.5px;gap:8px;flex-wrap:wrap">'
+    + '<span>近 ' + days.length + ' 日合计 <b class="' + cls(sum) + '">' + (sum>0?"+":"") + sum.toFixed(2) + '亿</b></span>'
+    + '<span class="mut">净买 ' + upDays + '/' + days.length + ' 日</span></div>';
+  h += '<div class="ft">口径：主力净额（当日累计，单位亿）按日归档在本机，'
+    + '自 ' + mdate(d.from || "") + ' 起共 ' + (d.total || days.length) + ' 天。'
+    + '归档是<b>本机自记</b>，不是外部资金接口的历史数据，别和东财口径混着比。</div>';
   box.innerHTML = h;
 }
 

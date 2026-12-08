@@ -3152,6 +3152,14 @@ public class Data {
         synchronized (ANN_BODY) {
             if (ANN_BODY.containsKey(art)) return ANN_BODY.get(art);
         }
+        // T-108：公告正文落盘。正文是不变的历史文件（art_code 唯一），
+        // 却原来每轮每票都要重取一次——`ann` 段 700ms 全是它。
+        // 这里按 art 缓存 7 天：重取清单照旧（清单会变），正文不再重打。
+        String cached = diskGet("annbody", art, 7L * 24 * 3600 * 1000);
+        if (cached != null && cached.trim().length() > 0) {
+            synchronized (ANN_BODY) { ANN_BODY.put(art, cached); }
+            return cached;
+        }
         String out = null;
         try {
             String s = http("https://np-cnotice-stock.eastmoney.com/api/content/ann?art_code=" + art
@@ -3171,6 +3179,7 @@ public class Data {
             }
         } catch (Throwable t) { out = null; }
         synchronized (ANN_BODY) { ANN_BODY.put(art, out); }
+        if (out != null && out.length() > 40) diskPut("annbody", art, out);
         return out;
     }
 

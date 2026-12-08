@@ -27,7 +27,7 @@ public class Serve {
        两边的功能集合、发布节奏都不一样，硬合并只会让"这是哪个端的问题"更难问清。
        前端顶栏那个 "ver v12" 是**数据版本号**（每跑一轮 +1），跟这个不是一回事，
        容易看错，所以顶栏改叫"参数"，产品版本挪到设置页「关于」。 */
-    static final String APP = "4.5.7";
+    static final String APP = "4.5.8";
     static final String BUILD = "20261208";
     static volatile int V = 0;          // 数据版本号，前端靠它判断要不要重拉
     static volatile int CYCLE = 0;      // 已成功跑过几轮
@@ -943,6 +943,38 @@ public class Serve {
     static volatile long STRUCT_AT = 0;
     static long LAST_BAR = -1;
 
+    /** T-108 公告预跑：收盘后跑一次 slow 组，把次日第一轮的 8 秒冷取挪到夜里。 */
+    static volatile String PREWARM_DAY = "";
+
+    static void maybePrewarm() {
+        try {
+            String hm = new java.text.SimpleDateFormat("HHmm").format(new java.util.Date());
+            String day = new java.text.SimpleDateFormat("yyyyMMdd").format(new java.util.Date());
+            if (hm.compareTo("1505") < 0) return;          // 收盘定版之后才跑
+            if (day.equals(PREWARM_DAY)) return;           // 一天一次
+            if (!RUNLOCK.tryAcquire()) return;
+            try {
+                PREWARM_DAY = day;
+                List<String> cmd = new ArrayList<>(Arrays.asList(
+                        javaBin, "-Dfile.encoding=UTF-8", "-cp", classpath,
+                        "com.doubao.chanlun.Runner", dataDir.toString(), assets.toString(), pool, "auto"));
+                ProcessBuilder pb = new ProcessBuilder(cmd);
+                pb.environment().put("CHANLUN_ANN_ONLY", "1");
+                pb.directory(root.toFile());
+                pb.redirectErrorStream(true);
+                Process p = pb.start();
+                BufferedReader r = new BufferedReader(
+                        new InputStreamReader(p.getInputStream(), StandardCharsets.UTF_8));
+                String ln;
+                while ((ln = r.readLine()) != null) {
+                    if (ln.startsWith("ANNPREWARM")) System.out.println("  | " + ln);
+                }
+                r.close();
+                p.waitFor(180, TimeUnit.SECONDS);
+            } finally { RUNLOCK.release(); }
+        } catch (Throwable t) { System.out.println("  预跑公告失败: " + t); }
+    }
+
     static void worker() {
         while (!STOP) {
             long t0 = System.currentTimeMillis();
@@ -970,6 +1002,7 @@ public class Serve {
             else wait = ok ? interval : Math.min(10, interval);
             // 交易时段内按 interval 跑；收市后（含凌晨、周末）降到 idleInterval
             boolean live = Data.isTradingSession();
+            if (!live) maybePrewarm();
             if (!live) wait = Math.max(wait, idleInterval);
             NEXT = wait;
             for (int i = 0; i < wait && !STOP; i++) {
@@ -1421,6 +1454,20 @@ public class Serve {
                 String body = "{\"schema\":1,\"started\":" + started
                         + ",\"d\":\"" + FlowScan.day() + "\",\"n\":" + FlowScan.got() + "}";
                 send(s, "200 OK", "application/json; charset=utf-8", body.getBytes(StandardCharsets.UTF_8));
+                return;
+            }
+            // T-107：逐日主力净额（本机归档口径，不是外部接口）
+            if (path.startsWith("/api/flow")) {
+                String c0 = qp(qs, "c").trim();
+                int n0 = 20;
+                try { n0 = Integer.parseInt(qp(qs, "n")); } catch (Throwable ignore) { }
+                if (n0 < 1 || n0 > 90) n0 = 20;
+                org.json.JSONObject o1;
+                if (c0.length() == 6) o1 = com.doubao.chanlun.FlowArch.read(dataDir.toFile(), c0, n0);
+                else { o1 = new org.json.JSONObject(); o1.put("code", c0); o1.put("n", 0); o1.put("days", new org.json.JSONArray()); }
+                o1.put("schema", 1);
+                o1.put("src", "local");   // 本机归档：口径写死，别跟东财的逐日资金混着说
+                send(s, "200 OK", "application/json; charset=utf-8", o1.toString().getBytes(StandardCharsets.UTF_8));
                 return;
             }
             // T-106：选中即算——前端点了票就把这只报上来，服务端立刻单票重算一轮

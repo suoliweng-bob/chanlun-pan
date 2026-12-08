@@ -98,6 +98,29 @@ public class Runner {
         }
 
         if (!base.exists()) base.mkdirs();
+
+        // T-108：公告预跑（slow 组）。公告正文一天要 8 秒（冷取），落盘后跨日仍有约 4 秒（清单会变）。
+        // 这活不该卡在盘中：给一个"只跑公告"的模式，收盘后 / 开机时先把它跑掉，
+        // 盘中第一轮就全是命中。只写 data/ann 与 data/cache/annbody，不碰 panel/view/账本。
+        if (System.getenv("CHANLUN_ANN_ONLY") != null) {
+            Context ctx = new Context(base);
+            try { DataPrev.attach(ctx); } catch (Throwable ignore) { }
+            String[] lines0 = pool.split("\r?\n");
+            String qday = Fmt.now().substring(0, 10).replace("-", "");
+            long t0 = System.currentTimeMillis();
+            int ok = 0, ng = 0;
+            for (String line : lines0) {
+                String code = line.trim().split(":")[0].trim();
+                if (code.length() != 6) continue;
+                try {
+                    JSONObject o = annOf(base, ctx, code, qday);
+                    if (o != null && !o.has("err")) ok++; else ng++;
+                } catch (Throwable t) { ng++; }
+            }
+            System.out.println("ANNPREWARM ok=" + ok + " fail=" + ng
+                    + " ms=" + (System.currentTimeMillis() - t0) + " day=" + qday);
+            return;
+        }
         if (!assets.exists()) {
             System.err.println("assets 目录不存在: " + assets.getAbsolutePath());
             System.exit(2);
@@ -175,6 +198,9 @@ public class Runner {
         JSONObject view = buildViewObj(base, json, ms, pick, ctx);
         T_TRACK = tp1 - tp0;
         if (track != null) view.put("track", track);
+        // T-107：逐日主力净额归档（本机口径）。放在视图建好之后、落盘之前：
+        // 归的是"这一天的数"，跟历史/账本无关，失败了也不该影响页面。
+        try { FlowArch.archive(base, view); } catch (Throwable t) { System.err.println("FLOW 归档失败: " + t); }
         stage(4, 7, "历史");
         long th0 = System.currentTimeMillis();
         if (!onlyMode) saveHist(base, view);
