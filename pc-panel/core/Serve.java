@@ -27,7 +27,7 @@ public class Serve {
        两边的功能集合、发布节奏都不一样，硬合并只会让"这是哪个端的问题"更难问清。
        前端顶栏那个 "ver v12" 是**数据版本号**（每跑一轮 +1），跟这个不是一回事，
        容易看错，所以顶栏改叫"参数"，产品版本挪到设置页「关于」。 */
-    static final String APP = "4.4.1";
+    static final String APP = "4.4.2";
     static final String BUILD = "20261208";
     static volatile int V = 0;          // 数据版本号，前端靠它判断要不要重拉
     static volatile int CYCLE = 0;      // 已成功跑过几轮
@@ -998,6 +998,9 @@ public class Serve {
         SCAN_I = 0; SCAN_N = 0; SCAN_NAME = "启动"; SCAN_CANCEL = false;
         try {
             ProcessBuilder pb = new ProcessBuilder(cmd);
+            // 让 Runner 打两行 [phase]（报价/市场/票/指数 各多少毫秒）。只多两行日志，
+            // 但"取数 5.6 秒到底花在报价还是花在票"这种问题不用再猜（T-99）。
+            pb.environment().put("CHANLUN_TICK", "1");
             pb.directory(root.toFile());
             pb.redirectErrorStream(true);
             Process p = pb.start();
