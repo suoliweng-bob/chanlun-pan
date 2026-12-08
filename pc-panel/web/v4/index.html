@@ -75,6 +75,7 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
   display:inline-flex;align-items:center;gap:4px;font-size:10.5px;color:var(--t2);
 }
 .chip b{color:var(--t1);font-weight:500}
+.chip em{font-style:normal;color:var(--t3);font-size:11px;margin-left:2px}
 /* [hidden] 的 UA 样式是 display:none，但会被 .chip 的 inline-flex 盖掉；
    需要显式写一条，否则 JS 里设 hidden 完全没效果 */
 .chip[hidden]{display:none}
@@ -996,9 +997,10 @@ html[data-theme="light"] .mbx{background:#F1F5FB}
     <div class="chip" id="qtick" title="价格每 5 秒直取一次；买点/中枢这些判定仍按一轮扫描更新">
       价 <b id="qlive">—</b>
     </div>
-    <!-- T-68：下一轮倒计时。没有它，界面上"不动"和"卡死"长得一模一样 -->
-    <div class="chip" id="qnext" title="每一轮要把全池的 K 线重算成笔/中枢/买卖点，右侧判定列按这个节拍更新；价格是另一条 5 秒通道，不等它">
-      结构 <b id="qnextv"></b>
+    <!-- T-68/T-97：结构双时钟。左边是"这轮判定算完的时刻"，右边是距下一轮还有多久。
+         行情（价）走 5 秒通道，判定走整分钟闸——两个时点必须分开显示，不能合成一个"刷新中"。 -->
+    <div class="chip" id="qnext" title="结构：全池 K 线重算成千/中枢/买卖点的时刻；判定每分钟收一根 bar 才重算一次，价格另走 5 秒通道">
+      结构 <b id="qsat">—</b> <em id="qnextv"></em>
     </div>
     <div class="chip" id="qchip">数据 <b id="qdate">—</b></div>
     <div class="spacer"></div>
@@ -1429,7 +1431,9 @@ html[data-theme="light"] .mbx{background:#F1F5FB}
     <span class="live"><i class="led" id="led"></i><b id="live-txt">连接中</b></span>
     <span id="feed" class="feed" hidden></span>
     <span>数据源 <b id="src">—</b></span>
-    <span>刷新 <b id="ms">—</b></span>
+    <!-- T-97：这是"上一轮结构重算"的耗时，不是页面刷新的耗时。别让 33s 这类数字
+         被读成"行情要 30 秒才来"——行情走 5 秒通道，这里只报结构那一轮的账。 -->
+    <span title="上一轮结构重算的墙钟耗时（取数+判定+出页）；行情价格另有 5 秒通道，不等这一轮">上轮结构 <b id="ms">—</b></span>
     <span title="参数指纹：判定相关阈值（背驰/中枢/达线/配额等 40+ 项）一起算的 8 位摘要。值变了＝判定口径变过，跨轮比结果要当心">参数 <b id="fp">—</b></span>
     <span id="rowstat"></span>
     <span id="scan" hidden><i class="scbar"><i class="scfill" id="scfill"></i></i><b id="sctxt">—</b><button id="sccancel" title="取消本轮：已取到的数据不落账，下一轮照常">取消</button></span>
@@ -2469,27 +2473,38 @@ function get(url){
    数据来源只有一处：服务端 SSE 帧里的 next（距下一轮还有几秒）。不额外轮询——
    为一个装饰性数字每分钟多打 20 次请求，是这条链路上最不划算的开销。
    本地按秒递减，收到新帧就重置；口径与服务端一致，不自己猜间隔。 */
-var NX = { t: 0, s: -1 };
+var NX = { t: 0, s: -1, sat: 0 };
 function applyNext(sec){
   if (sec == null) return;
   NX.t = Date.now();
   NX.s = (sec < 0) ? -1 : sec;   // -1 = 服务端不自动跑（norun / 手动模式）
   paintNext();
 }
+/** 结构重算完成时刻（epoch ms）。0 = 还没跑过。 */
+function applySat(ms){
+  NX.sat = (ms == null || ms <= 0) ? 0 : ms;
+  paintNext();
+}
+function hhmm(ms){
+  var d = new Date(ms);
+  return (d.getHours() < 10 ? "0" : "") + d.getHours() + ":" + (d.getMinutes() < 10 ? "0" : "") + d.getMinutes();
+}
+
 function paintNext(){
-  var el = $("qnext"), v = $("qnextv");
+  var el = $("qnext"), v = $("qnextv"), sv = $("qsat");
   if (!el || !v) return;
+  if (sv) sv.textContent = NX.sat ? hhmm(NX.sat) : "—";
   // 注意：.chip 是 display:flex，会盖掉浏览器默认的 [hidden]{display:none}，
   // 只设 el.hidden 的话它会老老实实待在顶栏里显示"结构 —"（实测踩到）。
   if (NX.s < 0) { el.hidden = true; el.style.display = "none"; return; }
   el.hidden = false; el.style.display = "";
   var left = NX.s - Math.floor((Date.now() - NX.t) / 1000);
-  if (left <= 0) { v.textContent = "重算中"; return; }
+  if (left <= 0) { v.textContent = "· 重算中"; return; }
   // 分界放在 120 秒而不是 60：60 秒整显示"1:00"、下一秒跳成"59s"，同一个数两种写法最刺眼。
   // 两分钟以上才值得读成 m:ss（盘后 30 分钟就是 30:00），一分钟以内一直读秒。
-  v.textContent = (left >= 120)
+  v.textContent = "· " + ((left >= 120)
       ? (Math.floor(left / 60) + ":" + (left % 60 < 10 ? "0" : "") + (left % 60))
-      : (left + "s");
+      : (left + "s"));
 }
 
 function loadVer(){
@@ -2498,12 +2513,14 @@ function loadVer(){
     if ($("ms")) $("ms").textContent = (MS_LAST==null?"—":MS_LAST+"ms");
     if ($("fp")) $("fp").textContent = d.fp || "—";
     applyNext(d.next);
+    applySat(d.sat);
   }).catch(function(){});
 }
 
 function loadShell(){
   return get("/api/shell").then(function(d){
     SH = d;
+    if (d.sat != null) applySat(d.sat);
     renderChrome(); renderMarket(); renderRight(currentRow());
   }).catch(function(e){
     console.warn("shell", e);
@@ -4100,6 +4117,7 @@ function openStream(){
       if (d.cycle != null) $("cycle").textContent = d.cycle;
       // 帧里带着"距下一轮还有几秒"：每收到一帧就重置本地倒计时，包括 15 秒保活帧
       if (d.next != null) applyNext(d.next);
+      if (d.sat != null) applySat(d.sat);
     } catch(e){}
   };
   EV.onerror = function(){
@@ -7559,7 +7577,9 @@ window.__bd = {
   pal: function(q){ openPal(); palPaint(q || ""); },
   palRun: function(alias){ for (var i=0;i<CMDS.length;i++){ if (((CMDS[i].a||"")+" "+CMDS[i].t).indexOf(alias)>=0){ runPal(i); return true; } } return false; },
   palClose: function(){ return closePal(); },
-  palCount: function(){ return CMDS.length; }
+  palCount: function(){ return CMDS.length; },
+  sat: function(ms){ applySat(ms); return $("qsat") ? $("qsat").textContent : ""; },
+  nx: function(sec){ applyNext(sec); paintNext(); return $("qnextv") ? $("qnextv").textContent : ""; }
 };
 
 /** 今日格子的悬浮说明：值本身在格子里，这里只补"什么时点、多少只算出这个数、表内是多少"。

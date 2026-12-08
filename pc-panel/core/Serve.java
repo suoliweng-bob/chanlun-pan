@@ -27,7 +27,7 @@ public class Serve {
        两边的功能集合、发布节奏都不一样，硬合并只会让"这是哪个端的问题"更难问清。
        前端顶栏那个 "ver v12" 是**数据版本号**（每跑一轮 +1），跟这个不是一回事，
        容易看错，所以顶栏改叫"参数"，产品版本挪到设置页「关于」。 */
-    static final String APP = "4.3.0";
+    static final String APP = "4.4.0";
     static final String BUILD = "20261208";
     static volatile int V = 0;          // 数据版本号，前端靠它判断要不要重拉
     static volatile int CYCLE = 0;      // 已成功跑过几轮
@@ -115,6 +115,12 @@ public class Serve {
 
         // 先塞一份盘上已有的视图，页面不用等第一轮
         loadView(false);
+        // T-97：重启后顶栏的「结构 hh:mm」不能空着。盘上那份 view.json 是什么时候写的，
+        // 就是上一轮结构算完的时刻——用它起底，比显示"结构 —"诚实。
+        try {
+            Path vp = dataDir.resolve("view.json");
+            if (Files.isRegularFile(vp)) STRUCT_AT = Files.getLastModifiedTime(vp).toMillis();
+        } catch (Throwable ignore) { }
         // cycle 要接着 journal 的数往下走：内存计数重启归零的话，
         // 页面显示「第 0 轮」而事实源里已经到第 11 轮，排查时会以为丢了一整天
         CYCLE = lastJournalCycle();
@@ -907,11 +913,46 @@ public class Serve {
      */
     static int idleInterval = 1800;
 
+    /**
+     * 结构这轮的"分钟闸"（T-97）。
+     *
+     * 真机上一轮结构重算 27 秒（cost: total 27427 / refresh 5439 / other 21728），
+     * 而 interval 只有 30 秒——等于 CPU 一直满载，页面越刷越慢，SSE 还一轮一轮地推。
+     * 但一根 1 分钟 bar 要整分钟才收出来，一分钟里算两遍结构，第二遍算的是同一批未完成 bar。
+     *
+     * 所以：交易时段内，同一个自然分钟只跑一轮结构；价格由 /api/quote 那条 5 秒通道负责，
+     * 不跟着结构走。盘后（barKey < 0）行为不变，仍按 idleInterval。
+     */
+    static long barKey() {
+        try {
+            if (!Data.isTradingSession()) return -1L;
+        } catch (Throwable t) {
+            return -1L;
+        }
+        return System.currentTimeMillis() / 60000L;
+    }
+
+    /** 距离下一个整分钟还剩几秒（再留 3 秒余量，等上游把这根 bar 定稿）。 */
+    static int toNextBar() {
+        long now = System.currentTimeMillis();
+        int left = 60 - (int) ((now / 1000L) % 60L);
+        return Math.min(70, left + 3);
+    }
+
+    /** 上一轮结构重算完成的时刻（epoch ms）。0 = 还没跑过。顶栏拿它显示"结构 11:23"。 */
+    static volatile long STRUCT_AT = 0;
+    static long LAST_BAR = -1;
+
     static void worker() {
         while (!STOP) {
             long t0 = System.currentTimeMillis();
+            long bar = barKey();
+            boolean newBar = (bar < 0 || bar != LAST_BAR);
             boolean ok;
-            if (RUNLOCK.tryAcquire()) {
+            if (!newBar) {
+                // 这一分钟的结构已经算过，下游那根 bar 还没收出来：不重算，等下一个整分钟
+                ok = false;
+            } else if (RUNLOCK.tryAcquire()) {
                 try {
                     ok = runOnce();
                 } finally {
@@ -922,7 +963,10 @@ public class Serve {
                 ok = false;
             }
             LAST_MS = System.currentTimeMillis() - t0;
-            int wait = ok ? interval : Math.min(10, interval);
+            if (ok && bar >= 0) { LAST_BAR = bar; STRUCT_AT = System.currentTimeMillis(); }
+            int wait;
+            if (!newBar) wait = toNextBar();          // 等下一个整分钟，别空转
+            else wait = ok ? interval : Math.min(10, interval);
             // 交易时段内按 interval 跑；收市后（含凌晨、周末）降到 idleInterval
             boolean live = Data.isTradingSession();
             if (!live) wait = Math.max(wait, idleInterval);
@@ -1291,6 +1335,7 @@ public class Serve {
             if ("/api/version".equals(path)) {
                 // fp 一起带上：前端状态栏直接显示，不必为一行摘要再打一次 /api/fp
                 String js = "{\"v\":" + V + ",\"cycle\":" + CYCLE + ",\"next\":" + NEXT
+                        + ",\"sat\":" + STRUCT_AT
                         + ",\"err\":" + J(ERR) + ",\"ms\":" + LAST_MS
                         // 上一轮每一跳打到的站点、各自的峰值并发与请求数（T-28）。
                         // 想确认"是不是被上游限速了"不用翻 serve.log，一条 curl 就能看。
@@ -4510,6 +4555,7 @@ public class Serve {
         o.put("schema", 1);
         o.put("app", APP);          // 产品版本（E11），与 v（数据版本）分开
         o.put("build", BUILD);
+        o.put("sat", STRUCT_AT);   // 结构重算完成时刻（T-97），0 = 还没跑过
         o.put("v", V);
         o.put("cycle", CYCLE);
         org.json.JSONObject v = viewOrJournal();
@@ -4713,7 +4759,8 @@ public class Serve {
             // T-68：帧里带上"距下一轮还有几秒"。倒计时是用户唯一能看见的"服务还活着、
             // 正在数秒"的证据；单独开一个接口轮询它，等于为了一个装饰性数字每分钟多打 20 次请求。
             int seen = V;
-            o.write(("data: {\"v\":" + seen + ",\"cycle\":" + CYCLE + ",\"next\":" + NEXT + "}\n\n").getBytes(StandardCharsets.UTF_8));
+            o.write(("data: {\"v\":" + seen + ",\"cycle\":" + CYCLE + ",\"next\":" + NEXT
+                        + ",\"sat\":" + STRUCT_AT + "}\n\n").getBytes(StandardCharsets.UTF_8));
             o.flush();
             long lastPing = System.currentTimeMillis();
             while (!STOP) {
@@ -4733,7 +4780,8 @@ public class Serve {
                 int nv = V;
                 if (nv != seen) {
                     seen = nv;
-                    o.write(("data: {\"v\":" + nv + ",\"cycle\":" + CYCLE + ",\"next\":" + NEXT + "}\n\n").getBytes(StandardCharsets.UTF_8));
+                    o.write(("data: {\"v\":" + nv + ",\"cycle\":" + CYCLE + ",\"next\":" + NEXT
+                        + ",\"sat\":" + STRUCT_AT + "}\n\n").getBytes(StandardCharsets.UTF_8));
                     o.flush();
                     lastPing = System.currentTimeMillis();
                 } else if (System.currentTimeMillis() - lastPing >= 15000) {
@@ -4742,7 +4790,8 @@ public class Serve {
                     // 触发 onmessage，前端的看门狗就永远不知道"对面还活着"，休眠唤醒后
                     // 半开连接会一直显示绿灯（T-27）。
                     // 顺带捎上当前版本号：假活期间丢掉的更新，下一次心跳就能补上。
-                    o.write(("data: {\"ping\":1,\"v\":" + nv + ",\"cycle\":" + CYCLE + ",\"next\":" + NEXT + "}\n\n")
+                    o.write(("data: {\"ping\":1,\"v\":" + nv + ",\"cycle\":" + CYCLE + ",\"next\":" + NEXT
+                    + ",\"sat\":" + STRUCT_AT + "}\n\n")
                             .getBytes(StandardCharsets.UTF_8));
                     o.flush();
                     lastPing = System.currentTimeMillis();
