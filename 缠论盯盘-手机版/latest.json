@@ -1,0 +1,120 @@
+{
+ "gen_time": "2026-12-08 16:23:09",
+ "asof": "20261207",
+ "ver": 1,
+ "tables": {
+  "board.json": {
+   "url": "https://aka.doubaocdn.com/s/qg8qAsuj8v",
+   "md5": "4f73e5179e588ebdbf8a920129e5f428",
+   "size": 131401
+  },
+  "bucket_alpha.json": {
+   "url": "https://aka.doubaocdn.com/s/NkByAVzYjV",
+   "md5": "3bdcf4ba53ce916419096009bdafe6fd",
+   "size": 12927
+  },
+  "bucket_alpha_strict.json": {
+   "url": "https://aka.doubaocdn.com/s/D3U9BSXCO1",
+   "md5": "a7cfb453f31c9664ec98e22ebe573202",
+   "size": 13057
+  },
+  "maxexp.json": {
+   "url": "https://aka.doubaocdn.com/s/noGFlghJr0",
+   "md5": "3127952ae6ff299a456e85fbd7e1c55c",
+   "size": 1461
+  },
+  "model_pick.json": {
+   "url": "https://aka.doubaocdn.com/s/UJjYQF9RkD",
+   "md5": "56e0edf63668ba0778d4fefa8caf082f",
+   "size": 1595
+  },
+  "pick.json": {
+   "url": "https://aka.doubaocdn.com/s/ZQWUJCfjnW",
+   "md5": "bf4fe87fa7bffb4f2eca27f31f3de8bc",
+   "size": 32284
+  },
+  "pick_strict.json": {
+   "url": "https://aka.doubaocdn.com/s/xW5EioSpiL",
+   "md5": "6ce4d0d64d85a5371f0ac89785eeb8d9",
+   "size": 18541
+  },
+  "prof.txt": {
+   "url": "https://aka.doubaocdn.com/s/SgcDMLl210",
+   "md5": "4c09bcf33b105c215b2dbd2db70a48cd",
+   "size": 77835
+  },
+  "profile/schema.json": {
+   "url": "https://aka.doubaocdn.com/s/yy9xE7BasE"
+  },
+  "profile/strict.json": {
+   "url": "https://aka.doubaocdn.com/s/l2OZQMKswc"
+  },
+  "profile/zigzag.json": {
+   "url": "https://aka.doubaocdn.com/s/6YIVo7Owes"
+  },
+  "profiles_strict.json": {
+   "url": "https://aka.doubaocdn.com/s/ukuNjBW2SM"
+  },
+  "profiles_zigzag.json": {
+   "url": "https://aka.doubaocdn.com/s/vYsxtIHDB4",
+   "md5": "efac2879b7b6af9abfa09c8fca1b931a",
+   "size": 2849833
+  },
+  "regime.json": {
+   "url": "https://aka.doubaocdn.com/s/ZNlH20QmHi",
+   "md5": "e6e8fcbeb9da1943655c8e1b2d5e62d1",
+   "size": 152,
+   "asof": "20261207"
+  },
+  "sample_check_strict.json": {
+   "url": "https://aka.doubaocdn.com/s/xoVRK5fz9Z"
+  },
+  "sample_check_zigzag.json": {
+   "url": "https://aka.doubaocdn.com/s/cS0i39W0Fa"
+  },
+  "stock_net_strict.json": {
+   "url": "https://aka.doubaocdn.com/s/3SEVJ8Pdv9",
+   "md5": "4799622dadf429f41b401d656b6b20f9",
+   "size": 1960179
+  },
+  "stock_net_zigzag.json": {
+   "url": "https://aka.doubaocdn.com/s/i45YZ5Osw5",
+   "md5": "3c13bf2ef1490eacab05331468827d5c",
+   "size": 1943337
+  },
+  "tactics.json": {
+   "url": "https://aka.doubaocdn.com/s/7VlVVs09Yw"
+  },
+  "tactics_strict.json": {
+   "url": "https://aka.doubaocdn.com/s/KX0rd58jcM"
+  },
+  "track.json": {
+   "url": "https://aka.doubaocdn.com/s/S7IgznQ1or"
+  },
+  "track_strict.json": {
+   "url": "https://aka.doubaocdn.com/s/o30UiPEVpB"
+  },
+  "winrate2_strict.json": {
+   "url": "https://aka.doubaocdn.com/s/9WCYg8RMCH"
+  },
+  "winrate2_zigzag.json": {
+   "url": "https://aka.doubaocdn.com/s/ZXwuQl4Py4"
+  },
+  "winrate_strict.json": {
+   "url": "https://aka.doubaocdn.com/s/tT9rS2OQqX"
+  },
+  "winrate_zigzag_pool.json": {
+   "url": "https://aka.doubaocdn.com/s/VT9rZXkHp7"
+  },
+  "wr_strict.json": {
+   "url": "https://aka.doubaocdn.com/s/6pLikDrjNo",
+   "md5": "549f0a87187ba6f28415241cf2523e97",
+   "size": 52004
+  },
+  "wr_zigzag.json": {
+   "url": "https://aka.doubaocdn.com/s/kiUV8iFAfV",
+   "md5": "f2765ee58f6620d1c28415ac468ac5ae",
+   "size": 51856
+  }
+ }
+}

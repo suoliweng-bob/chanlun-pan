@@ -19,7 +19,7 @@
 "pc:安装.ps1": "80bdafa7732c6db307cd360f33a7f7d014448135",
 "pc:打开面板.vbs": "6965df8c7157f134215afd537c20ff87ba862488",
 "缠论盯盘-手机版/AndroidManifest.xml": "c73559e1f9904304076d7ff00368caf6c3980080",
-"缠论盯盘-手机版/build.sh": "37f97811e18b4f9c63ae2255eddffa7f24abafe4",
+"缠论盯盘-手机版/build.sh": "426a7edbdd402b03c9aa6ed646130da5699c59e1",
 "缠论盯盘-手机版/res/raw/help.txt": "5c7b8c3dc844cf7bf02d85268f67299ae32700cf",
 "缠论盯盘-手机版/src/com/doubao/chanlun/AlarmReceiver.java": "4dc1c031ebcf3d908251b2d1f702727f0eab8aea",
 "缠论盯盘-手机版/src/com/doubao/chanlun/AutoCand.java": "31cef17564ee9bb83ac359681d36c03c79444a9b",
@@ -86,7 +86,7 @@
 "缠论盯盘-手机版/src/com/doubao/chanlun/StCompareActivity.java": "24254ba2d327d493156a1584abdc6a5fa0c336b4",
 "缠论盯盘-手机版/src/com/doubao/chanlun/StDetailActivity.java": "808a10114a2630ece7190f74778533ee3e03a4d9",
 "缠论盯盘-手机版/src/com/doubao/chanlun/StListActivity.java": "22591f808fe812060c255e1c316a5db6e69c0249",
-"缠论盯盘-手机版/src/com/doubao/chanlun/StMainActivity.java": "260fd308cf5ca2cc057ae7073118ca77366465f3",
+"缠论盯盘-手机版/src/com/doubao/chanlun/StMainActivity.java": "6c121270aadcc6a153f1d0ac8452b436fde54c6e",
 "缠论盯盘-手机版/src/com/doubao/chanlun/StPickActivity.java": "fec65e5f2358070f3c1a6ca0b5a4e5ead4327b0e",
 "缠论盯盘-手机版/src/com/doubao/chanlun/StScanActivity.java": "d72ccffcb4e3a4dd2bba16a314ed84190e3e90c9",
 "缠论盯盘-手机版/src/com/doubao/chanlun/StScanPoolActivity.java": "573072b144c440ada921d22a8967070541bf78a3",
@@ -355,6 +355,7 @@
 "缠论盯盘-手机版/tools/preview_p1.py": "14981d438b5a129b72c1bf773bc8bcc42eaafd22",
 "缠论盯盘-手机版/tools/preview_p1b.py": "8e169573d2d4b71c74fa0003526628351059c142",
 "缠论盯盘-手机版/tools/prof.py": "1d4f9dd67bd484f1f3860ea30809cf1c1827146f",
+"缠论盯盘-手机版/tools/publish_daily.py": "4262c7456452c8b6645020c4e468b54743051767",
 "缠论盯盘-手机版/tools/rank_nfq.py": "b3afdf0738567b6031e3481d87d340b6f5dc2357",
 "缠论盯盘-手机版/tools/recalc_gate.py": "2a3167f9427d83dbce8f9a516249187c8c7f9e42",
 "缠论盯盘-手机版/tools/recalc_sort.py": "4bc42fd771605f31dd068ca9cb3cfc172eea65b4",
@@ -404,5 +405,5 @@
 "缠论盯盘-手机版/tools/warm_qfq.py": "2bc2473d4c9e1ba95d90db4277a5a306aa4360fd",
 "缠论盯盘-手机版/tools/wr_guard.py": "18a5f8d5ae7296f06f24c894a19d91e26485899a"
 },
-"ts": "2026-12-08 10:29"
+"ts": "2026-12-08 16:26"
 }

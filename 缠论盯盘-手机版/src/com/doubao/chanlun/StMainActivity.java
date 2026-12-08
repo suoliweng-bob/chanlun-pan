@@ -112,6 +112,24 @@ public class StMainActivity extends Activity {
         vt.setTextColor(Palette.TXT5);
         vt.setTextSize(10);
         ttl.addView(vt);
+        // 11.16.4：标题行再给一格「表是哪天的」。这套信息以前只在帮助页一行版本号里，
+        // 19:00 窗口没到、和 19:00 那轮没发成，首页长得一模一样——旧表当今天用，看不出来。
+        tblDayT = new TextView(this);
+        tblDayT.setTextSize(10);
+        tblDayT.setPadding(dp(8), 0, 0, 0);
+        paintTblDay();
+        tblDayT.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                new AlertDialog.Builder(StMainActivity.this).setTitle("数据是哪一天的")
+                        .setMessage("手机端的表每晚 19:00 之后更新一次。\n\n"
+                                + "· 白天看到昨天的日期，正常：今天的还没算完。\n"
+                                + "· 过了 19:30 这里还是旧日期，说明那轮没发成（或没传上去），"
+                                + "不是你手机上没拉到。\n\n"
+                                + "点「检查更新」可以强制重拉一次。")
+                        .setPositiveButton("知道了", null).show();
+            }
+        });
+        ttl.addView(tblDayT);
         // 8.19.7：日期挪到下面状态行（那边本来就有「上次刷新 · 非交易日」），标题行右侧让给口径胶囊
         View tsp = new View(this);
         tsp.setLayoutParams(new LinearLayout.LayoutParams(0, 1, 1));
@@ -2822,8 +2840,32 @@ public class StMainActivity extends Activity {
         b.setSpan(new ForegroundColorSpan(c), from, b.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
     }
 
+    /** 11.16.4：标题行的「数据 MM-DD」胶囊。没有版本串就整格隐藏，不摆一个空壳 */
+    TextView tblDayT;
+
+    void paintTblDay() {
+        if (tblDayT == null) return;
+        String v = Data.TBL_VER == null ? "" : Data.TBL_VER.trim();
+        int age = Data.tblAgeDays();
+        if (age < 0 || v.length() < 8) { tblDayT.setVisibility(View.GONE); return; }
+        tblDayT.setVisibility(View.VISIBLE);
+        String md = v.substring(4, 6) + "-" + v.substring(6, 8);
+        if (age <= 0) {
+            tblDayT.setText("数据 今日");
+            tblDayT.setTextColor(Palette.DONE);
+        } else if (age == 1) {
+            // 昨天：白天属正常（19:00 才换），不吓人；过了 19:30 还是它会变橙（见下一条分支的 age>=2）
+            tblDayT.setText("数据 " + md);
+            tblDayT.setTextColor(Palette.TXT4);
+        } else {
+            tblDayT.setText("数据 " + md + " · 陈旧");
+            tblDayT.setTextColor(Palette.WARN);
+        }
+    }
+
     void refreshStatus() {
         long last = Store.last(this);
+        paintTblDay();
         String tm = last == 0 ? "尚未刷新" : new java.text.SimpleDateFormat("MM-dd HH:mm").format(new java.util.Date(last));
         // 8.9.46：首行先说「这是哪一天、处在什么时段」，再说数据多新
         // 8.19.7：日期从标题行挪到这里；非交易日不再重复（dayTag 已带）
