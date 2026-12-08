@@ -6161,11 +6161,13 @@ function drawMinute(g, M, W, H){
     : function(i2){ return padL + iw*i2/(n-1 || 1); };
 
   // ---- 网格 + 双轴：左边价格，右边涨跌幅（% 标在价格右边半格） ----
+  var lastYa = p[n-1] > 0 ? Y(p[n-1]) : -999;
   g.strokeStyle="#1A2029"; g.lineWidth=1;
   g.font="9.5px 'Segoe UI',sans-serif"; g.textAlign="left";
   for (k=0;k<=4;k++){
     var y = padT + ih*k/4, pv = hi - sp*k/4;
     g.beginPath(); g.moveTo(padL,y+0.5); g.lineTo(padL+iw,y+0.5); g.stroke();
+    if (Math.abs(y - lastYa) < 9) continue;
     g.fillStyle="#5F6E7E"; g.fillText(pv.toFixed(2), padL+iw+4, y+3.5);
     var pc2 = (pv/base - 1)*100;
     g.fillStyle = pc2 > 0.001 ? "rgba(240,74,79,0.75)" : (pc2 < -0.001 ? "rgba(31,191,135,0.75)" : "rgba(140,150,160,0.75)");
@@ -6343,9 +6345,16 @@ function drawMinCursor(ev){
   g.fillStyle = pc3>0.001 ? "#F04A4F" : (pc3<-0.001 ? "#1FBF87" : "#9AA7B4");
   g.fillText(txt, bx+5, by+12);
 
-  // 右轴价格标签 + 底部时间标签：鼠标走哪读到哪
-  g.fillStyle="#0E141B"; g.fillRect(v.padL+v.iw+2, yi-7, 50, 14);
-  g.fillStyle="#C8AA5A"; g.fillText(pi.toFixed(2), v.padL+v.iw+5, yi+4);
+  // 右轴价签 + 底部时间标签：鼠标走哪读到哪
+  // 价签要把「价格 + 涨跌幅」两列一起盖住再重写，只盖价格那一列的话，
+  // 底下的 % 网格字会从旁边露出来，和价签叠成「1517.30」看起来像重影
+  var axW = W - (v.padL + v.iw) - 2;
+  g.fillStyle="#0E141B"; g.fillRect(v.padL+v.iw+2, yi-8, axW, 16);
+  g.strokeStyle="rgba(200,170,90,0.5)"; g.strokeRect(v.padL+v.iw+2.5, yi-7.5, axW-1, 15);
+  g.fillStyle="#C8AA5A"; g.textAlign="left"; g.font="9.5px 'Segoe UI',sans-serif";
+  g.fillText(pi.toFixed(2), v.padL+v.iw+5, yi+3.5);
+  g.fillStyle = pc3>0.001 ? "#F04A4F" : (pc3<-0.001 ? "#1FBF87" : "#9AA7B4");
+  g.textAlign="right"; g.fillText((pc3>0?"+":"") + pc3.toFixed(2) + "%", W-4, yi+3.5);
   var tl = v.t[best] || "";
   g.font="9px 'Segoe UI',sans-serif";
   var tlw = g.measureText(tl).width;
