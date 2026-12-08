@@ -4356,6 +4356,29 @@ public class Data {
 
     /** 东财：行业/地域/概念 + 主力资金 */
     static void emInfo(Row r) throws Exception {
+        // T-101：环境/资金三项（行业/地域/概念/主力净额/主力占比）是"分钟内不必重取"的东西。
+        // 原来只在进程内 ECACHE 放 5 分钟——Runner 每轮换进程，等于每轮都重打两只接口 ×14 只票。
+        // 落到盘上，跨轮复用。
+        String dc = diskGet("em", r.code, 300000L);
+        if (dc != null) {
+            try {
+                org.json.JSONObject j = new org.json.JSONObject(dc);
+                String ind = j.optString("ind", "");
+                if (!ind.isEmpty()) {
+                    r.ind = ind;
+                    r.reg = j.optString("reg", "");
+                    r.con = j.optString("con", "");
+                    r.bchg = j.optDouble("bchg", 0);
+                    r.bflow = j.optDouble("bflow", 0);
+                    r.main = j.optDouble("main", 0);
+                    r.mainr = j.optDouble("mainr", 0);
+                    ECACHE.put(r.code, new Object[]{System.currentTimeMillis(), r.ind, r.reg, r.con,
+                            Double.valueOf(r.bchg), Double.valueOf(r.bflow),
+                            Double.valueOf(r.main), Double.valueOf(r.mainr)});
+                    return;
+                }
+            } catch (Throwable ignore) { }
+        }
         Object[] ec = ECACHE.get(r.code);
         // 9.3.11：缓存里行业是空的不算命中——否则一次失败会在 5 分钟内反复复读同一个空值
         boolean ecOk = ec != null && System.currentTimeMillis() - (Long) ec[0] < 300000
@@ -4378,6 +4401,13 @@ public class Data {
         if (!r.ind.isEmpty()) {
             ECACHE.put(r.code, new Object[]{System.currentTimeMillis(), r.ind, r.reg, r.con,
                     Double.valueOf(r.bchg), Double.valueOf(r.bflow), Double.valueOf(r.main), Double.valueOf(r.mainr)});
+            try {
+                org.json.JSONObject j = new org.json.JSONObject();
+                j.put("ind", r.ind); j.put("reg", r.reg); j.put("con", r.con);
+                j.put("bchg", r.bchg); j.put("bflow", r.bflow);
+                j.put("main", r.main); j.put("mainr", r.mainr);
+                diskPut("em", r.code, j.toString());
+            } catch (Throwable ignore) { }
         }
     }
 
