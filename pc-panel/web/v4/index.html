@@ -994,7 +994,7 @@ html[data-theme="light"] .mbx{background:#F1F5FB}
     <div class="chip" title="数据版本：每成功跑完一轮扫描 +1，用来判断页面数据新旧">参数 <b id="ver">—</b></div>
     <div class="chip">轮次 <b id="cycle">—</b></div>
     <!-- T-64：价格心跳。左边是行情时点（腾讯 f[30]），不是"我们什么时候取的" -->
-    <div class="chip" id="qtick" title="价格每 5 秒直取一次；买点/中枢这些判定仍按一轮扫描更新">
+    <div class="chip" id="qtick" title="价格每 3 秒直取一次；买点/中枢这些判定仍按一轮扫描更新">
       价 <b id="qlive">—</b>
     </div>
     <!-- T-68/T-97：结构双时钟。左边是"这轮判定算完的时刻"，右边是距下一轮还有多久。
@@ -4020,10 +4020,10 @@ window.__quote = {
 /* ---------------- 价格心跳（T-64） ----------------
    和 SSE 是两条独立的路，别混：
      SSE     结构重算完推一次（笔/中枢/买卖点判定都在这条上）
-     心跳    每 5 秒直取 /api/quote，只改现价/涨幅/成交额三格
+     心跳    每 3 秒直取 /api/quote，只改现价/涨幅/成交额三格
    为什么非拆不可：一轮结构 7~9 秒 + 60 秒间隔，价格最坏能滞后一分多钟；
    而价格本身一次批量 HTTP 200ms 就回来了。 */
-var QS = {timer:null, on:false, ms:5000, fails:0, last:0};
+var QS = {timer:null, on:false, ms:3000, fails:0, last:0};
 
 function qSetMs(ms){
   QS.ms = ms;
@@ -4049,7 +4049,7 @@ function qTick(){
     applyQuote(d);
     // 收盘了价不跳了就降到 60 秒；一开盘自己回来，不用用户管
     if (d && d.live === false && QS.ms !== 60000) qSetMs(60000);
-    else if (d && d.live === true && QS.ms !== 5000) qSetMs(5000);
+    else if (d && d.live === true && QS.ms !== 3000) qSetMs(3000);
   }).catch(function(){
     QS.fails++;
     if (QS.fails >= 3 && QS.ms !== 15000) qSetMs(15000);   // 网络不行就退避，别每 5 秒撞一次
@@ -4078,6 +4078,14 @@ function applyQuote(d){
     var r = ROWS0[i], qq = by[r.code];
     if (!qq) continue;
     r.price = qq.p; r.chgp = qq.chgp; r.amt = qq.amt; r.vr = qq.vr; r.turn = qq.turn;
+  }
+  // T-103：详情页右上那行「价 + 涨幅」原来只在开页/重渲染时写，价格心跳不碰它，
+  // 于是同一只票，左边表格已经跳了、右边还停在上一轮结构的价。这里一并接上。
+  if (DET && by[DET.code]) {
+    var dq = by[DET.code];
+    DET.price = dq.p; DET.chgp = dq.chgp;
+    if ($("d-price")) $("d-price").innerHTML = '<span class="' + cls(dq.chgp) + '">' + fmt2(dq.p)
+      + ' <span style="font-size:11.5px">' + pct(dq.chgp) + '</span></span>';
   }
   QS.last = Date.now();
   var el = $("qlive");
