@@ -27,7 +27,7 @@ public class Serve {
        两边的功能集合、发布节奏都不一样，硬合并只会让"这是哪个端的问题"更难问清。
        前端顶栏那个 "ver v12" 是**数据版本号**（每跑一轮 +1），跟这个不是一回事，
        容易看错，所以顶栏改叫"参数"，产品版本挪到设置页「关于」。 */
-    static final String APP = "4.1.1";
+    static final String APP = "4.2.0";
     static final String BUILD = "20261208";
     static volatile int V = 0;          // 数据版本号，前端靠它判断要不要重拉
     static volatile int CYCLE = 0;      // 已成功跑过几轮
@@ -1413,6 +1413,11 @@ public class Serve {
             }
             if (path.startsWith("/api/ledger")) {
                 String[] r = ledgerJson(qs);
+                send(s, r[0], "application/json; charset=utf-8", r[1].getBytes(StandardCharsets.UTF_8));
+                return;
+            }
+            if (path.startsWith("/api/brief/")) {
+                String[] r = briefJson(path.substring("/api/brief/".length()));
                 send(s, r[0], "application/json; charset=utf-8", r[1].getBytes(StandardCharsets.UTF_8));
                 return;
             }
@@ -3860,6 +3865,167 @@ public class Serve {
         o.put("v", V);
         if (v.optBoolean("_degraded", false)) o.put("degraded", true);
         o.put("row", hit);
+        return new String[]{"200 OK", o.toString()};
+    }
+
+    /* ---------------- /api/brief/{code}（候选票轻预览，T-95） ---------------- */
+
+    /**
+     * 候选表里点一下就能看到的"轻预览"：只回答"这票值不值得再看"。
+     *
+     * 与 /api/detail 的分工：detail 要跑完整缠论与资金，只对池内票；brief 不跑任何分析，
+     * 只做三件事——把手上已有的报价字段挑出来、给最近 20 根日线、把已缓存的分时原样带上。
+     * 所以它必须快（几十毫秒），也不能因为"这票还没进池"就 404——候选表里 60 只正是没进池的。
+     */
+    static String[] briefJson(String code) {
+        code = code == null ? "" : code.replace("/", "").trim();
+        if (!code.matches("\\d{6}"))
+            return new String[]{"400 Bad Request", "{\"err\":\"code 需要 6 位数字\"}"};
+
+        org.json.JSONObject o = new org.json.JSONObject();
+        o.put("schema", 1);
+        o.put("v", V);
+        o.put("code", code);
+        o.put("inPool", inPool(code));
+
+        // 报价字段：池内行最全（有 vr/turn/amt/mcap/pe），候选行只有价、涨幅和一句说明
+        String name = NAMES == null ? "" : NAMES.optString(code, "");
+        String ind = indOf(code), desc = "";
+        double price = 0, chgp = 0, amt = 0, vr = 0, turn = 0, mcap = 0, pe = Double.NaN;
+        org.json.JSONObject src = null;
+        org.json.JSONObject v = viewOrJournal();
+        if (v != null) {
+            org.json.JSONArray rows = v.optJSONArray("rows");
+            if (rows != null) {
+                for (int i = 0; i < rows.length(); i++) {
+                    org.json.JSONObject r = rows.optJSONObject(i);
+                    if (r != null && code.equals(r.optString("code", ""))) { src = r; break; }
+                }
+            }
+            if (src == null) {
+                org.json.JSONObject cd = v.optJSONObject("cand");
+                org.json.JSONArray d = cd == null ? null : cd.optJSONArray("d");
+                if (d != null) {
+                    for (int i = 0; i < d.length(); i++) {
+                        org.json.JSONArray a = d.optJSONArray(i);
+                        if (a == null || !code.equals(a.optString(0))) continue;
+                        src = new org.json.JSONObject();
+                        src.put("code", a.optString(0));
+                        src.put("name", a.optString(1));
+                        src.put("price", a.optDouble(2, 0));
+                        src.put("chgp", a.optDouble(3, 0));
+                        src.put("ind", a.optString(7, ""));
+                        src.put("desc", a.optString(6, ""));
+                        // 候选行的量比/成交额只存在于那句说明里，照原话透传，不另算一份
+                        desc = a.optString(6, "");
+                        break;
+                    }
+                }
+            }
+        }
+        if (src != null) {
+            if (!src.optString("name", "").isEmpty()) name = src.optString("name");
+            if (!src.optString("ind", "").isEmpty()) ind = src.optString("ind");
+            desc = desc.isEmpty() ? src.optString("desc", "") : desc;
+            price = src.optDouble("price", 0);
+            chgp = src.optDouble("chgp", 0);
+            amt = src.optDouble("amt", 0);
+            vr = src.optDouble("vr", 0);
+            turn = src.optDouble("turn", 0);
+            mcap = src.optDouble("mcap", 0);
+            if (src.has("pe")) pe = src.optDouble("pe", 0);
+        }
+        // 说明串里解析成交额与量比：候选票没进池，这些数只有这一处有
+        if (desc != null && !desc.isEmpty()) {
+            java.util.regex.Matcher m1 = java.util.regex.Pattern
+                    .compile("\u6210\u4ea4\\s*([0-9.]+)\\s*\u4ebf").matcher(desc);
+            if (amt <= 0 && m1.find()) { try { amt = Double.parseDouble(m1.group(1)); } catch (Throwable ignore) { } }
+            java.util.regex.Matcher m2 = java.util.regex.Pattern
+                    .compile("\u91cf\u6bd4\\s*([0-9.]+)").matcher(desc);
+            if (vr <= 0 && m2.find()) { try { vr = Double.parseDouble(m2.group(1)); } catch (Throwable ignore) { } }
+        }
+
+        o.put("name", name);
+        o.put("ind", ind);
+        o.put("desc", desc == null ? "" : desc);
+        o.put("price", price);
+        o.put("chgp", chgp);
+        o.put("amt", amt);
+        o.put("vr", vr);
+        o.put("turn", turn);
+        o.put("mcap", mcap);
+        if (!Double.isNaN(pe)) o.put("pe", pe);
+
+        // 最近 20 根日线：与 /api/kline 同一个取数入口（Data.klineRaw，2 分钟内复用）
+        try {
+            Object[] ck = Data.klineRaw(code);
+            if (ck != null) {
+                double[] cc = (double[]) ck[3];
+                String[] dd = (String[]) ck[5];
+                double[] vv2 = ck.length > 7 ? (double[]) ck[7] : null;
+                int m = cc == null ? 0 : cc.length;
+                int from = Math.max(0, m - 20);
+                org.json.JSONArray days = new org.json.JSONArray();
+                double sum = 0, hi20 = -1e9, lo20 = 1e9;
+                for (int i = from; i < m; i++) {
+                    org.json.JSONObject x = new org.json.JSONObject();
+                    x.put("d", dd != null && i < dd.length ? dd[i] : "");
+                    x.put("c", cc[i]);
+                    if (vv2 != null && i < vv2.length) x.put("v", vv2[i]);
+                    days.put(x);
+                    sum += cc[i];
+                    if (cc[i] > hi20) hi20 = cc[i];
+                    if (cc[i] < lo20) lo20 = cc[i];
+                }
+                o.put("days", days);
+                org.json.JSONObject st = new org.json.JSONObject();
+                int mn = m - from;
+                st.put("n", mn);
+                if (mn > 1 && cc[m - 1] > 0) {
+                    double last = cc[m - 1];
+                    if (m - 6 >= 0 && cc[m - 6] > 0) st.put("chg5", (last / cc[m - 6] - 1) * 100);
+                    if (m - 11 >= 0 && cc[m - 11] > 0) st.put("chg10", (last / cc[m - 11] - 1) * 100);
+                    if (m - 21 >= 0 && cc[m - 21] > 0) st.put("chg20", (last / cc[m - 21] - 1) * 100);
+                }
+                if (mn > 0) {
+                    double ma = sum / mn;
+                    st.put("ma20", ma);
+                    if (price > 0 && ma > 0) st.put("pos20", (price / ma - 1) * 100);
+                }
+                st.put("hi20", hi20);
+                st.put("lo20", lo20);
+                o.put("st", st);
+            }
+        } catch (Throwable t) {
+            o.put("kerr", "日线取不到：" + t.getMessage());
+        }
+
+        // 分时：只白拿缓存（池内票跑过一轮就有），没有就空着——预览不为了画一条线去等网络
+        try {
+            java.nio.file.Path mf = dataDir.resolve("minute").resolve(code + ".json");
+            if (java.nio.file.Files.isRegularFile(mf)) {
+                org.json.JSONObject mk = new org.json.JSONObject(new String(
+                        java.nio.file.Files.readAllBytes(mf), java.nio.charset.StandardCharsets.UTF_8));
+                String today = new java.text.SimpleDateFormat("yyyy-MM-dd").format(new java.util.Date());
+                if (today.equals(mk.optString("day", "")) || today.equals(mk.optString("d", ""))) {
+                    org.json.JSONArray pp = mk.optJSONArray("p"), tt = mk.optJSONArray("t");
+                    if (pp != null && pp.length() > 1) {
+                        org.json.JSONArray ps = new org.json.JSONArray(), ts = new org.json.JSONArray();
+                        int step = Math.max(1, pp.length() / 120);
+                        for (int i = 0; i < pp.length(); i += step) {
+                            ps.put(pp.optDouble(i, 0));
+                            ts.put(tt != null && i < tt.length() ? tt.optString(i) : "");
+                        }
+                        org.json.JSONObject km = new org.json.JSONObject();
+                        km.put("p", ps);
+                        km.put("t", ts);
+                        if (mk.has("prev")) km.put("prev", mk.optDouble("prev", 0));
+                        o.put("kmin", km);
+                    }
+                }
+            }
+        } catch (Throwable ignore) { }
+
         return new String[]{"200 OK", o.toString()};
     }
 

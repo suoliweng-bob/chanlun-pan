@@ -160,7 +160,7 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 .farrow i{position:absolute;left:0;right:0;top:-9px;font-size:9.5px;color:var(--orange);font-style:normal}
 .pickbody{flex:1;display:flex;min-height:0}
 .pickleft{flex:1;display:flex;flex-direction:column;min-width:0;background:var(--panel)}
-.pgrid{display:grid;grid-template-columns:34px 60px 92px 68px 66px 112px 1fr}
+.pgrid{display:grid;grid-template-columns:34px 60px 92px 68px 66px 112px 1fr 24px}
 .pthead{
   height:27px;flex:0 0 27px;background:var(--panel2);border-bottom:1px solid var(--line2);
   font-size:10.5px;color:var(--t2);user-select:none;
@@ -172,6 +172,55 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 .ptbody::-webkit-scrollbar-thumb{background:var(--line2);border-radius:4px}
 .prow{height:25px;border-bottom:1px solid #12181F;font-size:11.5px;user-select:none}
 .prow:hover{background:var(--panel3)}
+/* ---------- T-95 候选票轻预览抽屉 ---------- */
+.pkdraw{
+  position:fixed;top:56px;right:0;bottom:22px;width:372px;z-index:60;
+  background:var(--panel2);border-left:1px solid var(--line2);
+  box-shadow:-10px 0 26px rgba(0,0,0,.42);
+  transform:translateX(106%);transition:transform .18s ease;
+  display:flex;flex-direction:column;
+}
+.pkdraw.on{transform:translateX(0)}
+.pdkd-h{display:flex;align-items:center;gap:6px;padding:10px 12px 6px;border-bottom:1px solid var(--line2)}
+.pdkd-h b{font-size:14px;color:var(--t1)}
+.pdkd-h span{font-size:10.5px;color:var(--t2);font-family:Consolas,monospace}
+.pdkd-x{margin-left:auto;background:transparent;border:0;color:var(--t2);font-size:16px;line-height:1;cursor:pointer;padding:2px 4px}
+.pdkd-x:hover{color:var(--gold)}
+.pdkd-q{display:flex;align-items:baseline;gap:10px;padding:8px 12px 4px}
+.pdkd-q b{font-size:22px;font-family:Consolas,monospace;color:var(--t1)}
+.pdkd-q span{font-size:12.5px;font-family:Consolas,monospace}
+.pdkd-b{flex:1;overflow-y:auto;padding:0 12px 10px}
+.pdkd-b::-webkit-scrollbar{width:7px}
+.pdkd-b::-webkit-scrollbar-thumb{background:var(--line2);border-radius:4px}
+.pdkd-f{display:flex;gap:8px;padding:9px 12px;border-top:1px solid var(--line2);background:var(--panel)}
+.pdkd-f button{flex:1;height:28px;font-size:11.5px;background:var(--panel3);border:1px solid var(--line2);color:var(--t1);border-radius:4px;cursor:pointer}
+.pdkd-f button:hover{border-color:var(--gold);color:var(--gold)}
+.pdkd-f button:disabled{opacity:.45;cursor:default;border-color:var(--line2);color:var(--t2)}
+.pdload{padding:18px 4px;color:var(--t2);font-size:12px}
+.pdload.err{color:var(--orange)}
+.pdgrid{display:grid;grid-template-columns:1fr 1fr;gap:2px 14px;margin-top:6px}
+.pdkv{display:flex;justify-content:space-between;font-size:11.5px;padding:3px 0;border-bottom:1px dotted #1E2733}
+.pdkv span{color:var(--t2)}
+.pdkv b{font-family:Consolas,monospace;font-weight:400;color:var(--t1)}
+.pdchg{display:flex;gap:16px;margin:8px 0 4px;font-size:11.5px}
+.pdc{display:flex;gap:6px}
+.pdc span{color:var(--t2)}
+.pdc b{font-family:Consolas,monospace;font-weight:400}
+.pdsec{margin-top:10px}
+.pdsec h5{margin:0 0 4px;font-size:10.5px;font-weight:400;color:var(--t2);display:flex}
+.pdsec h5 i{margin-left:auto;font-style:normal;color:#5F6E7E;font-family:Consolas,monospace}
+.pdch{display:block}
+.pdmbox{min-height:96px}
+.pdempty{padding:26px 0;text-align:center;color:#5F6E7E;font-size:11px}
+.pdflow{font-size:11.5px}
+.pdfl{display:flex;justify-content:space-between;padding:2px 0;border-bottom:1px dotted #1E2733}
+.pdfl span{color:var(--t2);font-family:Consolas,monospace}
+.pdfl b{font-family:Consolas,monospace;font-weight:400}
+.pddesc{font-size:11px;color:var(--t2);line-height:1.6}
+.pdnote{margin-top:10px;padding:7px 9px;border-left:2px solid var(--gold);background:rgba(200,170,90,.07);font-size:11px;color:var(--t2);line-height:1.6}
+.prow .pdv{cursor:pointer;color:#5F6E7E;font-size:13px;text-align:center;line-height:25px}
+.prow .pdv:hover{color:var(--gold)}
+.prow.psel .pdv{color:var(--gold)}
 /* ---------- 设置 ---------- */
 #view-set{flex-direction:column;overflow-y:auto}
 .setwrap{padding:14px 20px 40px;max-width:760px}
@@ -1319,6 +1368,7 @@ html[data-theme="light"] .mbx{background:#F1F5FB}
             <div class="r sortable" data-k="chgp">涨幅</div>
             <div class="sortable" data-k="ind">板块</div>
             <div>说明</div>
+            <div class="r" title="点这一列看个股信息（不切页）">看</div>
           </div>
           <div class="ptbody" id="cand-rows"></div>
           <!-- T-61（FR-125）：候选行多选后批量入池。选股页这些票还不在池子里，
@@ -1338,6 +1388,19 @@ html[data-theme="light"] .mbx{background:#F1F5FB}
           <div class="sec"><h4>结论</h4><div class="concl" id="pk-concl"></div></div>
         </aside>
       </div>
+
+      <!-- T-95：候选票轻预览。固定右侧滑出，不侵占表格列宽，也不打断多选状态 -->
+      <aside class="pkdraw" id="pkdraw" aria-hidden="true">
+        <div class="pdkd-h"><b id="pd-name">—</b><span id="pd-code"></span><span id="pd-ind"></span>
+          <button class="pdkd-x" id="pd-close" title="关闭">×</button></div>
+        <div class="pdkd-q"><b id="pd-price">—</b><span id="pd-chg"></span></div>
+        <div class="pdkd-b" id="pd-body"><div class="pdload">取数中…</div></div>
+        <div class="pdkd-f">
+          <button id="pd-watch">加观察区</button>
+          <button id="pd-main">加入池</button>
+          <button id="pd-full" class="ghost" disabled>看完整详情</button>
+        </div>
+      </aside>
     </div>
   </main>
 
@@ -3026,12 +3089,13 @@ function openMenu(code, x, y){
    加主线 / 加观察 / 复制代码。
    故意不给"看个股详情"——候选票在池里没有行数据，详情页会空一大片，
    点进去比没反应更让人困惑。 */
-function openMenuPick(code, x, y){
+function openMenuPick(code, x, y, nm0){
   var m = $("menu");
   if (!m) return;
-  MENU.code = code;
+  MENU.code = code; MENU.nm = nm0 || "";
   m.innerHTML =
-      '<div class="mi" data-a="pmain">加进主线<span class="k">main</span></div>'
+      '<div class="mi" data-a="pbrief">看个股信息<span class="k">轻预览</span></div>'
+    + '<div class="mi" data-a="pmain">加进主线<span class="k">main</span></div>'
     + '<div class="mi" data-a="pwatch">加进观察<span class="k">watch</span></div>'
     + '<div class="msep"></div>'
     + '<div class="mi" data-a="copy">复制代码<span class="k">' + esc(code) + '</span></div>';
@@ -3050,6 +3114,7 @@ function actMenuPick(a){
   closeMenu();
   if (!code) return;
   if (a === "copy"){ copyText(code); return; }
+  if (a === "pbrief"){ openBrief(code, MENU.nm || ""); return; }
   if (a === "pdetail"){
     if (window.__bd && window.__bd.open) window.__bd.open(code, MENU.nm || "");
     return;
@@ -3606,11 +3671,26 @@ function bindAdd(){
   if ($("cand-rows")) $("cand-rows").addEventListener("click", function(ev){
     var el = ev.target, row = null;
     while (el && el !== this){ if (el.classList && el.classList.contains("prow")){ row = el; break; } el = el.parentNode; }
+    if (ev.target && ev.target.classList && ev.target.classList.contains("pdv")){
+      openBrief(ev.target.getAttribute("data-code"), ev.target.getAttribute("data-name") || "");
+      ev.stopPropagation();
+      return;
+    }
     if (row){
       var c = row.getAttribute("data-code");
       if (ev.shiftKey && PKLAST) pkRange(PKLAST, c); else pkToggle(c);
     }
   });
+  // ---- T-95 轻预览抽屉的按钮 ----
+  if ($("pd-close")) $("pd-close").onclick = closeBrief;
+  if ($("pd-watch")) $("pd-watch").onclick = function(){ pdPool("watch"); };
+  if ($("pd-main"))  $("pd-main").onclick  = function(){ pdPool("main"); };
+  if ($("pd-full"))  $("pd-full").onclick  = function(){
+    var c = PD.code, nm = (PD.data && PD.data.name) || PD.nm || "";
+    if (!c) return;
+    closeBrief();
+    if (window.__bd && window.__bd.open) window.__bd.open(c, nm);
+  };
   if ($("pkadd"))    $("pkadd").onclick = pkAdd;
   if ($("pkselall")) $("pkselall").onclick = pkAll;
   if ($("pkclr"))    $("pkclr").onclick = pkClear;
@@ -3633,7 +3713,7 @@ function bindAdd(){
     }
     if (!el || el === this) return;
     ev.preventDefault();
-    openMenuPick(el.getAttribute("data-code"), ev.clientX, ev.clientY);
+    openMenuPick(el.getAttribute("data-code"), ev.clientX, ev.clientY, el.getAttribute("data-name") || "");
   });
   // ---- 导出按钮（T-41） ----
   if ($("ex-watch")) $("ex-watch").onclick = expWatch;
@@ -4245,6 +4325,7 @@ function renderPick(){
         + '<div class="r '+cls(r.chgp)+'">'+pct(r.chgp)+'</div>'
         + '<div class="dim">'+esc(r.ind||"—")+'</div>'
         + '<div class="dim">'+esc(r.desc||"—")+'</div>'
+        + '<div class="pdv" data-code="'+esc(r.code)+'" data-name="'+esc(r.name)+'" title="看个股信息（不切页）">›</div>'
         + '</div>';
     }
     $("cand-rows").innerHTML = t;
@@ -6363,6 +6444,194 @@ function drawMinCursor(ev){
 }
 
 
+/* ------------- 候选票轻预览（T-95） -------------
+   候选表里这几十只票默认都不在池里，/api/detail 会直接 404。所以另开一条轻路：
+   只拿手上已有的报价字段 + 最近 20 根日线 + 已缓存的分时 + 逐日资金，
+   不跑缠论、不跳页，目的是回答"这票值不值得再花两秒去算全貌"。
+   真要看判定与五价位，才走"看完整详情"——而那一步只对池内票开放。 */
+var PD = { code: "", data: null, sf: null };
+
+function pdKV(k, v, cls0){
+  return '<div class="pdkv"><span>' + k + '</span><b' + (cls0 ? ' class="' + cls0 + '"' : '')
+       + '>' + v + '</b></div>';
+}
+function pdCH(k, v){
+  var t = (v == null || !isFinite(v)) ? "—" : ((v > 0 ? "+" : "") + v.toFixed(2) + "%");
+  return '<div class="pdc"><span>' + k + '</span><b class="'
+       + ((v == null) ? "" : cls(v)) + '">' + t + '</b></div>';
+}
+function pdFit(cv, h){
+  var w = cv.parentNode.clientWidth - 2;
+  if (!isFinite(w) || w < 80) w = 80;
+  var dpr = window.devicePixelRatio || 1;
+  cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr);
+  cv.style.width = w + "px"; cv.style.height = h + "px";
+  var g = cv.getContext("2d");
+  g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  return { g: g, w: w, h: h };
+}
+
+function openBrief(code, nm){
+  var box = $("pkdraw");
+  if (!box || !code) return;
+  PD.code = code; PD.nm = nm || ""; PD.data = null; PD.sf = null;
+  $("pd-name").textContent = nm || code;
+  $("pd-code").textContent = code;
+  $("pd-ind").textContent = "";
+  $("pd-price").textContent = "—";
+  $("pd-chg").textContent = "";
+  $("pd-chg").className = "";
+  $("pd-body").innerHTML = '<div class="pdload">取数中…</div>';
+  $("pd-full").disabled = true;
+  $("pd-full").textContent = "看完整详情";
+  box.classList.add("on");
+  box.setAttribute("aria-hidden", "false");
+  get("/api/brief/" + code).then(function(b){
+    if (PD.code !== code) return;            // 连点两只时只认最后点的那只
+    PD.data = b; paintBrief(b);
+  }).catch(function(e){
+    $("pd-body").innerHTML = '<div class="pdload err">取数失败：' + esc(e.message) + "</div>";
+  });
+  get("/api/sflow?c=" + code).then(function(sf){
+    if (PD.code !== code) return;
+    PD.sf = sf; paintPdFlow();
+  }).catch(function(){ });
+}
+
+function closeBrief(){
+  var box = $("pkdraw");
+  if (box){ box.classList.remove("on"); box.setAttribute("aria-hidden", "true"); }
+  PD.code = "";
+}
+
+function paintBrief(b){
+  if (!b) return;
+  $("pd-name").textContent = b.name || PD.nm || b.code;
+  $("pd-code").textContent = b.code || PD.code;
+  $("pd-ind").textContent = (b.ind || "—") + (b.inPool ? " · 已在池" : " · 未入池");
+  $("pd-price").textContent = b.price > 0 ? fmt2(b.price) : "—";
+  $("pd-chg").textContent = b.price > 0 ? pct(b.chgp) : "";
+  $("pd-chg").className = cls(b.chgp);
+
+  var st = b.st || {};
+  var h = '<div class="pdgrid">'
+    + pdKV("量比", b.vr > 0 ? Number(b.vr).toFixed(2) : "—", b.vr >= 1.5 ? "up" : "")
+    + pdKV("成交额", b.amt > 0 ? Number(b.amt).toFixed(2) + "亿" : "—", "")
+    + pdKV("换手", b.turn > 0 ? Number(b.turn).toFixed(2) + "%" : "—", "")
+    + pdKV("流通市值", b.mcap > 0 ? Number(b.mcap).toFixed(1) + "亿" : "—", "")
+    + pdKV("距 20 线", isFinite(st.pos20) ? ((st.pos20 > 0 ? "+" : "") + st.pos20.toFixed(2) + "%") : "—",
+           isFinite(st.pos20) ? cls(st.pos20) : "")
+    + pdKV("20 日区间", isFinite(st.hi20) ? (Number(st.lo20).toFixed(2) + "–" + Number(st.hi20).toFixed(2)) : "—", "")
+    + '</div>'
+    + '<div class="pdchg">' + pdCH("5 日", st.chg5) + pdCH("10 日", st.chg10) + pdCH("20 日", st.chg20) + '</div>'
+    + '<div class="pdsec"><h5>近 20 根日线<i id="pd-kmeta"></i></h5><canvas id="pd-k" class="pdch"></canvas></div>'
+    + '<div class="pdsec"><h5>今日分时<i id="pd-mmeta"></i></h5><div class="pdmbox"><canvas id="pd-m" class="pdch"></canvas></div></div>'
+    + '<div class="pdsec"><h5>近 10 日主力净额<i id="pd-fmeta"></i></h5><div class="pdflow" id="pd-flow">—</div></div>';
+  if (b.desc) h += '<div class="pdsec"><h5>候选说明</h5><div class="pddesc">' + esc(b.desc) + '</div></div>';
+  if (!b.inPool) h += '<div class="pdnote">这票还没入池：档位、判定、五价位要等它入池后由下一轮（≤1 分钟）算出，这张卡只给已有的行情。</div>';
+  $("pd-body").innerHTML = h;
+
+  $("pd-full").disabled = !b.inPool;
+  $("pd-full").textContent = b.inPool ? "看完整详情" : "入池后可看详情";
+
+  drawPdK(b);
+  drawPdM(b);
+  paintPdFlow();
+}
+
+function drawPdK(b){
+  var cv = $("pd-k");
+  if (!cv) return;
+  var ds = b.days || [];
+  if (!ds.length){ if ($("pd-kmeta")) $("pd-kmeta").textContent = "无日线"; return; }
+  var f = pdFit(cv, 108), g = f.g, W = f.w, H = f.h, i;
+  var c = [], dd = [];
+  for (i = 0; i < ds.length; i++){ c.push(Number(ds[i].c) || 0); dd.push(String(ds[i].d || "")); }
+  var hi = Math.max.apply(null, c), lo = Math.min.apply(null, c);
+  if (!isFinite(hi) || hi <= lo) hi = lo + 0.01;
+  var pad = 4, iw = W - 30, ih = H - 18;
+  var X = function(i2){ return pad + iw * (ds.length <= 1 ? 0.5 : i2 / (ds.length - 1)); };
+  var Y = function(v){ return 8 + (hi - v) / (hi - lo) * ih; };
+  g.strokeStyle = "#1A2029"; g.lineWidth = 1;
+  g.beginPath(); g.moveTo(0, Y(lo) + 0.5); g.lineTo(iw + 10, Y(lo) + 0.5); g.stroke();
+  // 面积 + 折线：颜色跟整段方向走，不看单根
+  g.beginPath();
+  g.moveTo(X(0), Y(c[0]));
+  for (i = 1; i < c.length; i++) g.lineTo(X(i), Y(c[i]));
+  g.strokeStyle = c[c.length-1] >= c[0] ? "#F04A4F" : "#1FBF87";
+  g.lineWidth = 1.2; g.stroke();
+  g.lineTo(X(c.length-1), Y(lo)); g.lineTo(X(0), Y(lo)); g.closePath();
+  g.fillStyle = c[c.length-1] >= c[0] ? "rgba(240,74,79,0.10)" : "rgba(31,191,135,0.10)";
+  g.fill();
+  var last = c[c.length-1], lp = X(c.length-1), ly = Y(last);
+  g.fillStyle = c[c.length-1] >= c[0] ? "#F04A4F" : "#1FBF87";
+  g.beginPath(); g.arc(lp, ly, 2.2, 0, Math.PI*2); g.fill();
+  g.font = "9px 'Segoe UI',sans-serif"; g.textAlign = "right"; g.fillStyle = "#7C8B9A";
+  g.fillText(hi.toFixed(2), W - 2, 11);
+  g.fillText(lo.toFixed(2), W - 2, H - 5);
+  g.textAlign = "left";
+  g.fillText(dd[0].length >= 8 ? (dd[0].substr(4, 2) + "-" + dd[0].substr(6, 2)) : dd[0], 0, H - 5);
+  if ($("pd-kmeta")) $("pd-kmeta").textContent = " 前复权 · " + ds.length + " 根";
+}
+
+function drawPdM(b){
+  var cv = $("pd-m"), km = b.kmin;
+  if (!cv) return;
+  if (!km || !km.p || km.p.length < 2){
+    var box = cv.parentNode;
+    if (box) box.innerHTML = '<div class="pdempty">今日分时还没缓存（池内票跑过一轮才有）</div>';
+    return;
+  }
+  var f = pdFit(cv, 96), g = f.g, W = f.w, H = f.h, i;
+  var p = km.p, base = Number(km.prev || 0);
+  if (!base) base = p[0];
+  var hi = Math.max.apply(null, p), lo = Math.min.apply(null, p);
+  if (base > hi) hi = base;
+  if (base > 0 && base < lo) lo = base;
+  if (hi <= lo) hi = lo + 0.01;
+  var iw = W - 34, ih = H - 14;
+  var X = function(i2){ return iw * i2 / (p.length - 1); };
+  var Y = function(v){ return 4 + (hi - v) / (hi - lo) * ih; };
+  var yb = Y(base);
+  g.strokeStyle = "rgba(150,160,172,0.55)"; g.setLineDash([3, 3]);
+  g.beginPath(); g.moveTo(0, yb + 0.5); g.lineTo(iw, yb + 0.5); g.stroke();
+  g.setLineDash([]);
+  g.beginPath();
+  for (i = 0; i < p.length; i++){ i ? g.lineTo(X(i), Y(p[i])) : g.moveTo(X(i), Y(p[i])); }
+  g.strokeStyle = "#C8AA5A"; g.lineWidth = 1.2; g.stroke();
+  g.font = "9px 'Segoe UI',sans-serif"; g.textAlign = "left"; g.fillStyle = "#7C8B9A";
+  g.fillText(hi.toFixed(2), iw + 4, 11);
+  g.fillText(lo.toFixed(2), iw + 4, H - 5);
+  if ($("pd-mmeta")) $("pd-mmeta").textContent = " " + (km.t && km.t.length > 1 ? km.t[km.t.length-1] : "");
+}
+
+function paintPdFlow(){
+  var el = $("pd-flow");
+  if (!el) return;
+  var sf = PD.sf;
+  if (!sf || !sf.days || !sf.days.length){ el.textContent = "无逐日资金快照"; return; }
+  var h = "", n = sf.days.length, i;
+  for (i = n - 1; i >= 0 && i >= n - 10; i--){
+    var v = Number(sf.mf[i]);
+    var ds0 = String(sf.days[i] || "");
+    h += '<div class="pdfl"><span>' + esc(ds0.length >= 8 ? (ds0.substr(4, 2) + "-" + ds0.substr(6, 2)) : ds0) + '</span>'
+       + '<b class="' + (v > 0 ? "up" : (v < 0 ? "dn" : "")) + '">' + (v > 0 ? "+" : "") + v.toFixed(2) + "亿</b></div>";
+  }
+  el.innerHTML = h;
+  if ($("pd-fmeta")) $("pd-fmeta").textContent = sf.sum5 != null ? (" 5 日合计 " + (sf.sum5>0?"+":"") + Number(sf.sum5).toFixed(2) + "亿") : "";
+}
+
+function pdPool(g){
+  var c = PD.code;
+  if (!c) return;
+  post("/api/pool/add?code=" + encodeURIComponent(c) + "&group=" + g).then(function(d){
+    toast("已加入" + (g === "main" ? "主线" : "观察") + "，池子 " + d.n + " 只");
+    if (SH && SH.pool && SH.pool.indexOf(c) < 0) SH.pool.push(c);
+    if (PD.data){ PD.data.inPool = true; paintBrief(PD.data); }
+    loadShell().then(loadRows);
+  }).catch(function(e){ toast(e.message, true); });
+}
+
 /* ---------------- 复盘（T-20） ---------------- */
 function ymdOf(d){
   var p2 = function(n){ return (n<10?"0":"")+n; };
@@ -7067,7 +7336,10 @@ window.__bd = {
   setLite: function(v){ setLite(v); },
   open: function(code, name){ openStock(code, name); },
   toggle: function(name){ toggleComps(name); },
-  openBoardOf: function(ind){ return openBoardOf(ind); }
+  openBoardOf: function(ind){ return openBoardOf(ind); },
+  // T-95 轻预览，同样只给门禁/截图用
+  brief: function(code, name){ return openBrief(code, name); },
+  briefClose: function(){ return closeBrief(); }
 };
 
 /** 今日格子的悬浮说明：值本身在格子里，这里只补"什么时点、多少只算出这个数、表内是多少"。
