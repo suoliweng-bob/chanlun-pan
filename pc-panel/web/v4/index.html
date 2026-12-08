@@ -1482,8 +1482,8 @@ function toggleTheme(){
 /* ---------------- 18 列定义（需求 7.2） ---------------- */
 var COLS = [
   {k:"no",   t:"#",      w:26,  a:"r"},
-  {k:"code", t:"代码",   w:54,  a:"l", s:true},
-  {k:"name", t:"名称",   w:74,  a:"l", s:true},
+  {k:"code", t:"代码",   w:60,  a:"l", s:true, minw:60},
+  {k:"name", t:"名称",   w:78,  a:"l", s:true, minw:70},
   {k:"price",t:"现价",   w:64,  a:"r", s:true},
   {k:"chgp", t:"涨幅",   w:62,  a:"r", s:true},
   {k:"tier", t:"可做",   w:40,  a:"r", s:true},
@@ -7881,7 +7881,10 @@ function applyLayout(){
   var w = LAY.w || {};
   for (var m=0;m<COLS.length;m++){
     if (typeof w[COLS[m].k] === "number"){
-      COLS[m].w = Math.max(28, Math.min(400, Math.round(w[COLS[m].k])));
+      // T-102：旧版记忆里代码列被拖到过 40 上下，6 位代码显示成「00…」。各列给下限，
+      // 记忆值低于下限就按下限走（既修截断，又不动用户其它列的调整）。
+      var lo = COLS[m].minw || 28;
+      COLS[m].w = Math.max(lo, Math.min(400, Math.round(w[COLS[m].k])));
     }
   }
   // 列可见性：存过就照存的来；没存过且视口窄，先给一套紧凑集（用户一改就写盘，不再自动动）
