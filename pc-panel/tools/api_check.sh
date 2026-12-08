@@ -966,6 +966,22 @@ grep -q 'id="bd-hotday"' "$IDX" && ok "板块页有热度表日期徽标" || bad
 grep -q '不是数据坏了' "$IDX" && ok "资金页说明 5 日窗口与当日榜差一天的原因" || bad "缺窗口差异说明"
 grep -q 'static org.json.JSONObject asofBlock()' core/Serve.java && ok "asof 由服务端统一算（前端不另算）" || bad "缺 asofBlock"
 
+# ---------- §6k 自动更新通道（4.5.24 PtrPull + Eod） ----------
+# 两个新能力：拉产线表（PtrPull）、盘后自动编排（Eod）。这里只验接口形状与接线，不跑真下载。
+PT=$(curl -s "$B/api/ptr" 2>/dev/null)
+echo "$PT" | python3 -c "import json,sys;d=json.load(sys.stdin);sys.exit(0 if all(k in d for k in ('configured','last','failn','at','detail','day','url')) else 1)" \
+  && ok "/api/ptr 字段齐（configured/last/failn/at/detail/day/url）" || bad "/api/ptr 字段缺：${PT:0:80}"
+echo "$PT" | grep -q '"configured":' && ok "/api/ptr 明确告诉界面是否配了指针" || bad "/api/ptr 没有 configured，界面无法区分未配置"
+EO=$(curl -s "$B/api/eod" 2>/dev/null)
+echo "$EO" | python3 -c "import json,sys;d=json.load(sys.stdin);sys.exit(0 if (isinstance(d.get('done'),bool) and 'rec' in d and str(d.get('day','')).isdigit()) else 1)" \
+  && ok "/api/eod 给出 day/done/rec" || bad "/api/eod 形状不对：${EO:0:80}"
+echo "$SH" | grep -q '"ptr":{' && ok "shell 带 ptr 块（界面能显示自动更新状态）" || bad "shell 缺 ptr 块"
+grep -q 'id="s-au"' "$IDX" && grep -q 'function renderAuto' "$IDX" && ok "设置页有自动更新状态行" || bad "缺设置页自动更新小节"
+grep -q 'id="s-ptr"' "$IDX" && grep -q 'id="s-eod"' "$IDX" && ok "设置页有手动触发入口（拉表/补跑盘后）" || bad "缺手动触发按钮"
+test -f core/src/com/doubao/chanlun/PtrPull.java && test -f core/src/com/doubao/chanlun/Eod.java && ok "PtrPull/Eod 源码在位" || bad "缺 PtrPull 或 Eod"
+grep -q 'Eod.tick' core/Serve.java && ok "worker 接入 Eod.tick" || bad "worker 没接盘后编排"
+grep -q 'PtrPull.run' core/src/com/doubao/chanlun/Eod.java && ok "Eod 第一步就拉产线表（先拉表再扫）" || bad "Eod 没有接 PtrPull"
+
 rm -f /tmp/_pool_bak.$$
 
 echo "===== $PASS 通过 / $FAIL 失败 ====="

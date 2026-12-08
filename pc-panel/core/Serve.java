@@ -27,7 +27,7 @@ public class Serve {
        两边的功能集合、发布节奏都不一样，硬合并只会让"这是哪个端的问题"更难问清。
        前端顶栏那个 "ver v12" 是**数据版本号**（每跑一轮 +1），跟这个不是一回事，
        容易看错，所以顶栏改叫"参数"，产品版本挪到设置页「关于」。 */
-    static final String APP = "4.5.23";
+    static final String APP = "4.5.24";
     static final String BUILD = "20261208";
     static volatile int V = 0;          // 数据版本号，前端靠它判断要不要重拉
     static volatile int CYCLE = 0;      // 已成功跑过几轮
@@ -1017,7 +1017,23 @@ public class Serve {
             long bar = barKey();
             boolean newBar = (bar < 0 || bar != LAST_BAR);
             boolean ok;
-            if (!newBar) {
+            boolean eodHit = false;
+            // 4.5.24：盘前拉表 / 盘后定版编排。只在非交易时段看，命中窗口就由它跑并记账，
+            // 这一拍不再重复跑一轮常规扫描（否则同一个窗口会连跑两次全量）。
+            boolean live0 = Data.isTradingSession();
+            if (!live0) {
+                try {
+                    java.util.Date now = new java.util.Date();
+                    String day8 = new java.text.SimpleDateFormat("yyyyMMdd").format(now);
+                    String hm5 = new java.text.SimpleDateFormat("HHmm").format(now);
+                    eodHit = com.doubao.chanlun.Eod.tick(dataDir.toFile(),
+                            assets.toFile(), dataDir.resolve("journal").toFile(),
+                            day8, hm5, busDay(day8));
+                } catch (Throwable t) { System.out.println("  编排跳过: " + t); }
+            }
+            if (eodHit) {
+                ok = true;
+            } else if (!newBar) {
                 // 这一分钟的结构已经算过，下游那根 bar 还没收出来：不重算，等下一个整分钟
                 ok = false;
             } else if (RUNLOCK.tryAcquire()) {
@@ -1471,6 +1487,63 @@ public class Serve {
             if ("/api/shell".equals(path)) {
                 send(s, "200 OK", "application/json; charset=utf-8",
                         shellJson().getBytes(StandardCharsets.UTF_8));
+                return;
+            }
+            if (path.startsWith("/api/ptr")) {
+                // 4.5.24：产线表拉取通道。?run=1 手动跑一次，不带参数只读回执。
+                // 没配指针时也返回 ok=true、configured=false，界面据此说"未配置"而不是"失败"。
+                org.json.JSONObject o = new org.json.JSONObject();
+                o.put("last", PtrPull.LAST == null ? "" : PtrPull.LAST);
+                o.put("day", PtrPull.DAY == null ? "" : PtrPull.DAY);
+                o.put("failn", PtrPull.FAILN);
+                o.put("at", PtrPull.AT);
+                String u = PtrPull.urlOf(dataDir.toFile(), assets.toFile());
+                o.put("configured", !u.isEmpty());
+                o.put("url", u);
+                o.put("detail", PtrPull.DETAIL == null ? "{}" : PtrPull.DETAIL);
+                if (qs != null && qs.contains("run=1")) {
+                    if (RUNLOCK.tryAcquire()) {
+                        try {
+                            o.put("run", PtrPull.run(dataDir.toFile(), assets.toFile(),
+                                    dataDir.resolve("journal").toFile()));
+                        } finally { RUNLOCK.release(); }
+                    } else {
+                        o.put("run", "busy");
+                    }
+                    // 跑完再读一次明细，否则返回的永远是上一轮那份
+                    o.put("last", PtrPull.LAST == null ? "" : PtrPull.LAST);
+                    o.put("day", PtrPull.DAY == null ? "" : PtrPull.DAY);
+                    o.put("failn", PtrPull.FAILN);
+                    o.put("at", PtrPull.AT);
+                    o.put("detail", PtrPull.DETAIL == null ? "{}" : PtrPull.DETAIL);
+                }
+                send(s, "200 OK", "application/json; charset=utf-8",
+                        o.toString().getBytes(StandardCharsets.UTF_8));
+                return;
+            }
+            if (path.startsWith("/api/eod")) {
+                // 4.5.24：盘后编排的账本。不带参数看今天跑没跑成；?run=1 强制补跑一次。
+                org.json.JSONObject o = new org.json.JSONObject();
+                java.util.Date now = new java.util.Date();
+                String day8 = new java.text.SimpleDateFormat("yyyyMMdd").format(now);
+                String hm5 = new java.text.SimpleDateFormat("HHmm").format(now);
+                File jd = dataDir.resolve("journal").toFile();
+                o.put("day", day8);
+                o.put("hm", hm5);
+                o.put("bus", busDay(day8));
+                o.put("done", Eod.done(jd, day8));
+                o.put("rec", new org.json.JSONObject(Eod.read(jd, day8)));
+                if (qs != null && qs.contains("run=1")) {
+                    String r = Eod.force(dataDir.toFile(), assets.toFile(), jd, day8);
+                    if ("busy".equals(r)) o.put("run", "busy");
+                    else {
+                        o.put("run", "ok");
+                        o.put("done", Eod.done(jd, day8));
+                        o.put("rec", new org.json.JSONObject(Eod.read(jd, day8)));
+                    }
+                }
+                send(s, "200 OK", "application/json; charset=utf-8",
+                        o.toString().getBytes(StandardCharsets.UTF_8));
                 return;
             }
             if ("/api/rows".equals(path)) {
@@ -5714,6 +5787,14 @@ public class Serve {
         o.put("date", v.optString("date", ""));
         // 12.75：一处交代所有日期。前端不再自己拼"数据 xxxx"，也不会两处打架
         o.put("asof", asofBlock());
+        // 4.5.24：产线表追平的现状。没配指针 = 只有本机能算的在更新，产线表随包走。
+        // 这句话必须能被前端看到，否则"热度表停在昨天"永远像是个 bug。
+        org.json.JSONObject ptr = new org.json.JSONObject();
+        ptr.put("on", !PtrPull.urlOf(dataDir.toFile(), assets.toFile()).isEmpty());
+        ptr.put("day", PtrPull.DAY == null ? "" : PtrPull.DAY);
+        ptr.put("failn", PtrPull.FAILN);
+        ptr.put("last", PtrPull.LAST == null ? "" : PtrPull.LAST);
+        o.put("ptr", ptr);
 
         // 新鲜度整份现算一次，quote 和 feed 共用同一个结论，免得两处口径打架
         org.json.JSONObject lvNow = Runner.buildFeed(v.optString("quote_time", ""), v.optString("date", ""));

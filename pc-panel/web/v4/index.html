@@ -1396,6 +1396,16 @@ html[data-theme="light"] .mbx{background:#F1F5FB}
         </div>
 
         <div class="setsec">
+          <h4>数据自动更新</h4>
+          <div class="shint" id="s-au" style="line-height:1.9">—</div>
+          <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap">
+            <button class="sbtn" id="s-ptr">检查产线表更新</button>
+            <button class="sbtn" id="s-eod">补跑一次盘后编排</button>
+            <span class="shint" id="s-au-msg" style="margin:0;line-height:24px"></span>
+          </div>
+        </div>
+
+        <div class="setsec">
           <h4>表格列（宽度可直接在表头右边缘拖动）</h4>
           <div style="display:flex;gap:8px;margin-bottom:8px;flex-wrap:wrap">
             <button class="sbtn" id="s-compact">1280 紧凑列</button>
@@ -2436,9 +2446,11 @@ function renderChrome(){
   $("adate").textContent = _md(as.asset);
   var ag = ((as.gap||{}).asset);
   $("achip").className = "chip " + _cls(ag);
-  $("achip").title = as.asset
+  var ptOn = !!(SH.ptr && SH.ptr.on);
+  $("achip").title = (as.asset
     ? ("产线资产表最新 " + _md(as.asset) + (ag>0 ? "｜落后 " + ag + " 个交易日（产线未出表，不是行情旧）" : "｜与行情同日"))
-    : "没有产线资产表";
+    : "没有产线资产表")
+    + "｜" + (ptOn ? "产线表已接自动拉取" : "产线表未接自动拉取（只能随包更新）");
   var f = SH.feed || {};
   // 服务端早就把"屏幕上这份数据是不是当前的"分好级了（周末/未开盘/盘中过期/今天没取到），
   // 前端一直只用了 quote/kline/ann 三个字段，level 和 msg 烂在接口里没人看。
@@ -9685,7 +9697,59 @@ function bindColResize(){
   }
 }
 
+function _auD8(x){ var s=String(x||"").replace(/[^0-9]/g,""); return s.length===8? s.slice(4,6)+"-"+s.slice(6) : "—"; }
+function _auText(d){
+  var pt = (SH && SH.ptr) || {};
+  var l1;
+  if (d){
+    var rec = d.rec || {};
+    var steps = (rec.steps||[]).map(function(s){ return s.k + "=" + s.st; }).join(" · ");
+    l1 = d.done
+      ? ("本机数据：今天（" + _auD8(d.day) + "）盘后编排已跑完，用时 " + (rec.ms||0) + " ms" + (steps ? "（" + steps + "）" : ""))
+      : (d.bus ? ("本机数据：今天（" + _auD8(d.day) + "）还没到 15:05，或上次没跑成")
+               : "本机数据：今天非交易日，不跑编排");
+  } else {
+    l1 = "本机数据：收盘后 15:05 自动跑一轮定版";
+  }
+  var l2 = pt.on
+    ? ("产线表（热度 / 5 日榜 / 席位 / 名单 / 闸门）：已配置指针"
+       + (pt.day ? ("，上次 " + _auD8(pt.day) + " 拉到") : "，还没成功拉到过")
+       + (pt.failn >= 3 ? ("｜连续失败 " + pt.failn + " 次") : ""))
+    : "产线表（热度 / 5 日榜 / 席位 / 名单 / 闸门）：未配置指针，只能随包更新";
+  return l1 + "<br>" + l2;
+}
+function renderAuto(){
+  var el = $("s-au");
+  if (!el) return;
+  el.innerHTML = _auText(null);
+  fetch("/api/eod").then(function(r){ return r.json(); }).then(function(d){
+    el.innerHTML = _auText(d);
+  }).catch(function(){});
+  var b1 = $("s-ptr"), b2 = $("s-eod"), m = $("s-au-msg");
+  if (b1) b1.onclick = function(){
+    if (m) m.textContent = "拉取中…";
+    b1.disabled = true;
+    fetch("/api/ptr?run=1").then(function(r){ return r.json(); }).then(function(d){
+      if (m) m.textContent = d.run || "已触发";
+      b1.disabled = false;
+      renderAuto();
+      try { if (SH) renderChrome(); } catch(e){}
+    }).catch(function(e){ if (m) m.textContent = "失败：" + e; b1.disabled = false; });
+  };
+  if (b2) b2.onclick = function(){
+    if (m) m.textContent = "跑一轮中（约 1 分钟）…";
+    b2.disabled = true;
+    fetch("/api/eod?run=1").then(function(r){ return r.json(); }).then(function(d){
+      if (m) m.textContent = d.run === "busy" ? "正在跑别的任务，稍后再试" : "已完成";
+      b2.disabled = false;
+      renderAuto();
+      try { refreshAll(); } catch(e){}
+    }).catch(function(e){ if (m) m.textContent = "失败：" + e; b2.disabled = false; });
+  };
+}
+
 function renderSet(){
+  renderAuto();
   $("s-fs").value = String(LAY.fs || 11.5);
   $("s-rh").value = String(LAY.rh || 25);
   $("s-start").value = LAY.start || "watch";
