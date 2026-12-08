@@ -140,6 +140,12 @@ public class PtrPull {
                 LAST = "未配置指针（产线表只能随包更新）";
                 return LAST;
             }
+            // 4.5.26：本地指针文件还不存在 = 还没开始投放，不是"拉取失败"。
+            // 不累加 FAILN，免得刚配好路径、第一张表还没落盘时界面就标黄"连续失败"。
+            if (!isHttp(url) && !new File(url).isFile()) {
+                LAST = "投递目录还没有 latest.json（等第一次投放）";
+                return LAST;
+            }
             String txt;
             try {
                 txt = readLoc(url);
@@ -219,7 +225,9 @@ public class PtrPull {
                     Files.move(tmp.toPath(), dst.toPath(),
                             java.nio.file.StandardCopyOption.REPLACE_EXISTING);
                     upd++;
+                    String as = (v == null) ? "" : v.optString("asof", "").trim();
                     one.put("st", "upd").put("bytes", bd.length());
+                    if (!as.isEmpty()) one.put("asof", as);
                     det.put(one);
                 } catch (Throwable t) {
                     fail++;

@@ -1,0 +1,2 @@
+# 产线表投递目录。改这一行即可；相对路径按安装根解析，也认 UNC 共享与 http 地址。
+C:\ChanlunData\ptr\latest.json

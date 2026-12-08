@@ -991,6 +991,33 @@ grep -q 'static boolean isPathLike' core/src/com/doubao/chanlun/PtrPull.java && 
 grep -q 'static String readLoc' core/src/com/doubao/chanlun/PtrPull.java && ok "http 与本地共用一套读取入口" || bad "本地读取没接入"
 grep -q 'want = md5Of(s0)' core/src/com/doubao/chanlun/PtrPull.java && ok "本地投递没写 md5 也能比对（自动算源文件指纹）" || bad "本地投递必须手写 md5，太容易出错"
 
+# ---------- §6m 手机端取表口（4.5.26） ----------
+# 手机不必等出包：同一个局域网里填 /api/ptr/latest 就能换表，取表走 /api/tab/<文件>。
+PL=$(curl -s "$B/api/ptr/latest")
+echo "$PL" | python3 -c "import json,sys;d=json.load(sys.stdin);sys.exit(0 if d.get('n',0)>0 and len(d.get('tables',{}))>0 else 1)" \
+  && ok "指针接口吐出全部可用表（含 md5）" || bad "指针接口没吐出表，手机拿不到地址"
+echo "$PL" | grep -q '/api/tab/' && ok "指针里的地址指向本机取表口" || bad "指针里的地址不是本机，手机取不到"
+curl -s -o /dev/null -w '%{http_code}' "$B/api/tab/maxexp.json" | grep -q '^200$' && ok "取表口能读到真实表" || bad "取表口读不到表"
+curl -s -o /dev/null -w '%{http_code}' "$B/api/tab/../../etc/passwd" | grep -q '^404$' && ok "取表口挡住路径穿越" || bad "取表口能穿越目录，等于开了任意文件读"
+text=$(curl -s "$B/api/tab/nope.json"); echo "$text" | grep -q 'no such table' && ok "取表口对没有的表回 404 文案" || bad "取表口对不存在的表没说清"
+grep -q 'ChanlunData' assets/ptr.txt && ok "包内预置了默认投递目录（新装机即生效）" || bad "没预置默认目录，新装机还要手配一次"
+grep -q '等第一次投放' core/src/com/doubao/chanlun/PtrPull.java && ok "还没投放时不误报成失败" || bad "没投放就被标成连续失败，界面会吓人"
+
+# ---------- §6n 手机取表需要电脑对内网开口（4.5.26） ----------
+grep -q 'new InetSocketAddress("0.0.0.0"' core/Serve.java && ok "服务能按开关绑局域网，不只是 127.0.0.1" || bad "只能绑本机，手机永远连不进来"
+grep -q 'data/lan.txt\|resolve("lan.txt")' core/Serve.java && ok "开关落盘（重启用得上）" || bad "开关只在内存里，重启就丢"
+echo "$SH" | python3 -c "import json,sys;d=json.load(sys.stdin)['ptr'];sys.exit(0 if ('lan' in d and 'lanWant' in d) else 1)" \
+  && ok "shell.ptr 交代局域网开关状态（含已写未生效）" || bad "界面无法说明开关是否已生效"
+python3 - <<'PYEOF'
+import io,re,sys
+s=io.open('core/Serve.java',encoding='utf-8').read()
+i=s.find('"/api/lan".equals(path)')
+j=s.find('String want', i)
+sys.exit(0 if (i>=0 and j>i and 'writeGuard' in s[i:j]) else 1)
+PYEOF
+[ $? -eq 0 ] && ok "开关本身过写保护（别的机器关不掉它）" || bad "开局域网后别的机器也能改开关"
+curl -s -X POST -o /dev/null -w '%{http_code}' "$B/api/lan?on=0" | grep -q '403' && ok "写接口缺 JSON 头一律拒" || bad "写接口对无头请求放行"
+
 rm -f /tmp/_pool_bak.$$
 
 echo "===== $PASS 通过 / $FAIL 失败 ====="

@@ -27,7 +27,7 @@ public class Serve {
        两边的功能集合、发布节奏都不一样，硬合并只会让"这是哪个端的问题"更难问清。
        前端顶栏那个 "ver v12" 是**数据版本号**（每跑一轮 +1），跟这个不是一回事，
        容易看错，所以顶栏改叫"参数"，产品版本挪到设置页「关于」。 */
-    static final String APP = "4.5.25";
+    static final String APP = "4.5.26";
     static final String BUILD = "20261208";
     static volatile int V = 0;          // 数据版本号，前端靠它判断要不要重拉
     static volatile int CYCLE = 0;      // 已成功跑过几轮
@@ -137,10 +137,22 @@ public class Serve {
             if (DATA != null) V = 1;
         }
 
+        // 4.5.26：手机要从这台电脑取表，就得让服务对内网开口。默认仍然只绑本机，
+        // 只有 data/lan.txt 明确写了开，才绑 0.0.0.0。写接口的来路校验照旧只认 127.0.0.1。
+        boolean lan = false;
+        try {
+            Path lf = dataDir.resolve("lan.txt");
+            if (Files.isRegularFile(lf)) {
+                String t = new String(Files.readAllBytes(lf), StandardCharsets.UTF_8).trim().toLowerCase();
+                lan = t.startsWith("1") || t.startsWith("on") || t.startsWith("true");
+            }
+        } catch (Throwable ignore) { }
+        LAN_ON = lan;
         ServerSocket ss = new ServerSocket();
         ss.setReuseAddress(true);
-        ss.bind(new InetSocketAddress("127.0.0.1", port));   // 只绑本机，不对外
+        ss.bind(lan ? new InetSocketAddress("0.0.0.0", port) : new InetSocketAddress("127.0.0.1", port));
         System.out.println("服务已起：http://127.0.0.1:" + port + "/");
+        System.out.println("  监听  " + (lan ? "0.0.0.0（已开局域网，手机可取表）" : "仅本机（手机取表要先打开局域网开关）"));
         System.out.flush();
 
         Runtime.getRuntime().addShutdownHook(new Thread(() -> {
@@ -1011,6 +1023,9 @@ public class Serve {
         } catch (Throwable t) { System.out.println("  预跑公告失败: " + t); }
     }
 
+    static volatile long PTR_AT_LAST = 0L;
+    static volatile boolean LAN_ON = false;   // 是否已对内网开口（data/lan.txt）
+
     static void worker() {
         while (!STOP) {
             long t0 = System.currentTimeMillis();
@@ -1030,6 +1045,17 @@ public class Serve {
                             assets.toFile(), dataDir.resolve("journal").toFile(),
                             day8, hm5, busDay(day8));
                 } catch (Throwable t) { System.out.println("  编排跳过: " + t); }
+            }
+            // 4.5.26：非交易时段每 15 分钟看一眼投递目录。晚上/周末开机也能拿到新表；
+            // md5 同版时这里只是读一个索引文件，几乎零成本。盘后编排那一步已经拉过，不重复。
+            if (!live0 && !eodHit && System.currentTimeMillis() - PTR_AT_LAST >= 900000L) {
+                PTR_AT_LAST = System.currentTimeMillis();
+                if (RUNLOCK.tryAcquire()) {
+                    try {
+                        PtrPull.run(dataDir.toFile(), assets.toFile(), dataDir.resolve("journal").toFile());
+                    } catch (Throwable ignore) {
+                    } finally { RUNLOCK.release(); }
+                }
             }
             if (eodHit) {
                 ok = true;
@@ -1285,7 +1311,8 @@ public class Serve {
                     && !"/api/names/reload".equals(path)
                     && !"/api/ui/state".equals(path)
                     && !"/api/flowscan".equals(path)
-                    && !"/api/lhbscan".equals(path)) {
+                    && !"/api/lhbscan".equals(path)
+                    && !"/api/lan".equals(path)) {
                 send(s, "405 Method Not Allowed", "text/plain; charset=utf-8",
                         "这个地址只收 GET".getBytes(StandardCharsets.UTF_8));
                 return;
@@ -1487,6 +1514,85 @@ public class Serve {
             if ("/api/shell".equals(path)) {
                 send(s, "200 OK", "application/json; charset=utf-8",
                         shellJson().getBytes(StandardCharsets.UTF_8));
+                return;
+            }
+            if ("/api/lan".equals(path)) {
+                // 4.5.26：手机取表开关。只改一个标记文件，绑哪个地址由下次启动的 main 决定，
+                // 重启这件事不在这里做——自己把自己掐了，页面会以为服务挂了。
+                // 开了局域网以后这个口就从"只有本机能打"变成"全内网能打"，
+                // 所以必须过 writeGuard：别的机器想顺手把它关上，不该得逞。
+                String g = writeGuard(origin, host, ctype);
+                if (g != null) {
+                    send(s, "403 Forbidden", "application/json; charset=utf-8",
+                            poolErr(g).getBytes(StandardCharsets.UTF_8));
+                    return;
+                }
+                String want = (qs.contains("on=1") || qs.contains("on=true")) ? "1" : "0";
+                try {
+                    Files.createDirectories(dataDir);
+                    Files.write(dataDir.resolve("lan.txt"), want.getBytes(StandardCharsets.UTF_8));
+                } catch (Throwable t) {
+                    send(s, "500 Internal Server Error", "application/json; charset=utf-8",
+                            ("{\"ok\":false,\"why\":\"" + t.getClass().getSimpleName() + "\"}").getBytes(StandardCharsets.UTF_8));
+                    return;
+                }
+                boolean on = "1".equals(want);
+                org.json.JSONObject o = new org.json.JSONObject();
+                o.put("ok", true);
+                o.put("on", on);
+                o.put("active", LAN_ON);
+                o.put("restart", on != LAN_ON);   // 写进去的和正在跑的不一致，就得重启一次才生效
+                send(s, "200 OK", "application/json; charset=utf-8", o.toString().getBytes(StandardCharsets.UTF_8));
+                return;
+            }
+            if (path.equals("/api/ptr/latest")) {
+                // 4.5.26：把本机 assets 里的表养成一份标准 latest.json，给手机端（或别的机器）当指针用。
+                // 手机在同一局域网时填 http://<PC>:8898/api/ptr/latest 就能换表，不必等出包重装。
+                // 这份指针的 url 指向本机 /api/tab/<文件>，所以手机取到的就是 PC 上这份数据。
+                org.json.JSONObject tb = new org.json.JSONObject();
+                String base = "http://" + ((host == null || host.isEmpty()) ? "127.0.0.1:8898" : host);
+                java.io.File[] fs = assets.toFile().listFiles();
+                int n2 = 0;
+                if (fs != null) for (java.io.File f : fs) {
+                    String nm = f.getName();
+                    if (!f.isFile()) continue;
+                    if (!(nm.endsWith(".json") || nm.endsWith(".txt"))) continue;
+                    String low = nm.toLowerCase();
+                    if (low.equals("cdn_map.json") || low.equals("ptr.txt") || low.startsWith("tbl_digest") || low.endsWith(".md5")) continue;
+                    org.json.JSONObject one = new org.json.JSONObject();
+                    one.put("url", base + "/api/tab/" + nm);
+                    one.put("md5", PtrPull.md5Of(f));
+                    one.put("bytes", f.length());
+                    tb.put(nm, one);
+                    n2++;
+                }
+                org.json.JSONObject po = new org.json.JSONObject();
+                po.put("gen", new java.text.SimpleDateFormat("yyyyMMddHHmm").format(new java.util.Date()));
+                po.put("src", "pc-panel");
+                po.put("n", n2);
+                po.put("tables", tb);
+                send(s, "200 OK", "application/json; charset=utf-8",
+                        po.toString().getBytes(StandardCharsets.UTF_8));
+                return;
+            }
+            if (path.startsWith("/api/tab/")) {
+                // 只认 assets 里真实存在的 .json/.txt，且文件名受白名单字符集约束：
+                // 否则这里等于开了一个任意文件读取口。
+                String nm = path.substring("/api/tab/".length());
+                if (!nm.matches("[A-Za-z0-9_.-]{1,64}") || !(nm.endsWith(".json") || nm.endsWith(".txt"))
+                        || nm.contains("..")) {
+                    send(s, "404 Not Found", "text/plain; charset=utf-8",
+                            "no such table".getBytes(StandardCharsets.UTF_8));
+                    return;
+                }
+                java.io.File f = new java.io.File(assets.toFile(), nm);
+                if (!f.isFile()) {
+                    send(s, "404 Not Found", "text/plain; charset=utf-8",
+                            "no such table".getBytes(StandardCharsets.UTF_8));
+                    return;
+                }
+                byte[] b = java.nio.file.Files.readAllBytes(f.toPath());
+                send(s, "200 OK", "application/json; charset=utf-8", b);
                 return;
             }
             if (path.startsWith("/api/ptr")) {
@@ -5798,6 +5904,13 @@ public class Serve {
         ptr.put("day", PtrPull.DAY == null ? "" : PtrPull.DAY);
         ptr.put("failn", PtrPull.FAILN);
         ptr.put("last", PtrPull.LAST == null ? "" : PtrPull.LAST);
+        // 4.5.26：手机取表要连得进来，界面得先知道这台机器到底开没开局域网
+        ptr.put("lan", LAN_ON);
+        try {
+            Path lf = dataDir.resolve("lan.txt");
+            ptr.put("lanWant", Files.isRegularFile(lf)
+                    && new String(Files.readAllBytes(lf), StandardCharsets.UTF_8).trim().startsWith("1"));
+        } catch (Throwable ignore) { ptr.put("lanWant", false); }
         o.put("ptr", ptr);
 
         // 新鲜度整份现算一次，quote 和 feed 共用同一个结论，免得两处口径打架

@@ -1403,6 +1403,17 @@ html[data-theme="light"] .mbx{background:#F1F5FB}
             <button class="sbtn" id="s-eod">补跑一次盘后编排</button>
             <span class="shint" id="s-au-msg" style="margin:0;line-height:24px"></span>
           </div>
+          <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap;align-items:center">
+            <button class="sbtn" id="s-lan">打开局域网（手机才连得进来）</button>
+            <span class="shint" id="s-lan-msg" style="margin:0;line-height:24px"></span>
+          </div>
+          <div class="shint" style="margin-top:6px">
+            手机端和这台电脑本该共用一份表。电脑上的服务默认只听本机（<code>127.0.0.1</code>），
+            手机就取不到；这里打开以后，同一 Wi-Fi 下手机填
+            <code>http://&lt;这台电脑的内网 IP&gt;:8898/api/ptr/latest</code> 就能取表。
+            <b>要重启一次软件才生效</b>——改的是启动时的绑定地址，不是运行中的连接。
+            这台电脑关着或不在同一网络时，手机自动退回自带表，不会因此读错数。
+          </div>
         </div>
 
         <div class="setsec">
@@ -9715,7 +9726,9 @@ function _auText(d, p){
   var where = on ? (p.mode === "local" ? "（本地目录）" : "（网络地址）") : "";
   var l2 = on
     ? ("产线表（热度 / 5 日榜 / 席位 / 名单 / 闸门）：已配置指针" + where
-       + (p.day ? ("，上次 " + _auD8(p.day) + " 拉到") : "，还没成功拉到过")
+       + (p.day ? ("，上次 " + _auD8(p.day) + " 拉到")
+                // 配好了目录但一张表还没落进去：这是"等投放"，不是"拉失败"，别让人以为坏了
+                : (p.failn === 0 ? "，等第一次投放" : "，还没成功拉到过"))
        + (p.failn >= 3 ? ("｜连续失败 " + p.failn + " 次") : ""))
     : "产线表（热度 / 5 日榜 / 席位 / 名单 / 闸门）：未配置指针，只能随包更新";
   return l1 + "<br>" + l2;
@@ -9755,6 +9768,37 @@ function renderAuto(){
       load();
       try { refreshAll(); } catch(e){}
     }).catch(function(e){ if (m) m.textContent = "失败：" + e; b2.disabled = false; });
+  };
+  // 手机取表开关。只写一个标记，绑定地址下次启动才变——所以这里必须说实话，
+  // 不能说"已打开"就完事，否则用户接着去手机里填地址会一直连不上。
+  var b3 = $("s-lan"), lm = $("s-lan-msg");
+  var paintLan = function(p){
+    if (!b3) return;
+    var on = !!(p && p.lanWant);
+    var active = !!(p && p.lan);
+    b3.textContent = on ? "关闭局域网（手机连不进来）" : "打开局域网（手机才连得进来）";
+    if (lm) {
+      if (on && !active) lm.textContent = "已标记，重启软件后生效";
+      else if (on && active) lm.textContent = "已打开，手机可填本机内网 IP 取表";
+      else if (!on && active) lm.textContent = "已标记关闭，重启软件后停止对外";
+      else lm.textContent = "当前只听本机，手机取不到表";
+    }
+  };
+  var loadLan = function(){
+    fetch("/api/shell").then(function(r){ return r.json(); }).then(function(s){
+      SH = s; paintLan(s && s.ptr);
+    }).catch(function(){});
+  };
+  loadLan();
+  if (b3) b3.onclick = function(){
+    var want = !(SH && SH.ptr && SH.ptr.lanWant);
+    b3.disabled = true;
+    fetch("/api/lan?on=" + (want ? "1" : "0"), { method: "POST",
+      headers: { "Content-Type": "application/json" }, body: "{}" }).then(function(r){ return r.json(); }).then(function(d){
+      b3.disabled = false;
+      loadLan();
+      if (lm) lm.textContent = d.restart ? "已标记，重启软件后生效" : (want ? "已打开" : "已关闭");
+    }).catch(function(e){ b3.disabled = false; if (lm) lm.textContent = "失败：" + e; });
   };
 }
 
