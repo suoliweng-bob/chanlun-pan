@@ -541,6 +541,31 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 .dright::-webkit-scrollbar{width:8px}
 .dright::-webkit-scrollbar-thumb{background:var(--line2);border-radius:4px}
 .dtx{font-size:10.5px;color:var(--t2);line-height:1.62;white-space:pre-wrap;word-break:break-word}
+/* A1：详情页「同板块可比」。四列：名称（弹性）/涨幅/量比/成交额（亿），全部等宽数字对齐 */
+.peer .ph{display:flex;gap:6px;font-size:10px;color:var(--t3);padding-bottom:2px}
+.peer .ph .n{flex:1}
+.peer .ph .c{width:48px;text-align:right}
+.peer .pr{display:flex;gap:6px;font-size:11px;padding:2px 3px;border-radius:3px;cursor:pointer}
+.peer .pr:hover{background:#182430}
+.peer .pr.on{background:#1B2A38}
+.peer .pr .n{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--t1)}
+.peer .pr .c{width:48px;text-align:right;color:var(--t2);font-variant-numeric:tabular-nums}
+.peer .pr .rk{color:var(--t3);font-size:10px;width:16px}
+.peer .ft{font-size:10px;color:var(--t3);margin-top:3px;line-height:1.5}
+/* A2：池子分段头（可折叠），不进 grid 列，整行占满 */
+.seghead{display:flex;align-items:center;gap:6px;padding:3px 8px;margin-top:1px;background:#101821;
+  border-top:1px solid var(--line2);font-size:10.5px;color:var(--t3);cursor:pointer;user-select:none}
+.seghead b{color:var(--t1);font-size:11px}
+.seghead .ar{margin-left:auto;font-size:10px;color:var(--t3)}
+.seghead:hover{background:#141E28}
+/* A3：耗时小条 + 点开的分解面板（fixed，贴右下角，不随页面滚动） */
+.mschip{font-size:10.5px;color:var(--t3);cursor:pointer;padding:0 4px;border-radius:3px}
+.mschip:hover{background:#182430;color:var(--t1)}
+.costbox{position:fixed;right:12px;bottom:34px;z-index:60;background:var(--panel);border:1px solid var(--line2);
+  border-radius:6px;padding:8px 10px;min-width:190px;font-size:11px;box-shadow:0 6px 18px rgba(0,0,0,.45)}
+.costbox h5{margin:0 0 5px;font-size:10.5px;color:var(--t3);font-weight:400}
+.costbox .cr{display:flex;gap:12px;justify-content:space-between;padding:1px 0;color:var(--t2)}
+.costbox .cr b{color:var(--t1);font-variant-numeric:tabular-nums}
 .pickright{width:320px;flex:0 0 320px;border-left:1px solid var(--line);overflow-y:auto;background:var(--panel)}
 .pickright::-webkit-scrollbar{width:8px}
 .pickright::-webkit-scrollbar-thumb{background:var(--line2);border-radius:4px}
@@ -1451,6 +1476,9 @@ html[data-theme="light"] .mbx{background:#F1F5FB}
           <div class="sec"><h4>三周期中枢</h4><div id="d-zs3"></div></div>
           <div class="sec"><h4>五价位</h4><div id="d-price5"></div></div>
           <div class="sec"><h4>今日资金</h4><div id="d-flow"></div></div>
+          <!-- A1：同板块可比。放"今日资金"之后，因为它回答的是"这只在板块里算强还是弱"，
+               和资金节奏一起看才有意义。数据走 /api/bcomps（已按涨幅降序排好），不再另拉一遍行情。 -->
+          <div class="sec"><h4>同板块可比</h4><div id="d-peer" class="peer"></div></div>
           <!-- T-107：逐日主力净额（本机归档口径，每天一行，跑几天就有几天） -->
           <div class="sec"><h4>资金节奏 · 逐日</h4><div id="d-farch"></div></div>
           <!-- T-93：这一块回答的是"它已经连着怎么样"，而不是"今天怎么样"。 -->
@@ -1530,7 +1558,7 @@ html[data-theme="light"] .mbx{background:#F1F5FB}
     <span>数据源 <b id="src">—</b></span>
     <!-- T-97：这是"上一轮结构重算"的耗时，不是页面刷新的耗时。别让 33s 这类数字
          被读成"行情要 30 秒才来"——行情走 5 秒通道，这里只报结构那一轮的账。 -->
-    <span title="上一轮结构重算的墙钟耗时（取数+判定+出页）；行情价格另有 5 秒通道，不等这一轮">上轮结构 <b id="ms">—</b></span>
+    <span id="msexp" class="mschip" title="上一轮结构重算的墙钟耗时（取数+判定+出页）；行情价格另有 3 秒通道，不等这一轮。点开看六项分解">上轮结构 <b id="ms">—</b><i id="msar"> ▸</i></span>
     <span title="参数指纹：判定相关阈值（背驰/中枢/达线/配额等 40+ 项）一起算的 8 位摘要。值变了＝判定口径变过，跨轮比结果要当心">参数 <b id="fp">—</b></span>
     <span id="rowstat"></span>
     <span id="scan" hidden><i class="scbar"><i class="scfill" id="scfill"></i></i><b id="sctxt">—</b><button id="sccancel" title="取消本轮：已取到的数据不落账，下一轮照常">取消</button></span>
@@ -1538,6 +1566,8 @@ html[data-theme="light"] .mbx{background:#F1F5FB}
     <div class="spacer" style="flex:1"></div>
     <span id="foot-r">仅供信息整理，不构成投资建议</span>
   </footer>
+  <!-- A3：耗时分解面板。fixed 贴右下，点状态栏「上轮结构」展开；数据来自 /api/journal 的 cost 段 -->
+  <div class="costbox" id="costbox" hidden></div>
 </div>
 
 <script>
@@ -1625,6 +1655,10 @@ var $ = function(id){ return document.getElementById(id); };
 var SH = null, ROWS = [], SEL = null, K = null, MS_LAST = null;
 var ROWS0 = [];                 // 池子原始序，排序/过滤都从它派生，不再原地改
 var GRP = "";                   // 可做度过滤："" = 全部
+/* A2：池子分段折叠。只在"全部 + 未手动排序"时按档分段——手动排序是"我要看全局排名"，
+   再切段就违背了他的意图；折叠状态按档记，存在本地，下次打开还记着。 */
+var POOLFOLD = {};
+try { POOLFOLD = JSON.parse(localStorage.getItem("v4.poolfold") || "{}") || {}; } catch(e){ POOLFOLD = {}; }
 var sortKey = "chgp", sortDesc = true;
 var EV = null;   // EventSource
 
@@ -1995,9 +2029,34 @@ function renderTable(){
     renderRowStat();
     return;
   }
-  var h = "";
-  for (var i=0;i<ROWS.length;i++) h += rowHtml(ROWS[i], i);
+  var h = "", seq = 0;
+  if (!GRP){
+    // A2：全部 + 按可做度分档。段内沿用当前排序（点表头排序不会被分段打断，
+    // 想只看全局排名就点顶栏「全部」旁边的档位过滤，或把段头点收起）
+    var SEGS = [["强势·可持可加","强势"],["观察·持有","观察"],["谨慎·不加","谨慎"],
+                ["回避","回避"],["","未分档"]];
+    for (var s=0;s<SEGS.length;s++){
+      var tk = SEGS[s][0], lab = SEGS[s][1], sub = [];
+      for (var i2=0;i2<ROWS.length;i2++) if ((ROWS[i2].tier||"") === tk) sub.push(ROWS[i2]);
+      if (!sub.length) continue;
+      var fk = tk || "_none", fold = POOLFOLD[fk] === 1;
+      h += '<div class="seghead" data-k="' + esc(fk) + '"><b>' + lab + '</b>'
+         + '<span>' + sub.length + ' 只</span><span class="ar">' + (fold ? '▸ 已收起' : '▾ 收起') + '</span></div>';
+      if (!fold) for (var k2=0;k2<sub.length;k2++) h += rowHtml(sub[k2], seq++);
+    }
+  } else {
+    for (var i=0;i<ROWS.length;i++) h += rowHtml(ROWS[i], seq++);
+  }
   $("tbody").innerHTML = h;
+  var segs = $("tbody").querySelectorAll(".seghead");
+  for (var q2=0;q2<segs.length;q2++){
+    segs[q2].onclick = function(){
+      var kk = this.getAttribute("data-k");
+      POOLFOLD[kk] = POOLFOLD[kk] ? 0 : 1;
+      try { localStorage.setItem("v4.poolfold", JSON.stringify(POOLFOLD)); } catch(e){}
+      renderTable();
+    };
+  }
   var rows = $("tbody").querySelectorAll(".row");
   for (var j=0;j<rows.length;j++){
     rows[j].onclick = function(ev){
@@ -2643,6 +2702,53 @@ function loadVer(){
     applyNext(d.next);
     applySat(d.sat);
   }).catch(function(){});
+}
+
+/* A3：耗时分解。点状态栏「上轮结构」展开——那一个数回答"这一轮多久"，
+   展开后回答"时间花在哪"，正是调参时真正要看的。数据取 /api/journal 最新一天的 cost 段。 */
+var COSTOPEN = false, COSTLOAD = false;
+function toggleCost(){
+  var box = $("costbox");
+  if (!box) return;
+  COSTOPEN = !COSTOPEN;
+  box.hidden = !COSTOPEN;
+  if ($("msar")) $("msar").textContent = COSTOPEN ? " ▾" : " ▸";
+  if (!COSTOPEN || COSTLOAD) return;
+  COSTLOAD = true;
+  box.innerHTML = '<h5>本轮耗时分解</h5><div class="cr"><span>取台账中…</span><b>—</b></div>';
+  var ymd = ymdOf(new Date());
+  get("/api/journal?from=" + ymd + "&to=" + ymd).then(function(res){
+    var days = (res && res.days) || [], j = days.length ? days[days.length-1] : null;
+    var c = (j && j.cost) || {};
+    if (!c || c.total == null){
+      box.innerHTML = '<h5>本轮耗时分解</h5><div class="cr"><span>今天还没有台账记录（没跑过整轮）</span></div>';
+      COSTLOAD = false;
+      return;
+    }
+    var rows = [["总计", c.total], ["取数", c.refresh], ["判定", c.par],
+                ["板块", c.board], ["资金", c.money], ["落账", c.write]];
+    var h = '<h5>本轮耗时 · ' + esc(j.date || "") + ' 第 ' + (j.cycle||0) + ' 轮</h5>';
+    var per = 0;
+    for (var i=0;i<rows.length;i++){
+      var v = rows[i][1];
+      if (v == null) continue;
+      var n = Number(v);
+      if (i > 0) per += n;
+      h += '<div class="cr"><span>' + rows[i][0] + '</span><b>'
+         + (n >= 1000 ? (n/1000).toFixed(1) + 's' : n + 'ms') + '</b></div>';
+    }
+    // 总计 ≠ 分项之和时把差额单列一行：不列出来，用户会以为账算错了；
+    // 这部分是行情扫描、台账写盘等没进 cost 细项的时间。
+    var rest = Number(c.total) - per;
+    if (rest > 20)
+      h += '<div class="cr"><span>其余（扫描/写盘等未细分）</span><b>'
+         + (rest >= 1000 ? (rest/1000).toFixed(1) + 's' : rest + 'ms') + '</b></div>';
+    h += '<div class="cr" style="color:var(--t3);margin-top:4px"><span>行情 3s 通道 / SSE 不计入</span></div>';
+    box.innerHTML = h;
+  }).catch(function(e){
+    box.innerHTML = '<h5>本轮耗时分解</h5><div class="cr"><span>取不到台账：' + esc(e.message) + '</span></div>';
+    COSTLOAD = false;
+  });
 }
 
 function loadShell(){
@@ -5831,7 +5937,9 @@ function applyFold(){
     if (!k) continue;
     var on;
     if (k in mem) on = !!mem[k];
-    else on = small && (k === "读法" || k === "公告");   // 只有这两段是长解释文本
+    // A1：矮屏再多一项"同板块可比"——它本身 4~5 行，缩到 522 高时确实顶不住；
+    // 宽屏照旧展开，用户点过一次就按用户记的走。
+    else on = small && (k === "读法" || k === "公告" || k === "同板块可比");
     secs[i].classList.toggle("fold", on);
     if (!h.getAttribute("data-fold")){
       h.setAttribute("data-fold", "1");
@@ -6231,6 +6339,7 @@ function renderDetail(){
   renderDPrice5(r);
   $("d-dtx").textContent = r.dtx || "本轮无结构读法";
   renderDAnn(r.ann, r.lhb);
+  renderDPeer(r);          // A1：同板块可比
   drawDetail();
 }
 
@@ -6622,6 +6731,72 @@ function renderDFlow(){
   h += '<div class="ft">口径：大单净额与板块页同源（Σ成分 = 板块净额）；'
     + '席位只含买卖前五，net 是<b>下限</b>；机构/股通是通道，不是一个人。</div>';
   box.innerHTML = h;
+}
+
+/* A1：同板块可比 —— 详情页右栏一节，回答"这只在板块里算强还是弱"。
+   固定四行：本票（高亮）+ 板块涨幅前三的另外三只，点行直接切详情。
+   数据走 /api/bcomps（服务端已按涨幅降序、无价沉底，且自带 60s 缓存），
+   前端不再二次排序，免得两处口径打架。 */
+var PEER_DET = "";     // 当前详情代码：请求回来时若已切走，就不画（防串号）
+function renderDPeer(r){
+  var box = $("d-peer");
+  if (!box) return;
+  var code = (r && r.code) || "", ind = (r && r.ind) || "";
+  PEER_DET = code;
+  if (!ind){
+    box.innerHTML = '<div class="ft">这只票没有板块归属（新股 / 停牌，或 board.json 未收录）</div>';
+    return;
+  }
+  if (BCM[ind]){ paintPeer(box, ind, code, BCM[ind]); return; }
+  box.innerHTML = '<div class="ft">取「' + esc(ind) + '」成分行情…</div>';
+  get("/api/bcomps?b=" + encodeURIComponent(ind)).then(function(res){
+    BCM[ind] = res;
+    if (PEER_DET === code){ var b2 = $("d-peer"); if (b2) paintPeer(b2, ind, code, res); }
+  }).catch(function(e){
+    if (PEER_DET === code) box.innerHTML = '<div class="ft">取不到成分行情：' + esc(e.message) + '（行情源不通不等于该板块没票）</div>';
+  });
+}
+
+function peerRow(x, on){
+  var nm = x.n || x.c;
+  return '<div class="pr' + (on ? ' on' : '') + '" data-c="' + esc(x.c) + '" data-n="' + esc(nm) + '">'
+    + '<span class="n">' + esc(nm) + '</span>'
+    + '<span class="c ' + (x.chgp==null ? 'fl' : cls(x.chgp)) + '">'
+    +   (x.chgp==null ? '—' : pct(x.chgp)) + '</span>'
+    + '<span class="c">' + (x.vr==null ? '—' : Number(x.vr).toFixed(2)) + '</span>'
+    + '<span class="c">' + (x.amt==null ? '—' : Number(x.amt).toFixed(2)) + '</span></div>';
+}
+
+function paintPeer(box, ind, code, d){
+  var rows = (d && d.rows) || [];
+  if (!rows.length){
+    box.innerHTML = '<div class="ft">「' + esc(ind) + '」没有成分行情'
+      + (d && d.n ? '（成分 ' + d.n + ' 只，全部停牌或未取到价）' : '') + '</div>';
+    return;
+  }
+  var idx = -1;
+  for (var i=0;i<rows.length;i++) if (rows[i].c === code){ idx = i; break; }
+  var h = '<div class="ph"><span class="n">' + esc(ind) + ' · 涨幅前 3</span>'
+        + '<span class="c">涨幅</span><span class="c">量比</span><span class="c">成交</span></div>';
+  if (idx >= 0) h += peerRow(rows[idx], 1);
+  var cnt = 0;
+  for (var j=0;j<rows.length && cnt<3;j++){
+    if (rows[j].c === code) continue;
+    h += peerRow(rows[j], 0); cnt++;
+  }
+  h += '<div class="ft">' + (idx >= 0
+      ? ('本票排 ' + (idx+1) + ' / ' + rows.length + (rows[idx].p==null ? '（无价，沉底）' : '')
+         + '；涨幅降序、无价沉底。')
+      : '本票不在该板块成分表里（可能归属改了或 board.json 未更新）。')
+    + ' 成交单位亿。点行切到该股详情。</div>';
+  box.innerHTML = h;
+  var rs = box.querySelectorAll(".pr");
+  for (var q=0;q<rs.length;q++){
+    rs[q].onclick = function(){
+      if (this.classList.contains("on")) return;     // 本票不用再跳自己
+      openStock(this.getAttribute("data-c"), this.getAttribute("data-n"));
+    };
+  }
 }
 
 function renderDAnn(ann, lhb){  var h = '';
@@ -8896,6 +9071,7 @@ function boot(){
   memApply();
   buildHead();
   bind();
+  if ($("msexp")) $("msexp").onclick = toggleCost;      // A3：点开耗时分解
   bindSet();
   bindAdd();
   bindMoney();
