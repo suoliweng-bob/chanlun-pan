@@ -70,6 +70,8 @@ def main():
     ap.add_argument('--asof', default='')
     ap.add_argument('--heavy', action='store_true', help='允许 pipeline 跑 L0 采集层')
     ap.add_argument('--publish-only', action='store_true')
+    ap.add_argument('--compute-only', action='store_true',
+                    help='只算+只在本地产清单（不联网校验、不切指针），给 19:00 那种只算不发的轮次用')
     ap.add_argument('--retries', type=int, default=3)
     ap.add_argument('--dry', action='store_true')
     a = ap.parse_args()
@@ -106,7 +108,7 @@ def main():
             time.sleep(wait)
         print('\n[2/2] 发（逐表比 md5 + 比日期 + 幂等切指针）第 %d 次' % (i + 1))
         argv = [sys.executable, 'tools/publish_daily.py'] + (['--asof', a.asof] if a.asof else []) \
-            + (['--local'] if a.dry else [])
+            + (['--local'] if (a.dry or a.compute_only) else [])
         rc, sec, txt = run(argv)
         rec['steps'].append({'step': 'publish#%d' % (i + 1), 'rc': rc, 'sec': sec})
         last = rc
@@ -114,13 +116,25 @@ def main():
             break
         print('[2/2] 没过（rc=%d），剩下的交给下一次重试' % rc)
 
+    if a.compute_only and last == 0:
+        try:
+            with open(os.path.join(ROOT, 'latest.json'), encoding='utf-8') as f:
+                lp = json.load(f)
+            print('\n待发布清单（%s，%d 张）：' % (lp.get('asof'), len(lp.get('tables', {}))))
+            for k in sorted(lp.get('tables', {})):
+                v = lp['tables'][k]
+                print('  %-28s %s  %d B' % (k, (v.get('md5') or '')[:8], v.get('size') or v.get('bytes') or 0))
+            print('（本轮只算不发：没有上传、没有切指针。发布要等有上传通道时再跑一次不带 --compute-only 的 daily.py）')
+        except Exception:
+            pass
     rec['ok'] = (last == 0)
     rec['sec'] = round(time.time() - t0, 1)
     note(rec)
     if last != 0:
         print('\n结论：今天这一版没发出去（%d 次都失败）。表停在上一版，手机端顶栏会显示旧日期。' % a.retries)
         return 1
-    print('\n结论：算完了、也发出去了（共 %.0f 秒）。' % rec['sec'])
+    print('\n结论：%s（共 %.0f 秒）。' % ('算完了，待发布清单已列在上方，表还没上传' if a.compute_only
+                                        else '算完了、也发出去了', rec['sec']))
     return 0
 
 
