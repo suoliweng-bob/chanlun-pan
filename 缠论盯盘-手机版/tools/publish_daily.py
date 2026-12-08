@@ -19,6 +19,7 @@
 """
 from __future__ import print_function
 import argparse
+import hashlib
 import json
 import os
 import subprocess
@@ -44,6 +45,15 @@ def run(tag, argv, quiet=False):
         for l in tail:
             print('[%s] %s' % (tag, l))
     return p.returncode, txt
+
+
+def md5file(p):
+    import hashlib
+    h = hashlib.md5()
+    with open(p, 'rb') as f:
+        for b in iter(lambda: f.read(1 << 20), b''):
+            h.update(b)
+    return h.hexdigest()
 
 
 def asof_from_pick():
@@ -108,6 +118,9 @@ def main():
 
     ptrf = os.path.join(HERE, 'latest_url.txt')
     old = pointer_state(ptrf)
+    # 幂等：表没变就不许再切一次指针。否则「19:20 收口 + 19:40 补跑 + 23:30 重算」
+    # 三处各切一次，手机端一晚上被推三版、缓存反复失效，版本号还会乱跳。
+    same = False
     if bad == 0:
         try:
             with open(os.path.join(ROOT, 'latest.json'), encoding='utf-8') as f:
@@ -115,12 +128,28 @@ def main():
             n = len(lp.get('tables', {}))
             print('指针已生成 latest.json ｜ ver=%s ｜ asof=%s ｜ 表 %d 张 ｜ %d B'
                   % (lp.get('ver'), lp.get('asof'), n, os.path.getsize(os.path.join(ROOT, 'latest.json'))))
+            # 比的是「表的指纹集合」，不是文件 md5——gen_latest 每次都写新的 gen_time，
+            # 文件 md5 永远不同，拿它判幂等等于永不幂等。
+            mdh = os.path.join(HERE, 'latest_md5.txt')
+            tb = lp.get('tables', {})
+            fp = hashlib.md5(json.dumps(sorted([[k, v.get('md5', ''), v.get('bytes', v.get('size', 0))]
+                                              for k, v in tb.items()]), ensure_ascii=False)
+                             .encode('utf-8')).hexdigest()
+            prev = open(mdh, encoding='utf-8').read().strip() if os.path.exists(mdh) else ''
+            same = (prev == fp)
+            if same:
+                print('表的指纹与上一版完全相同（%s，%d 张）→ 不切指针，手机端无需重拉' % (fp[:8], len(tb)))
+            else:
+                open(mdh, 'w', encoding='utf-8').write(fp + '\n')
         except Exception as e:
             print('指针生成后读不出来：%s' % e)
             bad += 1
 
     if old:
         print('上一版指针地址：%s' % old)
+    if same:
+        print('\n结论：全过，但指针未变，本轮不动发布（幂等跳过）。')
+        return 0
     print('下一步：把 latest.json 传上去，再把新地址写进 tools/latest_url.txt 与 App 设置的检索框。')
     print('注意：aka 短链每次上传都是新地址，指针地址本身会变——真要「地址永不变」，'
           '得换一个支持固定 key 覆盖的托管点（见 docs 里的分发说明）。')
