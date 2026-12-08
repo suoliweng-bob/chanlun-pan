@@ -27,7 +27,7 @@ public class Serve {
        两边的功能集合、发布节奏都不一样，硬合并只会让"这是哪个端的问题"更难问清。
        前端顶栏那个 "ver v12" 是**数据版本号**（每跑一轮 +1），跟这个不是一回事，
        容易看错，所以顶栏改叫"参数"，产品版本挪到设置页「关于」。 */
-    static final String APP = "4.5.19";
+    static final String APP = "4.5.20";
     static final String BUILD = "20261208";
     static volatile int V = 0;          // 数据版本号，前端靠它判断要不要重拉
     static volatile int CYCLE = 0;      // 已成功跑过几轮
@@ -1487,8 +1487,13 @@ public class Serve {
                 send(s, r[0], "application/json; charset=utf-8", r[1].getBytes(StandardCharsets.UTF_8));
                 return;
             }
+            if (path.startsWith("/api/emotion")) {
+                String[] r = emotionJson(qs);
+                send(s, r[0], "application/json; charset=utf-8", r[1].getBytes(StandardCharsets.UTF_8));
+                return;
+            }
             if (path.startsWith("/api/board")) {
-                String[] r = boardJson();
+                String[] r = boardJson(qs);
                 send(s, r[0], "application/json; charset=utf-8", r[1].getBytes(StandardCharsets.UTF_8));
                 return;
             }
@@ -1674,6 +1679,16 @@ public class Serve {
         return out;
     }
 
+    /** 12.71：从板块/主题数组里摘掉前端不用的重字段（seq、comp），原地改 */
+    static void slim(org.json.JSONArray a) {
+        for (int i = 0; a != null && i < a.length(); i++) {
+            org.json.JSONObject y = a.optJSONObject(i);
+            if (y == null) continue;
+            y.remove("seq");
+            y.remove("comp");
+        }
+    }
+
     /* ---------------- /api/board（板块工作区，契约 4d） ---------------- */
 
     /**
@@ -1776,10 +1791,28 @@ public class Serve {
         return new String[]{"200 OK", o.toString()};
     }
 
-    static String[] boardJson() {
+    static String[] boardJson(String qs) {
         org.json.JSONObject v = viewOrJournal();
         if (v == null) return new String[]{"503 Service Unavailable", "{\"err\":\"还没跑完第一轮\"}"};
         org.json.JSONObject bd = v.optJSONObject("board");
+        // 12.71：评分构成 comp 每个板块 4 组三元组，189 个板块合计 13.8KB，而它只在"展开某个板块"
+        // 时才画成热度四条。默认不带、?comp=<板块名> 单取一份，接口体积从 74.9KB 降到 57.7KB。
+        String compOf = qp(qs, "comp").trim();
+        if (!compOf.isEmpty()) {
+            org.json.JSONObject co = new org.json.JSONObject();
+            co.put("schema", 1);
+            co.put("v", V);
+            org.json.JSONArray hit = null;
+            org.json.JSONArray bs0 = bd == null ? null : bd.optJSONArray("boards");
+            for (int i = 0; bs0 != null && i < bs0.length(); i++) {
+                org.json.JSONObject x = bs0.optJSONObject(i);
+                if (x != null && compOf.equals(x.optString("n"))) { hit = new org.json.JSONArray(); hit.put(x.opt("comp")); co.put("s", x.opt("s")); break; }
+            }
+            if (hit == null) return new String[]{"404 Not Found", "{\"err\":\"没有这个板块的评分构成\"}"};
+            co.put("n", compOf);
+            co.put("comp", hit.optJSONArray(0) == null ? new org.json.JSONArray() : hit.optJSONArray(0));
+            return new String[]{"200 OK", co.toString()};
+        }
         org.json.JSONObject o = new org.json.JSONObject();
         o.put("schema", 1);
         o.put("v", V);
@@ -1794,11 +1827,19 @@ public class Serve {
         o.put("date", bd.optString("date", ""));
         o.put("head", bd.optString("head", ""));
         o.put("flowDay", bd.optString("flowDay", ""));
+        // T-76 的配套：形态码只在"板块快照日 = 资金扫描日"时才出（价和钱不同天拼出来的码不算结论）。
+        // 不同日本人没有码，但门禁和页面都得能区分"今天不该有"与"字段丢了"，所以这里把原因写出来。
+        String bday = bd.optString("day", ""), fday = bd.optString("flowDay", "");
+        if (!bday.isEmpty() && !fday.isEmpty() && !bday.equals(fday))
+            o.put("shapeNote", "板块快照 " + bday + " 与资金扫描 " + fday + " 不是同一天：形态码不出（价和钱不同天拼出来的码不算结论）");
         org.json.JSONArray ts = bd.optJSONArray("themes");
         org.json.JSONArray bs = bd.optJSONArray("boards");
         o.put("themes", flowName(ts));
         org.json.JSONArray bjn = flowName(bs);
         boardRhy(bjn, o);
+        // 12.71：seq（热度序列，189 个板块合计 3.5KB）前端从未读过，属于纯体积；comp 同上走单取。
+        slim(bjn);
+        slim(o.optJSONArray("themes"));
         o.put("boards", bjn);
         o.put("n_theme", ts == null ? 0 : ts.length());
         o.put("n_board", bs == null ? 0 : bs.length());
@@ -2598,6 +2639,117 @@ public class Serve {
         return 10.0;
     }
 
+    /* ---------------- /api/emotion（12.71）：情绪三步 · 第 3 步炸板率 ---------------- */
+
+    /**
+     * 三步是「先看多热 → 再看多高 → 最后看接力」：
+     *   ① 温度（涨停/跌停/涨跌家数）②最高连板 —— 产线已经在 /api/shell 的 market 里算了，这里不重算；
+     *   ③ 炸板率 —— 本机没有现成数，必须自己扫一遍全市场。
+     *
+     * 炸板率的定义只该有一个：今天最高价摸到过涨停价、收盘却没封住的票，占「摸过板」的全部票。
+     * 分子是「炸」，分母是「炸 + 封」。不把「从没摸过板」的票放进分母——那样任何一天的炸板率
+     * 都会掉到个位数，看着舒服但没有判断力。
+     *
+     * 口径是**快照近似**，不追交易所的正式统计：涨停价按代码段推 10/20/30%，名字带 ST 的按 5%，
+     * 四舍五入到分，再给 0.011 元容差（A 股报价精度是分，浮点尾巴不能当「差一分」）。
+     * 新股首日不设限、退市整理、个别科创定价差异都可能判错几只——所以这个数在页面上带「近似」，
+     * 并且给出扫描时刻，不假装它是收盘的正式数。
+     *
+     * 一次扫 5194 只（board.json 的代码全集），60 只一组、8 路并发，实测 5 秒上下；结果缓存 5 分钟。
+     */
+    static org.json.JSONObject EMO = null;
+    static long EMO_T = 0;
+    static final long EMO_TTL = 300000L;
+
+    static double dbl(String s) {
+        try { return Double.parseDouble(s.trim()); } catch (Throwable t) { return 0; }
+    }
+
+    static String[] emotionJson(String qs) {
+        boolean force = "1".equals(qp(qs, "force").trim());
+        if (!force && EMO != null && System.currentTimeMillis() - EMO_T < EMO_TTL)
+            return new String[]{"200 OK", EMO.toString()};
+        try {
+            EMO = emoScan();
+            EMO_T = System.currentTimeMillis();
+            return new String[]{"200 OK", EMO.toString()};
+        } catch (Throwable t) {
+            return new String[]{"503 Service Unavailable",
+                "{\"schema\":1,\"err\":\"全市场扫描没跑起来：" + (t.getMessage() == null ? t.getClass().getSimpleName() : t.getMessage()) + "\"}"};
+        }
+    }
+
+    static org.json.JSONObject emoScan() throws Exception {
+        Map<String, java.util.List<String>> ix = bkIndex();
+        java.util.Set<String> all = new java.util.HashSet<String>();
+        for (java.util.List<String> v : ix.values()) all.addAll(v);
+        final java.util.List<String> codes = new java.util.ArrayList<String>(all);
+        final Map<String, String[]> got = java.util.Collections.synchronizedMap(new HashMap<String, String[]>());
+        java.util.concurrent.ExecutorService ex = java.util.concurrent.Executors.newFixedThreadPool(8);
+        java.util.List<java.util.concurrent.Future<?>> fs = new java.util.ArrayList<java.util.concurrent.Future<?>>();
+        for (int s0 = 0; s0 < codes.size(); s0 += 60) {
+            final int from = s0, to = Math.min(s0 + 60, codes.size());
+            fs.add(ex.submit(new Runnable() { public void run() {
+                StringBuilder u = new StringBuilder("https://qt.gtimg.cn/q=");
+                for (int i = from; i < to; i++) {
+                    if (i > from) u.append(",");
+                    u.append(Data.mkt(codes.get(i))).append(codes.get(i));
+                }
+                try {
+                    String t = Data.http(u.toString(), null, "GBK", 3000, 5000);
+                    for (String line : t.split(";")) {
+                        line = line.trim();
+                        if (!line.startsWith("v_")) continue;
+                        int eq = line.indexOf('=');
+                        if (eq < 0) continue;
+                        String[] f = line.substring(eq + 1).replace("\"", "").split("~");
+                        if (f.length > 49) got.put(f[2], f);
+                    }
+                } catch (Throwable ignore) { }
+            }}));
+        }
+        for (java.util.concurrent.Future<?> f : fs) {
+            try { f.get(8, java.util.concurrent.TimeUnit.SECONDS); } catch (Throwable ignore) { }
+        }
+        ex.shutdownNow();
+        int zt = 0, br = 0, dead = 0;
+        org.json.JSONArray blown = new org.json.JSONArray();
+        for (String c : codes) {
+            String[] f = got.get(c);
+            if (f == null) continue;
+            double px = dbl(f[3]), pc = dbl(f[4]), hi = dbl(f[33]);
+            if (px <= 0 || pc <= 0) { dead++; continue; }   // 停牌：不给价，也不算板
+            String nm = f[1];
+            double lim = nm.contains("ST") ? 5.0 : limitOf(c);
+            double ztp = Math.round(pc * (1 + lim / 100.0) * 100.0) / 100.0;
+            if (px >= ztp - 0.011) zt++;
+            else if (hi >= ztp - 0.011) {
+                br++;
+                if (blown.length() < 12) {
+                    org.json.JSONObject b = new org.json.JSONObject();
+                    b.put("c", c); b.put("nm", nm);
+                    b.put("px", r2(px)); b.put("hi", r2(hi)); b.put("ztp", ztp);
+                    b.put("chg", r2((px / pc - 1) * 100));
+                    blown.put(b);
+                }
+            }
+        }
+        int touch = zt + br;
+        org.json.JSONObject o = new org.json.JSONObject();
+        o.put("schema", 1);
+        o.put("v", V);
+        o.put("n", codes.size());
+        o.put("got", got.size());
+        o.put("dead", dead);
+        o.put("zt", zt);
+        o.put("broken", br);
+        o.put("touch", touch);
+        o.put("br", touch == 0 ? -1 : r2(br * 100.0 / touch));
+        o.put("blown", blown);
+        o.put("t", new java.text.SimpleDateFormat("HH:mm:ss").format(new java.util.Date()));
+        return o;
+    }
+
     static String[] moneyTactic() {
         seatIndex();
         String asof = (SEAT_DAYS == null || SEAT_DAYS.isEmpty()) ? "" : SEAT_DAYS.get(SEAT_DAYS.size() - 1);
@@ -2961,7 +3113,7 @@ public class Serve {
     static java.util.Map<String, double[]> boardMfMap() {
         if (BOARD_MF != null && BOARD_MF_V.equals(String.valueOf(V))) return BOARD_MF;
         try {
-            String[] r = boardJson();
+            String[] r = boardJson("");
             if (!"200 OK".equals(r[0])) return BOARD_MF;
             org.json.JSONArray bs = new org.json.JSONObject(r[1]).optJSONArray("boards");
             HashMap<String, double[]> m = new HashMap<String, double[]>();

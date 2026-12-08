@@ -285,6 +285,25 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
   font-size:11.5px;color:var(--t2);
 }
 .sbtn:hover{background:var(--panel3);color:var(--t1)}
+/* 12.71 情绪三步：一行三段，不加面板、不加高度。矮屏上这一条先让位（见 @media 段尾部） */
+.emo{display:grid;grid-template-columns:1.15fr .5fr 1.5fr;margin:0 0 6px;
+  border:1px solid var(--line);border-radius:7px;background:var(--panel2);overflow:hidden}
+.emo[hidden]{display:none}
+.emo .e3{padding:7px 9px;border-left:1px solid var(--line);font-size:11px;color:var(--t2);
+  white-space:nowrap;overflow:hidden;display:flex;align-items:baseline;gap:5px}
+.emo .e3:first-child{border-left:0}
+.emo .e3>b{color:var(--t3);font-size:10px;font-weight:600;letter-spacing:.5px}
+.emo .e3 b{color:var(--t1);font-family:var(--mono,monospace);font-variant-numeric:tabular-nums;font-weight:600}
+.emo .e3 b.bad{color:var(--up)}.emo .e3 b.ok{color:var(--dn)}
+.emo .e3 .k{color:var(--t3);font-size:10px}
+.emo .e3.clk{cursor:pointer}
+.emo .e3.clk:hover{background:var(--panel3)}
+.emo .e3 .xp{color:var(--blue)}
+.emo-b{grid-column:1/-1;padding:7px 9px 9px;border-top:1px solid var(--line);font-size:10.5px;color:var(--t2);display:grid;grid-template-columns:1fr 1fr;gap:1px 14px}
+.emo-b[hidden]{display:none}
+.emo-b .r{display:flex;gap:6px;white-space:nowrap}
+.emo-b .r i{font-style:normal;color:var(--t1);font-family:var(--mono,monospace)}
+.emo-b .r .dg{color:var(--t3)}
 .shint{font-size:10.5px;color:#5F6E7E;line-height:1.6;margin-top:6px}
 /* T-51：数据维护的两行读数 */
 .jrow{display:flex;align-items:center;gap:10px;height:24px;font-size:11.5px;color:var(--t2)}
@@ -1169,6 +1188,7 @@ html[data-theme="light"] .mbx{background:#F1F5FB}
   <main class="body">
     <div class="view" id="view-watch">
     <section class="left">
+      <div class="emo" id="emo" hidden></div>
       <div class="theaddummy"></div>
       <div class="thead grid" id="thead"></div>
       <div class="tbody" id="tbody">
@@ -2245,6 +2265,60 @@ function renderMarket(){
 
   $("envmini").textContent = (e.temp||"") + " · 环境 " + (e.score==null?"—":e.score)
     + " · 上限 " + (e.pos_cap==null?"—":e.pos_cap+"%");
+}
+
+/* 12.71 情绪三步：①温度 ②高度取 /api/shell 的 market，③接力（炸板率）取 /api/emotion。
+   三步不是一个来源：前两步是产线算好的口径，第三步是本机自己扫的全市场快照，
+   所以第三步必须带「近似 + 扫描时刻」，不能让人以为三个数是同一时刻、同一套统计。 */
+var EMO = null, EMO_T = 0, EMO_OPEN = false;
+
+function loadEmo(force){
+  var now = Date.now();
+  if (!force && EMO && now - EMO_T < 300000){ renderEmo(); return Promise.resolve(); }
+  return get("/api/emotion" + (force ? "?force=1" : "")).then(function(d){
+    EMO = d; EMO_T = Date.now(); renderEmo();
+  }).catch(function(e){ console.warn("emotion", e); });
+}
+
+function emoBlown(d){
+  var bs = d.blown || [];
+  if (!bs.length) return '<div class="r dg">这次扫描没有炸板票</div>';
+  // 两个涨停数不是一个东西：产线那个是它的口径，本机这个是"收盘价摸到推出来的涨停价"。
+  // 差几只很正常（时点、ST 判定、新股不设限），所以把差额明写出来，别让人以为谁算错了。
+  var mk = (SH && SH.market) || {};
+  var gap = (mk.up_limit != null && d.zt != null) ? (d.zt - mk.up_limit) : null;
+  var h = '<div class="r dg" style="grid-column:1/-1;white-space:normal">本机快照扫了 ' + (d.n||"—")
+        + ' 只：摸板 ' + (d.touch||"—") + ' ＝ 封住 ' + (d.zt||"—") + ' + 炸板 ' + (d.broken||"—")
+        + '；封住数与顶栏涨停 ' + (mk.up_limit==null?"—":mk.up_limit) + (gap==null?"":("差 "+gap+" 只"))
+        + ' 属口径差（时点 / ST / 新股不设限），不是谁算错</div>';
+  for (var i=0;i<bs.length;i++){
+    var b = bs[i]||{};
+    h += '<div class="r"><i>' + esc(b.c||"") + '</i>' + esc(b.nm||"")
+       + '<span class="dg">收</span>' + fmt2(b.px)
+       + '<span class="dg">板</span>' + fmt2(b.ztp)
+       + '<span class="' + cls(b.chg) + '">' + pct(b.chg) + '</span></div>';
+  }
+  if ((d.broken||0) > bs.length) h += '<div class="r dg">只列前 ' + bs.length + ' 只，共 ' + d.broken + ' 只</div>';
+  return h;
+}
+
+function renderEmo(){
+  var el = $("emo"); if (!el || !EMO) return;
+  var mk = (SH && SH.market) || {}, d = EMO;
+  var br = (d.br == null || d.br < 0) ? null : Number(d.br);
+  var h = '<div class="e3"><b>温度</b><span>涨停 <b class="up">' + (mk.up_limit==null?"—":mk.up_limit) + '</b>'
+        + ' · 跌停 <b class="dn">' + (mk.dt==null?"—":mk.dt) + '</b>'
+        + ' <span class="k">产线口径</span></span></div>';
+  h += '<div class="e3"><b>高度</b><span>最高 <b>' + (mk.max_lb==null?"—":mk.max_lb) + '</b> 板</span></div>';
+  h += '<div class="e3 clk" id="emobtn"><b>接力</b><span>炸板 <b class="' + (br!=null && br>=20?"up":"") + '">'
+        + (d.broken==null?"—":d.broken) + '</b>/<b>' + (d.touch==null?"—":d.touch) + '</b> ＝ <b>'
+        + (br==null?"—":br.toFixed(1)+"%") + '</b> <span class="k">近似 · ' + esc(d.t||"—") + ' 全市场快照</span></span>'
+        + '<span class="xp">' + (EMO_OPEN?"收起":"名单") + '</span></div>';
+  h += '<div class="emo-b" id="emob"' + (EMO_OPEN?"":" hidden") + '>' + emoBlown(d) + '</div>';
+  el.innerHTML = h;
+  el.hidden = false;
+  var btn = $("emobtn");
+  if (btn) btn.onclick = function(){ EMO_OPEN = !EMO_OPEN; renderEmo(); };
 }
 
 /* ---------------- 关于（E11 版本号） ----------------
@@ -4237,6 +4311,7 @@ function refreshAll(){
   var t0 = (PERF_T0 == null) ? performance.now() : PERF_T0;
   var fromSse = (PERF_T0 != null);
   return loadVer().then(loadShell).then(loadRows).then(function(){
+    loadEmo();
     var dt = Math.round((performance.now() - t0) * 10) / 10;
     PERF.all = dt;
     if (fromSse) PERF.sse = dt;
@@ -8311,6 +8386,8 @@ function openBoardOf(ind){
 // 取不到价不是错：停牌该显示"—"，不能显示 0。
 var BEXP = null;     // 当前展开的板块名
 var BCM = {};        // 板块名 -> /api/bcomps 结果（接口自己也有 60s 缓存，这里再留一份省一次往返）
+// 12.71：评分构成不再随 /api/board 全量下发（189 个板块多 13.8KB），改成展开时按名单取一次。
+var BCP = {};        // 板块名 -> comp 四组三元组
 
 /** 热度四项：comp = [["涨幅中位",0.55,100],["额环比",1.01,86.4],["上涨占比",58.1,100],["涨停家数",0,43.1]]
  *  第二列是原值（人看得懂的单位），第三列是百分位（权重实际用的就是它）。
@@ -8480,7 +8557,7 @@ function structHtml(b, d){
 }
 
 function compBars(b){
-  var c = b && b.comp;
+  var c = b && (b.comp || BCP[b.n]);
   if (!c || !c.length) return "";
   var h = '<div class="cmp"><span class="cap">热度 ' + (b.s==null?"—":Number(b.s).toFixed(1))
         + ' = 四项百分位加权</span>';
@@ -8613,15 +8690,25 @@ function toggleComps(name){
   if (!name) return;
   if (BEXP === name){ BEXP = null; renderBoard(); return; }
   BEXP = name;
-  if (BCM[name]){ renderBoard(); return; }
+  var needC = !BCP[name], needB = !BCM[name];
+  if (!needC && !needB){ renderBoard(); return; }
   renderBoard();                      // 先把"取成分股…"摆出来，别让人以为点了没反应
-  get("/api/bcomps?b=" + encodeURIComponent(name)).then(function(d){
-    BCM[name] = d;
-    if (BEXP === name) renderBoard();
-  }).catch(function(e){
-    BCM[name] = { n: 0, got: 0, rows: [], err: "取不到：" + e.message };
-    if (BEXP === name) renderBoard();
-  });
+  function paint(){ if (BEXP === name) renderBoard(); }
+  if (needC){
+    get("/api/board?comp=" + encodeURIComponent(name)).then(function(d){
+      if (d && d.comp) BCP[name] = d.comp;
+      paint();
+    }).catch(function(){ BCP[name] = []; });
+  }
+  if (needB){
+    get("/api/bcomps?b=" + encodeURIComponent(name)).then(function(d){
+      BCM[name] = d;
+      paint();
+    }).catch(function(e){
+      BCM[name] = { n: 0, got: 0, rows: [], err: "取不到：" + e.message };
+      paint();
+    });
+  }
 }
 
 /* 从任何地方跳到个股工作区。不在今日池子的票也放进去——只有行情和 K 线，没有判定，

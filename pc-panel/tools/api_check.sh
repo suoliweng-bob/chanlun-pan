@@ -246,8 +246,32 @@ print("OK" if ds and len(b)>100 and not bad else "NG days=%d b=%d %s"%(len(ds),l
 [ "$BHOK" = "OK" ] && ok "hist 日期与每板块序列对齐，缺日留 null" || bad "hist 结构异常 ${BHOK}"
 BHN=$(curl -s "$B/api/board/hist?n=999" | python3 -c 'import sys,json;print(len(json.load(sys.stdin).get("days") or []))')
 [ "$BHN" -le 20 ] && ok "hist 天数上限收到 20（请求 999 → ${BHN}）" || bad "hist 没限天数 ${BHN}"
-grep -q '"sh"' <(echo "$BD") && ok "board 带形态码 sh" || bad "board 缺形态码 sh"
+# 12.71：形态码只在"板块快照日 = 资金扫描日"时才出（T-76：价和钱不同天拼出来的码不算结论）。
+# 老断言写死"必须有 sh"，遇上不同日就整条红——红了三周，红得没信息量。
+# 改成两分：同日必须有码；不同日必须有 shapeNote 说明原因（把"今天不该有"和"字段丢了"分开）。
+SHCHK=$(echo "$BD" | python3 -c 'import sys,json
+d=json.load(sys.stdin)
+day=(d.get("day") or "").strip(); fd=(d.get("flowDay") or "").strip()
+if day and fd and day != fd:
+    print("OK" if d.get("shapeNote") else "NO 不同日却没写原因")
+else:
+    print("OK" if any(x.get("sh") for x in (d.get("boards") or [])) else "NO 同日却没有形态码")')
+[ "$SHCHK" = "OK" ] && ok "board 形态码：同日才出，不同日带原因" || bad "board 形态码异常 ${SHCHK}"
 
+echo "== 5f 情绪三步 /api/emotion（12.71 炸板率）"
+EM=$(curl -s "$B/api/emotion")
+EMOK=$(echo "$EM" | python3 -c '
+import sys,json
+d=json.load(sys.stdin)
+zt=d.get("zt"); br=d.get("broken"); tt=d.get("touch"); rate=d.get("br")
+ok = None not in (zt, br, tt) and tt==zt+br and rate>=0 and rate<=100 and d.get("got",0)>4000
+print("OK zt=%s br=%s touch=%s rate=%s got=%s" % (zt,br,tt,rate,d.get("got")))')
+echo "$EMOK" | grep -q OK && ok "emotion 摸板=封+炸、炸板率 0~100、全市场取到 ${EMOK}" || bad "emotion 异常 ${EMOK}"
+EMN=$(echo "$EM" | python3 -c 'import sys,json;print(len(json.load(sys.stdin).get("blown") or []))')
+[ "$EMN" -ge 1 ] && ok "emotion 带炸板名单（前 ${EMN} 只）" || bad "emotion 没有炸板名单"
+IDX=web/v4/index.html
+grep -q 'id="emo"' "$IDX" && ok "盯盘台有情绪三步卡 #emo" || bad "缺 #emo"
+grep -q '全市场快照' "$IDX" && ok "炸板率标了近似口径与扫描时刻" || bad "炸板率没标口径"
 echo "== 5e 页面静态（T-21 布局记忆）"
 IDX=web/v4/index.html
 grep -q 'v4.layout.v1' "$IDX" && ok "布局存储键在" || bad "布局存储键丢了"
