@@ -218,6 +218,8 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 .pdfl b{font-family:Consolas,monospace;font-weight:400}
 .pddesc{font-size:11px;color:var(--t2);line-height:1.6}
 .pdnote{margin-top:10px;padding:7px 9px;border-left:2px solid var(--gold);background:rgba(200,170,90,.07);font-size:11px;color:var(--t2);line-height:1.6}
+#pkdraw .pdseed{color:#8A99A8;font-size:12px;line-height:18px;margin:0 0 10px;padding-left:8px;border-left:2px solid rgba(200,164,80,.45)}
+#pkdraw .pdretry{color:var(--gold);margin-left:8px;cursor:pointer;text-decoration:underline dotted}
 .prow .pdv{cursor:pointer;color:#5F6E7E;font-size:13px;text-align:center;line-height:25px}
 .prow .pdv:hover{color:var(--gold)}
 .prow.psel .pdv{color:var(--gold)}
@@ -3114,7 +3116,18 @@ function actMenuPick(a){
   closeMenu();
   if (!code) return;
   if (a === "copy"){ copyText(code); return; }
-  if (a === "pbrief"){ openBrief(code, MENU.nm || ""); return; }
+  if (a === "pbrief"){
+    var seed = null, rs = (CAND && CAND.rows) || [];
+    for (var i = 0; i < rs.length; i++){
+      var r0 = rs[i] && rs[i].r;
+      if (r0 && r0.code === code){
+        seed = {ind: r0.ind || "", desc: r0.desc || "", price: r0.price || 0, chgp: r0.chgp || 0};
+        break;
+      }
+    }
+    openBrief(code, MENU.nm || "", seed);
+    return;
+  }
   if (a === "pdetail"){
     if (window.__bd && window.__bd.open) window.__bd.open(code, MENU.nm || "");
     return;
@@ -3672,7 +3685,17 @@ function bindAdd(){
     var el = ev.target, row = null;
     while (el && el !== this){ if (el.classList && el.classList.contains("prow")){ row = el; break; } el = el.parentNode; }
     if (ev.target && ev.target.classList && ev.target.classList.contains("pdv")){
-      openBrief(ev.target.getAttribute("data-code"), ev.target.getAttribute("data-name") || "");
+      openBrief(ev.target.getAttribute("data-code"), ev.target.getAttribute("data-name") || "", {
+        price: parseFloat(ev.target.getAttribute("data-price")) || 0,
+        chgp: parseFloat(ev.target.getAttribute("data-chgp")) || 0,
+        ind: ev.target.getAttribute("data-ind") || "",
+        desc: ev.target.getAttribute("data-desc") || ""
+      });
+      ev.stopPropagation();
+      return;
+    }
+    if (ev.target && ev.target.classList && ev.target.classList.contains("pdretry")){
+      retryBrief(ev.target.getAttribute("data-code"));
       ev.stopPropagation();
       return;
     }
@@ -4325,7 +4348,9 @@ function renderPick(){
         + '<div class="r '+cls(r.chgp)+'">'+pct(r.chgp)+'</div>'
         + '<div class="dim">'+esc(r.ind||"—")+'</div>'
         + '<div class="dim">'+esc(r.desc||"—")+'</div>'
-        + '<div class="pdv" data-code="'+esc(r.code)+'" data-name="'+esc(r.name)+'" title="看个股信息（不切页）">›</div>'
+        + '<div class="pdv" data-code="'+esc(r.code)+'" data-name="'+esc(r.name)+'"'
+        + ' data-price="'+(r.price||0)+'" data-chgp="'+(r.chgp||0)+'" data-ind="'+esc(r.ind||"")+'" data-desc="'+esc(r.desc||"")+'"'
+        + ' title="看个股信息（不切页）">›</div>'
         + '</div>';
     }
     $("cand-rows").innerHTML = t;
@@ -6449,7 +6474,7 @@ function drawMinCursor(ev){
    只拿手上已有的报价字段 + 最近 20 根日线 + 已缓存的分时 + 逐日资金，
    不跑缠论、不跳页，目的是回答"这票值不值得再花两秒去算全貌"。
    真要看判定与五价位，才走"看完整详情"——而那一步只对池内票开放。 */
-var PD = { code: "", data: null, sf: null };
+var PD = { code: "", data: null, sf: null, seed: null, CACHE: {} };
 
 function pdKV(k, v, cls0){
   return '<div class="pdkv"><span>' + k + '</span><b' + (cls0 ? ' class="' + cls0 + '"' : '')
@@ -6471,31 +6496,75 @@ function pdFit(cv, h){
   return { g: g, w: w, h: h };
 }
 
-function openBrief(code, nm){
+function openBrief(code, nm, seed){
   var box = $("pkdraw");
   if (!box || !code) return;
-  PD.code = code; PD.nm = nm || ""; PD.data = null; PD.sf = null;
+  seed = seed || {};
+  PD.code = code; PD.nm = nm || ""; PD.data = null; PD.sf = null; PD.seed = seed;
   $("pd-name").textContent = nm || code;
   $("pd-code").textContent = code;
-  $("pd-ind").textContent = "";
-  $("pd-price").textContent = "—";
-  $("pd-chg").textContent = "";
-  $("pd-chg").className = "";
-  $("pd-body").innerHTML = '<div class="pdload">取数中…</div>';
+  $("pd-ind").textContent = seed.ind || "";
+  $("pd-price").textContent = seed.price ? fmt2(seed.price) : "—";
+  $("pd-chg").textContent = (seed.chgp || seed.chgp === 0) && seed.price ? pct(seed.chgp) : "";
+  $("pd-chg").className = seed.price ? cls(seed.chgp) : "";
+  // 先把表格里已经有的东西铺出来，抽屉永远不会是一张空白卡；日线/统计随后补
+  $("pd-body").innerHTML = (seed.desc ? '<div class="pdseed">' + esc(seed.desc) + '</div>' : '')
+    + '<div class="pdload" id="pd-wait">日线、20 日区间补齐中…</div>';
   $("pd-full").disabled = true;
   $("pd-full").textContent = "看完整详情";
   box.classList.add("on");
   box.setAttribute("aria-hidden", "false");
+
+  // 点过的票 60 秒内直接用上一份，不再打一次请求
+  var hit = PD.CACHE && PD.CACHE[code];
+  if (hit && Date.now() - hit.t < 60000){
+    PD.data = hit.b; paintBrief(hit.b);
+    paintPdFlowSoon(code);
+    return;
+  }
+  fetchBrief(code, 0);
+}
+
+// 取 brief：最多等 6 秒。服务端此刻被行情刷新占着时，请求会排在浏览器连接队列里，
+// 不给上限就是"永远取数中"。超时先给一句人话 + 重试，取到了再自动铺上。
+function fetchBrief(code, retry){
+  var wait = $("pd-wait");
+  if (wait) wait.textContent = retry ? "再取一次…" : "日线、20 日区间补齐中…";
+  var done = false;
+  var timer = setTimeout(function(){
+    if (done || PD.code !== code) return;
+    done = true;
+    var w = $("pd-wait");
+    if (w) w.innerHTML = '后端这会儿正忙（页面在刷一轮行情），数据还没回来。'
+      + '<span class="pdretry" data-code="' + esc(code) + '">重试</span>';
+  }, 6000);
   get("/api/brief/" + code).then(function(b){
-    if (PD.code !== code) return;            // 连点两只时只认最后点的那只
-    PD.data = b; paintBrief(b);
+    if (done || PD.code !== code) return;
+    done = true; clearTimeout(timer);
+    PD.data = b;
+    PD.CACHE = PD.CACHE || {};
+    PD.CACHE[code] = {t: Date.now(), b: b};
+    paintBrief(b);
   }).catch(function(e){
-    $("pd-body").innerHTML = '<div class="pdload err">取数失败：' + esc(e.message) + "</div>";
+    if (done || PD.code !== code) return;
+    done = true; clearTimeout(timer);
+    var w = $("pd-wait");
+    if (w) w.innerHTML = "取数失败：" + esc(e.message)
+      + '<span class="pdretry" data-code="' + esc(code) + '">重试</span>';
   });
+}
+
+function paintPdFlowSoon(code){
   get("/api/sflow?c=" + code).then(function(sf){
     if (PD.code !== code) return;
     PD.sf = sf; paintPdFlow();
   }).catch(function(){ });
+}
+
+function retryBrief(code){
+  PD.CACHE = PD.CACHE || {};
+  delete PD.CACHE[code];
+  fetchBrief(code, 1);
 }
 
 function closeBrief(){
