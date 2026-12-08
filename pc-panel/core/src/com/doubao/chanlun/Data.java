@@ -162,6 +162,52 @@ public class Data {
     static final java.util.concurrent.ConcurrentHashMap<String, Object[]> ECACHE
             = new java.util.concurrent.ConcurrentHashMap<String, Object[]>();
 
+    /* ---------------- T-100：跨轮磁盘缓存 ----------------
+       Runner 是"一轮一个进程"（Serve 每轮 spawn 一次），所以 KCACHE 这类进程内缓存
+       实际上从零开始——深刷里 clear 不 clear 都不影响任何东西。
+       真正能省下网络请求的，只有落在盘上、下一轮还能读到的缓存。
+       只给"按 bar / 按天变"的接口用：30分、60分、龙虎榜。
+       日线和分时是每分钟都在变的，仍然每轮现取，不缓存。 */
+    static java.io.File cacheDir() {
+        String b = System.getProperty("chanlun.base");
+        if (b == null || b.isEmpty()) return null;
+        java.io.File d = new java.io.File(b, "cache");
+        if (!d.exists()) d.mkdirs();
+        return d;
+    }
+
+    /** 读一份磁盘缓存；过期返回 null。name=子目录名，key=文件名。 */
+    static String diskGet(String name, String key, long ttlMs) {
+        try {
+            java.io.File d = cacheDir();
+            if (d == null) return null;
+            java.io.File f = new java.io.File(d, name + "/" + key + ".txt");
+            if (!f.exists()) return null;
+            long ts = f.lastModified();
+            if (System.currentTimeMillis() - ts > ttlMs) return null;
+            return new String(java.nio.file.Files.readAllBytes(f.toPath()), java.nio.charset.StandardCharsets.UTF_8);
+        } catch (Throwable t) { return null; }
+    }
+
+    static void diskPut(String name, String key, String body) {
+        try {
+            java.io.File d = cacheDir();
+            if (d == null) return;
+            java.io.File sub = new java.io.File(d, name);
+            if (!sub.exists()) sub.mkdirs();
+            java.io.File f = new java.io.File(sub, key + ".txt");
+            java.nio.file.Files.write(f.toPath(), body.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        } catch (Throwable ignore) { }
+    }
+
+    /** 到下一个 bar 边界还有多少毫秒（30分=半点/整点，60分=整点），再留 90 秒给上游定稿。 */
+    static long toBarEdgeMs(int barMin) {
+        long now = System.currentTimeMillis();
+        long min = now / 60000L;
+        long left = barMin - (min % barMin);
+        return left * 60000L + 90000L;
+    }
+
 
     /** 10.7.11：批量报价分片。腾讯 q= 接口把代码全拼进 GET，池子一大 URL 就超过服务端上限，
      *  返回空串——四处调用点全都表现为「今天没数据」，且不报错。这里统一按 60 只一片切开取。
@@ -864,7 +910,19 @@ public class Data {
         } catch (Exception ignore) { }
         if (deep) {
             if (only == null) {
-                KCACHE.clear();   // 深刷：清掉日线/30分/分时缓存，全部重取
+                // T-100：深刷不再"一律清空"。日线/分时这类每分钟都在变的东西必须重取，
+                // 但 30分/60分/周线/龙虎榜是按 bar 或按天变的：
+                //   30分 bar 半小时才收一根、60分一小时一根、周线一周一根、龙虎榜 12 小时一次。
+                // 原来每轮全清，等于每分钟把它们各重拉一遍——14 只票 × 4 个接口 × 每分钟，
+                // 这就是"取数 5.6 秒、票 4.4 秒"的主要来源。
+                // 保留它们，让各自的 TTL（_30 180s / _60 300s / _wk 600s / _lh 12h）说话。
+                java.util.Iterator<String> it0 = KCACHE.keySet().iterator();
+                while (it0.hasNext()) {
+                    String k = it0.next();
+                    if (k.endsWith("_30") || k.endsWith("_60") || k.endsWith("_m30")
+                            || k.endsWith("_m60") || k.endsWith("_wk") || k.endsWith("_lh")) continue;
+                    it0.remove();
+                }
             } else {
                 java.util.Iterator<String> it = KCACHE.keySet().iterator();
                 while (it.hasNext()) {
@@ -3953,6 +4011,8 @@ public class Data {
                 r.lhb = (String) ck[1];
                 return;
             }
+            String dc = diskGet("lhb", r.code, 43200000L);
+            if (dc != null) { r.lhb = dc; return; }
             String u = "https://datacenter-web.eastmoney.com/api/data/v1/get?reportName=RPT_DAILYBILLBOARD_DETAILSNEW"
                     + "&columns=SECURITY_CODE,TRADE_DATE,EXPLANATION,BILLBOARD_NET_AMT&filter=(SECURITY_CODE%3D%22"
                     + r.code + "%22)&pageNumber=1&pageSize=1&sortColumns=TRADE_DATE&sortTypes=-1&source=WEB&client=WEB";
@@ -3972,6 +4032,7 @@ public class Data {
                 out = "最近上榜 " + day + " " + why + "｜净" + (net >= 0 ? "买" : "卖") + Fmt.fmt(Math.abs(net), 2) + "亿";
             }
             r.lhb = out;
+            diskPut("lhb", r.code, out);
             KCACHE.put(r.code + "_lh", new Object[]{System.currentTimeMillis(), out});
         } catch (Exception ignore) { }
     }
@@ -4032,9 +4093,13 @@ public class Data {
                 calc60(r, (double[]) ck[1], (double[]) ck[2], (double[]) ck[3]);
                 return;
             }
-            String u = "https://quotes.sina.cn/cn/api/json_v2.php/CN_MarketDataService.getKLineData?symbol="
-                    + mkt(r.code) + r.code + "&scale=60&ma=no&datalen=200";
-            String t = http(u, "https://finance.sina.com.cn/", "UTF-8");
+            String t = diskGet("m60", r.code, toBarEdgeMs(60));
+            if (t == null) {
+                String u = "https://quotes.sina.cn/cn/api/json_v2.php/CN_MarketDataService.getKLineData?symbol="
+                        + mkt(r.code) + r.code + "&scale=60&ma=no&datalen=200";
+                t = http(u, "https://finance.sina.com.cn/", "UTF-8");
+                diskPut("m60", r.code, t);
+            }
             JSONArray a = new JSONArray(t);
             int n = a.length();
             if (n < 40) { r.m60 = "60分钟数据不足"; return; }
@@ -4201,9 +4266,13 @@ public class Data {
                 if (ck.length > 5) vr1Same(r, (double[]) ck[4], (String[]) ck[5], (double[]) ck[3]);
                 return;
             }
-            String u = "https://quotes.sina.cn/cn/api/json_v2.php/CN_MarketDataService.getKLineData?symbol="
-                    + mkt(r.code) + r.code + "&scale=30&ma=no&datalen=200";
-            String t = http(u, "https://finance.sina.com.cn/", "UTF-8");
+            String t = diskGet("m30", r.code, toBarEdgeMs(30));
+            if (t == null) {
+                String u = "https://quotes.sina.cn/cn/api/json_v2.php/CN_MarketDataService.getKLineData?symbol="
+                        + mkt(r.code) + r.code + "&scale=30&ma=no&datalen=200";
+                t = http(u, "https://finance.sina.com.cn/", "UTF-8");
+                diskPut("m30", r.code, t);
+            }
             JSONArray a = new JSONArray(t);
             int n = a.length();
             if (n < 40) { r.m30 = "30分钟数据不足"; return; }

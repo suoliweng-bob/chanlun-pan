@@ -100,6 +100,9 @@ public class Runner {
         }
 
         Context.init(base, assets);
+        // T-100：Data 里那层跨轮磁盘缓存要知道数据目录在哪（Runner 每轮是新进程，
+        // 进程内缓存等于没有，只能靠盘上的东西省请求）
+        System.setProperty("chanlun.base", base.getAbsolutePath());
         Context ctx = new Context(base);
 
         // 空池是最难查的一类错：整轮"成功"，rows=0 静静写进 panel/journal，看起来只是今天没票。
