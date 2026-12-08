@@ -1401,6 +1401,11 @@ public class Serve {
                 send(s, r[0], "application/json; charset=utf-8", r[1].getBytes(StandardCharsets.UTF_8));
                 return;
             }
+            if ("/api/sflow".equals(path)) {
+                String[] r = sflowJson(qs);
+                send(s, r[0], "application/json; charset=utf-8", r[1].getBytes(StandardCharsets.UTF_8));
+                return;
+            }
             if (path.startsWith("/api/bcomps")) {
                 String[] r = bcompsJson(qs);
                 send(s, r[0], "application/json; charset=utf-8", r[1].getBytes(StandardCharsets.UTF_8));
@@ -2640,6 +2645,49 @@ public class Serve {
                 return Double.compare(Math.abs(b.optDouble("amt", 0)), Math.abs(a.optDouble("amt", 0)));
             }
         });
+        // 窗口：默认给全部（本机明细有多少天就多少天）。要「近 N 日」时只留索引里最近 N 个交易日，
+        // 后面的统计全走这份过滤后的 l——不然 meta 说"近5日"、表里却还是 20 天的数，最容易被当成同一件事。
+        // 近 5 日「买过哪些票」：不占窗口，单独算一份塞进 w5。
+        // 面板默认还是全部明细（"他一贯怎么做"），这一句只是先把最近的动作提到眼前。
+        org.json.JSONArray w5 = new org.json.JSONArray();
+        if (SEAT_IX_N > 5) {
+            int cut5 = SEAT_IX_N - 5;
+            LinkedHashMap<String, double[]> a5 = new LinkedHashMap<String, double[]>();
+            java.util.HashMap<String, String> n5 = new java.util.HashMap<String, String>();
+            for (org.json.JSONObject r : l) {
+                Integer di5 = SEAT_DAYIX.get(r.optString("d"));
+                if (di5 == null || di5 <= cut5) continue;
+                double v5 = r.optDouble("amt", 0);
+                if (v5 < 0) continue;                 // 只收"买"，卖过的不算买过
+                String c5 = r.optString("c");
+                double[] g5 = a5.get(c5);
+                if (g5 == null) { g5 = new double[]{0, 0}; a5.put(c5, g5); n5.put(c5, r.optString("nm")); }
+                g5[0] += v5; g5[1] += 1;
+            }
+            java.util.List<String> ks5 = new java.util.ArrayList<String>(a5.keySet());
+            java.util.Collections.sort(ks5, new java.util.Comparator<String>() {
+                @Override public int compare(String x, String y){ return Double.compare(a5.get(y)[0], a5.get(x)[0]); }
+            });
+            for (String c5 : ks5) {
+                org.json.JSONObject x5 = new org.json.JSONObject();
+                x5.put("c", c5);
+                x5.put("nm", n5.get(c5));
+                x5.put("buy", r2(a5.get(c5)[0]));
+                x5.put("n", (int) a5.get(c5)[1]);
+                w5.put(x5);
+            }
+        }
+        int win = 0;
+        try { win = Integer.parseInt(qp(qs, "win").trim()); } catch (Exception e0) { win = 0; }
+        if (win > 0 && win < SEAT_IX_N) {
+            int cut = SEAT_IX_N - win;
+            java.util.List<org.json.JSONObject> l2 = new java.util.ArrayList<org.json.JSONObject>();
+            for (org.json.JSONObject r : l) {
+                Integer di2 = SEAT_DAYIX.get(r.optString("d"));
+                if (di2 != null && di2 > cut) l2.add(r);
+            }
+            l = l2;
+        } else win = 0;
         double buy = 0, sell = 0;
         int bn = 0, sn2 = 0;
         String d0 = "", d1 = "";
@@ -2717,6 +2765,8 @@ public class Serve {
         o.put("d0", d0);
         o.put("d1", d1);
         o.put("days", SEAT_IX_N);
+        o.put("win", win);
+        o.put("w5", w5);
         o.put("hits", l.size());
         o.put("buy_n", bn);
         o.put("sell_n", sn2);
@@ -3884,6 +3934,112 @@ public class Serve {
      * 304 的判据是「内容指纹」而不是时间：同一只票同一根末 K，二次请求必然命中。
      * 指纹里带 n，因为请求 60 根和 250 根返回的不是同一份东西。
      */
+    /**
+     * /api/sflow?c=CODE —— 这只票逐日的主力净额序列。
+     *
+     * 为什么要这个接口：页面上「今日资金」只有一格数字，"今天是流入"回答不了
+     * "它已经连着进了几天"。这个信息本来就在盘里——每天收盘后 data/flow/YYYYMMDD.json
+     * 会落一份全市场 5194 只的 code→净额快照，只是从来没人把这些快照串起来。
+     * 这里按天扫目录，把同一只票从各天快照里挑出来排成序列；缺哪一天就如实缺，
+     * 不拿 0 补（补 0 会把"那天没数据"说成"那天没进钱"）。
+     */
+    static java.util.HashMap<String, Object[]> SFLOW_SER = new java.util.HashMap<String, Object[]>();
+    static String SFLOW_KEY = "";
+
+    static String[] sflowJson(String qs) {
+        java.util.Map<String, String> qm = new java.util.HashMap<String, String>();
+        if (qs != null && !qs.isEmpty()) {
+            for (String kv : qs.split("&")) {
+                int e = kv.indexOf('=');
+                if (e > 0) qm.put(kv.substring(0, e), kv.substring(e + 1));
+            }
+        }
+        String code = qm.containsKey("c") ? qm.get("c").trim() : "";
+        if (!code.matches("\\d{6}"))
+            return new String[]{"400 Bad Request", "{\"err\":\"c 需要 6 位数字\"}"};
+
+        java.io.File dir = dataDir.resolve("flow").toFile();
+        java.io.File[] fs = dir.listFiles();
+        java.util.TreeMap<String, java.io.File> pick = new java.util.TreeMap<String, java.io.File>();
+        StringBuilder key = new StringBuilder();
+        for (int i = 0; fs != null && i < fs.length; i++) {
+            String n = fs[i].getName();
+            if (!n.endsWith(".json") || n.length() != 13) continue;
+            String d8 = n.substring(0, 8);
+            if (!d8.matches("[0-9]{8}")) continue;
+            pick.put(d8, fs[i]);
+            key.append(d8).append('|').append(fs[i].lastModified()).append(';');
+        }
+        if (!key.toString().equals(SFLOW_KEY)) {
+            SFLOW_SER.clear();
+            SFLOW_KEY = key.toString();
+            for (java.util.Map.Entry<String, java.io.File> e : pick.entrySet()) {
+                org.json.JSONObject o = null;
+                try {
+                    o = new org.json.JSONObject(new String(
+                            java.nio.file.Files.readAllBytes(e.getValue().toPath()), StandardCharsets.UTF_8));
+                } catch (Throwable t) { o = null; }
+                if (o == null) continue;
+                org.json.JSONObject sm = o.optJSONObject("s");
+                if (sm == null) continue;
+                java.util.Iterator<?> it = sm.keys();
+                while (it.hasNext()) {
+                    String c = String.valueOf(it.next());
+                    if (!sm.has(c)) continue;
+                    Object[] row = SFLOW_SER.get(c);
+                    if (row == null) {
+                        row = new Object[]{new java.util.ArrayList<String>(), new java.util.ArrayList<Double>()};
+                        SFLOW_SER.put(c, row);
+                    }
+                    @SuppressWarnings("unchecked")
+                    java.util.ArrayList<String> ds = (java.util.ArrayList<String>) row[0];
+                    @SuppressWarnings("unchecked")
+                    java.util.ArrayList<Double> vs = (java.util.ArrayList<Double>) row[1];
+                    ds.add(e.getKey());
+                    vs.add(sm.optDouble(c, Double.NaN));
+                }
+            }
+        }
+
+        Object[] row = SFLOW_SER.get(code);
+        org.json.JSONObject o = new org.json.JSONObject();
+        o.put("schema", 1);
+        o.put("c", code);
+        o.put("n", pick.size());
+        o.put("daysAll", new org.json.JSONArray(pick.keySet()));
+        if (row == null) {
+            o.put("days", new org.json.JSONArray());
+            o.put("mf", new org.json.JSONArray());
+            o.put("err", "这个代码不在任何一天的 flow 快照里");
+            return new String[]{"200 OK", o.toString()};
+        }
+        @SuppressWarnings("unchecked")
+        java.util.ArrayList<String> ds = (java.util.ArrayList<String>) row[0];
+        @SuppressWarnings("unchecked")
+        java.util.ArrayList<Double> vs = (java.util.ArrayList<Double>) row[1];
+        org.json.JSONArray da = new org.json.JSONArray(), ma = new org.json.JSONArray();
+        double sum5 = 0, sumAll = 0;
+        int in = 0, out = 0;
+        for (int i = 0; i < ds.size(); i++) {
+            da.put(ds.get(i));
+            double v = vs.get(i);
+            ma.put(Double.isNaN(v) ? org.json.JSONObject.NULL : (Object) Double.valueOf(v));
+            if (!Double.isNaN(v)) {
+                sumAll += v;
+                if (i >= ds.size() - 5) sum5 += v;
+                if (v > 0) in++; else if (v < 0) out++;
+            }
+        }
+        o.put("days", da);
+        o.put("mf", ma);
+        o.put("snap", ds.size());
+        o.put("sum5", sum5);
+        o.put("sumAll", sumAll);
+        o.put("in", in);
+        o.put("out", out);
+        return new String[]{"200 OK", o.toString()};
+    }
+
     static String[] klineJson(String code, String qs, String inm) {
         code = code == null ? "" : code.replace("/", "").trim();
         if (!code.matches("\\d{6}"))

@@ -43,6 +43,23 @@ def codes_of(path):
     return out, day
 
 
+def universe_codes():
+    """全市场清单：assets/universe.json 的 u = [[code, name, ...], ...]。
+    为什么给这个入口：slow 组在 data_sources 里声明的是"全市场 5000+ 请求"，
+    但代码里从来没落过——只有名单那几十只。周末/深夜手动跑一次全量，
+    第二天开盘时惰性路径就是全命中，而不是边看边等。"""
+    out = []
+    try:
+        d = json.load(io.open(os.path.join(HERE, "..", "assets", "universe.json"), encoding="utf-8"))
+        for row in (d.get("u") or []):
+            c = str((row[0] if isinstance(row, (list, tuple)) else row) or "").strip()
+            if len(c) == 6 and c.isdigit():
+                out.append((c, "univ"))
+    except Exception as e:
+        print("  取不到 universe.json：%s" % e, file=sys.stderr)
+    return out
+
+
 def pool_codes():
     out = []
     try:
@@ -57,10 +74,12 @@ def pool_codes():
 
 def main():
     args = sys.argv[1:]
-    day = ""
+    day, allm = "", False
     for i, a in enumerate(args):
         if a == "--day" and i + 1 < len(args):
             day = args[i + 1]
+        elif a in ("--all", "--full"):
+            allm = True
     seen, src, days = {}, {}, []
     for fn in PICKS:
         rows, d = codes_of(os.path.join(HERE, fn))
@@ -72,6 +91,10 @@ def main():
     for c, sec in pool_codes():
         seen.setdefault(c, sec)
         src.setdefault(c, "")
+    if allm:
+        for c, sec in universe_codes():
+            seen.setdefault(c, sec)
+            src.setdefault(c, "univ")
     if day:
         pass
     elif days:
@@ -80,7 +103,9 @@ def main():
         day = time.strftime("%Y%m%d")
 
     items = sorted(seen.items())
-    print("公告预热：%d 只（名单/观察/跳过/池子），asof=%s，并发 %d" % (len(items), day, WORKERS))
+    wk = 24 if allm else WORKERS
+    print("公告预热：%d 只（%s），asof=%s，并发 %d"
+          % (len(items), "全市场+名单" if allm else "名单/观察/跳过/池子", day, wk))
     t0 = time.time()
     hard, miss = [], []
     lock = __import__("threading").Lock()
@@ -103,11 +128,13 @@ def main():
                              "cat": h[0].get("cat"), "d": h[0].get("d"),
                              "t": (h[0].get("t") or "")[:24]})
 
-    with ThreadPoolExecutor(max_workers=WORKERS) as ex:
+    with ThreadPoolExecutor(max_workers=wk) as ex:
         list(ex.map(one, items))
 
     cost = time.time() - t0
     ok = len(items) - len(miss)
+    if allm:
+        OUT = os.path.join(HERE, "ann_cov_all.json")
     out = {"day": day, "n": len(items), "ok": ok, "miss": len(miss),
            "miss_codes": miss[:20], "hard_n": len(hard),
            "hard": sorted(hard, key=lambda x: (x["sec"], x["code"])),
