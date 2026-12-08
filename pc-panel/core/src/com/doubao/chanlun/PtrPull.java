@@ -198,7 +198,10 @@ public class PtrPull {
                     det.put(one);
                     continue;
                 }
-                if (body == null || body.trim().length() < 10) {
+                // 原来这里用 "< 10" 当"空"的判据，9 字节的 snapshot_date.txt（"20261208"）
+                // 就被判成 empty 记了一次失败。空就是空，短内容不等于空：
+                // .json 下面还有 JSON 解析把关，.txt 只要非空即可。
+                if (body == null || body.trim().isEmpty()) {
                     fail++;
                     one.put("st", "fail").put("why", "empty");
                     det.put(one);
