@@ -27,7 +27,7 @@ public class Serve {
        两边的功能集合、发布节奏都不一样，硬合并只会让"这是哪个端的问题"更难问清。
        前端顶栏那个 "ver v12" 是**数据版本号**（每跑一轮 +1），跟这个不是一回事，
        容易看错，所以顶栏改叫"参数"，产品版本挪到设置页「关于」。 */
-    static final String APP = "4.5.9";
+    static final String APP = "4.5.10";
     static final String BUILD = "20261208";
     static volatile int V = 0;          // 数据版本号，前端靠它判断要不要重拉
     static volatile int CYCLE = 0;      // 已成功跑过几轮
@@ -713,6 +713,42 @@ public class Serve {
                 + "\"need\":\"回滚后要重跑一轮才生效\"}";
     }
 
+    /* ---------------- /api/ui/state（T-110：跨浏览器/跨机器记上次操作） ----------------
+     * 整块 JSON 存在 .prefs 的 ui_state 键里：前端启动读一次，改动 debounce 后写回。
+     * 为什么不只放前端 localStorage：换浏览器、换机器、清缓存都会丢；
+     * 这份跟着 data 目录走，重装包、换浏览器都还在。
+     * 结构不校验（字段归前端管），只卡"必须是 JSON 对象 + 不超过 4KB"，
+     * 免得被塞成一个巨型串把 prefs 撑坏。
+     */
+    static final String K_UISTATE = "ui_state";
+    static final int UI_STATE_MAX = 4096;
+
+    static String uiStateGet() {
+        android.content.Context c = octx();
+        String v = "";
+        try { v = Store.prefs(c).getString(K_UISTATE, ""); } catch (Throwable ignore) { }
+        if (v == null || v.trim().isEmpty()) return "{\"schema\":1,\"ts\":0}";
+        return v;
+    }
+
+    static String uiStateSet(String d) {
+        if (d == null || d.trim().isEmpty()) return poolErr("缺少 d");
+        String v;
+        try {
+            v = java.net.URLDecoder.decode(d, "UTF-8");
+        } catch (Throwable t) { return poolErr("d 解码失败"); }
+        if (v.length() > UI_STATE_MAX) return poolErr("过大 " + v.length() + " > " + UI_STATE_MAX);
+        long ts = System.currentTimeMillis();
+        try {
+            org.json.JSONObject o = new org.json.JSONObject(v);
+            o.put("ts", ts);
+            v = o.toString();
+        } catch (Throwable t) { return poolErr("不是 JSON 对象"); }
+        android.content.Context c = octx();
+        Store.prefs(c).edit().putString(K_UISTATE, v).apply();
+        return "{\"schema\":1,\"ok\":true,\"ts\":" + ts + "}";
+    }
+
     /* ---------------- /api/journal（T-51 / E8：journal 体积可见 + 归档，只搬不删） ----------------
      * 台账、复盘、重建都读 data/journal/*.jsonl，所以这里绝不做删除：
      * 过期文件整体 move 到 data/journal_archive/，读不到就当没有，但人工还能翻。
@@ -1231,6 +1267,7 @@ public class Serve {
                     && !"/api/refresh".equals(path) && !"/api/params".equals(path)
                     && !"/api/scan".equals(path) && !"/api/journal/prune".equals(path)
                     && !"/api/names/reload".equals(path)
+                    && !"/api/ui/state".equals(path)
                     && !"/api/flowscan".equals(path)
                     && !"/api/lhbscan".equals(path)) {
                 send(s, "405 Method Not Allowed", "text/plain; charset=utf-8",
@@ -1405,6 +1442,24 @@ public class Serve {
                 String js = "{\"schema\":\"fp/1\",\"fp\":\"" + Journal.fp() + "\",\"n\":" + pm.size()
                         + ",\"raw\":" + J(Journal.fpRaw()) + ",\"parts\":" + pb + "}";
                 send(s, "200 OK", "application/json; charset=utf-8", js.getBytes(StandardCharsets.UTF_8));
+                return;
+            }
+            // T-110：上次操作记忆（页签/选中票/排序/可做度过滤）。GET 读、POST?d= 写
+            if ("/api/ui/state".equals(path)) {
+                if ("POST".equals(method)) {
+                    String g0 = writeGuard(origin, host, ctype);
+                    if (g0 != null) {
+                        send(s, "403 Forbidden", "application/json; charset=utf-8",
+                                poolErr(g0).getBytes(StandardCharsets.UTF_8));
+                        return;
+                    }
+                    String rb = uiStateSet(qp(qs, "d"));
+                    send(s, rb.contains("\"ok\":true") ? "200 OK" : "400 Bad Request",
+                            "application/json; charset=utf-8", rb.getBytes(StandardCharsets.UTF_8));
+                    return;
+                }
+                send(s, "200 OK", "application/json; charset=utf-8",
+                        uiStateGet().getBytes(StandardCharsets.UTF_8));
                 return;
             }
             if ("/api/shell".equals(path)) {
@@ -3833,10 +3888,29 @@ public class Serve {
             if (ff != null && ff.length > 40) {
                 double px = Fmt.num(ff[3]);
                 if (px > 0) {
+                    r.put("px", round2(px));
                     r.put("chg", round2(Fmt.num(ff[32])));
                     r.put("amt", round2(Fmt.num(ff[37]) / 1e4));
                     r.put("turn", round2(Fmt.num(ff[38])));
                 }
+                // T-111：量比 / 总市值 / 振幅 / 净额占市值比。
+                // 排行榜最会骗人的地方是"小票大单"：净额一样、盘子差五倍，含金量完全不同。
+                // 所以价必须跟这三个一起出来，光看涨跌和净额看不出量级。
+                // 为什么用 net/mcap 而不是 net/amt：后者分母是全市场成交，小盘天然占优
+                // （T-79 已经否过那个口径）；占盘子比例跨市值可比，是"买了它多大一块"。
+                if (ff.length > 49) {
+                    double vr = Fmt.num(ff[49]);
+                    if (vr > 0) r.put("vr", round2(vr));
+                }
+                if (ff.length > 45) {
+                    double mc = Fmt.num(ff[45]);
+                    if (mc > 0) {
+                        r.put("mcap", round2(mc));
+                        r.put("np", round2(v / mc * 100));
+                    }
+                }
+                double hi = Fmt.num(ff[33]), lo = Fmt.num(ff[34]), pv = Fmt.num(ff[4]);
+                if (hi > 0 && lo > 0 && pv > 0) r.put("amp", round2((hi - lo) / pv * 100));
             }
             if (isTop) top.put(r); else bot.put(r);
         }

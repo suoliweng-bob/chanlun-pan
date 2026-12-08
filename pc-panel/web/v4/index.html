@@ -161,7 +161,7 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 .farrow i{position:absolute;left:0;right:0;top:-9px;font-size:9.5px;color:var(--orange);font-style:normal}
 .pickbody{flex:1;display:flex;min-height:0}
 .pickleft{flex:1;display:flex;flex-direction:column;min-width:0;background:var(--panel)}
-.pgrid{display:grid;grid-template-columns:34px 60px 92px 68px 66px 112px 1fr 24px}
+.pgrid{display:grid;grid-template-columns:34px 60px 92px 62px 60px 68px 54px 1fr 24px}
 .pthead{
   height:27px;flex:0 0 27px;background:var(--panel2);border-bottom:1px solid var(--line2);
   font-size:10.5px;color:var(--t2);user-select:none;
@@ -555,6 +555,10 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 .mexp{margin-left:8px;flex:0 0 auto;height:22px;padding:0 10px;font-size:11px;cursor:pointer;
   background:var(--panel2);color:var(--t2);border:1px solid var(--line2);border-radius:3px}
 .mexp:hover{color:var(--gold);border-color:var(--gold)}
+.mfilter{display:flex;gap:8px;align-items:center;padding:5px 10px;border-bottom:1px solid var(--line);flex:0 0 auto;background:var(--panel2)}
+.mfilter input{width:280px;height:22px;background:var(--panel);border:1px solid var(--line2);color:var(--t1);font-size:11px;padding:0 8px;outline:none;border-radius:3px}
+.mfilter input:focus{border-color:var(--gold)}
+.mfilter .dim{font-size:10.5px;color:var(--t3)}
 .mnyline{font-size:10.5px;color:var(--t3);line-height:1.75;padding:6px 10px;border-bottom:1px solid var(--line);flex:0 0 auto}
 .mnyline b{color:var(--t2);font-weight:400}
 .mnyhd{display:grid;grid-template-columns:var(--mcols,1fr);height:26px;flex:0 0 26px;align-items:center;
@@ -1041,6 +1045,7 @@ html[data-theme="light"] .mbx{background:#F1F5FB}
     <div class="chip" id="qchip">数据 <b id="qdate">—</b></div>
     <div class="spacer"></div>
     <div class="meta" id="envmini"></div>
+    <button class="btn" id="back" title="返回上一层：回到上一个视点（Alt+← 或 Backspace）。返回栈也进记忆，重开浏览器还能退一次">← 返回</button>
     <button class="btn" id="grid" title="多股同列：2/3 格并排看 K 线（Ctrl+G）">同列</button>
     <button class="btn" id="theme" title="切换深色/浅色主题（Ctrl+Shift+L）">主题 深</button>
     <button class="btn" id="shot-top" title="把当前这一屏存成 PNG，带时间戳与免责（Ctrl+Shift+S）">截图</button>
@@ -1191,6 +1196,28 @@ html[data-theme="light"] .mbx{background:#F1F5FB}
         </div>
 
         <div class="setsec">
+          <h4>上次操作记忆（T-110）</h4>
+          <div class="srow"><span>打开时回到上次</span>
+            <select id="s-mem">
+              <option value="1">记住：页签 / 选中票 / 排序 / 过滤 / 返回栈</option>
+              <option value="0">不记：每次从默认开始</option>
+            </select>
+          </div>
+          <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap;align-items:center">
+            <button class="sbtn" id="s-memclr">清除记忆</button>
+            <span class="shint" id="s-memnow" style="margin:0;line-height:24px"></span>
+          </div>
+          <div class="shint">
+            本地一份、后端 <code>data/*.prefs</code> 一份，所以换浏览器、换机器、清缓存都还能回上次的位置。<br>
+            只记「现场」：停在哪页、看哪只票、按哪列排、可做度过滤到哪档；<b>不记行情</b>——
+            行情永远以当轮数据为准，拿旧快照回放等于骗人。搜索框里的词也不记，那多半是一次性查询。<br>
+            同一份开关还管「返回上一层」：换页时把来路压栈（最近 6 层，最后 2 层一起存进记忆），
+            顶栏 <b>← 返回</b> / <code>Alt+←</code> / <code>Backspace</code> 都能退回去，退的时候连当时那只票一起还原；
+            没历史就退到盯盘台。关掉这个开关，返回栈也一起停用。
+          </div>
+        </div>
+
+        <div class="setsec">
           <h4>表格列（宽度可直接在表头右边缘拖动）</h4>
           <div style="display:flex;gap:8px;margin-bottom:8px;flex-wrap:wrap">
             <button class="sbtn" id="s-compact">1280 紧凑列</button>
@@ -1320,6 +1347,10 @@ html[data-theme="light"] .mbx{background:#F1F5FB}
           <button class="madd" id="maddw" hidden title="把勾选的票一次加进观察（Ctrl/⌘ 点击多选，Shift 连选）">加进观察</button>
           <button class="madd" id="maddm" hidden title="把勾选的票一次加进主线（Ctrl/⌘ 点击多选，Shift 连选）">加进主线</button>
         </div>
+        <div class="mfilter" id="mfilt" hidden>
+          <input id="mallq" placeholder="表内过滤：代码 / 名称 / 板块…（只筛这两段榜，不发请求）" autocomplete="off">
+          <span class="dim" id="malln"></span>
+        </div>
         <div class="mnyline" id="mnote"></div>
         <div class="mnyhd" id="mhead"></div>
         <div class="mnybody" id="mbody"><div class="empty">正在读取…</div></div>
@@ -1426,8 +1457,9 @@ html[data-theme="light"] .mbx{background:#F1F5FB}
             <div class="sortable" data-k="name">名称</div>
             <div class="r sortable" data-k="price">现价</div>
             <div class="r sortable" data-k="chgp">涨幅</div>
+            <div class="r sortable" data-k="amt">成交</div>
+            <div class="r sortable" data-k="vr">量比</div>
             <div class="sortable" data-k="ind">板块</div>
-            <div>说明</div>
             <div class="r" title="点这一列看个股信息（不切页）">看</div>
           </div>
           <div class="ptbody" id="cand-rows"></div>
@@ -1607,6 +1639,7 @@ function buildHead(){
       if (k !== sortKey) { sortKey = k; sortDesc = true; }
       else if (sortDesc) { sortDesc = false; }
       else { sortKey = null; }
+      memSave();                       // T-110：排序键进记忆，下次打开还是这个序
       buildHead(); renderTable();
     };
   }
@@ -1662,6 +1695,7 @@ function renderGrp(){
       var g = this.getAttribute("data-g");
       if (g === GRP) return;
       GRP = g;
+      memSave();                     // T-110：可做度过滤档位进记忆
       renderGrp(); renderTable();
       // 过滤后原选中票可能已经看不见了，右栏跟着挪到第一只，避免图和表对不上
       var vis = ROWS;
@@ -2572,7 +2606,16 @@ function loadRows(){
   }
   return get("/api/rows?codes=" + codes).then(function(d){
     ROWS0 = d.rows || [];
-    if (!SEL && ROWS0.length) SEL = ROWS0[0].code;
+    if (!SEL && ROWS0.length){
+      // T-110：上次看的那只还在池里就回它；不在了就退回第一只，
+      // 不能拿一只已移出池子的票当选中——右栏会显示一张表里找不到的图。
+      var want = MEM.code, hit = "";
+      for (var mi = 0; mi < ROWS0.length; mi++){
+        if (ROWS0[mi].code === want){ hit = want; break; }
+      }
+      SEL = hit || ROWS0[0].code;
+      if (want && !hit) MEM.code = SEL;
+    }
     renderGrp();
     renderTable();
     if (SEL) select(SEL, true);
@@ -2593,6 +2636,7 @@ function select(code, force){
   if (!code) return;
   if (SEL === code && !force) return;
   SEL = code;
+  memSave();                         // T-110：选中票进记忆
   var rows = $("tbody").querySelectorAll(".row");
   for (var i=0;i<rows.length;i++){
     rows[i].classList.toggle("sel", rows[i].getAttribute("data-code")===code);
@@ -3834,6 +3878,7 @@ function bindAdd(){
   if ($("shot-top")) $("shot-top").onclick = shotPage;
   if ($("theme")) $("theme").onclick = toggleTheme;
   // ---- 多股同列（T-47） ----
+  if ($("back")) $("back").onclick = function(){ memBack(); };
   if ($("grid")) $("grid").onclick = function(){
     switchView(VIEWCUR === "grid" ? "watch" : "grid");
   };
@@ -4197,10 +4242,30 @@ function kv(k, v, c){
 
 function loadCand(){
   return get("/api/cand").then(function(d){
-    CAND = d; renderPick();
+    CAND = d;
+    // T-111：候选行的"说明"串里其实塞了三个数（成交额 / 量比 / π），每行都重复一遍，
+    // 在 6 列的窄表里占掉最宽的一列却只给一行字。拆成独立列，π 是同一个值提到漏斗标题上。
+    var rr = (d && d.rows) || [];
+    for (var i=0;i<rr.length;i++) candParse(rr[i]);
+    renderPick();
   }).catch(function(e){
     $("cand-rows").innerHTML = '<div class="empty">候选接口失败<br>'+esc(e.message)+'</div>';
   });
+}
+
+/* "成交 2.28亿 · 量比 1.1 · π 33%" → amt(亿) / vr / pi，并把剩下的文字留在 desc2 */
+function candParse(r){
+  var s = String(r.desc || ""), m;
+  r.amt = null; r.vr = null; r.pi = ""; r.desc2 = s;
+  m = s.match(/成交\s*([0-9.]+)\s*([亿万])/);
+  if (m){ var v = Number(m[1]); r.amt = (m[2] === "万") ? v / 1e4 : v; }
+  m = s.match(/量比\s*([0-9.]+)/);
+  if (m) r.vr = Number(m[1]);
+  m = s.match(/π\s*([0-9.]+%)/);
+  if (m) r.pi = m[1];
+  r.desc2 = s.replace(/成交\s*[0-9.]+\s*[亿万]\s*·?\s*/g, "")
+              .replace(/量比\s*[0-9.]+\s*·?\s*/g, "")
+              .replace(/π\s*[0-9.]+%\s*·?\s*/g, "").replace(/·\s*$/,"").trim();
 }
 
 /* ---------------- 候选多选与批量入池（T-61 / FR-125） ----------------
@@ -4377,7 +4442,7 @@ function pkAdd(){
 
 /* 表头箭头 + 过滤计数。文案跟着状态走，不靠用户点出来才知道现在是什么序 */
 function pkHead(){
-  var m = { code:"代码", name:"名称", price:"现价", chgp:"涨幅", ind:"板块" };
+  var m = { code:"代码", name:"名称", price:"现价", chgp:"涨幅", ind:"板块", amt:"成交", vr:"量比" };
   var hs = document.querySelectorAll("#view-pick .pthead [data-k]");
   for (var i=0;i<hs.length;i++){
     var k = hs[i].getAttribute("data-k");
@@ -4398,7 +4463,7 @@ function renderPick(){
 
   // 漏斗：四个数全部来自 cand/pick 自己算完写下的值，页面不重估
   var steps = [
-    ["内置 π 候选", d.base],
+    ["内置 π " + ((d.rows && d.rows[0] && d.rows[0].pi) ? d.rows[0].pi + " 候选" : "候选"), d.base],
     ["实时硬过滤", d.live],
     ["进深度分析", d.n],
     ["过闸门入选", (p.n_pick == null ? 0 : p.n_pick)]
@@ -4435,8 +4500,9 @@ function renderPick(){
         + '<div class="name">'+esc(r.name)+'</div>'
         + '<div class="r '+cls(r.chgp)+'">'+fmt2(r.price)+'</div>'
         + '<div class="r '+cls(r.chgp)+'">'+pct(r.chgp)+'</div>'
+        + '<div class="r dim">'+(r.amt==null ? "—" : r.amt.toFixed(2)+"亿")+'</div>'
+        + '<div class="r dim">'+(r.vr==null ? "—" : r.vr.toFixed(1))+'</div>'
         + '<div class="dim">'+esc(r.ind||"—")+'</div>'
-        + '<div class="dim">'+esc(r.desc||"—")+'</div>'
         + '<div class="pdv" data-code="'+esc(r.code)+'" data-name="'+esc(r.name)+'"'
         + ' data-price="'+(r.price||0)+'" data-chgp="'+(r.chgp||0)+'" data-ind="'+esc(r.ind||"")+'" data-desc="'+esc(r.desc||"")+'"'
         + ' title="看个股信息（不切页）">›</div>'
@@ -4493,7 +4559,7 @@ function renderPick(){
  *   ③ 席位不是人：机构专用 / 沪股通 / 深股通 / 总部是通道，服务端给 label="--"，页面照抄不改。
  * 数据是 T 日盘后，标日期，不当实时。
  */
-var MNY = { seg:"today", win:1, sort:"net", desc:true, data:null, open:{}, req:0 };
+var MNY = { seg:"today", win:1, sort:"net", desc:true, data:null, open:{}, req:0, q:"" };
 
 function mdate(v){         // 产线的日期有两种写法：2026-12-04 / 20261204，显示统一成前者
   var s = String(v||"");
@@ -4552,12 +4618,19 @@ function mcols(){
   // T-79：全市场榜只给绝对值，不做净额÷成交额（那个比值会让小盘票天然占优）
   if (msegNow() === "all") return [
     {k:"c",t:"代码",w:"62"},
-    {k:"nm",t:"名称",w:"110"},
-    {k:"ind",t:"板块",w:"150"},
-    {k:"chg",t:"涨跌",w:"70",r:1},
-    {k:"net",t:"主力净额",w:"92",r:1},
-    {k:"amt",t:"成交额",w:"84",r:1},
-    {k:"turn",t:"换手",w:"70",r:1},
+    {k:"nm",t:"名称",w:"104"},
+    {k:"ind",t:"板块",w:"132"},
+    // T-111：先给价，再给涨跌——只看"涨了 10%"不知道它是在 5 块还是 500 块
+    {k:"px",t:"现价",w:"62",r:1},
+    {k:"chg",t:"涨跌",w:"66",r:1},
+    {k:"net",t:"主力净额",w:"88",r:1},
+    // 净额占市值（%）：跨市值可比的"买了它多大一块"，不是"占成交额"
+    {k:"np",t:"净额/市值",w:"76",r:1},
+    {k:"vr",t:"量比",w:"54",r:1},
+    {k:"mcap",t:"总市值",w:"76",r:1},
+    {k:"amt",t:"成交额",w:"74",r:1},
+    {k:"turn",t:"换手",w:"60",r:1},
+    {k:"amp",t:"振幅",w:"58",r:1},
     {k:"x",t:"",w:"1fr"}
   ];
   if (msegNow() === "seat") return [
@@ -5297,13 +5370,31 @@ function renderMoneyAll(){
   var dt = d8(d.d || "");
   $("minfo").textContent = dt + " · 全市场 " + d.total + " 只（流入 " + d.in_n
     + " / 流出 " + d.out_n + "） · 合计 " + (d.sum > 0 ? "+" : "") + Number(d.sum).toFixed(2) + " 亿";
-  $("mnote").textContent = "口径：新浪主力净额（超大单 + 大单），与「资金榜」的龙虎榜席位净额不是同一个东西，"
+  // T-111：口径说明压成一行（鼠标停上去看全文），表格行才是信息主体，不该被解释挤掉两行高度
+  $("mnote").innerHTML = '口径：新浪主力净额（超大单+大单），与「资金榜」龙虎榜席位净额不是同一个东西'
+    + ' · <span style="color:var(--gold)">点行看详情 · 右键加池 · Ctrl/⌘ 多选</span>'
+    + ' · <span style="opacity:.65">价 / 量比 / 市值 / 振幅为同轮实时快照</span>';
+  $("mnote").title = "口径：新浪主力净额（超大单 + 大单），与「资金榜」的龙虎榜席位净额不是同一个东西，"
     + "两者不可相加、不能互相校验。榜单只取净流入前 30 与净流出前 30；点一行打开详情，右键可加进主线 / 观察，"
-    + "点板块名跳到那个板块，Ctrl/⌘ 点行可多选后一次加进池子。";
+    + "点板块名跳到那个板块，Ctrl/⌘ 点行可多选后一次加进池子。"
+    + "「净额/市值」= 主力净额 ÷ 总市值，跨市值可比；不用净额÷成交额——那个比值会让小盘票天然占优。";
   mheadHtml();
   var h = "", i;
-  var arr = d.top || [];
-  h += msecRow("主力净流入前 " + arr.length, "按净额降序");
+  // T-111：表内过滤——只留命中行（代码/名称/板块，空格分词全都要命中）
+  var q = (MNY.q || "").toLowerCase().trim();
+  var hit = function(x){
+    if (!q) return true;
+    var s = (String(x.c || "") + " " + String(x.nm || "") + " " + String(x.ind || "")).toLowerCase();
+    var toks = q.split(/\s+/);
+    for (var t = 0; t < toks.length; t++) if (toks[t] && s.indexOf(toks[t]) < 0) return false;
+    return true;
+  };
+  var topAll = d.top || [], botAll = d.bot || [];
+  var arr = topAll.filter(hit);
+  if ($("malln")) $("malln").textContent = q
+    ? ("命中 " + (arr.length + botAll.filter(hit).length) + " / " + (topAll.length + botAll.length) + " 行")
+    : "";
+  h += msecRow("主力净流入前 " + arr.length + (q ? "（过滤后）" : ""), "按净额降序");
   for (i=0;i<arr.length;i++){
     var r = arr[i];
     h += '<div class="mrow" data-c="' + esc(r.c) + '" data-n="' + esc(r.nm || "")
@@ -5311,14 +5402,19 @@ function renderMoneyAll(){
       + '<div class="cd">' + esc(r.c) + '</div>'
       + '<div class="nm">' + esc(r.nm || "—") + '</div>'
       + '<div class="mut indlk">' + esc(r.ind || "—") + '</div>'
+      + '<div class="r ' + cls(r.chg) + '">' + (r.px == null ? "—" : Number(r.px).toFixed(2)) + '</div>'
       + '<div class="r ' + cls(r.chg) + '">' + (r.chg==null ? "—" : pct(r.chg)) + '</div>'
       + '<div class="r ' + cls(r.net) + '">' + (r.net>0?"+":"") + Number(r.net).toFixed(2) + '亿</div>'
+      + '<div class="r ' + cls(r.np) + '">' + (r.np==null ? "—" : (r.np>0?"+":"") + Number(r.np).toFixed(2) + "%") + '</div>'
+      + '<div class="r mut">' + (r.vr==null ? "—" : Number(r.vr).toFixed(2)) + '</div>'
+      + '<div class="r mut">' + (r.mcap==null ? "—" : Number(r.mcap).toFixed(1) + "亿") + '</div>'
       + '<div class="r mut">' + (r.amt==null ? "—" : Number(r.amt).toFixed(2) + "亿") + '</div>'
       + '<div class="r mut">' + (r.turn==null ? "—" : Number(r.turn).toFixed(2) + "%") + '</div>'
+      + '<div class="r mut">' + (r.amp==null ? "—" : Number(r.amp).toFixed(2) + "%") + '</div>'
       + '<div class="mut"></div></div>';
   }
-  arr = d.bot || [];
-  h += msecRow("主力净流出前 " + arr.length, "按净额升序，最流出在前");
+  arr = botAll.filter(hit);
+  h += msecRow("主力净流出前 " + arr.length + (q ? "（过滤后）" : ""), "按净额升序，最流出在前");
   for (i=0;i<arr.length;i++){
     var r2 = arr[i];
     h += '<div class="mrow" data-c="' + esc(r2.c) + '" data-n="' + esc(r2.nm || "")
@@ -5326,10 +5422,15 @@ function renderMoneyAll(){
       + '<div class="cd">' + esc(r2.c) + '</div>'
       + '<div class="nm">' + esc(r2.nm || "—") + '</div>'
       + '<div class="mut indlk">' + esc(r2.ind || "—") + '</div>'
+      + '<div class="r ' + cls(r2.chg) + '">' + (r2.px == null ? "—" : Number(r2.px).toFixed(2)) + '</div>'
       + '<div class="r ' + cls(r2.chg) + '">' + (r2.chg==null ? "—" : pct(r2.chg)) + '</div>'
       + '<div class="r ' + cls(r2.net) + '">' + (r2.net>0?"+":"") + Number(r2.net).toFixed(2) + '亿</div>'
+      + '<div class="r ' + cls(r2.np) + '">' + (r2.np==null ? "—" : (r2.np>0?"+":"") + Number(r2.np).toFixed(2) + "%") + '</div>'
+      + '<div class="r mut">' + (r2.vr==null ? "—" : Number(r2.vr).toFixed(2)) + '</div>'
+      + '<div class="r mut">' + (r2.mcap==null ? "—" : Number(r2.mcap).toFixed(1) + "亿") + '</div>'
       + '<div class="r mut">' + (r2.amt==null ? "—" : Number(r2.amt).toFixed(2) + "亿") + '</div>'
       + '<div class="r mut">' + (r2.turn==null ? "—" : Number(r2.turn).toFixed(2) + "%") + '</div>'
+      + '<div class="r mut">' + (r2.amp==null ? "—" : Number(r2.amp).toFixed(2) + "%") + '</div>'
       + '<div class="mut"></div></div>';
   }
   $("mbody").innerHTML = h;
@@ -5403,6 +5504,8 @@ function mnySeg(s){
   for (var i=0;i<bs.length;i++) bs[i].classList.toggle("on", bs[i].getAttribute("data-s") === s);
   // 全市场榜只有"当日收盘这一份快照"，近 3/5 日窗口对它没有意义，别摆一个按不出反应的开关
   $("mwin").style.display = (s === "today") ? "flex" : "none";
+  // T-111：表内过滤条只服务全市场榜（5000 只里 top/bot 30 之外没有入口）
+  if ($("mfilt")) $("mfilt").hidden = (s !== "all");
   loadMoney();
 }
 function mnyWin(w){
@@ -5420,9 +5523,16 @@ function bindMoney(){
   for (var j=0;j<wn.length;j++){
     wn[j].onclick = function(){ mnyWin(this.getAttribute("data-w")); };
   }
+  // T-111：表内过滤只筛已取到的那 60 行，不发请求、不改口径
+  var mq = $("mallq");
+  if (mq) mq.oninput = function(){
+    MNY.q = this.value.trim();
+    if (msegNow() === "all") renderMoneyAll();
+  };
 }
 
 function switchView(v){
+  if (v !== VIEWCUR) memBackPush();   // T-112：换页前先把"从哪儿来"记下
   VIEWCUR = v;
   var tabs = document.querySelectorAll(".tab[data-v]");
   for (var i=0;i<tabs.length;i++){
@@ -5451,6 +5561,7 @@ function switchView(v){
   if (v === "grid") setTimeout(gridPaint, 30);
   // 换页后右栏才可见，这时候才知道内容有没有溢出、要不要给底边压暗
   setTimeout(function(){ applyFold(); }, 0);
+  memSave();                         // T-110：记下停在哪一页
 }
 
 /* ---------------- 交互 ---------------- */
@@ -5560,6 +5671,10 @@ function bind(){
       setPeriod(PORDER[+e.key - 1]);
       if (VIEWCUR === "detail") drawDetail();
       return;
+    }
+    // T-112：返回上一层。Alt+← 是浏览器习惯，Backspace 是单手够得到的
+    if (e.key === "Backspace" || (e.altKey && e.key === "ArrowLeft")){
+      e.preventDefault(); memBack(); return;
     }
     if (e.key === "F5"){ e.preventDefault(); refreshAll(); return; }
     if (e.key === "ArrowDown" || e.key === "ArrowUp"){
@@ -6149,6 +6264,17 @@ function renderFArch(d){
       + '<e>' + String(x.d).slice(4,6) + '/' + String(x.d).slice(6,8) + '</e></div>';
   }
   h += '</div>';
+  // T-111：逐日柱只能看出"形状"，看不出"今天这个数算大还是算小"。
+  // 补一行当日 vs 5 日均：今日净额是不是异常，一根柱和一个均值比就有了参照。
+  var lastV = vs.length ? vs[vs.length - 1] : 0;
+  var n5 = Math.min(5, vs.length);
+  var avg5 = 0;
+  if (n5) { for (var z = vs.length - n5; z < vs.length; z++) avg5 += vs[z]; avg5 /= n5; }
+  h += '<div class="l" style="font-size:10.5px;gap:8px;flex-wrap:wrap">'
+    + '<span>当日 <b class="' + cls(lastV) + '">' + (lastV>0?"+":"") + lastV.toFixed(2) + '亿</b></span>'
+    + '<span>' + n5 + ' 日均 <b class="' + cls(avg5) + '">' + (avg5>0?"+":"") + avg5.toFixed(2) + '亿</b></span>'
+    + '<span class="mut">' + (Math.abs(lastV) > Math.abs(avg5) * 1.5 && avg5 !== 0
+        ? "今日明显大于近期均量" : "与近期均量相近") + '</span></div>';
   h += '<div class="l" style="font-size:10.5px;gap:8px;flex-wrap:wrap">'
     + '<span>近 ' + days.length + ' 日合计 <b class="' + cls(sum) + '">' + (sum>0?"+":"") + sum.toFixed(2) + '亿</b></span>'
     + '<span class="mut">净买 ' + upDays + '/' + days.length + ' 日</span></div>';
@@ -8201,6 +8327,21 @@ function renderSet(){
 function bindSet(){
   var fsEl = $("s-fs"), rhEl = $("s-rh");
   if (!fsEl) return;
+  var memEl = $("s-mem");
+  if (memEl){
+    memEl.value = MEM.on ? "1" : "0";
+    if ($("s-memnow")) $("s-memnow").textContent = memInfo();
+    memEl.onchange = function(){
+      MEM.on = this.value !== "0";
+      try { localStorage.setItem("v4.mem", MEM.on ? "1" : "0"); } catch(e){}
+      if (!MEM.on) memReset();        // 关掉时顺手清干净，免得下次打开又"莫名其妙跳回去"
+      if ($("s-memnow")) $("s-memnow").textContent = memInfo();
+    };
+    if ($("s-memclr")) $("s-memclr").onclick = function(){
+      memReset();
+      if ($("s-memnow")) $("s-memnow").textContent = "已清除";
+    };
+  }
   fsEl.onchange = function(){ LAY.fs = Number(this.value); saveLayout(); applyLayout(); };
   rhEl.onchange = function(){ LAY.rh = Number(this.value); saveLayout(); applyLayout(); };
   $("s-start").onchange = function(){ LAY.start = this.value; saveLayout(); };
@@ -8299,6 +8440,139 @@ function runBench(){
   document.title = "BENCH " + JSON.stringify(res);
 }
 
+/* ---------------- 上次操作记忆（T-110） ----------------
+   记的是"现场"：停在哪页、看哪只票、按哪列排序、可做度过滤到哪一档。
+   不记行情——行情永远以当轮 /api/shell 为准，拿旧快照回放等于骗人。
+   两层：
+     L1 localStorage，页面一开 0ms 就能摆回原样；
+     L2 后端 .prefs 的 ui_state，换浏览器/换机器/清缓存都还在（本地服务与页面时钟同源，ts 可直接比）。
+   写入：本地立即写，后端 debounce 1000ms 合并成一次 POST，切页签、连点行都不会打出一串请求。 */
+var MEMKEY = "v4.ui.v1";
+var MEM = { on: true, ts: 0, tab: "", code: "", sort: "", desc: true, grp: "" };
+var MEM_TOUCH = 0, MEM_T = 0;
+/* T-112「返回上一层」：页签之间跳转时把"从哪儿来的"压栈，按返回到上一视点。
+   MEM_NB = 正在返回中，这一次 switchView 不许再压栈，否则会自己套自己转不出去。 */
+var MEM_BACK = [], MEM_NB = false, MEM_BACK_MAX = 6;
+
+function memBackPush(){
+  if (!MEM.on || MEM_NB) return;
+  var top = MEM_BACK[MEM_BACK.length - 1];
+  if (top && top.v === VIEWCUR && top.c === (SEL || "")) return;
+  MEM_BACK.push({ v: VIEWCUR || "watch", c: SEL || "" });
+  while (MEM_BACK.length > MEM_BACK_MAX) MEM_BACK.shift();
+}
+function memBackPack(){  // 【未使用】保留以便将来做"带回去路"；目前刻意不持久化栈
+
+  var out = [], st = Math.max(0, MEM_BACK.length - 2);   // 只存最近两层：够退回上一视点，又不把快照撑大
+  for (var i = st; i < MEM_BACK.length; i++) out.push((MEM_BACK[i].v || "") + "|" + (MEM_BACK[i].c || ""));
+  return out;
+}
+/* 返回：没历史就退到盯盘台（这是最自然的"上一层"），有历史就弹栈，并把当时的选中票一并还原 */
+function memBack(){
+  if (!MEM_BACK.length){
+    if (VIEWCUR !== "watch"){
+      MEM_NB = true; switchView("watch"); MEM_NB = false; memSave();
+    }
+    return;
+  }
+  var p = MEM_BACK.pop() || {}, c = p.c || "";
+  MEM_NB = true;
+  if (c) SEL = c;
+  switchView(p.v || "watch");
+  MEM_NB = false;
+  if (c) { try { select(c, true); } catch (e) { } }
+  memSave();
+}
+
+function memLoad() {
+  try { if (localStorage.getItem("v4.mem") === "0") MEM.on = false; } catch (e) { }
+  if (!MEM.on) return;          // 关了就别读快照：否则"关掉"会被本地那份偷偷拉回去
+  try {
+    var a = JSON.parse(localStorage.getItem(MEMKEY) || "null");
+    if (a && typeof a === "object") memMerge(a);
+  } catch (e) { }
+}
+/* 迟到的旧快照不许盖新的：换机器时 L1 是空的、L2 才有，靠 ts 判先后 */
+function memMerge(a) {
+  if (!a || typeof a !== "object") return;
+  var t = Number(a.ts || 0);
+  if (t && t < MEM.ts) return;
+  if (t) MEM.ts = t;
+  if (typeof a.tab === "string" && a.tab) MEM.tab = a.tab;
+  if (typeof a.code === "string") MEM.code = a.code;
+  if (typeof a.sort === "string") MEM.sort = a.sort;
+  if (typeof a.desc === "boolean") MEM.desc = a.desc;
+  if (typeof a.grp === "string") MEM.grp = a.grp;
+}
+
+function memSnapshot() {
+  return { ts: Date.now(), tab: VIEWCUR || "", code: SEL || "",
+           sort: sortKey || "", desc: !!sortDesc, grp: GRP || "" };
+}
+
+function memSave() {
+  if (!MEM.on) return;
+  MEM_TOUCH = Date.now();
+  var s = memSnapshot();
+  MEM.ts = s.ts;
+  try { localStorage.setItem(MEMKEY, JSON.stringify(s)); } catch (e) { }
+  clearTimeout(MEM_T);
+  MEM_T = setTimeout(memPush, 1000);
+}
+
+function memPush() {
+  if (!MEM.on) return;
+  var d = encodeURIComponent(JSON.stringify(memSnapshot()));
+  // 写接口有来路校验，必须声明 json（服务端只看 Content-Type，不读 body）
+  fetch("/api/ui/state?d=" + d, { method: "POST", headers: { "Content-Type": "application/json" } })
+    .then(function (r) { return r.json(); })
+    .catch(function () { });
+}
+
+/* 只在启动拉一次。若这 5 秒里用户已经自己动过手（切页签、点票），就不再把人拽回去 */
+function memPull() {
+  if (!MEM.on) return Promise.resolve();
+  return fetch("/api/ui/state").then(function (r) { return r.json(); })
+    .then(function (j) {
+      if (!j || !Number(j.ts)) return;
+      if (MEM_TOUCH && Date.now() - MEM_TOUCH < 5000) return;
+      memMerge(j);
+    })
+    .catch(function () { });
+}
+
+function memReset() {
+  MEM = { on: MEM.on, ts: 0, tab: "", code: "", sort: "", desc: true, grp: "" };
+  MEM_BACK = [];
+  try { localStorage.removeItem(MEMKEY); } catch (e) { }
+  fetch("/api/ui/state?d=" + encodeURIComponent("{}"),
+        { method: "POST", headers: { "Content-Type": "application/json" } }).catch(function () { });
+}
+
+/* 把记忆里的"静态部分"套回去：排序键和可做度过滤。页签和选中票要等数据回来再定位，
+   因为它们依赖 rows/池子，提前切过去只会看到一个空表。 */
+function memApply() {
+  if (!MEM.on) return;
+  if (MEM.sort) {
+    for (var i = 0; i < COLS.length; i++) {
+      if (COLS[i].k === MEM.sort) { sortKey = MEM.sort; sortDesc = !!MEM.desc; break; }
+      // 找不到这个键就保持默认序：记的可能是以前版本才有的列
+    }
+  }
+  if (typeof MEM.grp === "string") GRP = MEM.grp;
+}
+
+function memInfo() {
+  if (!MEM.on) return "未启用";
+  if (!Number(MEM.ts)) return "还没有记录";
+  var t = new Date(MEM.ts);
+  var hh = ("0" + t.getHours()).slice(-2), mm = ("0" + t.getMinutes()).slice(-2);
+  var pg = { watch: "盯盘台", detail: "个股", pick: "选股", board: "板块",
+             money: "资金", review: "复盘", set: "设置", grid: "同列" }[MEM.tab] || "—";
+  return pg + " · " + (MEM.code || "无选中") + " · " + (MEM.sort ? (MEM.sort + (MEM.desc ? "↓" : "↑")) : "默认序")
+    + " · " + (MEM.grp || "全部") + " · 返回栈 " + MEM_BACK.length + " 层 · " + hh + ":" + mm;
+}
+
 /* ---------------- 启动 ---------------- */
 function boot(){
   var sbx = $("sbx");
@@ -8307,12 +8581,18 @@ function boot(){
   applyLayout();
   loadNotify();
   if (LAY.period && PERIODS[LAY.period]) DP = LAY.period;
+  memLoad();                       // T-110：本地快照先落地，0ms 就能把排序/过滤摆回去
+  memApply();
   buildHead();
   bind();
   bindSet();
   bindAdd();
   bindMoney();
-  refreshAll().then(function(){
+  // 记忆的后端那一份最多等 500ms（本地服务通常几十毫秒就回），换机器时才用得上；
+  // 超时也不卡首屏，照本地那份走。
+  Promise.race([memPull(), new Promise(function(r){ setTimeout(r, 500); })])
+  .then(function(){ return refreshAll(); })
+  .then(function(){
     openStream();
     qStart();
     drawK();
@@ -8321,6 +8601,10 @@ function boot(){
     if (qp && PERIODS[qp]) { setPeriod(qp); }
     var hv = (location.hash || "").replace("#","");
     if (!hv && LAY.start && LAY.start !== "watch") hv = LAY.start;
+    // T-110：既没有显式 hash、也没在设置里钉死起始页时，回到上次停的那一页
+    if (!hv && MEM.tab && ["pick","detail","board","money","review","set","grid"].indexOf(MEM.tab) >= 0) {
+      hv = MEM.tab;
+    }
     if (QBENCH) runBench();
     // ?add=1 直接开加票弹层，?add=茅台 开并带上搜索词——截图和"贴给人看"用
     var qa = (location.search.match(/[?&]add=([^&]*)/) || [])[1];
@@ -8330,6 +8614,7 @@ function boot(){
         if (qa !== "1"){ $("addq").value = decodeURIComponent(qa); searchAdd(); }
       }, 150);
     }
+    MEM_NB = true;                    // 开机自动跳到的这一页不该算"用户从 watch 点过来"
     if (hv === "pick") switchView("pick");
     else if (hv === "detail") switchView("detail");
     else if (hv === "review") switchView("review");
@@ -8359,6 +8644,7 @@ function boot(){
       var bn = hv.indexOf("board/") === 0 ? decodeURIComponent(hv.slice(6)) : "";
       if (bn) setTimeout(function(){ openBoardOf(bn); }, 60);
     }
+    MEM_NB = false;
   });
 }
 

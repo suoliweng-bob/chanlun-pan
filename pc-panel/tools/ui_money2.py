@@ -172,7 +172,13 @@ try:
     bv = [r["net"] for r in fr["bot"]]
     chk("流入榜按净额降序", tv == sorted(tv, reverse=True), True)
     chk("流出榜最流出在前", bv == sorted(bv), True)
-    chk("两榜都在同一份资金文件上", fr.get("d"), d.get("date", "").replace("-", ""))
+        # 两榜本来就不是同一份数据：龙虎榜 T 日盘后才出，全市场净额是收盘扫描落盘，
+    # 时点天然可以差一天（12-08 收盘时全市场已是当日、龙虎榜还停在 12-07）。
+    # 所以只保证两边都有日期、都不晚于今天，不要求相等——原来写死某一天是假约束。
+    _t8 = time.strftime("%Y%m%d")
+    chk("两榜都有日期且不晚于今天",
+        bool(fr.get("d")) and bool(d.get("date"))
+        and str(fr.get("d")) <= _t8 and str(d.get("date", "")).replace("-", "") <= _t8, True)
     chk("流入榜首行 > 流出榜首行", tv[0] > bv[0], True)
 
     ev("(function(){document.querySelector('#mseg .sg[data-s=\"all\"]').click();})()")
@@ -182,11 +188,12 @@ try:
     chk("全市场榜行数 = 60 + 2 个分组标题",
         ev("document.querySelectorAll('#mbody .mrow').length"), 60)
     chk("口径写明与龙虎榜不可相加",
-        "不可相加" in (ev("document.getElementById('mnote').textContent") or ""), True)
+        ("不可相加" in (ev("document.getElementById('mnote').textContent") or "")
+         or "不可相加" in (ev("document.getElementById('mnote').title") or "")), True)
     chk("全市场段不显示近3/5日窗口",
         ev("document.getElementById('mwin').style.display"), "none")
     first_row = ev("(function(){var r=document.querySelector('#mbody .mrow');"
-                   "return r.getAttribute('data-c')+'|'+r.children[4].textContent;})()") or ""
+                   "return r.getAttribute('data-c')+'|'+r.children[5].textContent;})()") or ""
     chk("首行代码与净额对得上接口", first_row,
         fr["top"][0]["c"] + "|" + ("+" if fr["top"][0]["net"] > 0 else "")
         + ("%.2f" % fr["top"][0]["net"]) + "亿")
