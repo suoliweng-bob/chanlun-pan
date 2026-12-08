@@ -61,11 +61,33 @@ public class PtrPull {
         } catch (Throwable t) { return ""; }
     }
 
-    /** 指针地址：data/ptr_url.txt 第一行优先，其次 assets/ptr.txt（都能改，不必重打包） */
+    static boolean isHttp(String s) {
+        return s != null && s.trim().toLowerCase().startsWith("http");
+    }
+
+    /** 像不像一个本地路径（盘符 / UNC / 正斜杠 / ./ ../ / ~ / data/ …），排除被 # 注释掉的行 */
+    static boolean isPathLike(String t) {
+        if (t == null) return false;
+        t = t.trim();
+        if (t.isEmpty() || t.startsWith("#")) return false;
+        if (t.matches("^[A-Za-z]:[\\\\/].*")) return true;
+        if (t.startsWith("\\\\")) return true;
+        if (t.startsWith("/") || t.startsWith("./") || t.startsWith(".\\") || t.startsWith("~")) return true;
+        if (t.startsWith("data/") || t.startsWith("data\\")) return true;
+        if (t.startsWith("assets/") || t.startsWith("assets\\")) return true;
+        return false;
+    }
+
+    /**
+     * 指针位置：data/ptr_url.txt 第一行优先，其次 assets/ptr.txt（都能改，不必重打包）。
+     * 4.5.25：除了 http 地址，也认**本地路径**（盘符 / UNC 共享 / 安装目录下的相对路径），
+     * 这样不依赖任何托管点，用一个"本地/同步目录"就能投递产线表。
+     */
     public static String urlOf(File data, File assets) {
         String[] cand = new String[]{
                 new File(data, "ptr_url.txt").getAbsolutePath(),
                 new File(assets, "ptr.txt").getAbsolutePath()};
+        File root = data.getAbsoluteFile().getParentFile();
         for (int i = 0; i < cand.length; i++) {
             try {
                 File f = new File(cand[i]);
@@ -74,10 +96,35 @@ public class PtrPull {
                 for (String ln : s.split("\n")) {
                     String t = ln.trim();
                     if (t.startsWith("http")) return t;
+                    if (isPathLike(t)) {
+                        if (t.matches("^[A-Za-z]:[\\\\/].*") || t.startsWith("\\\\")
+                                || t.startsWith("/")) return t;
+                        // data/… 这类相对路径按安装根解析，避免工作目录一变就找不到
+                        return new File(root, t).getAbsolutePath();
+                    }
                 }
             } catch (Throwable ignore) { }
         }
         return "";
+    }
+
+    /** 读一处"指针或表"的正文：http 走网络，其余按本地文件读 */
+    static String readLoc(String loc) throws Exception {
+        if (isHttp(loc)) return Data.http(loc, null, "UTF-8", 6000, 9000);
+        return new String(Files.readAllBytes(java.nio.file.Paths.get(loc.trim())), StandardCharsets.UTF_8);
+    }
+
+    /** 表地址解析：http 原样；绝对路径原样；相对路径相对"指针文件所在目录"；http 指针里给相对地址则视为无地址 */
+    static String resolve(String ptrLoc, String u) {
+        if (u == null) return "";
+        String t = u.trim();
+        if (t.isEmpty()) return "";
+        if (isHttp(t)) return t;
+        if (t.matches("^[A-Za-z]:[\\\\/].*") || t.startsWith("\\\\") || t.startsWith("/")) return t;
+        if (isHttp(ptrLoc)) return "";
+        File base = new File(ptrLoc).getParentFile();
+        if (base == null) return "";
+        return new File(base, t).getAbsolutePath();
     }
 
     /**
@@ -95,7 +142,7 @@ public class PtrPull {
             }
             String txt;
             try {
-                txt = Data.http(url, null, "UTF-8", 6000, 9000);
+                txt = readLoc(url);
             } catch (Throwable t) {
                 FAILN++;
                 LAST = "指针拉取失败（第 " + FAILN + " 次）";
@@ -117,11 +164,17 @@ public class PtrPull {
                 String fn = it.next();
                 if (isMeta(fn)) continue;
                 JSONObject v = tb.optJSONObject(fn);
-                String u = (v == null) ? tb.optString(fn, "") : v.optString("url", "");
-                if (u == null || !u.trim().startsWith("http")) { miss++; continue; }
+                String u0 = (v == null) ? tb.optString(fn, "") : v.optString("url", "");
+                String u = resolve(url, u0);
+                if (u.isEmpty()) { miss++; continue; }
                 String want = (v == null) ? "" : v.optString("md5", "").trim();
                 File dst = new File(assets, new File(fn).getName());
                 String have = md5Of(dst);
+                // 本地投递常常没写 md5：那就直接算源文件指纹，一样是内容比对
+                if (want.isEmpty() && !isHttp(u)) {
+                    File s0 = new File(u);
+                    if (s0.isFile()) want = md5Of(s0);
+                }
                 JSONObject one = new JSONObject();
                 one.put("n", fn);
                 if (!want.isEmpty() && want.equalsIgnoreCase(have)) {
@@ -132,10 +185,10 @@ public class PtrPull {
                 }
                 String body;
                 try {
-                    body = Data.http(u.trim(), null, "UTF-8", 6000, 9000);
+                    body = readLoc(u);
                 } catch (Throwable t) {
                     fail++;
-                    one.put("st", "fail").put("why", "http");
+                    one.put("st", "fail").put("why", "io");
                     det.put(one);
                     continue;
                 }
@@ -178,7 +231,7 @@ public class PtrPull {
             if (fail == 0) FAILN = 0;
             else FAILN++;
             DAY = new java.text.SimpleDateFormat("yyyyMMdd").format(new java.util.Date());
-            LAST = "指针表：更新 " + upd + " 张、同版 " + skip + " 张"
+            LAST = (isHttp(url) ? "指针表：" : "指针表（本地）：") + "更新 " + upd + " 张、同版 " + skip + " 张"
                     + (fail > 0 ? "、失败 " + fail + " 张" : "")
                     + (miss > 0 ? "、无地址 " + miss + " 张" : "");
             DETAIL = new JSONObject().put("at", AT).put("url", url)

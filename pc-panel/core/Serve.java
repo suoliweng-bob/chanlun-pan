@@ -27,7 +27,7 @@ public class Serve {
        两边的功能集合、发布节奏都不一样，硬合并只会让"这是哪个端的问题"更难问清。
        前端顶栏那个 "ver v12" 是**数据版本号**（每跑一轮 +1），跟这个不是一回事，
        容易看错，所以顶栏改叫"参数"，产品版本挪到设置页「关于」。 */
-    static final String APP = "4.5.24";
+    static final String APP = "4.5.25";
     static final String BUILD = "20261208";
     static volatile int V = 0;          // 数据版本号，前端靠它判断要不要重拉
     static volatile int CYCLE = 0;      // 已成功跑过几轮
@@ -1499,6 +1499,7 @@ public class Serve {
                 o.put("at", PtrPull.AT);
                 String u = PtrPull.urlOf(dataDir.toFile(), assets.toFile());
                 o.put("configured", !u.isEmpty());
+                o.put("mode", u.isEmpty() ? "" : (PtrPull.isHttp(u) ? "http" : "local"));
                 o.put("url", u);
                 o.put("detail", PtrPull.DETAIL == null ? "{}" : PtrPull.DETAIL);
                 if (qs != null && qs.contains("run=1")) {
