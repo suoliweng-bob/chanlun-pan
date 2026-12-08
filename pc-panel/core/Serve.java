@@ -27,7 +27,7 @@ public class Serve {
        两边的功能集合、发布节奏都不一样，硬合并只会让"这是哪个端的问题"更难问清。
        前端顶栏那个 "ver v12" 是**数据版本号**（每跑一轮 +1），跟这个不是一回事，
        容易看错，所以顶栏改叫"参数"，产品版本挪到设置页「关于」。 */
-    static final String APP = "4.5.21";
+    static final String APP = "4.5.23";
     static final String BUILD = "20261208";
     static volatile int V = 0;          // 数据版本号，前端靠它判断要不要重拉
     static volatile int CYCLE = 0;      // 已成功跑过几轮
@@ -1904,7 +1904,7 @@ public class Serve {
         java.io.File bh = dataDir.resolve("boardhist").toFile();
         java.io.File fl = dataDir.resolve("flow").toFile();
         java.util.TreeMap<String, java.io.File> pick = new java.util.TreeMap<String, java.io.File>();
-        java.io.File[][] dirs = new java.io.File[][]{{fl}, {bh}};   // 先 flow 后 boardhist：后者覆盖前者
+        java.io.File[][] dirs = new java.io.File[][]{{bh}, {fl}};   // 12.76 起：flow 覆盖 boardhist（原始值优先，boardhist 只补 flow 缺的日子）
         StringBuilder key = new StringBuilder();
         for (java.io.File[] dp : dirs) {
             java.io.File[] fs = dp[0].listFiles();
@@ -1924,11 +1924,12 @@ public class Serve {
         java.util.ArrayList<String> days = new java.util.ArrayList<String>();
         java.util.ArrayList<java.util.LinkedHashMap<String, Double>> maps =
                 new java.util.ArrayList<java.util.LinkedHashMap<String, Double>>();
-        // 12.75：每档记来源（flow / boardhist）。两组文件的"档名"口径不同：
-        // boardhist 是按写档那天命名、装的是当天能取到的最新净额，实际内容常比档名晚一天
-        // （实测 boardhist/20261204 的内容 = flow/20261207，boardhist/20261207 的内容 = flow/20261208）。
-        // 跨来源直接比"内容是否相同"，必然把真新数据判成重复（12-08 就是这样被丢掉、标签落到 12-07 上）。
-        // 所以只在同来源之间做去重，跨来源一律当作独立的一天。
+        // 12.76：每档记来源（flow / boardhist）。
+        // 历史上 boardhist 用"热度表日期"命名、装的却是"资金那天"的净额，导致内容比档名晚一天
+        // （实测 boardhist/20261204 的内容 = flow/20261207）。Runner 已改为档名跟净额走，
+        // 但旧档仍可能是错位的，所以两条防线都留着：
+        //   ① 同名时 flow 覆盖 boardhist（原始值精度更高，且 flow 是当日扫描直出）；
+        //   ② 只在同来源之间做内容去重，跨来源一律当独立一天（跨来源比内容会误伤真新数据）。
         java.util.ArrayList<String> srcs = new java.util.ArrayList<String>();
         java.util.HashMap<String, Double> t1All = new java.util.HashMap<String, Double>();
         org.json.JSONArray dup = new org.json.JSONArray();
@@ -5583,7 +5584,9 @@ public class Serve {
 
         org.json.JSONObject v = viewOrJournal();
         String qd = v == null ? "" : norm8(v.optString("date", ""));
-        String sd = STRUCT_AT > 0 ? d8Of(new java.util.Date(STRUCT_AT)) : "";
+        // 结构的"数据日"就是行情日（它算的是同一根日线）；STRUCT_AT 是"算完的时刻"，
+        // 凌晨重跑会变成第二天，拿它当数据日会把 12-08 的结论标成 12-09。
+        String sd = STRUCT_AT > 0 ? qd : "";
         Path fl = FlowScan.latest();
         Path lb = LhbScan.latest();
         String fday = fl == null ? "" : norm8(fl.getFileName().toString());
@@ -5660,7 +5663,9 @@ public class Serve {
         String want = wantBus();
         org.json.JSONObject v = viewOrJournal();
         String qd = v == null ? "" : norm8(v.optString("date", ""));
-        String sd = STRUCT_AT > 0 ? d8Of(new java.util.Date(STRUCT_AT)) : "";
+        // 结构的"数据日"就是行情日（它算的是同一根日线）；STRUCT_AT 是"算完的时刻"，
+        // 凌晨重跑会变成第二天，拿它当数据日会把 12-08 的结论标成 12-09。
+        String sd = STRUCT_AT > 0 ? qd : "";
         Path fl = FlowScan.latest();
         Path lb = LhbScan.latest();
         String fday = fl == null ? "" : norm8(fl.getFileName().toString());

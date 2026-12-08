@@ -583,7 +583,21 @@ public class Runner {
             // 12.7：每天留一份板块快照。轮动（新进/连榜/掉出）现在全系统算不出来——
             // 每一轮都只看当天截面，昨天的榜到第二天就没了。攒历史只能从今天开始，
             // 晚接一天就少一天，所以先落盘，界面下一轮再接。
-            writeBoardHist(base, d, bs);
+            // 12.76：档名必须跟随"净额"的来源，而不是热度表的日期。
+            // 以前用 d（=BoardHot.date()，产线热度表常比本机资金慢一天），
+            // 装的却是当轮 BoardFlow 的净额，于是每一份快照的内容都比档名晚一天——
+            // 下游按档名比历史会误判（12-08 被当成 12-07 的重复就是这么来的）。
+            String snapD = d;
+            try {
+                String bfD = BoardFlow.ok() ? BoardFlow.date() : null;
+                if (bfD != null && bfD.matches("[0-9]{8}") && bfD.compareTo(d) > 0) snapD = bfD;
+                // 盘中不落"今天"：资金是实时累加值，收盘前写进去就是半成品历史。
+                java.time.LocalDate nd = java.time.LocalDate.now();
+                String today8 = nd.toString().replace("-", "");
+                java.time.LocalTime nt = java.time.LocalTime.now();
+                if (snapD.equals(today8) && (nt.getHour() * 100 + nt.getMinute()) < 1505) snapD = d;
+            } catch (Throwable ignore) { snapD = d; }
+            writeBoardHist(base, snapD, bs);
             return o;
         } catch (Throwable e) {
             System.err.println("BOARD 失败: " + e);
