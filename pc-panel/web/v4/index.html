@@ -964,6 +964,24 @@ html[data-theme="light"] .mbx{background:#F1F5FB}
   opacity:0;pointer-events:none;transition:opacity .16s,transform .16s;z-index:90;max-width:70vw}
 .toast.on{opacity:1;transform:translateX(-50%) translateY(0)}
 .toast.bad{border-color:#a33b3b;color:#ffb9b9}
+
+/* ---------- 命令面板（Ctrl+K，T-96） ----------
+   规范：顶栏只留 5 个全局动作，页内工具条最多 6 个；
+   再多的功能只往这张表里加一行，不再抢版面。 */
+#pal{position:fixed;inset:0;background:rgba(6,9,13,.6);z-index:70;display:none}
+#pal.on{display:block}
+#pal-box{position:absolute;left:50%;top:13%;transform:translateX(-50%);width:560px;max-width:92vw;
+  background:#0F1720;border:1px solid #23303D;border-radius:10px;box-shadow:0 18px 48px rgba(0,0,0,.55);overflow:hidden}
+#pal-q{width:100%;box-sizing:border-box;background:transparent;border:0;border-bottom:1px solid #1E2A36;
+  color:#E6EDF3;font-size:14px;padding:12px 14px;outline:none}
+#pal-list{max-height:330px;overflow:auto;padding:6px}
+.pli{display:flex;align-items:center;gap:10px;padding:7px 10px;border-radius:6px;cursor:pointer;
+  font-size:13px;color:#C7D2DC;line-height:20px}
+.pli.on{background:#17222C;color:#E6EDF3}
+.pli .pg{margin-left:auto;color:#8A99A8;font-size:11px;border:1px solid #2A3846;border-radius:4px;padding:0 5px}
+.pli .pk{color:#5F6E7E;font-size:11px;min-width:52px;text-align:right}
+#pal-empty{padding:16px;color:#5F6E7E;font-size:12px}
+#pal-foot{border-top:1px solid #1E2A36;color:#5F6E7E;font-size:11px;padding:6px 12px}
 </style>
 </head>
 <body>
@@ -3811,6 +3829,12 @@ function bindAdd(){
     }
     // Ctrl+Shift+S 截图：浏览器自己也可能占这个组合（另存为/网页捕获），
     // 拦住之后照样出图；万一被浏览器抢走，顶栏「截图」按钮永远在
+    // Ctrl+K：命令面板。放在最前面，输入框里也能唤出（搜代码时不抢 A/C，但 K 是显式组合键）
+    if (ev.ctrlKey && (ev.key === "k" || ev.key === "K")){
+      ev.preventDefault();
+      if (PAL.on) closePal(); else openPal();
+      return;
+    }
     if (ev.ctrlKey && ev.shiftKey && (ev.key === "S" || ev.key === "s")){
       ev.preventDefault(); shotPage(); return;
     }
@@ -3827,6 +3851,7 @@ function bindAdd(){
       return;
     }
     if (ev.key === "Escape"){
+      if (PAL.on){ closePal(); return; }
       if ($("helpmask") && !$("helpmask").hidden){ closeHelp(); return; }
       if (msCount()){ msClear(); return; }
       return;
@@ -7398,6 +7423,127 @@ function openStock(code, name){
 
 // 给 tools/ui_board.py 留的钩子：整个页面在一个 IIFE 里，CDP 的 Runtime.evaluate 够不着
 // 闭包内的 setLite / BEXP。和 window.__nt、window.__bench 同性质，正式逻辑不依赖。
+/* ------------- 命令面板（T-96） -------------
+   一张表就是全部入口。加功能 = 加一行，不改顶栏、不改页内工具条。
+   a 里放别名（中英文、拼音首字母），搜索时一起匹配。 */
+var CMDS = [
+  {t:"切到盯盘台", a:"watch wtd 盯盘 自选", g:"页面", k:"Ctrl+1", run:function(){ switchView("watch"); }},
+  {t:"切到个股详情", a:"detail gegu 个股 k线", g:"页面", k:"Ctrl+6", run:function(){ switchView("detail"); }},
+  {t:"切到选股工作区", a:"pick xuangu 选股 候选", g:"页面", k:"Ctrl+2", run:function(){ switchView("pick"); }},
+  {t:"切到板块", a:"board bankuai 板块 热度", g:"页面", run:function(){ switchView("board"); }},
+  {t:"切到资金", a:"money zijin 资金 龙虎榜 席位", g:"页面", run:function(){ switchView("money"); }},
+  {t:"切到复盘", a:"review fupan 复盘 回测 账本", g:"页面", k:"Ctrl+4", run:function(){ switchView("review"); }},
+  {t:"切到设置", a:"set shezhi 设置 参数 列", g:"页面", k:"Ctrl+5", run:function(){ switchView("set"); }},
+  {t:"打开全局总览格", a:"grid zonglan 总览 概览", g:"页面", k:"Ctrl+G", run:function(){ switchView("grid"); }},
+  {t:"刷新全部行情", a:"refresh shuaxin 刷新 f5", g:"数据", k:"F5", run:function(){ refreshAll(); if (VIEWCUR==="pick") loadCand(); }},
+  {t:"重新载入候选表", a:"cand houxuan 候选 选股表", g:"数据", run:function(){ loadCand(); }},
+  {t:"加股票进池子", a:"add jia 加股票 添加", g:"数据", k:"A", run:function(){ openAdd(); }},
+  {t:"截图存 PNG", a:"shot jietu 截图 存图", g:"工具", k:"Ctrl+Shift+S", run:function(){ shotPage(); }},
+  {t:"开关提醒", a:"bell tixing 提醒 声音", g:"工具", run:function(){ toggleNotify(); }},
+  {t:"切换主题（深/灰/浅）", a:"theme zhuti 主题 配色", g:"工具", k:"Ctrl+Shift+L", run:function(){ toggleTheme(); }},
+  {t:"导出盯盘池 CSV", a:"export watch csv 导出 盯盘池", g:"导出", run:function(){ expWatch(); }},
+  {t:"导出选股结果 CSV", a:"export pick csv 导出 选股", g:"导出", run:function(){ expPick(); }},
+  {t:"导出候选表 CSV", a:"export cand csv 导出 候选", g:"导出", run:function(){ expCand(); }},
+  {t:"全选盯盘池", a:"select all 全选", g:"选择", k:"Ctrl+A", run:function(){
+      if (!ROWS.length) return;
+      for (var i=0;i<ROWS.length;i++) MSET[ROWS[i].code] = true;
+      MSLAST = ROWS[ROWS.length-1].code; msPaint();
+  }},
+  {t:"复制选中行（TSV）", a:"copy tsv fuzhi 复制", g:"选择", k:"Ctrl+C", run:function(){ if (msCount()) msCopy(); }},
+  {t:"清空已选", a:"clear qingkong 取消", g:"选择", k:"Esc", run:function(){ msClear(); }},
+  {t:"候选：全选", a:"pick all 候选全选", g:"选股", run:function(){ if ($("pkselall")) $("pkselall").click(); }},
+  {t:"候选：加入池子", a:"pick add 候选 入池 批量", g:"选股", run:function(){ if ($("pkadd")) $("pkadd").click(); }},
+  {t:"候选：取消选择", a:"pick clear 候选 取消", g:"选股", run:function(){ if ($("pkclr")) $("pkclr").click(); }},
+  {t:"关掉候选预览抽屉", a:"brief close 抽屉 关", g:"选股", run:function(){ closeBrief(); }},
+  {t:"保存参数", a:"save params baocun 参数", g:"设置", run:function(){ saveParams(); }},
+  {t:"参数还原默认", a:"reset params 默认 还原", g:"设置", run:function(){ resetParams(); }},
+  {t:"参数回滚上一版", a:"rollback params huigun 回滚", g:"设置", run:function(){ rollbackParams(); }},
+  {t:"重新统计 journal", a:"journal reload 账本 统计", g:"设置", run:function(){ loadJournal(); }},
+  {t:"重载名单（names/pinyin）", a:"names reload 名单 拼音", g:"设置", run:function(){ reloadNames(); }},
+  {t:"打开快捷键帮助", a:"help bangzhu 快捷键 ?", g:"帮助", k:"?", run:function(){ openHelp(); }}
+];
+
+var PAL = { on:false, i:0, list:[] };
+
+function palMatch(q){
+  q = (q || "").trim().toLowerCase();
+  if (!q) return CMDS.slice(0, 12);
+  var out = [];
+  for (var i = 0; i < CMDS.length; i++){
+    var c = CMDS[i], s2 = (c.t + " " + (c.a || "")).toLowerCase();
+    if (s2.indexOf(q) >= 0) out.push(c);
+  }
+  return out.slice(0, 12);
+}
+
+function palPaint(q){
+  PAL.list = palMatch(q);
+  PAL.i = 0;
+  var h = "";
+  for (var i = 0; i < PAL.list.length; i++){
+    var c = PAL.list[i];
+    h += '<div class="pli' + (i === 0 ? " on" : "") + '" data-i="' + i + '">'
+       + '<span>' + esc(c.t) + '</span><span class="pg">' + esc(c.g || "") + '</span>'
+       + (c.k ? '<span class="pk">' + esc(c.k) + '</span>' : '<span class="pk"></span>')
+       + '</div>';
+  }
+  if (!h) h = '<div id="pal-empty">没有匹配的命令。试试「刷新」「导出」「选股」「加股票」。</div>';
+  $("pal-list").innerHTML = h;
+}
+
+function palMove(d){
+  if (!PAL.list.length) return;
+  PAL.i = (PAL.i + d + PAL.list.length) % PAL.list.length;
+  var rows = $("pal-list").querySelectorAll(".pli");
+  for (var i = 0; i < rows.length; i++) rows[i].classList.toggle("on", i === PAL.i);
+  if (rows[PAL.i]) rows[PAL.i].scrollIntoView({block:"nearest"});
+}
+
+function openPal(){
+  if (!$("pal")) return;
+  palBind();
+  PAL.on = true;
+  $("pal").classList.add("on");
+  $("pal").setAttribute("aria-hidden", "false");
+  $("pal-q").value = "";
+  palPaint("");
+  setTimeout(function(){ try { $("pal-q").focus(); } catch (e) {} }, 20);
+}
+
+function closePal(){
+  PAL.on = false;
+  if ($("pal")){ $("pal").classList.remove("on"); $("pal").setAttribute("aria-hidden", "true"); }
+}
+
+function runPal(i){
+  var c = PAL.list[i == null ? PAL.i : i];
+  closePal();
+  if (c && c.run){ try { c.run(); } catch (e) { console.warn("[pal]", c.t, e); } }
+}
+
+/* T-96 命令面板的输入与点击。
+   这段 JS 在 markup 之前就执行了（页面结构在脚本后面），所以不能在这里直接绑——
+   等第一次打开再惰性绑定，绑定只做一次。 */
+function palBind(){
+  if (PAL.bound) return;
+  var q = $("pal-q"), list = $("pal-list"), bg = $("pal");
+  if (!q || !list || !bg) return;
+  PAL.bound = true;
+  q.addEventListener("input", function(){ palPaint(q.value); });
+  q.addEventListener("keydown", function(ev){
+    if (ev.key === "ArrowDown"){ ev.preventDefault(); palMove(1); }
+    else if (ev.key === "ArrowUp"){ ev.preventDefault(); palMove(-1); }
+    else if (ev.key === "Enter"){ ev.preventDefault(); runPal(); }
+    else if (ev.key === "Escape"){ ev.preventDefault(); closePal(); }
+  });
+  list.addEventListener("click", function(ev){
+    var el = ev.target;
+    while (el && el !== list && !(el.classList && el.classList.contains("pli"))) el = el.parentNode;
+    if (el && el.classList && el.classList.contains("pli")) runPal(parseInt(el.getAttribute("data-i"), 10));
+  });
+  bg.addEventListener("mousedown", function(ev){ if (ev.target === bg) closePal(); });
+}
+
 window.__bd = {
   openSeat: function(n){ return openSeat(n); },
   closeSeat: function(){ return closeSeat(); },
@@ -7408,7 +7554,12 @@ window.__bd = {
   openBoardOf: function(ind){ return openBoardOf(ind); },
   // T-95 轻预览，同样只给门禁/截图用
   brief: function(code, name){ return openBrief(code, name); },
-  briefClose: function(){ return closeBrief(); }
+  briefClose: function(){ return closeBrief(); },
+  // T-96 命令面板（门禁用）
+  pal: function(q){ openPal(); palPaint(q || ""); },
+  palRun: function(alias){ for (var i=0;i<CMDS.length;i++){ if (((CMDS[i].a||"")+" "+CMDS[i].t).indexOf(alias)>=0){ runPal(i); return true; } } return false; },
+  palClose: function(){ return closePal(); },
+  palCount: function(){ return CMDS.length; }
 };
 
 /** 今日格子的悬浮说明：值本身在格子里，这里只补"什么时点、多少只算出这个数、表内是多少"。
@@ -7996,6 +8147,15 @@ else boot();
 
 })();
 </script>
+<!-- 命令面板（T-96）：Ctrl+K 唤出，全站动作都从这里进 -->
+<div id="pal" aria-hidden="true">
+  <div id="pal-box" role="dialog" aria-label="命令面板">
+    <input id="pal-q" placeholder="搜功能：刷新 / 导出 / 选股 / 加股票 / 截图…" autocomplete="off" spellcheck="false">
+    <div id="pal-list"></div>
+    <div id="pal-foot">↑↓ 选择 · Enter 执行 · Esc 关闭 · 中英文与别名都能搜</div>
+  </div>
+</div>
+
 <!-- 加股票弹层 -->
 <div class="mask" id="addmask" hidden>
   <div class="dlg" role="dialog" aria-label="加进池子">
@@ -8032,6 +8192,7 @@ else boot();
     <div style="padding:10px 12px 12px">
       <div class="kbh">表格：点选看详情；Ctrl+点击多选，Shift+点击连选，Ctrl+A 全选</div>
       <table class="kb">
+        <tr><td><kbd>Ctrl</kbd>+<kbd>K</kbd></td><td>命令面板：搜功能名直接执行（功能入口放不下时都收在这里）</td></tr>
         <tr><td><kbd>?</kbd> / <kbd>F1</kbd></td><td>开关这张表</td></tr>
         <tr><td><kbd>Ctrl</kbd>+<kbd>C</kbd></td><td>复制选中行（多选时为 TSV，可直接贴 Excel）</td></tr>
         <tr><td><kbd>Ctrl</kbd>+<kbd>A</kbd></td><td>全选当前表格</td></tr>
