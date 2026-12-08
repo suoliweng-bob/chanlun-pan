@@ -966,6 +966,7 @@ public class Serve {
             if (ok && bar >= 0) { LAST_BAR = bar; STRUCT_AT = System.currentTimeMillis(); }
             int wait;
             if (!newBar) wait = toNextBar();          // 等下一个整分钟，别空转
+            else if (ok && bar >= 0) wait = toNextBar();   // 盘中：等下一根 bar 收出来再算，一分钟一轮
             else wait = ok ? interval : Math.min(10, interval);
             // 交易时段内按 interval 跑；收市后（含凌晨、周末）降到 idleInterval
             boolean live = Data.isTradingSession();
