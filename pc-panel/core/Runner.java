@@ -359,6 +359,9 @@ public class Runner {
         o.put("tactics", ta != null ? ta : new JSONArray());
         JSONArray pa = p.optJSONArray("picks");
         o.put("picks", pa != null ? pa : new JSONArray());
+        // T-115：逐只去向必须一路带到 view.json。/api/cand 的 pick 段是白名单拷贝，
+        // 这里漏一个字段，前端就永远显示"—"——和 ① 里 rowsJson 漏 prev/high/low 是同一类坑。
+        if (p.has("trace")) o.put("trace", p.get("trace"));
         return o;
     }
 

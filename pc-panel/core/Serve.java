@@ -27,7 +27,7 @@ public class Serve {
        两边的功能集合、发布节奏都不一样，硬合并只会让"这是哪个端的问题"更难问清。
        前端顶栏那个 "ver v12" 是**数据版本号**（每跑一轮 +1），跟这个不是一回事，
        容易看错，所以顶栏改叫"参数"，产品版本挪到设置页「关于」。 */
-    static final String APP = "4.5.10";
+    static final String APP = "4.5.11";
     static final String BUILD = "20261208";
     static volatile int V = 0;          // 数据版本号，前端靠它判断要不要重拉
     static volatile int CYCLE = 0;      // 已成功跑过几轮
@@ -4482,6 +4482,8 @@ public class Serve {
                     "freeze", "zt", "maxlb", "banner", "note", "concl", "only_sig", "tac_ver", "ver"};
             for (String k : keep) if (pk.has(k) && !pk.isNull(k)) p.put(k, pk.get(k));
             p.put("skip_stat", pk.optJSONObject("skip_stat"));
+            // T-115：逐只的去向（code,name,段,原因），漏斗点开就读这一份，不在前端重算
+            p.put("trace", pk.optJSONArray("trace") != null ? pk.optJSONArray("trace") : new org.json.JSONArray());
             p.put("tactics", pk.optJSONArray("tactics") != null ? pk.optJSONArray("tactics") : new org.json.JSONArray());
             p.put("picks", pk.optJSONArray("picks") != null ? pk.optJSONArray("picks") : new org.json.JSONArray());
             o.put("pick", p);
@@ -4955,7 +4957,9 @@ public class Serve {
             return new String[]{"400 Bad Request", "{\"schema\":1,\"err\":\"codes 最多 200 个\"}"};
         }
         // 白名单：K 线、公告、六档之类的重字段不进这张表，否则 10 只就几十 KB
-        String[] keep = {"code", "name", "price", "chgp", "tier", "score", "buy", "bonus",
+        // T-113：high/low/prev 也给出来——盯盘台要算"振幅 / 距今日高点"，
+        // 三个数都是 4 位小数以内的小量，18 只票一共几百字节，不值当再开一个接口
+        String[] keep = {"code", "name", "price", "prev", "high", "low", "chgp", "tier", "score", "buy", "bonus",
                 "zg", "zd", "stop", "target", "t1w", "t2w", "t3w", "t4w", "dpos",
                 "res30", "sup30", "dir30", "ind", "amt", "turn", "vr", "mainr", "g", "hold",
                 "mcap", "pe", "pb", "lb", "gap", "atr"};

@@ -155,13 +155,30 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
   background:var(--panel2);border-bottom:1px solid var(--line);
 }
 .fstep{display:flex;flex-direction:column;justify-content:center;min-width:118px}
+.fstep.hot{cursor:pointer}
+.fstep.hot:hover b{text-decoration:underline dotted}
+#ftrace{border-top:1px solid var(--line);margin-top:8px;padding:8px 2px 2px}
+#ftrace .fhead{display:flex;align-items:center;gap:10px;font-size:11.5px;color:var(--t3);margin-bottom:6px}
+#ftrace .fhead b{color:var(--t1);font-size:12.5px}
+#ftrace .fhead button{margin-left:auto}
+#ftrace .fgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 14px;
+  max-height:186px;overflow-y:auto}
+#ftrace .fgrid::-webkit-scrollbar{width:8px}
+#ftrace .fgrid::-webkit-scrollbar-thumb{background:#2A3340;border-radius:4px}
+#ftrace .fi{display:flex;gap:6px;font-size:11.5px;line-height:19px;white-space:nowrap;overflow:hidden}
+#ftrace .fi .c{color:var(--t3);width:46px;flex:none}
+#ftrace .fi .n{width:66px;flex:none;overflow:hidden;text-overflow:ellipsis}
+#ftrace .fi .w{color:var(--t2);flex:1;overflow:hidden;text-overflow:ellipsis}
+#ftrace .fi.gold .w{color:var(--gold)}
+#ftrace .fempty{font-size:11.5px;line-height:19px;color:var(--t3)}
 .fstep b{font-size:19px;font-weight:600;line-height:1.15}
 .fstep span{font-size:10.5px;color:var(--t3)}
 .farrow{width:56px;text-align:center;color:var(--line2);font-size:14px;position:relative}
 .farrow i{position:absolute;left:0;right:0;top:-9px;font-size:9.5px;color:var(--orange);font-style:normal}
 .pickbody{flex:1;display:flex;min-height:0}
 .pickleft{flex:1;display:flex;flex-direction:column;min-width:0;background:var(--panel)}
-.pgrid{display:grid;grid-template-columns:34px 60px 92px 62px 60px 68px 54px 1fr 24px}
+/* T-115：表尾加「去向」一列——60 只进深度分析、0 只入选，最该被问的就是"它们各自死在哪一步" */
+.pgrid{display:grid;grid-template-columns:34px 60px 92px 62px 60px 68px 54px 1fr 96px 24px}
 .pthead{
   height:27px;flex:0 0 27px;background:var(--panel2);border-bottom:1px solid var(--line2);
   font-size:10.5px;color:var(--t2);user-select:none;
@@ -1016,6 +1033,8 @@ html[data-theme="light"] .mbx{background:#F1F5FB}
 #pal-q{width:100%;box-sizing:border-box;background:transparent;border:0;border-bottom:1px solid #1E2A36;
   color:#E6EDF3;font-size:14px;padding:12px 14px;outline:none}
 #pal-list{max-height:330px;overflow:auto;padding:6px}
+/* T-114：最近用过的三条在面板里标一下，不然"为什么它在第一个"看不出来 */
+.pli .pre{font-style:normal;font-size:9.5px;color:var(--t3);border:1px solid var(--line);border-radius:3px;padding:0 3px;margin-left:6px}
 .pli{display:flex;align-items:center;gap:10px;padding:7px 10px;border-radius:6px;cursor:pointer;
   font-size:13px;color:#C7D2DC;line-height:20px}
 .pli.on{background:#17222C;color:#E6EDF3}
@@ -1440,6 +1459,8 @@ html[data-theme="light"] .mbx{background:#F1F5FB}
     <!-- 选股工作区（T-16） -->
     <div class="view" id="view-pick" hidden>
       <div class="funnel" id="funnel"></div>
+      <!-- T-115：点漏斗哪一段，就在这里展开那一段的名单和原因（不弹窗、不遮表） -->
+      <div id="ftrace" hidden></div>
       <div class="pickbody">
         <div class="pickleft">
           <!-- T-62：候选表过滤 + 排序。输入框放在表头之外，
@@ -1460,6 +1481,7 @@ html[data-theme="light"] .mbx{background:#F1F5FB}
             <div class="r sortable" data-k="amt">成交</div>
             <div class="r sortable" data-k="vr">量比</div>
             <div class="sortable" data-k="ind">板块</div>
+            <div class="sortable" data-k="stg" title="这一轮它停在哪一步：入选 / 净期望≤0 / 破位 / 无战法 …">去向</div>
             <div class="r" title="点这一列看个股信息（不切页）">看</div>
           </div>
           <div class="ptbody" id="cand-rows"></div>
@@ -1556,6 +1578,10 @@ var COLS = [
   {k:"name", t:"名称",   w:78,  a:"l", s:true, minw:70},
   {k:"price",t:"现价",   w:64,  a:"r", s:true},
   {k:"chgp", t:"涨幅",   w:62,  a:"r", s:true},
+  // T-113：短线最缺的不是"涨了多少"，是"离今天最强位置多远"。振幅说明今天波动够不够做，
+  // 距高说明现在还在不在强势区。两个数都能从 high/low/prev 直接算，不用新数据源。
+  {k:"ampv", t:"振幅",   w:54,  a:"r", s:true},
+  {k:"dhv",  t:"距高",   w:56,  a:"r", s:true},
   {k:"tier", t:"可做",   w:40,  a:"r", s:true},
   {k:"bonus",t:"加分",   w:40,  a:"r", s:true},
   {k:"score",t:"结构分", w:48,  a:"r", s:true},
@@ -1665,8 +1691,19 @@ function cmpVals(x, y, desc){
 }
 
 /** 从原始序派生：先过滤再排序，返回新数组，不动 ROWS0 */
+/* 振幅 =（今高 - 今低）/ 昨收；距高 =（现价 - 今高）/ 今高。
+   三个输入缺一个就不算，宁可显示「—」也不拿 0 冒充——0 会被读成"振幅为零/正贴最高"。 */
+function calcAmp(r){
+  r.ampv = (r.high > 0 && r.low >= 0 && r.prev > 0 && r.high >= r.low)
+    ? (r.high - r.low) / r.prev * 100 : null;
+  r.dhv  = (r.high > 0 && r.price > 0) ? (r.price - r.high) / r.high * 100 : null;
+}
+
 function deriveRows(){
   var src = ROWS0;
+  // T-113：这两个数是派生量，不占接口字段。每次重渲染重算一遍，
+  // 因为价（心跳）和最高/最低（一轮）更新不同频，谁变了都得跟着变。
+  for (var q=0;q<src.length;q++) calcAmp(src[q]);
   if (GRP) src = src.filter(function(r){ return (r.tier || "") === GRP; });
   var out = src.slice();
   if (sortKey) out.sort(function(a,b){ return cmpVals(a[sortKey], b[sortKey], sortDesc); });
@@ -1757,6 +1794,17 @@ var CELL = {
   // 按 children[i] 更新会改错格子
   price:function(r){ return '<div class="r '+cls(r.chgp)+'" data-k="price">'+fmt2(r.price)+'</div>'; },
   chgp: function(r){ return '<div class="r '+cls(r.chgp)+'" data-k="chgp">'+pct(r.chgp)+'</div>'; },
+  ampv: function(r){
+    if (r.ampv == null) return '<div class="r dim">—</div>';
+    return '<div class="r '+(r.ampv>=5?"up":"dim")+'">'+Number(r.ampv).toFixed(1)+'%</div>';
+  },
+  // 距高是负数（低于当日最高几个点）。越接近 0 越贴高，短线只做"贴高不破"这一段
+  dhv:  function(r){
+    if (r.dhv == null) return '<div class="r dim">—</div>';
+    var v = Number(r.dhv), c = "dim";
+    if (v >= -0.5) c = "up"; else if (v <= -3) c = "dn";
+    return '<div class="r '+c+'" data-k="dhv">'+v.toFixed(1)+'%</div>';
+  },
   tier: function(r){
     var t = TIER[r.tier] || [r.tier || "—","t-C"];
     // 冷市里一屏五个"回避"看不出差别：把分数和打分构成挂上去，hover 就知道为什么
@@ -3353,6 +3401,7 @@ var EXP_COLS = [
   ["代码","code"],["名称","name"],["现价","price"],["涨幅%","chgp"],
   ["板块","ind"],["成交额亿","amt"],["换手%","turn"],["量比","vr"],
   ["白线","tier"],["评分","score"],["买点","buy"],["中枢ZG","zg"],["中枢ZD","zd"],
+  ["振幅%","ampv"],["距高%","dhv"],
   ["止损","stop"],["目标","target"],["四档胜率","t4w"],["距中枢%","dpos"],
   ["支撑","sup30"],["压力","res30"],["市值亿","mcap"],["PE","pe"],["PB","pb"],
   ["连板","lb"],["跳空","gap"],["主力净比","mainr"]
@@ -4151,6 +4200,22 @@ function applyQuote(d){
     if (pe){ pe.textContent = fmt2(q.p); pe.className = "r " + cls(q.chgp); }
     var ce = rows[i].querySelector('[data-k="chgp"]');
     if (ce){ ce.textContent = pct(q.chgp); ce.className = "r " + cls(q.chgp); }
+    // T-113：价一跳，距高就变；振幅只随 high/low 变，但同一轮里也算一遍（很便宜）
+    var mem0 = null;
+    for (var m=0;m<ROWS0.length;m++) if (ROWS0[m].code === c) { mem0 = ROWS0[m]; break; }
+    if (mem0){
+      mem0.price = q.p;
+      calcAmp(mem0);
+      var he = rows[i].querySelector('[data-k="dhv"]');
+      if (he){
+        if (mem0.dhv == null) { he.textContent = "—"; he.className = "r dim"; }
+        else {
+          var vv = Number(mem0.dhv);
+          he.textContent = vv.toFixed(1) + "%";
+          he.className = "r " + (vv >= -0.5 ? "up" : (vv <= -3 ? "dn" : "dim"));
+        }
+      }
+    }
     var ve = rows[i].querySelector('[data-k="vt"]');
     if (ve) ve.textContent = (q.amt == null ? "—" : Number(q.amt).toFixed(1) + "亿") + "·"
       + (q.turn == null ? "—" : Number(q.turn).toFixed(1) + "%") + "·"
@@ -4247,6 +4312,18 @@ function loadCand(){
     // 在 6 列的窄表里占掉最宽的一列却只给一行字。拆成独立列，π 是同一个值提到漏斗标题上。
     var rr = (d && d.rows) || [];
     for (var i=0;i<rr.length;i++) candParse(rr[i]);
+    // T-115：把逐只去向按代码索引起来，候选表「去向」列和漏斗名单共用这一份
+    CAND.TR = {};
+    var tr0 = (d && d.pick && d.pick.trace) || [];
+    for (var j=0;j<tr0.length;j++){
+      var t0 = tr0[j];
+      if (!t0 || !t0[0]) continue;
+      CAND.TR[t0[0]] = { st: t0[2] || "", why: t0[3] || "" };
+      // 顺着代码挂到候选行上，排序/过滤时不用再查一次
+      for (var k=0;k<rr.length;k++) if (rr[k].code === t0[0]) {
+        rr[k].stg = t0[2] || ""; rr[k].why = t0[3] || ""; break;
+      }
+    }
     renderPick();
   }).catch(function(e){
     $("cand-rows").innerHTML = '<div class="empty">候选接口失败<br>'+esc(e.message)+'</div>';
@@ -4442,7 +4519,7 @@ function pkAdd(){
 
 /* 表头箭头 + 过滤计数。文案跟着状态走，不靠用户点出来才知道现在是什么序 */
 function pkHead(){
-  var m = { code:"代码", name:"名称", price:"现价", chgp:"涨幅", ind:"板块", amt:"成交", vr:"量比" };
+  var m = { code:"代码", name:"名称", price:"现价", chgp:"涨幅", ind:"板块", amt:"成交", vr:"量比", stg:"去向" };
   var hs = document.querySelectorAll("#view-pick .pthead [data-k]");
   for (var i=0;i<hs.length;i++){
     var k = hs[i].getAttribute("data-k");
@@ -4457,6 +4534,84 @@ function pkHead(){
     : "";
 }
 
+/* 去向短标签：表格里只放两个字，完整原因放 title 与漏斗名单 */
+var STGT = { pick:"入选", lose:"净≤0", broke:"破位", notac:"无战法",
+  indfull:"行业满", tacfull:"战法满", zt:"涨停", st:"ST", noname:"缺名",
+  nodata:"无K线", newipo:"次新", skip:"过滤", err:"异常", "":"" };
+var STGC = { pick:"gold", lose:"t2", broke:"grn", notac:"t2", indfull:"t2",
+  tacfull:"t2", zt:"t2", st:"t2", noname:"t2", nodata:"t2", newipo:"t2", skip:"t2", err:"t2" };
+
+
+/* ---------------- T-115：漏斗点开看名单 ----------------
+   第 1、2 段的名单在上游产线，本机没有；这里只展开第 3、4 段。
+   宁可"这段点不动"，也不画一份自己编的名单——名单是用来对账的，编出来的比没有更糟。 */
+var FT = { seg: -1 };
+
+function funnelBind(){
+  var f = $("funnel");
+  if (!f || f.__ftb) return;
+  f.__ftb = 1;
+  f.addEventListener("click", function(ev){
+    var el = ev.target;
+    while (el && el !== f && !(el.classList && el.classList.contains("fstep"))) el = el.parentNode;
+    if (!el || el === f || !el.classList) return;
+    var seg = el.getAttribute("data-seg");
+    if (seg === "2" || seg === "3") fTrace(parseInt(seg, 10));
+  });
+}
+
+function fTrace(seg){
+  var box = $("ftrace");
+  if (!box) return;
+  if (FT.seg === seg && !box.hidden){ box.hidden = true; FT.seg = -1; return; }
+  FT.seg = seg;
+  var rows = (CAND && CAND.rows) || [];
+  var list = [];
+  for (var i=0;i<rows.length;i++){
+    var st = rows[i].stg || "";
+    if (seg === 3 && st !== "pick") continue;
+    list.push(rows[i]);
+  }
+  // 分组计数：先给结论（几只死在哪一步），再给名单——反过来就是让人自己在 60 行里数
+  var cnt = {}, ord = [];
+  for (var j=0;j<list.length;j++){
+    var k = list[j].stg || "";
+    if (!cnt[k]) { cnt[k] = 0; ord.push(k); }
+    cnt[k]++;
+  }
+  ord.sort(function(a,b){
+    var w = { pick:0, lose:1, broke:2, notac:3, indfull:4, tacfull:5 };
+    return (w[a] == null ? 9 : w[a]) - (w[b] == null ? 9 : w[b]);
+  });
+  // 旧快照（trace 还没进 API）时，名单是一条条"—"——不说明就像页面没画出来
+  var noTr = !(CAND && CAND.TR && Object.keys(CAND.TR).length);
+  var title = seg === 2 ? "进深度分析" : "过闸门入选";
+  var hh = '<div class="fhead"><b>' + title + ' · ' + list.length + ' 只</b><span>'
+    + (noTr ? "本轮快照没带逐只去向（旧版产出的），跑一轮新的就有"
+            : ord.map(function(k){ return (STGT[k] || k || "未记") + " " + cnt[k]; }).join(" · "))
+    + '</span><button id="ftrace-x" class="ghost">收起</button></div>';
+  if (!list.length){
+    hh += '<div class="fempty">今天没有票过闸门。闸门没放开时这里是 0——不是取数失败，也不是页面漏画。</div>';
+  } else {
+    var sorted = [];
+    for (var o=0;o<ord.length;o++){
+      for (var m=0;m<list.length;m++) if ((list[m].stg||"") === ord[o]) sorted.push(list[m]);
+    }
+    hh += '<div class="fgrid">';
+    for (var n=0;n<sorted.length;n++){
+      var r = sorted[n];
+      hh += '<div class="fi' + (r.stg === "pick" ? " gold" : "") + '" title="' + esc(r.why||"") + '">'
+        + '<span class="c">' + esc(r.code) + '</span>'
+        + '<span class="n">' + esc(r.name) + '</span>'
+        + '<span class="w">' + esc(r.why || STGT[r.stg] || "—") + '</span></div>';
+    }
+    hh += '</div>';
+  }
+  box.innerHTML = hh;
+  box.hidden = false;
+  if ($("ftrace-x")) $("ftrace-x").onclick = function(){ box.hidden = true; FT.seg = -1; };
+}
+
 function renderPick(){
   if (!CAND) return;
   var d = CAND, p = d.pick || {};
@@ -4469,16 +4624,24 @@ function renderPick(){
     ["过闸门入选", (p.n_pick == null ? 0 : p.n_pick)]
   ];
   var colors = ["var(--t2)","var(--t2)","var(--blue)","var(--gold)"];
+  // 第 1 段（内置 π 800）的名单在上游产线，本机只拿到一个数，点开也只能说"没有名单"；
+  // 第 2 段同理。能诚实展开的是第 3、4 段——那 60 只本机逐只算过、也逐只记下了原因。
+  var hot = [false, false, true, true];
+  var why0 = ["候选池由上游产线产出，本机只拿到数量",
+              "这一段的实时硬过滤在上游完成，本机不收名单",
+              "点开看这 {n} 只各自停在哪一步".replace("{n}", steps[2][1]),
+              "点开看入选名单（今天为 0 就是 0，不放宽）"];
   var h = "";
   for (var i=0;i<steps.length;i++){
     if (i > 0){
       var drop = steps[i-1][1] - steps[i][1];
       h += '<div class="farrow">→<i>'+(drop > 0 ? "-"+drop : "")+'</i></div>';
     }
-    h += '<div class="fstep"><b style="color:'+colors[i]+'">'+steps[i][1]+'</b>'
-       + '<span>'+steps[i][0]+'</span></div>';
+    h += '<div class="fstep'+(hot[i] ? ' hot' : '')+'" data-seg="'+i+'" title="'+esc(why0[i])+'"><b style="color:'+colors[i]+'">'+steps[i][1]+'</b>'
+       + '<span>'+steps[i][0]+(hot[i] ? ' <i style="font-style:normal;color:#5F6E7E">▾</i>' : '')+'</span></div>';
   }
   $("funnel").innerHTML = h;
+  funnelBind();
 
   // 候选表（T-62：先按过滤条筛、再按表头排序，都只影响看得见的次序）
   pkHead();
@@ -4503,6 +4666,8 @@ function renderPick(){
         + '<div class="r dim">'+(r.amt==null ? "—" : r.amt.toFixed(2)+"亿")+'</div>'
         + '<div class="r dim">'+(r.vr==null ? "—" : r.vr.toFixed(1))+'</div>'
         + '<div class="dim">'+esc(r.ind||"—")+'</div>'
+        + '<div class="'+(STGC[r.stg]||"t2")+'" title="'+esc(r.why||"这一轮没有记录")+'">'
+        + esc(STGT[r.stg]||"—")+'</div>'
         + '<div class="pdv" data-code="'+esc(r.code)+'" data-name="'+esc(r.name)+'"'
         + ' data-price="'+(r.price||0)+'" data-chgp="'+(r.chgp||0)+'" data-ind="'+esc(r.ind||"")+'" data-desc="'+esc(r.desc||"")+'"'
         + ' title="看个股信息（不切页）">›</div>'
@@ -4523,10 +4688,37 @@ function renderPick(){
   prm += kv("跳过", p.n_skip==null ? "—" : p.n_skip);
   $("pk-params").innerHTML = prm;
 
-  var ss = p.skip_stat || {}, sh = "";
-  var keys = Object.keys(ss);
-  if (!keys.length) sh = '<div class="concl">无</div>';
-  else for (var k=0;k<keys.length;k++) sh += kv(keys[k], ss[keys[k]]);
+  // T-115：这一栏原来读 skip_stat 的三个粗计数，和漏斗点开的逐只名单是两个口径，
+  // 同一页上两个数字对不上（这里"破位 6"、名单里"破位 1"）。有逐只去向就以它为准，
+  // 没有（旧快照）才退回 skip_stat，并在角上标出用的是哪一份。
+  var sh = "", tcnt = {}, tn = 0, npk = 0;
+  if (CAND && CAND.TR){
+    for (var cd in CAND.TR){
+      if (!CAND.TR.hasOwnProperty(cd)) continue;
+      var st0 = CAND.TR[cd].st;
+      if (st0 === "pick"){ npk++; continue; }
+      tcnt[st0] = (tcnt[st0] || 0) + 1; tn++;
+    }
+  }
+  if (tn + npk > 0){
+    var wo = { lose:0, broke:1, notac:2, indfull:3, tacfull:4 };
+    var ks = Object.keys(tcnt).sort(function(a,b){
+      return (wo[a] == null ? 9 : wo[a]) - (wo[b] == null ? 9 : wo[b]);
+    });
+    for (var k2=0;k2<ks.length;k2++)
+      sh += kv("未入选 · " + (STGT[ks[k2]] || ks[k2]), tcnt[ks[k2]]);
+    sh += kv("入选", npk, npk > 0 ? "up" : "");
+    sh += '<div class="concl" style="color:#5F6E7E">口径：进深度分析的 ' + (tn + npk)
+        + ' 只，逐只去向（点漏斗第 3 段看名单）</div>';
+  } else {
+    var ss = p.skip_stat || {};
+    var keys = Object.keys(ss);
+    if (!keys.length) sh = '<div class="concl">无</div>';
+    else {
+      for (var k=0;k<keys.length;k++) sh += kv(keys[k], ss[keys[k]]);
+      sh += '<div class="concl" style="color:#5F6E7E">口径：本轮快照只有粗计数，跑一轮新的就有逐只名单</div>';
+    }
+  }
   $("pk-skip").innerHTML = sh;
 
   var ta = p.tactics || [], th = "";
@@ -7804,27 +7996,93 @@ var CMDS = [
   {t:"打开快捷键帮助", a:"help bangzhu 快捷键 ?", g:"帮助", k:"?", run:function(){ openHelp(); }}
 ];
 
-var PAL = { on:false, i:0, list:[] };
+var PAL = { on:false, i:0, list:[], q:"" };
+
+/* T-114：面板记得"上次用过哪几条"，也接受"带参数的命令"。
+   参数式命令不另做一套 UI——它伪装成列表里的第一条，键盘流程（↑↓/Enter）一个字不用改。 */
+var PALKEY = "v4.paluse";
+
+function palUsed(){
+  try { var a = JSON.parse(localStorage.getItem(PALKEY) || "[]"); return a instanceof Array ? a : []; }
+  catch (e) { return []; }
+}
+function palRemember(t){
+  try {
+    var a = palUsed().filter(function(x){ return x !== t; });
+    a.unshift(t);
+    localStorage.setItem(PALKEY, JSON.stringify(a.slice(0, 6)));
+  } catch (e) { }
+}
+function palRecent(n){
+  var used = palUsed(), out = [];
+  for (var i = 0; i < used.length && out.length < n; i++){
+    for (var j = 0; j < CMDS.length; j++) if (CMDS[j].t === used[i]) { out.push(CMDS[j]); break; }
+  }
+  return out;
+}
+
+/* 参数式：`看 600519` / `加 茅台` / `导出 候选`。只认"恰好两个词"，免得把整词命令也吃进来。 */
+function palParamCmd(q){
+  var mm = /^([^\s]+)\s+([^\s]+)\s*$/.exec((q || "").trim());
+  if (!mm) return null;
+  var verb = mm[1].toLowerCase(), arg = mm[2];
+  if (["看","查看","打开","go","open"].indexOf(verb) >= 0)
+    return { t: "看 " + arg + " → 个股详情", g: "参数", k: "Enter", run: function(){ palOpenStock(arg); } };
+  if (["加","添加","入池","add"].indexOf(verb) >= 0)
+    return { t: "加 " + arg + " → 进池子", g: "参数", k: "Enter",
+             run: function(){ openAdd(); if ($("addq")){ $("addq").value = arg; searchAdd(); } } };
+  if (["导出","export"].indexOf(verb) >= 0){
+    var map = {"盯盘":function(){expWatch();}, "盯盘池":function(){expWatch();},
+               "候选":function(){expCand();}, "选股":function(){expPick();}};
+    if (map[arg]) return { t: "导出 " + arg + " CSV", g: "参数", k: "Enter", run: map[arg] };
+  }
+  return null;
+}
+
+/* 6 位代码直接开；否则按名称/首字母问一次 /api/names——这条路上改票最多的是"我记得它叫啥" */
+function palOpenStock(arg){
+  if (/^[0-9]{6}$/.test(arg)) { openStock(arg, ""); return; }
+  get("/api/names?q=" + encodeURIComponent(arg)).then(function(d){
+    var hs = (d && d.hits) || [];
+    if (!hs.length){ toast("没找到「" + arg + "」", true); return; }
+    openStock(hs[0].c || hs[0].code, hs[0].n || hs[0].name || "");
+  }).catch(function(){ toast("查名字失败，试试 6 位代码", true); });
+}
 
 function palMatch(q){
   q = (q || "").trim().toLowerCase();
-  if (!q) return CMDS.slice(0, 12);
+  if (!q){
+    var rc = palRecent(3), out0 = rc.slice(), seen = {};
+    for (var r = 0; r < rc.length; r++) seen[rc[r].t] = 1;
+    for (var c0 = 0; c0 < CMDS.length && out0.length < 12; c0++)
+      if (!seen[CMDS[c0].t]) out0.push(CMDS[c0]);
+    return out0;
+  }
+  var pc0 = palParamCmd(q);
   var out = [];
   for (var i = 0; i < CMDS.length; i++){
     var c = CMDS[i], s2 = (c.t + " " + (c.a || "")).toLowerCase();
     if (s2.indexOf(q) >= 0) out.push(c);
   }
-  return out.slice(0, 12);
+  out = out.slice(0, 12);
+  return pc0 ? [pc0].concat(out) : out;
+}
+
+
+function recentMark(t){
+  if (PAL.q) return false;
+  return palUsed().slice(0, 3).indexOf(t) >= 0;
 }
 
 function palPaint(q){
+  PAL.q = (q || "").trim();
   PAL.list = palMatch(q);
   PAL.i = 0;
   var h = "";
   for (var i = 0; i < PAL.list.length; i++){
     var c = PAL.list[i];
     h += '<div class="pli' + (i === 0 ? " on" : "") + '" data-i="' + i + '">'
-       + '<span>' + esc(c.t) + '</span><span class="pg">' + esc(c.g || "") + '</span>'
+       + '<span>' + esc(c.t) + (recentMark(c.t) ? ' <em class="pre">最近</em>' : '') + '</span><span class="pg">' + esc(c.g || "") + '</span>'
        + (c.k ? '<span class="pk">' + esc(c.k) + '</span>' : '<span class="pk"></span>')
        + '</div>';
   }
@@ -7858,6 +8116,7 @@ function closePal(){
 
 function runPal(i){
   var c = PAL.list[i == null ? PAL.i : i];
+  if (c && c.t) palRemember(c.t);
   closePal();
   if (c && c.run){ try { c.run(); } catch (e) { console.warn("[pal]", c.t, e); } }
 }

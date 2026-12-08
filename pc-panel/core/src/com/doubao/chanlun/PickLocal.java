@@ -182,7 +182,11 @@ public class PickLocal {
         HashMap<String, double[]> H = healthStats(ctx);          // 已结算样本的档位体检
         int nSkip = 0, nNoTac = 0;
         int nBroke = 0;                       // v7.53：现价已破日线ZD，剔除
-        int nFarHit = 0;                                       // 8.46.0：距加位>3% 只扣分，不再踢出名单
+        int nFarHit = 0;
+        // T-115：每只候选的去向都要留一条痕。原来只数「破位/距加位/其他」三个计数，
+        // 用户看到 60 只进深度分析、0 只入选，问「那 60 只具体因为什么被刷掉」——答不出来。
+        // 这里按「票 → 段 → 原因」逐只记，60 行几百字节，前端直接读来点漏斗。
+        List<String[]> traces = new ArrayList<String[]>();                                       // 8.46.0：距加位>3% 只扣分，不再踢出名单
         // 8.40.15：中证2000 当日涨跌——短线主战场是小盘，相对强度要用它做基准
         double idxChg = 0;
         try {
@@ -198,6 +202,8 @@ public class PickLocal {
         int envSc = EnvScore.total();
         for (int i = 0; i < cand.size(); i++) {
             String[] c0 = cand.get(i);
+            String stg = "", wh = "";
+            double netv = Double.NaN, atrv = Double.NaN;
             try {
                 stage = "逐票算结构/加分 " + (i + 1) + "/" + cand.size();
                 Data.Row r = new Data.Row();
@@ -210,20 +216,20 @@ public class PickLocal {
                 r.amt = Fmt.num(c0[7]);
                 // 8.40.15：日内最高/最低带进来，短线质量分要算收盘在当日区间的位置（CLV）
                 if (c0.length > 9) { r.high = Fmt.num(c0[8]); r.low = Fmt.num(c0[9]); }
-                if (r.price <= 0) { nSkip++; continue; }                          // 停牌
+                if (r.price <= 0) { nSkip++; stg="skip"; wh="停牌 / 无价"; continue; }
                 // 已封涨停：收盘买不到（创业板/科创 20cm，主板 10cm），尾盘口径下这票根本没法成交
                 boolean cm20 = r.code.startsWith("300") || r.code.startsWith("301")
                         || r.code.startsWith("688") || r.code.startsWith("689");
-                if (r.chgp >= (cm20 ? 19.5 : 9.5)) { nSkip++; continue; }
+                if (r.chgp >= (cm20 ? 19.5 : 9.5)) { nSkip++; stg="zt"; wh="已封涨停，尾盘买不到"; continue; }
                 // ST/退市风险：涨跌停 5%，且与 user 的短线圈完全不是一回事，一律不进名单
-                if (r.name != null && (r.name.contains("ST") || r.name.contains("退"))) { nSkip++; continue; }
+                if (r.name != null && (r.name.contains("ST") || r.name.contains("退"))) { nSkip++; stg="st"; wh="ST / 退市风险"; continue; }
                 // 名称没取到就判断不了 ST，保守起见也不进名单（pick.py 同口径）
-                if (r.name == null || r.name.isEmpty() || r.name.equals(r.code)) { nSkip++; continue; }
+                if (r.name == null || r.name.isEmpty() || r.name.equals(r.code)) { nSkip++; stg="noname"; wh="名称未取到，判不了 ST"; continue; }
                 Data.kline(r);
-                if (r.err != null) { nSkip++; continue; }
+                if (r.err != null) { nSkip++; stg="nodata"; wh="K 线取不到：" + r.err; continue; }
                 // 8.40.15：次新硬剔。日线不足 60 根时笔和中枢本身是坏的，而次新恰恰最容易被诱多；
                 // 原来只扣 5 分、照样能进名单。
-                if (r.warn != null && r.warn.contains("次新")) { nSkip++; continue; }
+                if (r.warn != null && r.warn.contains("次新")) { nSkip++; stg="newipo"; wh="次新，日线不足 60 根"; continue; }
                 Data.t1grade(r);
                 AutoCand.flow(r);
                 try {
@@ -235,7 +241,7 @@ public class PickLocal {
                 } catch (Throwable ignore) { }
                 Data.grade(r);
                 // v7.53 硬过滤①：现价已跌破日线中枢下沿 → 结构已坏，不进名单
-                if (r.zd > 0 && r.price < r.zd) { nBroke++; continue; }
+                if (r.zd > 0 && r.price < r.zd) { nBroke++; stg="broke"; wh="已破日线中枢下沿 " + Fmt.fmt(r.zd, 2); continue; }
                 // v7.53 硬过滤②：站不上加位且距加位 >3% → 只进观察区，不当可做
                 boolean far = r.zg > 0 && r.price < r.zg && (r.zg - r.price) / r.price > 0.03;
                 int b = r.bonus;
@@ -244,26 +250,26 @@ public class PickLocal {
                 double adj = flag == 1 ? -0.30 : (flag == -1 ? 0.20 : 0.0);
 
                 double[] tk = mapTac(tacs, mkt, b, tacPick, tacGrid);
-                if (tk == null) { nNoTac++; continue; }
+                if (tk == null) { nNoTac++; stg="notac"; wh="结构×市况没有可用战法"; continue; }
                 // v9.0.0：净期望改读「结构档×加分档」近一年格子（与 pick.py / 电脑端同一张表），
                 // 战法表只用它的名字和次日条件。旧口径 tk[6] 是两年条件均值，样本多 1600 笔就能跳 30bp。
                 int gi = "A".equals(r.t1) ? 0 : ("B".equals(r.t1) ? 1 : 2);
                 int bi0 = Math.max(0, Math.min(4, b));
                 int[] ce = Data.cell250(gi, bi0);
                 int bhold = Data.bestHold(gi, bi0);
-                double net = ce[bhold - 1] / 100.0;
+                double net = ce[bhold - 1] / 100.0; netv = net;
                 // 8.40.15：格子按 0.15% 双边扣，小票按成交额补足差额（滑点/冲击成本）
-                net -= (Data.costPct(r.amt) - 0.15);
+                net -= (Data.costPct(r.amt) - 0.15); netv = net;
                 // 8.40.15：短线质量分（不进加分档 b，只用于排序与展示）
                 int q = Data.shortQ(r, idxChg);
                 String tacName = tacName(mkt, (int) tk[1], (int) tk[2], (int) tk[3], (int) tk[4]);
                 Integer used = perTac.get(tacName);
                 int u = used == null ? 0 : used.intValue();
-                if (u >= PER_TAC) continue;
+                { if (u >= PER_TAC) { stg="tacfull"; wh="同战法「" + tacName + "」已满 " + PER_TAC + " 只"; continue; } }
                 String indk = r.ind == null ? "" : r.ind.trim();
                 Integer iu = indCnt.get(indk);
                 int iv = iu == null ? 0 : iu.intValue();
-                if (!indk.isEmpty() && iv >= IND_CAP) { nSkip++; continue; }   // 同行业已满
+                if (!indk.isEmpty() && iv >= IND_CAP) { nSkip++; stg="indfull"; wh="同行业「" + indk + "」已满 " + IND_CAP + " 只"; continue; }
                 boolean hbad = healthBad(H, mkt, b);
 
                 JSONObject o = new JSONObject();
@@ -285,7 +291,7 @@ public class PickLocal {
                 o.put("net", round2(net));
                 // 8.40.15：风险调整后的排序键 = 净期望 / ATR%。原来纯按 net 排，
                 // 同格票大量并列，实际退化成「成交额小的优先」，等于系统性偏向低流动性。
-                double atrPct = r.atr > 0 && r.price > 0 ? r.atr / r.price * 100 : 1.0;
+                double atrPct = r.atr > 0 && r.price > 0 ? r.atr / r.price * 100 : 1.0; atrv = atrPct;
                 // 8.45.0：态×档从「拦」改成「扣分」，命中只压名次
                 int gbScore = GateB.score(st, b);
                 // 8.45.0：评分构成 = 净期望（主分）+ 态档扣分 + 实盘体检扣分 + 环境（日级，只影响出几只）。
@@ -322,6 +328,7 @@ public class PickLocal {
                 // 8.45.0：gbBlock 与 healthBad 同样从入选条件里退出，改成分数进 risk。
                 // 到这里 okq 只剩两条数值事实：净期望为正、没被标成回避——其余全部是名次问题。
                 boolean okq = net > 0;
+                if (!okq) { stg="lose"; wh="净期望 " + Fmt.fmt(net, 2) + "% ≤ 0，只展示不入选"; }
                 o.put("ok", okq ? 1 : 0);
                 if (obsOnly) {
                     o.put("unc", 1);
@@ -365,7 +372,14 @@ public class PickLocal {
                 risks.add(Double.valueOf(riskV));
                 perTac.put(tacName, Integer.valueOf(u + 1));
                 if (!indk.isEmpty()) indCnt.put(indk, Integer.valueOf(iv + 1));
-            } catch (Throwable ignore) { nSkip++; }
+                if (stg.isEmpty()) stg = "pick";     // 走完全程的都是入选
+                if (wh.isEmpty() && "pick".equals(stg))
+                    wh = "入选 · 净 " + Fmt.fmt(netv, 2) + "% / ATR " + Fmt.fmt(atrv, 1) + "%";
+            } catch (Throwable ignore) { nSkip++; stg="err"; wh="异常跳过"; }
+            finally {
+                // 每只都留一条，包括被 continue 掉的——漏斗点开时才有名单可看
+                traces.add(new String[]{c0[0], c0[1], stg, wh});
+            }
             try { Thread.sleep(120); } catch (Throwable ignore) { }
         }
 
@@ -532,6 +546,19 @@ public class PickLocal {
                 ss.put("距加位", nFarHit);
                 ss.put("其他", nSkip);
                 out.put("skip_stat", ss);
+            } catch (Throwable ignore) { }
+            try {
+                JSONArray tr = new JSONArray();
+                for (int i = 0; i < traces.size(); i++) {
+                    String[] t0 = traces.get(i);
+                    JSONArray a = new JSONArray();
+                    a.put(t0[0] == null ? "" : t0[0]);
+                    a.put(t0[1] == null ? "" : t0[1]);
+                    a.put(t0[2]);
+                    a.put(t0[3]);
+                    tr.put(a);
+                }
+                out.put("trace", tr);
             } catch (Throwable ignore) { }
             out.put("concl", concl);
             // 8.40.15：仓位与情绪口径上屏（页面读了就显示，不读也不影响）
