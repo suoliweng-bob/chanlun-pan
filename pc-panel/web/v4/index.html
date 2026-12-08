@@ -7614,7 +7614,9 @@ function aiReview(){
     });
     L.push("- 板块热度前三：" + (boards.join("；") || "—"));
 
-    var poolLines = rows.slice(0, 20).map(function(x){
+    // 池子最多列 10 只：18 只全列会到 2500 字，下游模型的注意力反而会散
+    var rowsCap = 10;
+    var poolLines = rows.slice(0, rowsCap).map(function(x){
       return x.name + "（" + x.code + "）" + numS(x.price, 2) + " " + pctS(x.chgp)
         + "，量比 " + numS(x.vr, 2) + "，换手 " + numS(x.turn, 2) + "%，档位 " + (x.tier || "—")
         + "，买卖点 " + (x.buy || "—") + "，位置 " + (x.dpos || "—")
@@ -7622,6 +7624,7 @@ function aiReview(){
     });
     L.push("- 池子 " + rows.length + " 只" + (poolLines.length ? "：" : "（空）"));
     for (i = 0; i < poolLines.length; i++) L.push("  " + (i + 1) + ". " + poolLines[i]);
+    if (rows.length > rowsCap) L.push("  …另有 " + (rows.length - rowsCap) + " 只未列，明细见盯盘台表格");
 
     var tacs = (pk.tactics || []).slice(0, 3).map(function(t){
       return t.name + " 胜率 " + numS(t.wr, 1) + "%（n=" + numS(t.n, 0) + "，次日均 " + pctS(t.avg) + "）";
