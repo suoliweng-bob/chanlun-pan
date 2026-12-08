@@ -179,7 +179,7 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 .pickbody{flex:1;display:flex;min-height:0}
 .pickleft{flex:1;display:flex;flex-direction:column;min-width:0;background:var(--panel)}
 /* T-115：表尾加「去向」一列——60 只进深度分析、0 只入选，最该被问的就是"它们各自死在哪一步" */
-.pgrid{display:grid;grid-template-columns:34px 60px 92px 62px 60px 68px 54px 1fr 96px 24px}
+.pgrid{display:grid;grid-template-columns:34px 60px 92px 62px 60px 68px 54px 1fr 96px 20px 24px}
 .pthead{
   height:27px;flex:0 0 27px;background:var(--panel2);border-bottom:1px solid var(--line2);
   font-size:10.5px;color:var(--t2);user-select:none;
@@ -240,6 +240,10 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 #pkdraw .pdseed{color:#8A99A8;font-size:12px;line-height:18px;margin:0 0 10px;padding-left:8px;border-left:2px solid rgba(200,164,80,.45)}
 #pkdraw .pdretry{color:var(--gold);margin-left:8px;cursor:pointer;text-decoration:underline dotted}
 .prow .pdv{cursor:pointer;color:#5F6E7E;font-size:13px;text-align:center;line-height:25px}
+.prow .padd{cursor:pointer;color:#3E4A56;font-size:12px;text-align:center;line-height:25px}
+.prow .padd:hover{color:var(--gold)}
+.prow .pkstg{cursor:pointer}
+.prow .pkstg:hover{text-decoration:underline}
 .prow .pdv:hover{color:var(--gold)}
 .prow.psel .pdv{color:var(--gold)}
 /* ---------- 设置 ---------- */
@@ -2177,7 +2181,10 @@ function renderChrome(){
   // poolN 来自 pool.txt，pool 数组来自上一轮 view——加完票到跑完之间两者会差一只
   $("sizes").textContent = "池子 " + (SH.poolN != null ? SH.poolN : (SH.pool?SH.pool.length:0))
     + " · 候选 " + ((SH.pick&&SH.pick.n_cand)||0)
-    + " · 跳过 " + ((SH.pick&&SH.pick.n_skip)||0);
+    // "跳过"是 n_skip（不含破位），和右栏"未入选合计"差 1；顶栏这里直接给
+    // "候选 - 入选"的差，与候选数/入选数同源，不用人自己算
+    + " · 未入选 " + ((SH.pick && SH.pick.n_cand != null)
+        ? (SH.pick.n_cand - (SH.pick.n || 0)) : ((SH.pick && SH.pick.n_skip) || 0));
   var failed = f.failed || [];
   // 以前这里只写"失败 N 项"，看不出来是哪几项，而且服务端永远回空数组，所以从来没出现过。
   // 现在真的带上清单了：hover 列明细，点一下把清单复制到剪贴板（排错时要贴给别人看）。
@@ -3298,11 +3305,24 @@ function actMenuPick(a){
     if (window.__bd && window.__bd.open) window.__bd.open(code, MENU.nm || "");
     return;
   }
+  // 一行一个"加"+：右键那套藏起来的入口，给它一个看得见的等价
   var g = (a === "pmain") ? "main" : "watch";
   var wh = MENU.why ? ("&why=" + encodeURIComponent(MENU.why)) : "";
   post("/api/pool/add?code=" + encodeURIComponent(code) + "&group=" + g + wh).then(function(d){
     toast("已加入" + (g === "main" ? "主线" : "观察") + "，池子 " + d.n + " 只");
     // /api/shell 的 pool 是上一轮快照，本地先补一条，免得同一只票连点两次白跑
+    if (SH && SH.pool && SH.pool.indexOf(code) < 0) SH.pool.push(code);
+    loadShell().then(loadRows);
+  }).catch(function(e){ toast(e.message, true); });
+}
+
+/* 行内 + ：一键入池到观察组。走的是和右键「加进观察」同一条 /api/pool/add，
+   成功后本地先补一条 SH.pool —— /api/shell 的 pool 是上一轮快照，
+   不补的话同一只连点两次会白跑一趟还提示"已在池里" */
+function pkAddOne(code, nm){
+  if (!code) return;
+  post("/api/pool/add?code=" + encodeURIComponent(code) + "&group=watch").then(function(d){
+    toast("已加入观察 · " + (nm || code) + "，池子 " + d.n + " 只");
     if (SH && SH.pool && SH.pool.indexOf(code) < 0) SH.pool.push(code);
     loadShell().then(loadRows);
   }).catch(function(e){ toast(e.message, true); });
@@ -3851,6 +3871,19 @@ function bindAdd(){
   if ($("cand-rows")) $("cand-rows").addEventListener("click", function(ev){
     var el = ev.target, row = null;
     while (el && el !== this){ if (el.classList && el.classList.contains("prow")){ row = el; break; } el = el.parentNode; }
+    // 行内 + ：一键入池（右键菜单里本来就有，但右键是藏起来的入口，人不一定会去摸）
+    if (ev.target && ev.target.classList && ev.target.classList.contains("padd")){
+      pkAddOne(ev.target.getAttribute("data-code"), ev.target.getAttribute("data-name") || "");
+      ev.stopPropagation();
+      return;
+    }
+    // 点去向格 = 只看这一类；再点同格取消
+    if (ev.target && ev.target.classList && ev.target.classList.contains("pkstg")){
+      var sg = ev.target.getAttribute("data-stg") || "";
+      if (sg){ PK.stg = (PK.stg === sg) ? null : sg; renderPick(); }
+      ev.stopPropagation();
+      return;
+    }
     if (ev.target && ev.target.classList && ev.target.classList.contains("pdv")){
       openBrief(ev.target.getAttribute("data-code"), ev.target.getAttribute("data-name") || "", {
         price: parseFloat(ev.target.getAttribute("data-price")) || 0,
@@ -4359,7 +4392,7 @@ var PKSET = {}, PKLAST = "";
       （按涨幅排完还是 3/7/12，不是 1/2/3），否则用户会以为排名变了。
    ② 全选、Shift 区间按"可见行"算。过滤态下全选把 60 只全勾上、
       用户以为只勾了眼前 5 只，是这里最容易出事的地方。 */
-var PK = { k:null, desc:true, q:"" };
+var PK = { k:null, desc:true, q:"", stg:null };
 
 function pkView(){
   var rs = (CAND && CAND.rows) ? CAND.rows : [];
@@ -4371,6 +4404,8 @@ function pkView(){
                  + String(r.ind||"") + " " + String(r.desc||"")).toLowerCase();
       if (hay.indexOf(q) < 0) continue;
     }
+    // 去向过滤：点表格里的去向格切一次，再点同格取消（T-116）
+    if (PK.stg && (r.stg || "") !== PK.stg) continue;
     a.push({ r:r, i:i });
   }
   if (PK.k) a.sort(function(x,y){ return cmpVals(x.r[PK.k], y.r[PK.k], PK.desc); });
@@ -4387,7 +4422,7 @@ function pkSort(k){
 }
 
 function pkReset(){
-  PK = { k:null, desc:true, q:"" };
+  PK = { k:null, desc:true, q:"", stg:null };
   if ($("pkq")) $("pkq").value = "";
   renderPick();
 }
@@ -4529,7 +4564,14 @@ function pkHead(){
     hs[i].textContent = m[k] + (on ? (PK.desc ? " ↓" : " ↑") : "");
   }
   var all = (CAND && CAND.rows) ? CAND.rows.length : 0;
-  if ($("pkqinfo")) $("pkqinfo").textContent = PK.q ? ("命中 " + pkView().length + " / " + all) : "";
+  if ($("pkqinfo")){
+    // 过滤条里同时要能看出"现在是按去向筛的"和"筛完还剩几只"，否则点了格只剩几十行，
+    // 人只会以为数据丢了
+    var nv = pkView().length, t0 = "";
+    if (PK.stg) t0 = "去向 " + (STGT[PK.stg] || PK.stg) + " · " + nv + " / " + all;
+    else if (PK.q) t0 = "命中 " + nv + " / " + all;
+    $("pkqinfo").textContent = t0;
+  }
   if ($("pksortinfo")) $("pksortinfo").textContent = PK.k
     ? ("按" + m[PK.k] + (PK.desc ? "降序" : "升序") + " · # 仍是候选原序")
     : "";
@@ -4670,8 +4712,11 @@ function renderPick(){
         + '<div class="r dim">'+(r.amt==null ? "—" : r.amt.toFixed(2)+"亿")+'</div>'
         + '<div class="r dim">'+(r.vr==null ? "—" : r.vr.toFixed(1))+'</div>'
         + '<div class="dim">'+esc(r.ind||"—")+'</div>'
-        + '<div class="'+(STGC[r.stg]||"t2")+'" title="'+esc(r.why||"这一轮没有记录")+'">'
+        + '<div class="pkstg '+(STGC[r.stg]||"t2")+'" data-stg="'+esc(r.stg||"")+'"'
+        + ' title="'+esc((STGT[r.stg]||"—")+"：点一下只看这一类，再点取消\n"+(r.why||"这一轮没有记录"))+'">'
         + esc(STGT[r.stg]||"—")+'</div>'
+        + '<div class="padd" data-code="'+esc(r.code)+'" data-name="'+esc(r.name)+'"'
+        + ' title="直接加入观察池（右键还有主线/复制代码）">+</div>'
         + '<div class="pdv" data-code="'+esc(r.code)+'" data-name="'+esc(r.name)+'"'
         + ' data-price="'+(r.price||0)+'" data-chgp="'+(r.chgp||0)+'" data-ind="'+esc(r.ind||"")+'" data-desc="'+esc(r.desc||"")+'"'
         + ' title="看个股信息（不切页）">›</div>'

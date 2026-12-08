@@ -87,7 +87,9 @@ def main():
         nrow = ev("document.querySelectorAll('#cand-rows .prow').length")
         ncell = ev("document.querySelectorAll('#cand-rows .prow').length && document.querySelectorAll('#cand-rows .prow')[0].children.length")
         a("候选行数与接口一致", nrow, len(d.get("rows") or []))
-        a("每行 10 格（多了去向列）", ncell, 10)
+        a("每行 11 格（去向 + 行内加号）", ncell, 11)
+        a("行内加号每行都有", ev("document.querySelectorAll('#cand-rows .prow .padd').length"),
+          ev("document.querySelectorAll('#cand-rows .prow').length"))
 
         # ② 未记录的票显示「—」，不能显示 0 / 空
         lbl0 = ev("document.querySelectorAll('#cand-rows .prow')[0].children[8].textContent.trim()")
