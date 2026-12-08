@@ -109,6 +109,9 @@ def main():
         if has:
             a("名单条数 == 深度分析只数", ev("document.querySelectorAll('#ftrace .fi').length"), d.get("n"))
             a("头部有分组计数", "无战法" in (ev("document.querySelector('#ftrace .fhead span').textContent") or ""), True)
+            # 名单带候选原序：表格按用户选的列排序、名单按原序，不带序号两边对不上
+            a("名单每行都带原序号", ev("(function(){var a=document.querySelectorAll('#ftrace .fi');var bad=0;for(var i=0;i<a.length;i++){var x=a[i].querySelector('.i');if(!x||!/^[0-9]+$/.test(x.textContent))bad++}return bad})()"), 0)
+            a("序号首条与表格 # 对得上", ev("(function(){var f=document.querySelector('#ftrace .fi .i').textContent;var rows=document.querySelectorAll('#cand-rows .prow');var c=document.querySelector('#ftrace .fi .c').textContent;for(var i=0;i<rows.length;i++){if(rows[i].dataset.code===c)return String(i+1)===f}return false})()"), True)
             a("名单只数不超过可视高度（限高滚动）", ev("(function(){var g=document.querySelector('#ftrace .fgrid');return g.scrollHeight>g.clientHeight||g.clientHeight<=200})()"), True)
             lbl1 = ev("document.querySelectorAll('#cand-rows .prow')[0].children[8].textContent.trim()")
             a("去向量程与名单同一套标签", lbl1 in ("入选", "净≤0", "破位", "无战法", "行业满", "战法满", "涨停", "ST", "缺名", "无K线", "次新", "过滤", "异常", "—"), True)

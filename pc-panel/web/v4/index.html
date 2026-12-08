@@ -166,6 +166,7 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 #ftrace .fgrid::-webkit-scrollbar{width:8px}
 #ftrace .fgrid::-webkit-scrollbar-thumb{background:#2A3340;border-radius:4px}
 #ftrace .fi{display:flex;gap:6px;font-size:11.5px;line-height:19px;white-space:nowrap;overflow:hidden}
+#ftrace .fi .i{color:#4E5B68;width:20px;flex:none;text-align:right}
 #ftrace .fi .c{color:var(--t3);width:46px;flex:none}
 #ftrace .fi .n{width:66px;flex:none;overflow:hidden;text-overflow:ellipsis}
 #ftrace .fi .w{color:var(--t2);flex:1;overflow:hidden;text-overflow:ellipsis}
@@ -4570,12 +4571,14 @@ function fTrace(seg){
   for (var i=0;i<rows.length;i++){
     var st = rows[i].stg || "";
     if (seg === 3 && st !== "pick") continue;
-    list.push(rows[i]);
+    // 带上候选原序（表里 # 那个数）：名单按原序排、表格按用户选的列排，
+    // 不带序号的话两边顺序不同，对不上哪只是哪只
+    list.push({ r: rows[i], n: i + 1 });
   }
   // 分组计数：先给结论（几只死在哪一步），再给名单——反过来就是让人自己在 60 行里数
   var cnt = {}, ord = [];
   for (var j=0;j<list.length;j++){
-    var k = list[j].stg || "";
+    var k = list[j].r.stg || "";
     if (!cnt[k]) { cnt[k] = 0; ord.push(k); }
     cnt[k]++;
   }
@@ -4595,12 +4598,13 @@ function fTrace(seg){
   } else {
     var sorted = [];
     for (var o=0;o<ord.length;o++){
-      for (var m=0;m<list.length;m++) if ((list[m].stg||"") === ord[o]) sorted.push(list[m]);
+      for (var m=0;m<list.length;m++) if ((list[m].r.stg||"") === ord[o]) sorted.push(list[m]);
     }
     hh += '<div class="fgrid">';
     for (var n=0;n<sorted.length;n++){
-      var r = sorted[n];
+      var e0 = sorted[n], r = e0.r;
       hh += '<div class="fi' + (r.stg === "pick" ? " gold" : "") + '" title="' + esc(r.why||"") + '">'
+        + '<span class="i">' + e0.n + '</span>'
         + '<span class="c">' + esc(r.code) + '</span>'
         + '<span class="n">' + esc(r.name) + '</span>'
         + '<span class="w">' + esc(r.why || STGT[r.stg] || "—") + '</span></div>';
@@ -4685,7 +4689,10 @@ function renderPick(){
   prm += kv("行动阈值", p.act_on==null ? "—" : Number(p.act_on).toFixed(2));
   prm += kv("环境分", envSc==null ? "—" : envSc, envSc>0?"up":(envSc<0?"dn":""));
   prm += kv("候选 / 入选", (p.n_cand==null?"—":p.n_cand) + " / " + (p.n_pick==null?"—":p.n_pick));
-  prm += kv("跳过", p.n_skip==null ? "—" : p.n_skip);
+  // 有逐只去向时这一行不显示：n_skip 不含破位（破位单算），和下面「未入选合计」差 1，
+  // 同一栏里两个数对不上，比少一行更难解释
+  if (!(CAND && CAND.TR && Object.keys(CAND.TR).length))
+    prm += kv("跳过", p.n_skip==null ? "—" : p.n_skip);
   $("pk-params").innerHTML = prm;
 
   // T-115：这一栏原来读 skip_stat 的三个粗计数，和漏斗点开的逐只名单是两个口径，
