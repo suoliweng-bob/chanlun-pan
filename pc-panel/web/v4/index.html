@@ -5227,8 +5227,8 @@ function mNote(){
   if (seg === "tac"){
     var as3 = d.asof ? (String(d.asof).slice(4,6) + "-" + String(d.asof).slice(6,8)) : "—";
     info.textContent = "榜 " + as3 + "（盘后）· " + (d.n||0) + " 只上榜票 · 明细 " + (d.days||0) + " 天";
-    note.innerHTML = '<b>四类是规则算出来的，不是数据源给的标签</b>（' + esc(d.rule||"") + '）'
-      + ' · 点一行看代表票 · 龙虎榜是<b>盘后</b>数据，不能拿来做盘中决策；一类净额为正只说明'
+    note.innerHTML = '<b>四类是规则算出来的，不是数据源给的标签</b> —— 点一行看判定规则原文与代表票'
+      + ' · 龙虎榜是<b>盘后</b>数据，不能拿来做盘中决策；一类净额为正只说明'
       + '「上榜前五档合计净买」，不证明这波钱是同一伙人的。';
     return;
   }
