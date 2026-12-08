@@ -27,7 +27,7 @@ public class Serve {
        两边的功能集合、发布节奏都不一样，硬合并只会让"这是哪个端的问题"更难问清。
        前端顶栏那个 "ver v12" 是**数据版本号**（每跑一轮 +1），跟这个不是一回事，
        容易看错，所以顶栏改叫"参数"，产品版本挪到设置页「关于」。 */
-    static final String APP = "4.5.18";
+    static final String APP = "4.5.19";
     static final String BUILD = "20261208";
     static volatile int V = 0;          // 数据版本号，前端靠它判断要不要重拉
     static volatile int CYCLE = 0;      // 已成功跑过几轮
@@ -2165,6 +2165,7 @@ public class Serve {
             return new String[]{"400 Bad Request", "{\"schema\":1,\"err\":\"win 只收 1/3/5/10\"}"};
         if ("one".equals(seg)) return moneyOne(code);
         if ("seat".equals(seg)) return moneySeat();
+        if ("tac".equals(seg)) return moneyTactic();
         if ("board".equals(seg)) return moneyBoard(win);
         return moneyToday(win);
     }
@@ -2526,20 +2527,209 @@ public class Serve {
         o.put("n", rows.length());
         // T-85：席位反查用的「近 N 日实际上榜次数」——seats.json 是产线 90 日统计、只到发版那天，
         // 这里补一个「最近这些天他又露过几次面」，两者口径不同，页面必须分开标。
+        // 4.5.19：再补 hn / hnet / h5net —— 画像回答「他历来怎么样」，这三列回答「他今天在不在、买了多少」。
+        // 画像里没有任何「今天」的数，用户点开席位画像第一眼问的就是「那他今天买了没」，这一列必须补。
         java.util.Map<String, java.util.List<org.json.JSONObject>> ix = seatIndex();
+        String asof = "";
+        if (SEAT_DAYS != null && !SEAT_DAYS.isEmpty()) asof = SEAT_DAYS.get(SEAT_DAYS.size() - 1);
+        o.put("asof", asof);        // 榜是哪天的：龙虎榜是盘后数据，页面不写这一天就等于骗人
+        o.put("ix_days", SEAT_IX_N);
         if (ix != null) {
+            int lastIx = SEAT_IX_N - 1;
             for (int i = 0; i < rows.length(); i++) {
                 org.json.JSONObject y = rows.optJSONObject(i);
                 if (y == null) continue;
                 java.util.List<org.json.JSONObject> l = ix.get(y.optString("s"));
                 if (l == null || l.isEmpty()) continue;
                 String last = "";
-                for (org.json.JSONObject r : l)
-                    if (r.optString("d").compareTo(last) > 0) last = r.optString("d");
+                int hn = 0, h5n = 0;
+                double hnet = 0, hbuy = 0, hsell = 0, h5net = 0;
+                java.util.LinkedHashSet<String> h5co = new java.util.LinkedHashSet<String>();
+                for (org.json.JSONObject r : l) {
+                    String dd = r.optString("d");
+                    if (dd.compareTo(last) > 0) last = dd;
+                    Integer di = SEAT_DAYIX.get(dd);
+                    if (di == null) continue;
+                    double v = r.optDouble("amt", 0);
+                    if (di.intValue() == lastIx) {
+                        hn++;
+                        hnet += v;
+                        if (v > 0) hbuy += v; else hsell += v;
+                    }
+                    if (di.intValue() > lastIx - 5) {
+                        h5n++;
+                        h5net += v;
+                        h5co.add(r.optString("c"));
+                    }
+                }
                 y.put("h20", l.size());
                 y.put("hlast", last);
+                y.put("hn", hn);
+                y.put("hnet", r2(hnet));
+                y.put("hbuy", r2(hbuy));
+                y.put("hsell", r2(hsell));
+                y.put("h5n", h5n);
+                y.put("h5net", r2(h5net));
+                y.put("h5c", h5co.size());
             }
         }
+        return new String[]{"200 OK", o.toString()};
+    }
+
+    /**
+     * 4.5.19：手法四类——把当日上榜的票按「位置 + 营业部方向」分成几类，回答「今天哪类打法在做、谁在做」。
+     *
+     * 为什么只算营业部（tag=游）：机构专用 / 沪深股通是**通道**，同一天买卖来自很多客户，
+     * 给它贴「打板」或「出货」是把一群人的动作说成一个人的意图。通道的资金只能看方向，不能看手法。
+     *
+     * 四类的判定顺序（先位置、再看方向，互斥）：
+     *   位置高 = 涨停(按板性) 或 连板≥2 或 20 日涨幅≥20%
+     *   位置高 + 营业部净卖            → 高位出货
+     *   位置高 + 净买 + 连板≥2         → 连板接力
+     *   位置高 + 净买 + 首板           → 打板追高
+     *   位置不高 + 当日跌 + 净买        → 逆势接货
+     *   其余                          → 其他上榜
+     * 阈值和判定都写在服务端并把 rule 带出去，页面不重算——两处各写一套，迟早说的不是一件事。
+     */
+    static double limitOf(String c) {
+        if (c == null || c.length() != 6) return 10.0;
+        if (c.startsWith("30") || c.startsWith("68")) return 20.0;
+        if (c.startsWith("8") || c.startsWith("4") || c.startsWith("920")) return 30.0;
+        return 10.0;
+    }
+
+    static String[] moneyTactic() {
+        seatIndex();
+        String asof = (SEAT_DAYS == null || SEAT_DAYS.isEmpty()) ? "" : SEAT_DAYS.get(SEAT_DAYS.size() - 1);
+        if (asof.isEmpty())
+            return new String[]{"404 Not Found",
+                "{\"schema\":1,\"err\":\"没有 data/lhb/ 明细，先 /api/lhbscan?d=YYYY-MM-DD 补扫\"}"};
+        Path dir = LhbScan.lhbDir();
+        if (dir == null)
+            return new String[]{"404 Not Found", "{\"schema\":1,\"err\":\"没有 data/lhb/ 目录\"}"};
+        org.json.JSONObject day;
+        try {
+            day = new org.json.JSONObject(new String(
+                    Files.readAllBytes(dir.resolve(asof + ".json")), StandardCharsets.UTF_8));
+        } catch (Throwable t) {
+            return new String[]{"404 Not Found", "{\"schema\":1,\"err\":\"读不到 " + asof + " 的明细\"}"};
+        }
+        org.json.JSONObject st = day.optJSONObject("stocks");
+        String[] KS = new String[]{"chase", "relay", "highbuy", "dip", "dist", "other"};
+        String[] NMS = new String[]{"打板追高", "连板接力", "高位接货", "逆势接货", "高位出货", "其他上榜"};
+        LinkedHashMap<String, org.json.JSONObject> agg = new LinkedHashMap<String, org.json.JSONObject>();
+        HashMap<String, java.util.LinkedHashSet<String>> seatOf = new HashMap<String, java.util.LinkedHashSet<String>>();
+        HashMap<String, java.util.LinkedHashMap<String, Double>> seatAmt = new HashMap<String, java.util.LinkedHashMap<String, Double>>();
+        for (int q = 0; q < KS.length; q++) {
+            org.json.JSONObject b0 = new org.json.JSONObject();
+            b0.put("k", KS[q]);
+            b0.put("nm", NMS[q]);
+            b0.put("n", 0);
+            b0.put("nseat", 0);
+            b0.put("net", 0.0);
+            b0.put("codes", new org.json.JSONArray());
+            b0.put("top", new org.json.JSONArray());
+            agg.put(KS[q], b0);
+            seatOf.put(KS[q], new java.util.LinkedHashSet<String>());
+            seatAmt.put(KS[q], new java.util.LinkedHashMap<String, Double>());
+        }
+        if (st != null) {
+            java.util.Iterator<String> it = st.keys();
+            while (it.hasNext()) {
+                String code = it.next();
+                org.json.JSONObject x = st.optJSONObject(code);
+                if (x == null) continue;
+                double you = 0;
+                java.util.LinkedHashSet<String> sn = new java.util.LinkedHashSet<String>();
+                // 本票内每个营业部的**真实上榜金额**。不能用「票净额 ÷ 席位数」平摊 —— 那是把一笔钱
+                // 拆成几份编出来的数，页面上的席位金额必须能在 data/lhb 的原文里对上。
+                java.util.LinkedHashMap<String, Double> cur = new java.util.LinkedHashMap<String, Double>();
+                org.json.JSONArray[] arrs = new org.json.JSONArray[]{x.optJSONArray("b"), x.optJSONArray("s")};
+                for (org.json.JSONArray arr : arrs) {
+                    for (int i = 0; arr != null && i < arr.length(); i++) {
+                        org.json.JSONArray a = arr.optJSONArray(i);
+                        if (a == null || a.length() < 3) continue;
+                        if (!"游".equals(a.optString(1, ""))) continue;   // 通道不贴手法
+                        String sn2 = a.optString(0, "").trim();
+                        if (sn2.isEmpty()) continue;
+                        double v = a.optDouble(2, 0);
+                        you += v;
+                        sn.add(sn2);
+                        Double cv = cur.get(sn2);
+                        cur.put(sn2, (cv == null ? 0.0 : cv) + v);
+                    }
+                }
+                double chg = x.optDouble("chg", 0);
+                int lb = x.optInt("lb", 0);
+                double m20 = x.optDouble("m20", 0);
+                boolean zt = chg >= limitOf(code) - 0.5;
+                boolean hiPos = zt || lb >= 2 || m20 >= 20;
+                // 类名必须和规则对得上：第一版把「20 日高位净买但今天没涨停」也算进「打板追高」，
+                // 结果明细里跳出 -0.57% 的票挂在「打板」下面，一眼就是错的。位置高只用来判「出货」，
+                // 「追买」的四类按当日形态分，互斥。
+                String cls;
+                if (you < 0 && hiPos) cls = "dist";
+                else if (you > 0 && lb >= 2) cls = "relay";
+                else if (you > 0 && zt) cls = "chase";
+                else if (you > 0 && m20 >= 20) cls = "highbuy";
+                else if (you > 0 && chg < 0) cls = "dip";
+                else cls = "other";
+                org.json.JSONObject b = agg.get(cls);
+                b.put("n", b.optInt("n") + 1);
+                b.put("net", r2(b.optDouble("net") + you));
+                seatOf.get(cls).addAll(sn);
+                java.util.LinkedHashMap<String, Double> sa = seatAmt.get(cls);
+                for (String sn3 : cur.keySet()) {
+                    Double old = sa.get(sn3);
+                    sa.put(sn3, (old == null ? 0.0 : old) + cur.get(sn3));
+                }
+                org.json.JSONArray cs = b.optJSONArray("codes");
+                if (cs != null && cs.length() < 8) {
+                    org.json.JSONObject c1 = new org.json.JSONObject();
+                    c1.put("c", code);
+                    c1.put("nm", x.optString("nm", ""));
+                    c1.put("chg", r2(chg));
+                    c1.put("lb", lb);
+                    c1.put("you", r2(you));
+                    c1.put("zt", zt);
+                    cs.put(c1);
+                }
+            }
+        }
+        org.json.JSONArray tac = new org.json.JSONArray();
+        for (int q = 0; q < KS.length; q++) {
+            String k = KS[q];
+            org.json.JSONObject b = agg.get(k);
+            b.put("nseat", seatOf.get(k).size());
+            final java.util.LinkedHashMap<String, Double> tp = seatAmt.get(k);
+            ArrayList<String> tk = new ArrayList<String>(tp.keySet());
+            java.util.Collections.sort(tk, new java.util.Comparator<String>() {
+                @Override public int compare(String a, String c) {
+                    return Double.compare(Math.abs(tp.get(c)), Math.abs(tp.get(a)));
+                }
+            });
+            org.json.JSONArray ta = new org.json.JSONArray();
+            for (int i = 0; i < tk.size() && i < 3; i++) {
+                org.json.JSONObject t1 = new org.json.JSONObject();
+                t1.put("s", tk.get(i));
+                t1.put("net", r2(tp.get(tk.get(i))));
+                ta.put(t1);
+            }
+            b.put("top", ta);
+            tac.put(b);
+        }
+        org.json.JSONObject o = new org.json.JSONObject();
+        o.put("schema", 1);
+        o.put("seg", "tac");
+        o.put("asof", asof);
+        o.put("n", st == null ? 0 : st.length());
+        o.put("days", SEAT_IX_N);
+        o.put("rule", "打板追高 = 今日涨停且净买；连板接力 = 连板≥2 且净买；高位接货 = 没涨停但 20 日涨幅≥20% 且净买；"
+                + "逆势接货 = 当日下跌且净买；高位出货 = (涨停或连板≥2 或 20 日涨幅≥20%) 且净卖；其余归其他上榜。"
+                + "涨停按板性判（主板 10% / 创业科创 20% / 北交所 30%，容差 0.5pp）。"
+                + "只统计上榜买卖前五里带「游」标签的营业部，机构专用 / 沪深股通 / 总部是通道，不贴手法。"
+                + "净额是上榜金额，不是这个席位当天的全部成交 —— 是下限。");
+        o.put("tac", tac);
         return new String[]{"200 OK", o.toString()};
     }
 

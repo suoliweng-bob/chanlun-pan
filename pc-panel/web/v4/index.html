@@ -631,6 +631,8 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
   background:var(--panel2);color:var(--t2);border:1px solid var(--line2);border-radius:3px}
 .mexp:hover{color:var(--gold);border-color:var(--gold)}
 .mfilter{display:flex;gap:8px;align-items:center;padding:5px 10px;border-bottom:1px solid var(--line);flex:0 0 auto;background:var(--panel2)}
+/* hidden 属性对任何显式 display 规则无效：这条不写，「表内过滤」条在非全市场段会一直挂着 */
+.mfilter[hidden]{display:none}
 .mfilter input{width:280px;height:22px;background:var(--panel);border:1px solid var(--line2);color:var(--t1);font-size:11px;padding:0 8px;outline:none;border-radius:3px}
 .mfilter input:focus{border-color:var(--gold)}
 .mfilter .dim{font-size:10.5px;color:var(--t3)}
@@ -650,6 +652,7 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 .mrow:hover{background:var(--panel3)}
 .mrow.on{background:#182430;box-shadow:inset 2px 0 0 var(--gold)}
 .mrow.msm{background:#1b2a1c;box-shadow:inset 2px 0 0 #4dd17b}
+.mrow .dstk{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .mrow .indlk{cursor:pointer;border-bottom:1px dotted transparent}
 .mrow .indlk:hover{color:var(--gold);border-bottom-color:var(--gold)}
 .madd{margin-left:8px;flex:0 0 auto;height:22px;padding:0 10px;font-size:11px;cursor:pointer;
@@ -1421,6 +1424,7 @@ html[data-theme="light"] .mbx{background:#F1F5FB}
           <div class="segsw" id="mseg">
             <div class="sg on" data-s="today">资金榜</div>
             <div class="sg" data-s="seat">席位画像</div>
+            <div class="sg" data-s="tac" title="把当日上榜票按「位置 + 营业部方向」分四类：打板追高 / 连板接力 / 逆势接货 / 高位出货">手法</div>
             <div class="sg" data-s="board">按板块</div>
             <div class="sg" data-s="all" title="全市场 5000+ 只逐股主力净额（新浪口径），不是龙虎榜">全市场</div>
           </div>
@@ -5091,17 +5095,23 @@ function mcols(){
     {k:"x",t:"",w:"1fr"}
   ];
   if (msegNow() === "seat") return [
-    {k:"s",t:"席位",w:"minmax(200px,1fr)"},
-    {k:"label",t:"手法",w:"76"},
-    {k:"n",t:"上榜",w:"58",r:1},
-    {k:"h20",t:"近20日",w:"64",r:1},
-    {k:"seg",t:"段",w:"52",r:1},
-    {k:"nxt",t:"次日现身",w:"70",r:1},
-    {k:"two",t:"两日现身",w:"70",r:1},
-    {k:"board",t:"打板",w:"52",r:1},
-    {k:"amt",t:"均额",w:"68",r:1},
-    {k:"cl",t:"次日收",w:"62",r:1},
-    {k:"ex",t:"超额",w:"58",r:1}
+    {k:"s",t:"席位",w:"minmax(190px,1fr)"},
+    {k:"label",t:"手法",w:"70"},
+    {k:"n",t:"上榜",w:"54",r:1},
+    {k:"hnet",t:"今日",w:"76",r:1},
+    {k:"h5net",t:"近5日",w:"82",r:1},
+    {k:"nxt",t:"次日现身",w:"64",r:1},
+    {k:"two",t:"两日现身",w:"64",r:1},
+    {k:"board",t:"打板",w:"50",r:1},
+    {k:"cl",t:"次日收",w:"60",r:1},
+    {k:"ex",t:"超额",w:"56",r:1}
+  ];
+  if (msegNow() === "tac") return [
+    {k:"nm",t:"打法",w:"minmax(110px,1fr)"},
+    {k:"n",t:"票数",w:"56",r:1},
+    {k:"nseat",t:"席位",w:"56",r:1},
+    {k:"net",t:"营业部净额",w:"104",r:1},
+    {k:"top",t:"谁在做（按金额）",w:"1fr",ns:1}
   ];
   if (msegNow() === "board") return [
     {k:"bk",t:"板块",w:"1fr"},
@@ -5201,14 +5211,25 @@ function mNote(){
   btns.style.display = (seg === "today") ? "flex" : "none";
   var dt = d.date || "";
   if (seg === "seat"){
-    info.textContent = "样本 " + (d.from||"—") + " ~ " + (d.to||"—") + " · " + (d.n||0) + " 个席位";
+    var as2 = d.asof ? (String(d.asof).slice(4,6) + "-" + String(d.asof).slice(6,8)) : "";
+    info.textContent = "画像样本 " + (d.from||"—") + " ~ " + (d.to||"—") + " · " + (d.n||0) + " 席"
+      + (as2 ? " · 本机明细到 " + as2 : "");
     note.innerHTML = '<b>席位画像</b>是历史统计，不是预测：上榜 '
       + (d.base && d.base.n ? d.base.n : "—") + " 笔样本的次日收盘中位 "
       + msig(d.base ? d.base.med : null) + "%。"
       + "卖出只有进卖五才看得见，所以「次日现身 / 两日现身」是<b>下限</b>，只能证明跑得快，不能证明长期持有；"
       + "机构专用 / 沪股通 / 深股通 / 总部是<b>通道</b>，同日买卖来自不同客户，不贴手法标签。"
-      + "「近20日」是<b>本机龙虎榜明细</b>里这个席位实际露脸的次数，与左边「上榜」的样本窗口不是一回事："
-      + "左边问「他历来怎么样」，右边问「他最近还在做吗」。";
+      + "「今日 / 近5日」是<b>本机龙虎榜明细</b>里的实际上榜金额（万元，只看得见买卖前五，是下限），"
+      + "与「上榜」那一列的 90 日样本窗口不是一回事：左边问「他历来怎么样」，这两列问「他今天在不在、买了多少」。"
+      + "产线只输出样本 20 次以上的席位，所以这张表里没有「样本太少」的行。";
+    return;
+  }
+  if (seg === "tac"){
+    var as3 = d.asof ? (String(d.asof).slice(4,6) + "-" + String(d.asof).slice(6,8)) : "—";
+    info.textContent = "榜 " + as3 + "（盘后）· " + (d.n||0) + " 只上榜票 · 明细 " + (d.days||0) + " 天";
+    note.innerHTML = '<b>四类是规则算出来的，不是数据源给的标签</b>（' + esc(d.rule||"") + '）'
+      + ' · 点一行看代表票 · 龙虎榜是<b>盘后</b>数据，不能拿来做盘中决策；一类净额为正只说明'
+      + '「上榜前五档合计净买」，不证明这波钱是同一伙人的。';
     return;
   }
   if (seg === "board"){
@@ -5343,6 +5364,52 @@ function mDayList(r, days){
   }
   return h + '</div></div>';
 }
+/* 4.5.19：手法四类——一行一类，点开看代表票与规则。只统计营业部，通道不贴手法。 */
+function renderTac(){
+  var d = MNY.data;
+  mNote();
+  mheadHtml();
+  var tac = d.tac || [], h = "", i;
+  for (i=0;i<tac.length;i++){
+    var b = tac[i], on = !!MNY.open["t" + b.k];
+    var ts = (b.top || []).map(function(x){
+      return esc(x.s) + ' <b class="' + cls(x.net) + '">' + mnum(x.net) + '</b>';
+    }).join(' · ');
+    h += '<div class="mrow' + (on ? " on" : "") + '" data-k="t' + esc(b.k) + '">'
+      + '<div class="nm"><b>' + esc(b.nm) + '</b></div>'
+      + '<div class="r">' + b.n + '</div>'
+      + '<div class="r">' + b.nseat + '</div>'
+      + '<div class="r ' + cls(b.net) + '">' + mnum(b.net) + '</div>'
+      + '<div class="mut dstk">' + (ts || '<span class="mut">—</span>') + '</div>'
+      + '</div>';
+    if (on) h += tacDetail(b, d.rule);
+  }
+  $("mbody").innerHTML = h || '<div class="empty">没有当日龙虎榜明细（先 /api/lhbscan 补扫）</div>';
+  var rows = $("mbody").children, j;
+  for (j=0;j<rows.length;j++){
+    var el = rows[j];
+    if (el.className.indexOf("mrow") !== 0) continue;
+    (function(e){
+      e.onclick = function(){
+        var k = e.getAttribute("data-k");
+        MNY.open[k] = !MNY.open[k];
+        renderTac();
+      };
+    })(el);
+  }
+}
+function tacDetail(b, rule){
+  var c = b.codes || [], h = '<div class="mbx"><div class="cap">' + esc(b.nm) + ' · 上榜 ' + b.n
+    + ' 只里的前 ' + c.length + ' 只 · 营业部净额 ' + mnum(b.net) + ' · ' + b.nseat + ' 个营业部</div><div class="mday">';
+  for (var i=0;i<c.length;i++){
+    var x = c[i];
+    h += '<span>' + esc(x.nm) + ' <i>' + esc(x.c) + '</i> '
+      + '<b class="' + cls(x.chg) + '">' + pct(x.chg) + '</b>'
+      + ' 板' + (x.lb >= 0 ? x.lb : "—") + (x.zt ? ' <b>涨停</b>' : '')
+      + ' 游' + mnum(x.you) + '</span>';
+  }
+  return h + '</div><div class="w">' + esc(rule || "") + '</div></div>';
+}
 function mProfile(r){
   var h = '<div class="mbx"><div class="mprof">';
   h += '<div><span class="k">证据</span> 上榜 <b>' + r.n + '</b> 次 · 操作 <b>' + r.seg + '</b> 段 · 次日现身 <b>'
@@ -5353,6 +5420,14 @@ function mProfile(r){
      + msig(r.lo) + '%</b></div>';
   h += '<div><span class="k">形状</span> 收盘高于开盘 <b>' + mpctOr(r.io) + '</b> · 次日收涨 <b>'
      + mpctOr(r.up) + '</b>' + (r.chan ? ' · <b>通道席位</b>：同日买卖来自不同客户或产品，不贴手法' : '') + '</div>';
+  // 上半段是产线画像（90 日统计、只到发版那天），这一行才是本机明细：同一个人「历来怎么样」和「这两天在不在」是两件事
+  if (r.hlast || r.hn || r.h5n){
+    var l2 = r.hlast ? (String(r.hlast).slice(4,6) + "-" + String(r.hlast).slice(6,8)) : "—";
+    h += '<div><span class="k">本机明细</span> 最近露脸 <b>' + l2 + '</b> · 今日 <b>' + (r.hn||0)
+       + '</b> 笔 / 净额 <b>' + mnum(r.hnet||0) + '</b>（买 ' + mnum(r.hbuy||0) + ' · 卖 ' + mnum(r.hsell||0)
+       + '）· 近 5 日 <b>' + (r.h5n||0) + '</b> 笔 / <b>' + mnum(r.h5net||0) + '</b> / <b>' + (r.h5c||0)
+       + '</b> 只 · 明细内共 <b>' + (r.h20||0) + '</b> 笔</div>';
+  }
   return h + '</div></div>';
 }
 /* ---------------- T-85：席位反查 ---------------- */
@@ -5650,6 +5725,7 @@ function renderMoney(){
   var seg = msegNow(), win = mwinNow();
   if (!MNY.data) return;
   if (seg === "all"){ renderMoneyAll(); return; }
+  if (seg === "tac"){ renderTac(); return; }
   mNote();
   mheadHtml();
   var rs = mrowsSorted(), h = "", i;
@@ -5664,19 +5740,21 @@ function renderMoney(){
     else key = r.bk;
     var on = !!MNY.open[key];
     if (seg === "seat"){
+      // 样本不足：产线画像的 n < 20，且本机明细最近 5 天也没怎么露脸 —— 这种席位的"次日收涨"多半是 2 次样本算出来的。
+      // 不参与好坏判读，但仍然显示（用户能自己点开看），只把整行调暗 + 展开卡里写明。
+      var las = r.hlast ? (String(r.hlast).slice(4,6) + "-" + String(r.hlast).slice(6,8)) : "";
       h += '<div class="mrow' + (on?" on":"") + '" data-k="' + esc(key) + '">'
         + '<div class="nm"><a href="javascript:;" class="slk" data-seat="' + esc(r.s) + '">'
         + esc(r.s) + '</a></div>'
         + '<div' + (r.label==="--"?' class="mut"':'') + '>' + esc(r.label) + '</div>'
         + '<div class="r">' + r.n + '</div>'
-        + '<div class="r" title="' + (r.hlast ? "本机龙虎榜明细里最近一次露脸 " + r.hlast : "本机明细里没再露过面")
-        + '；样本窗口与左下角「样本 xxx」不同，这一列只看最近这些天">'
-        + (r.h20 ? r.h20 : '<span class="mut">0</span>') + '</div>'
-        + '<div class="r">' + r.seg + '</div>'
+        + '<div class="r ' + cls(r.hnet) + '" title="' + (las ? "本机明细最新一天（" + las + "）这一席上榜买卖前五的净额合计，万元；正=净买、负=净卖" : "本机明细里没有今天这一笔") + '">'
+        + (r.hn ? mnum(r.hnet) : '<span class="mut">未上</span>') + '</div>'
+        + '<div class="r ' + cls(r.h5net) + '" title="最近 5 个交易日净额合计 · 涉及 ' + (r.h5c||0) + ' 只">'
+        + (r.h5n ? mnum(r.h5net) : '<span class="mut">—</span>') + '</div>'
         + '<div class="r">' + mpctOr(r.nxt) + '</div>'
         + '<div class="r">' + mpctOr(r.two) + '</div>'
         + '<div class="r">' + r.board + '%</div>'
-        + '<div class="r">' + r.amt + '万</div>'
         + '<div class="r ' + cls(r.cl) + '">' + msig(r.cl) + '%</div>'
         + '<div class="r ' + cls(r.ex) + '">' + msig(r.ex) + 'pp</div>'
         + '</div>';
@@ -5942,6 +6020,7 @@ function loadMoney(){
     MNY.data = d;
     MNY.open = {};
     if (seg === "seat") MNY.sort = "n";
+    else if (seg === "tac") MNY.sort = "net";
     else MNY.sort = "net";
     MNY.desc = true;
     renderMoney();
