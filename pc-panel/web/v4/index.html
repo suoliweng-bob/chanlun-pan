@@ -427,6 +427,26 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
   border-radius:3px;font-size:11.5px;padding:0 4px;
 }
 .rvlist{flex:1;overflow-y:auto;padding:10px 12px 20px}
+/* 生成 AI 复盘请求：顶栏一枚按钮 + 一个可复制/可存盘的浮层（内容只有本机事实，不含建议） */
+.rvbtn{
+  height:22px;padding:0 10px;background:#16202B;color:var(--t1);border:1px solid var(--line2);
+  border-radius:3px;font-size:11.5px;cursor:pointer;
+}
+.rvbtn:hover{background:#1E2C3A;border-color:#31475A}
+.rvbtn:disabled{opacity:.45;cursor:default}
+#airv{position:fixed;inset:0;z-index:80;background:rgba(5,9,13,.74);display:flex;align-items:center;justify-content:center}
+#airv[hidden]{display:none}
+.airvbox{width:780px;max-width:93vw;height:82vh;max-height:90vh;display:flex;flex-direction:column;
+  background:var(--panel);border:1px solid var(--line2);border-radius:6px;overflow:hidden}
+.airvhd{display:flex;align-items:center;gap:8px;height:38px;flex:0 0 38px;padding:0 12px;
+  background:var(--panel2);border-bottom:1px solid var(--line);font-size:12px;color:var(--t1)}
+.airvhd .grow{flex:1;color:var(--t3);font-size:10.5px;font-weight:400;padding-left:4px}
+.airvta{flex:1;margin:10px 12px 0;min-height:320px;background:#0D141B;color:var(--t1);
+  border:1px solid var(--line2);border-radius:4px;padding:9px 11px;resize:none;
+  font:11.5px/1.7 Consolas,"Cascadia Mono",ui-monospace,monospace}
+.airvft{padding:8px 12px 10px;font-size:10.5px;color:var(--t3)}
+.airvft b{color:var(--warn)}
+
 .rvday{margin-bottom:14px;border:1px solid var(--line);border-radius:4px;overflow:hidden}
 .rvhead{
   display:flex;align-items:center;gap:12px;height:30px;padding:0 10px;
@@ -1433,12 +1453,26 @@ html[data-theme="light"] .mbx{background:#F1F5FB}
           <option value="90">最近 90 天</option>
         </select>
         <span id="rv-meta"></span>
+        <button id="rv-ai" class="rvbtn" title="把当日事实（环境/漏斗/板块/池子/耗时）拼成一段可直接粘给 AI 的复盘请求；文字里不含任何买卖建议">生成 AI 复盘</button>
         <div class="grow"></div>
         <span id="rv-hint" style="color:#5F6E7E;font-size:10.5px">每天取最后一轮的判定快照；轮数指当天跑过几轮</span>
       </div>
       <div class="rvpane" id="rv-snap"><div class="rvlist" id="rvlist"></div></div>
       <div class="rvpane" id="rv-bt" hidden><div class="rvlist" id="btlist"></div></div>
       <div class="rvpane" id="rv-ledger" hidden><div class="rvlist" id="lglist"></div></div>
+    </div>
+
+    <div id="airv" hidden>
+      <div class="airvbox">
+        <div class="airvhd">
+          <b>AI 复盘请求</b><span class="grow" id="airv-sub">—</span>
+          <button id="airv-copy" class="rvbtn">复制</button>
+          <button id="airv-md" class="rvbtn">存 .md</button>
+          <button id="airv-x" class="rvbtn">关闭</button>
+        </div>
+        <textarea id="airv-tx" class="airvta" spellcheck="false"></textarea>
+        <div class="airvft">内容只有本机当日事实，<b>不含任何买卖建议</b>；粘到豆包 / DeepSeek 再让它归纳，结论仍属信息整理，不构成投资建议。</div>
+      </div>
     </div>
 
     <!-- 个股工作区（T-15） -->
@@ -6065,6 +6099,20 @@ function bind(){
     }
   });
   if ($("rv-span")) $("rv-span").onchange = function(){ if (VIEWCUR==="review") loadReview(); };
+  // AI 复盘请求：按钮 → 取数拼提示词 → 浮层（复制 / 存 md / 点遮罩关）
+  if ($("rv-ai")) $("rv-ai").onclick = aiReview;
+  if ($("airv-x")) $("airv-x").onclick = function(){ $("airv").hidden = true; };
+  if ($("airv-copy")) $("airv-copy").onclick = function(){
+    copyText($("airv-tx").value, "已复制 AI 复盘请求，粘到豆包 / DeepSeek 即可");
+  };
+  if ($("airv-md")) $("airv-md").onclick = function(){
+    var day = String((SH && SH.date) || "").slice(0, 10) || "today";
+    dlText("AI复盘-" + day.replace(/-/g, "") + ".md", $("airv-tx").value);
+    toast("已存 " + "AI复盘-" + day.replace(/-/g, "") + ".md");
+  };
+  if ($("airv")) $("airv").addEventListener("click", function(e){
+    if (e.target === $("airv")) $("airv").hidden = true;
+  });
   // 三页签 + 回测粒度 + 台账筛选：内容全是重渲染出来的，用委托最省，不必每次重新绑
   var rvbar = document.querySelector("#view-review .rvbar");
   if (rvbar) rvbar.addEventListener("click", function(e){
@@ -7490,6 +7538,125 @@ function loadReview(){
     $("rv-meta").textContent = "取数失败";
     $("rvlist").innerHTML = '<div class="rvempty">' + esc(e.message) + '</div>';
   });
+}
+
+/* ---------- AI 复盘请求（P0）：只把当日事实拼成一段可复制的提示词 ---------- */
+function pctS(v){ return (v==null || isNaN(v)) ? "—" : ((v>0?"+":"") + Number(v).toFixed(2) + "%"); }
+function numS(v, n){ return (v==null || isNaN(v)) ? "—" : Number(v).toFixed(n==null?2:n); }
+function msShow(ms){ return (ms==null || isNaN(ms)) ? "—" : (ms>=1000 ? (ms/1000).toFixed(1)+"s" : Math.round(ms)+"ms"); }
+
+function dlText(name, txt){
+  var b = new Blob([txt], {type:"text/markdown;charset=utf-8"});
+  var u = URL.createObjectURL(b), a = document.createElement("a");
+  a.href = u; a.download = name;
+  document.body.appendChild(a); a.click(); document.body.removeChild(a);
+  setTimeout(function(){ URL.revokeObjectURL(u); }, 3000);
+}
+
+function aiReview(){
+  var btn = $("rv-ai");
+  function back(msg, bad){ if (btn){ btn.disabled=false; btn.textContent="生成 AI 复盘"; } if (msg) toast(msg, !!bad); }
+  if (btn){ btn.disabled = true; btn.textContent = "取数中…"; }
+  var day = String((SH && SH.date) || "").slice(0, 10);
+  var pool = (SH && SH.pool) ? SH.pool : [];
+  var jobs = [ get("/api/shell"), get("/api/cand"), get("/api/board") ];
+  if (day) jobs.push(get("/api/journal?from=" + day + "&to=" + day));
+  if (pool.length) jobs.push(get("/api/rows?codes=" + pool.join(",")));   // 逗号不能编码，服务端按逗号切
+
+  Promise.all(jobs).then(function(r){
+    var sh = r[0] || {}, cd = r[1] || {}, bd = r[2] || {}, jr = null, rows = [], k = 3;
+    if (day){ jr = r[k]; k++; }
+    if (pool.length && r[k] && r[k].rows) rows = r[k].rows;
+
+    var mk = sh.market || {}, env = sh.env || {}, pk = cd.pick || {};
+    var L = [];
+    L.push("# 短线复盘请求 · " + (day || "—") + "（第 " + numS(sh.cycle, 0) + " 轮）");
+    L.push("");
+    L.push("## 角色");
+    L.push("你是 A 股短线复盘助手。只做信息整理与逻辑校验：不给买卖建议、不给目标价、不预测涨跌。");
+    L.push("");
+    L.push("## 输入（本机当日事实，缺失写「—」）");
+
+    // 海外指数取不到时 price 会给 -1、涨幅 0.00，这种占位不能当事实写进请求（会误导 AI）
+    var idxs = (mk.idx || []).filter(function(x){
+      return x && Number(x.price) > 0;
+    }).map(function(x){
+      return x.name + " " + numS(x.price, 2) + " " + pctS(x.chgp);
+    }).join("｜");
+    L.push("- 指数：" + (idxs || "—"));
+    L.push("- 宽度：涨 " + numS(mk.up, 0) + " / 平 " + numS(mk.flat, 0) + " / 跌 " + numS(mk.down, 0)
+      + "｜涨停 " + numS(mk.up_limit, 0) + "｜跌停 " + numS(mk.dt, 0));
+    L.push("- 环境：" + (env.state || "—") + "｜温度 " + (env.temp || "—") + "｜环境分 " + numS(env.score, 0)
+      + "｜仓位上限 " + numS(env.pos_cap, 0) + "%");
+    L.push("- 漏斗：基数 " + numS(cd.base, 0) + " → 实盘过闸 " + numS(cd.live, 0)
+      + " → 候选 " + numS(cd.n, 0) + " → 入选 " + numS(pk.n_pick, 0)
+      + "｜破位 " + numS(pk.n_broke, 0) + "｜未入选 " + numS(pk.n_skip, 0)
+      + "｜最高连板 " + numS(pk.maxlb, 0));
+    if (pk.concl) L.push("- 系统结论：" + String(pk.concl).replace(/\u3000/g, "，"));
+
+    var tr = pk.trace || [], cnt = {}, ex = {}, i;
+    for (i = 0; i < tr.length; i++){
+      var tg = String(tr[i][2] || ""), key = (tg === "notac") ? "无战法" : (tg === "broke" ? "破位" : (tg || "其他"));
+      cnt[key] = (cnt[key] || 0) + 1;
+      if (!ex[key]) ex[key] = String(tr[i][3] || "");
+    }
+    var dist = [], reasons = [];
+    for (var kk in cnt){
+      dist.push(kk + " " + cnt[kk]);
+      if (ex[kk]) reasons.push(kk + "：" + ex[kk]);
+    }
+    L.push("- 候选去向：" + (dist.join(" / ") || "—"));
+    L.push("- 典型原因：" + (reasons.slice(0, 2).join("；") || "—"));
+
+    var boards = ((bd && bd.boards) || []).slice(0, 3).map(function(b){
+      return b.n + "（热度 " + numS(b.s, 1) + "，涨 " + numS(b.u, 0) + " 家，涨停 " + numS(b.zt, 0)
+        + "，主力净额 " + numS(b.mf, 2) + " 亿，流入 " + numS(b.flow_n, 0) + " 家）";
+    });
+    L.push("- 板块热度前三：" + (boards.join("；") || "—"));
+
+    var poolLines = rows.slice(0, 20).map(function(x){
+      return x.name + "（" + x.code + "）" + numS(x.price, 2) + " " + pctS(x.chgp)
+        + "，量比 " + numS(x.vr, 2) + "，换手 " + numS(x.turn, 2) + "%，档位 " + (x.tier || "—")
+        + "，买卖点 " + (x.buy || "—") + "，位置 " + (x.dpos || "—")
+        + "，板块 " + (x.ind || "—");
+    });
+    L.push("- 池子 " + rows.length + " 只" + (poolLines.length ? "：" : "（空）"));
+    for (i = 0; i < poolLines.length; i++) L.push("  " + (i + 1) + ". " + poolLines[i]);
+
+    var tacs = (pk.tactics || []).slice(0, 3).map(function(t){
+      return t.name + " 胜率 " + numS(t.wr, 1) + "%（n=" + numS(t.n, 0) + "，次日均 " + pctS(t.avg) + "）";
+    });
+    L.push("- 战法胜率（本机样本，非今日）：" + (tacs.join("；") || "—"));
+
+    var cost = null;
+    if (jr && jr.days && jr.days.length) cost = jr.days[jr.days.length - 1].cost;
+    var ctxt = "—";
+    if (cost){
+      var sum = (cost.refresh || 0) + (cost.par || 0) + (cost.board || 0) + (cost.money || 0) + (cost.write || 0);
+      var rest = (cost.total || 0) - sum;
+      ctxt = "总 " + msShow(cost.total) + "（取数 " + msShow(cost.refresh) + " / 判定 " + msShow(cost.par)
+        + " / 板块 " + msShow(cost.board) + " / 资金 " + msShow(cost.money) + " / 落账 " + msShow(cost.write)
+        + (rest > 20 ? " / 其余 " + msShow(rest) : "") + "）";
+    }
+    L.push("- 本轮耗时：" + ctxt);
+
+    L.push("");
+    L.push("## 任务");
+    L.push("1. 三条结论：只从上面的数字里读，每条至少引用两个具体数值（例：涨停 108 家但最高只有 4 板）。");
+    L.push("2. 两个风险：找输入之间的互相矛盾或单点失效（例：环境分 -3 与指数普涨并存，说明涨的是广度不是强度）。");
+    L.push("3. 一条明日观察清单：最多 3 条，每条写「看什么 → 什么算成立 → 什么算失效」。");
+    L.push("");
+    L.push("## 禁忌");
+    L.push("- 不给买卖建议、不给目标价、不预测明日涨跌。");
+    L.push("- 不编造输入里没有的数据；缺就写「缺失」，不要估算。");
+    L.push("- 不复述输入原文，只输出归纳、矛盾点，以及你认为还需要补哪一项数据。");
+
+    var txt = L.join("\n");
+    if ($("airv-tx")) $("airv-tx").value = txt;
+    if ($("airv-sub")) $("airv-sub").textContent = (day || "—") + " · " + txt.length + " 字 · 五路数据（shell/cand/board/rows/journal）";
+    if ($("airv")) $("airv").hidden = false;
+    back();
+  }).catch(function(e){ back("取数失败：" + e.message, true); });
 }
 
 function renderReview(days){
@@ -9072,6 +9239,15 @@ function boot(){
   buildHead();
   bind();
   if ($("msexp")) $("msexp").onclick = toggleCost;      // A3：点开耗时分解
+  // A3 收尾：浮层点页面其他处自动收起，免得一直压着右栏底下那几行
+  document.addEventListener("click", function(e){
+    var b = $("costbox"), c = $("msexp");
+    if (!b || b.hidden) return;
+    if (b.contains(e.target) || (c && c.contains(e.target))) return;
+    b.hidden = true;
+    COSTOPEN = false;          // 同步状态，否则下次点 chip 会先"关"一次，看着像没反应
+    if ($("msar")) $("msar").textContent = " ▸";
+  });
   bindSet();
   bindAdd();
   bindMoney();
