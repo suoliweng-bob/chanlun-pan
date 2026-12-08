@@ -27,7 +27,7 @@ public class Serve {
        两边的功能集合、发布节奏都不一样，硬合并只会让"这是哪个端的问题"更难问清。
        前端顶栏那个 "ver v12" 是**数据版本号**（每跑一轮 +1），跟这个不是一回事，
        容易看错，所以顶栏改叫"参数"，产品版本挪到设置页「关于」。 */
-    static final String APP = "4.5.4";
+    static final String APP = "4.5.5";
     static final String BUILD = "20261208";
     static volatile int V = 0;          // 数据版本号，前端靠它判断要不要重拉
     static volatile int CYCLE = 0;      // 已成功跑过几轮
@@ -2670,6 +2670,76 @@ public class Serve {
         return st.size();
     }
 
+    static volatile String SEATS_RAW = null;
+
+    /**
+     * T-104：席位手法画像。直接读 assets/seats.json（gen_seat.py 产物），
+     * 不去调 Seat.load —— 那条路径依赖 WrSync 的资产同步，在 Serve 里未必就绪，
+     * 结果就是"有数据但画像永远不出来"。口径与 Seat.java 的五档标签保持一致。
+     */
+    static org.json.JSONObject seatProf(String name) {
+        try {
+            if (SEATS_RAW == null) {
+                Path f = assets.resolve("seats.json");
+                if (!Files.isRegularFile(f)) return null;
+                SEATS_RAW = new String(Files.readAllBytes(f), StandardCharsets.UTF_8);
+            }
+            org.json.JSONObject o = new org.json.JSONObject(SEATS_RAW);
+            org.json.JSONObject t = o.optJSONObject("s");
+            if (t == null) return null;
+            org.json.JSONObject v = t.optJSONObject(name);
+            if (v == null) {
+                int i = name.indexOf('(');
+                if (i > 0) v = t.optJSONObject(name.substring(0, i).trim());
+            }
+            if (v == null) return null;
+            int n = v.optInt("n", 0), seg = v.optInt("seg", 0), board = v.optInt("board", 0);
+            int amt = v.optInt("amt", 0), nxt = v.optInt("nxt", -1), two = v.optInt("two", -1);
+            int io = v.optInt("io", -1), up = v.optInt("up", -1);
+            boolean chan = name.contains("机构专用") || name.contains("沪股通") || name.contains("深股通")
+                    || name.contains("总部");
+            String lbl;
+            if (chan) lbl = "--";
+            else if (board >= 70) lbl = (two >= 55 ? "打板·快出" : "打板");
+            else if (board < 55 && amt < 2000 && n >= 200) lbl = "高频·小额";
+            else if (two >= 55) lbl = "短线·快出";
+            else lbl = "混合";
+            org.json.JSONObject pf = new org.json.JSONObject();
+            pf.put("lbl", lbl);
+            pf.put("n", n);
+            pf.put("seg", seg);
+            pf.put("board", board);
+            pf.put("amt", amt);
+            pf.put("nxt", nxt);
+            pf.put("two", two);
+            pf.put("op", r2(v.optDouble("op", 0)));
+            pf.put("cl", r2(v.optDouble("cl", 0)));
+            pf.put("ex", r2(v.optDouble("ex", 0)));
+            pf.put("hi", r2(v.optDouble("hi", 0)));
+            pf.put("lo", r2(v.optDouble("lo", 0)));
+            pf.put("io", io);
+            pf.put("up", up);
+            org.json.JSONObject b = o.optJSONObject("base");
+            if (b != null) pf.put("base", r2(b.optDouble("med", 0)));
+            pf.put("minN", o.optInt("min_n", 20));
+            pf.put("sd", o.optString("date", ""));
+            pf.put("l1", "上榜 " + n + " 次 · 操作 " + seg + " 段 · 次日现身 "
+                    + (nxt < 0 ? "--" : nxt + "%") + " · 两日现身 " + (two < 0 ? "--" : two + "%")
+                    + " · 打板 " + board + "% · 均额 " + amt + " 万");
+            pf.put("l2", "次日 开 " + fmtPct(v.optDouble("op", 0)) + " · 收 " + fmtPct(v.optDouble("cl", 0))
+                    + " · 超额 " + fmtPp(v.optDouble("ex", 0)) + "pp · 最高 " + fmtPct(v.optDouble("hi", 0))
+                    + " · 最低 " + fmtPct(v.optDouble("lo", 0)));
+            pf.put("l3", "收盘高于开盘 " + (io < 0 ? "--" : io + "%") + " · 次日收涨 "
+                    + (up < 0 ? "--" : up + "%"));
+            return pf;
+        } catch (Throwable t) {
+            return null;
+        }
+    }
+
+    static String fmtPct(double v) { return (v > 0 ? "+" : "") + String.format(java.util.Locale.US, "%.1f%%", v); }
+    static String fmtPp(double v) { return (v > 0 ? "+" : "") + String.format(java.util.Locale.US, "%.2f", v); }
+
     static String[] seatJson(String qs) {
         String name = qp(qs, "name").trim();
         if (name.isEmpty())
@@ -2813,6 +2883,11 @@ public class Serve {
         org.json.JSONObject o = new org.json.JSONObject();
         o.put("schema", 1);
         o.put("seat", name);
+        // T-104：把「这个席位一贯怎么做」的画像一起带出去。数据早就在 assets/seats.json 里
+        // （gen_seat.py 产的 label/line1-3），但反查浮层一直没显示——用户只能看到一堆逐笔明细，
+        // 自己猜他是打板还是做波段。这里补一份结构化 prof，前端直接摆成一张手法卡。
+        org.json.JSONObject pf = seatProf(name);
+        if (pf != null) o.put("prof", pf);
         // 通道席位（机构专用 / 沪深股通 / 总部）同一天买卖来自很多客户，反查只能看资金动向，
         // 不能读成"某个主体在买"——这个判断跟席位段用同一个函数，两边不许各说各话。
         o.put("chan", seatChannel(name));
@@ -2890,6 +2965,34 @@ public class Serve {
         for (int i = 0; i < l.size() && i < 200; i++) rows.put(l.get(i));
         o.put("rows", rows);
         o.put("n", rows.length());
+        // T-104b：画像表（assets/seats.json，产线只收 141 个样本够的席位）里没有他，
+        // 就用本机这段龙虎榜明细现算一份"本机口径"——样本少，所以只给计数和均额，
+        // 手法标签写"样本不足"，绝不按少样本硬贴"打板/快出"。
+        if (!o.has("prof")) {
+            org.json.JSONObject pf2 = new org.json.JSONObject();
+            boolean chan = name.contains("机构专用") || name.contains("沪股通") || name.contains("深股通")
+                    || name.contains("总部");
+            pf2.put("lbl", chan ? "--" : "样本不足");
+            pf2.put("local", 1);
+            pf2.put("n", bn);
+            pf2.put("seg", 0);
+            pf2.put("amt", bn > 0 ? (int) Math.round(buy / bn) : 0);
+            pf2.put("board", -1);
+            pf2.put("nxt", -1);
+            pf2.put("two", -1);
+            pf2.put("op", 0); pf2.put("cl", 0); pf2.put("ex", 0);
+            pf2.put("hi", 0); pf2.put("lo", 0);
+            pf2.put("io", -1); pf2.put("up", -1);
+            pf2.put("base", 0);
+            pf2.put("minN", 20);
+            pf2.put("sd", "");
+            pf2.put("days", SEAT_IX_N);
+            pf2.put("l1", "本机龙虎榜明细 " + SEAT_IX_N + " 天里上榜 " + l.size() + " 次（买 " + bn
+                    + " / 卖 " + sn2 + "）· 涉及 " + al.size() + " 只票");
+            pf2.put("l2", "");
+            pf2.put("l3", "");
+            o.put("prof", pf2);
+        }
         return new String[]{"200 OK", o.toString()};
     }
 

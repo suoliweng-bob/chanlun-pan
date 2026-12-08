@@ -794,6 +794,15 @@ html[data-theme="light"] .mbx{background:#F1F5FB}
 .row .del:hover{color:#E06C75;border-color:#4a2a2e;background:#221519}
 .row .del.armed{visibility:visible;width:auto;padding:0 5px;font-size:10px;color:#fff;
   background:#a33b3b;border-color:#a33b3b;right:-4px}
+/* T-104：席位手法卡（反查浮层顶部）。一张卡回答"他一贯怎么做、他买过的票第二天怎么走" */
+.sbprof{margin:8px 10px 2px;padding:7px 9px;border:1px solid var(--line2);border-radius:4px;
+  background:var(--panel2);font-size:11.5px;line-height:1.75;color:var(--t2)}
+.sbprof .h{display:flex;align-items:baseline;gap:8px}
+.sbprof .h b{color:var(--gold);font-size:12.5px;font-weight:600}
+.sbprof .h i{font-style:normal;color:var(--t3);font-size:10.5px;margin-left:auto}
+.sbprof .r{font-variant-numeric:tabular-nums}
+.sbprof .r em{font-style:normal;color:var(--t3)}
+.sbprof .w{color:var(--t3);font-size:10.5px;margin-top:3px}
 /* T-85：席位反查浮层 + 可点席位名 */
 .slk{cursor:pointer;text-decoration:none;color:inherit;border-bottom:1px dashed rgba(120,170,220,.5)}
 .slk:hover{color:#8ec5ff;border-bottom-color:#8ec5ff}
@@ -4812,6 +4821,25 @@ function bindSliks(root){
     })(els[i]);
     }
 }
+function seatProfHtml(pf){
+  var pct1 = function(v){ return (v == null) ? "—" : (v > 0 ? "+" : "") + Number(v).toFixed(1) + "%"; };
+  var pp1  = function(v){ return (v == null) ? "—" : (v > 0 ? "+" : "") + Number(v).toFixed(2) + "pp"; };
+  var pc   = function(v){ return (v == null || v < 0) ? "—" : v + "%"; };
+  var s = '<div class="h"><b>' + esc(pf.lbl) + '</b>'
+        + '<i>样本 ' + (pf.n == null ? 0 : pf.n) + ' 次 · 并段 ' + (pf.seg == null ? 0 : pf.seg) + ' 次'
+        + (function(){ var sd = String(pf.sd || "").replace(/[^0-9]/g, "");
+                       return sd.length >= 8 ? ' · 截至 ' + sd.slice(4,6) + '-' + sd.slice(6,8) : ''; })() + '</i></div>';
+  s += '<div class="r"><em>打板率</em> ' + pc(pf.board) + ' · <em>买入均额</em> '
+     + (pf.amt == null ? '—' : pf.amt + '万') + ' · <em>次日现身</em> ' + pc(pf.nxt)
+     + ' · <em>两日现身</em> ' + pc(pf.two) + '</div>';
+  s += '<div class="r"><em>他买过的票 次日</em> 开 ' + pct1(pf.op) + ' · 收 ' + pct1(pf.cl)
+     + ' · 超额 ' + pp1(pf.ex) + ' · 最高 ' + pct1(pf.hi) + ' · 最低 ' + pct1(pf.lo) + '</div>';
+  s += '<div class="r"><em>收盘高于开盘</em> ' + pc(pf.io) + ' · <em>次日收涨</em> ' + pc(pf.up)
+     + ' · <em>样本基准</em> ' + pct1(pf.base) + '</div>';
+  s += '<div class="w">卖出只有进了卖五才看得见，所以「现身率」是下限：能证明跑得快，证明不了拿得住。'
+     + '样本不足 ' + (pf.minN || 20) + ' 次不给画像。</div>';
+  return s;
+}
 function seatCell(v){ return '<span class="' + cls(v) + '">' + mnum(v) + '</span>'; }
 var SEATD = null, SEATF = { pool: false, ind: "" }, SEATW = 0;
 /** 同场倍数只在样本够的时候才报：期望不到 1 次时，2 次同场算出 ×2 也没意义 */
@@ -4828,6 +4856,28 @@ function renderSeat(d){
   var pool = (SH && SH.pool) ? SH.pool : [], inPool = [];
   for (i=0;i<a.length;i++) if (pool.indexOf(a[i].c) >= 0) inPool.push(a[i].c);
   $("sbname").textContent = d.seat;
+  var sbp = $("sbprof"), pf = d.prof || null;
+  if (sbp){
+    if (pf && pf.local){
+      // 画像表里没有他（产线只收样本够的 141 个席位）：只报本机明细里看得到的次数与均额，
+      // 手法那三档一个都不贴——少样本贴标签，比不贴更误事
+      sbp.hidden = false;
+      sbp.innerHTML = '<div class="h"><b>本机口径</b><i>样本不足 ' + (pf.minN || 20) + ' 次，不贴手法标签</i></div>'
+        + '<div class="r">' + esc(pf.l1 || "") + ' · <em>买入均额</em> '
+        + (pf.amt ? pf.amt + '万' : '—') + '</div>'
+        + '<div class="w">手法/次日表现要有连续多日的画像样本才能给；这里只说明"本机这段时间他做了什么"。</div>';
+    } else if (pf && pf.lbl && pf.lbl !== "--"){
+      sbp.hidden = false;
+      sbp.innerHTML = seatProfHtml(pf);
+    } else if (pf){
+      // 通道席位不贴手法标签：同一天的买卖来自很多客户/产品，贴了就是把一堆人的仓位当成一个人的
+      sbp.hidden = false;
+      sbp.innerHTML = '<div class="h"><b>通道席位</b><i>不贴手法标签</i></div>'
+        + '<div class="w">机构专用 / 沪深股通 / 券商总部这类名字是同一天很多主体的合计，只能看资金去向。</div>';
+    } else {
+      sbp.hidden = true; sbp.innerHTML = "";
+    }
+  }
   $("sbmeta").innerHTML = (d.chan
       ? '<span class="warn">通道席位：同一天的买卖来自很多客户/产品，这只是资金去向，不代表某一个主体。</span><br>' : '')
     + (d.win ? '<em class="ok">只看最近 ' + d.win + ' 个交易日</em> · ' : '')
@@ -8201,6 +8251,7 @@ else boot();
 <!-- T-85：席位反查浮层——点买卖对照 / 席位画像里的席位名打开 -->
 <div id="seatbox" hidden>
   <div class="sbh"><b>席位反查</b><span class="sn" id="sbname"></span><span class="x" id="sbx" title="关闭">×</span></div>
+  <div class="sbprof" id="sbprof" hidden></div>
   <div class="sbm" id="sbmeta">—</div>
   <div class="sbf2" id="sbfilt"></div>
   <div class="sbs"><table class="sbt" id="sbt"></table></div>
