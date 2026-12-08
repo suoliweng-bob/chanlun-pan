@@ -79,6 +79,21 @@ def main():
         c2 = card("国泰海通总部")
         a("通道席位写不贴标签", "通道席位" in c2 and "不贴" in c2, True)
 
+        # ④ 排版：面板必须整块落在视口内，内部不许再出横向滚动条
+        a("反查浮层不出视口右边界",
+           ev("(function(){var b=document.querySelector('#seatbox');"
+              "return b.getBoundingClientRect().right <= window.innerWidth + 1;})()"), True)
+        a("浮层内部没有横向滚动条",
+           ev("(function(){var e=document.querySelector('.sbs');"
+              "return e.scrollWidth <= e.clientWidth + 1;})()"), True)
+        a("左边缘有拖宽把手", ev("!!document.querySelector('#sbz')"), True)
+        ev("(function(){var z=document.querySelector('#sbz');"
+           "z.dispatchEvent(new MouseEvent('mousedown',{bubbles:true,clientX:600}));"
+           "document.dispatchEvent(new MouseEvent('mouseup',{bubbles:true}));return 1;})()")
+        a("拖宽后仍在视口内",
+           ev("(function(){var b=document.querySelector('#seatbox');"
+              "return b.getBoundingClientRect().right <= window.innerWidth + 1;})()"), True)
+
         # ③ 画像表里没有的席位：只给本机口俼
         c3 = card("国泰海通南京金融城")
         a("无画像走本机口径", ("本机口俼" in c3) or ("样本不足" in c3), True)
