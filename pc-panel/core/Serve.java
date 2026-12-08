@@ -5791,7 +5791,10 @@ public class Serve {
         // 4.5.24：产线表追平的现状。没配指针 = 只有本机能算的在更新，产线表随包走。
         // 这句话必须能被前端看到，否则"热度表停在昨天"永远像是个 bug。
         org.json.JSONObject ptr = new org.json.JSONObject();
-        ptr.put("on", !PtrPull.urlOf(dataDir.toFile(), assets.toFile()).isEmpty());
+        String ptrLoc = PtrPull.urlOf(dataDir.toFile(), assets.toFile());
+        ptr.put("on", !ptrLoc.isEmpty());
+        // 4.5.25：界面要能说出"靠本地目录还是网络地址"在更新，不能只说"已配置"
+        ptr.put("mode", ptrLoc.isEmpty() ? "" : (PtrPull.isHttp(ptrLoc) ? "http" : "local"));
         ptr.put("day", PtrPull.DAY == null ? "" : PtrPull.DAY);
         ptr.put("failn", PtrPull.FAILN);
         ptr.put("last", PtrPull.LAST == null ? "" : PtrPull.LAST);

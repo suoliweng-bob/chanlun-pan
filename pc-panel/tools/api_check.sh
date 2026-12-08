@@ -985,6 +985,8 @@ grep -q 'PtrPull.run' core/src/com/doubao/chanlun/Eod.java && ok "Eod 第一步�
 # ---------- §6l 本地目录指针（4.5.25） ----------
 # 不依赖托管点：指针可以是本地路径 / UNC 共享目录，只认对了传表的方式。
 echo "$PT" | grep -q '"mode":' && ok "/api/ptr 给出指针类型（http/local）" || bad "/api/ptr 缺 mode，界面分不清是网络还是本地"
+echo "$SH" | grep -q '"ptr":{' && echo "$SH" | python3 -c "import json,sys;d=json.load(sys.stdin)['ptr'];sys.exit(0 if 'mode' in d else 1)" \
+  && ok "shell.ptr 带 mode（界面能说出本地还是网络）" || bad "shell.ptr 缺 mode，界面会错报\"网络地址\""
 grep -q 'static boolean isPathLike' core/src/com/doubao/chanlun/PtrPull.java && ok "指针认本地路径（盘符/UNC/相对）" || bad "指针只认 http，本地投递用不了"
 grep -q 'static String readLoc' core/src/com/doubao/chanlun/PtrPull.java && ok "http 与本地共用一套读取入口" || bad "本地读取没接入"
 grep -q 'want = md5Of(s0)' core/src/com/doubao/chanlun/PtrPull.java && ok "本地投递没写 md5 也能比对（自动算源文件指纹）" || bad "本地投递必须手写 md5，太容易出错"
