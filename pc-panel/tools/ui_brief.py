@@ -12,7 +12,7 @@
   4) 池内票（钩子 __bd.brief）：详情按钮可用，分时缩略能画出来
 另外验右键菜单里有「看个股信息」。
 """
-import json, os, shutil, subprocess, sys, time, urllib.request
+import json, os, re, shutil, subprocess, sys, time, urllib.request
 from websocket import create_connection
 
 PORT = 9337
@@ -97,6 +97,12 @@ try:
     a("20 日线已画（canvas 有宽度）", ev("(document.querySelector('#pd-k')||{}).width") > 0, True)
     a("20 日线有根数说明", (ev("(document.querySelector('#pd-kmeta')||{}).textContent") or "").strip() != "", True)
     a("非池内票不给完整详情", ev("document.querySelector('#pd-full').disabled"), True)
+    a("非池票换手率已补（腾讯快照）",
+      not re.search(r"换手\s*—", ev("document.querySelector('#pd-body').innerText") or ""), True)
+    txt = ev("document.querySelector('#pd-body').innerText") or ""
+    mm = re.search(r"流通市值\s*\n?\s*([^\n]+)", txt)
+    a("非池票流通市值已补（腾讯快照）", bool(mm) and mm.group(1).strip() != "—", True)
+
     a("非池内票写明入池后才能算判定",
       "入池后" in (ev("document.querySelector('#pd-body').textContent") or ""), True)
 

@@ -3877,6 +3877,44 @@ public class Serve {
         return "sz" + code;
     }
 
+    /* 腾讯单票快照：只要换手率、流通市值、PE 三个字段。
+       行情页本来就用腾讯源，预览跟着用同一个源，不引入第四家口径。 */
+    static java.util.HashMap<String, Object[]> TXSNAP = new java.util.HashMap<String, Object[]>();
+
+    static double[] txSnap(String code) {
+        Object[] c = TXSNAP.get(code);
+        if (c != null && System.currentTimeMillis() - (Long) c[0] < 30000L)
+            return (double[]) c[1];
+        try {
+            String u = "https://qt.gtimg.cn/q=" + sinaSym(code);
+            java.net.HttpURLConnection hc = (java.net.HttpURLConnection) new java.net.URL(u).openConnection();
+            hc.setConnectTimeout(5000);
+            hc.setReadTimeout(5000);
+            hc.setRequestProperty("User-Agent", "Mozilla/5.0");
+            java.io.InputStream is = hc.getInputStream();
+            java.io.ByteArrayOutputStream bo = new java.io.ByteArrayOutputStream();
+            byte[] buf = new byte[8192];
+            int rd;
+            while ((rd = is.read(buf)) > 0) bo.write(buf, 0, rd);
+            is.close();
+            String txt = new String(bo.toByteArray(), "GBK");
+            int a = txt.indexOf('"'), b = txt.lastIndexOf('"');
+            if (a < 0 || b <= a) return null;
+            String[] f = txt.substring(a + 1, b).split("~");
+            if (f.length < 45) return null;
+            double turn = 0, mcap = 0, pe = 0;
+            try { turn = Double.parseDouble(f[38]); } catch (Throwable ignore) { }
+            try { mcap = Double.parseDouble(f[44]); } catch (Throwable ignore) { }
+            try { pe = Double.parseDouble(f[39]); } catch (Throwable ignore) { }
+            double[] out = new double[]{turn, mcap, pe};
+            if (turn > 0 || mcap > 0 || pe > 0)
+                TXSNAP.put(code, new Object[]{System.currentTimeMillis(), out});
+            return out;
+        } catch (Throwable t) {
+            return null;
+        }
+    }
+
     static org.json.JSONArray sinaDays(String code, int n) throws Exception {
         String key = code + ":" + n;
         Object[] c = SINA_DAY.get(key);
@@ -3989,6 +4027,18 @@ public class Serve {
                     .compile("\u91cf\u6bd4\\s*([0-9.]+)").matcher(desc);
             if (vr <= 0 && m2.find()) { try { vr = Double.parseDouble(m2.group(1)); } catch (Throwable ignore) { } }
         }
+
+        // 候选行的说明串里只有量比和成交额，换手率/流通市值/PE 不在里面。
+        // 与其留两个"—"，就再打一次腾讯单票快照（qt.gtimg.cn，30 秒缓存），
+        // 池内已有值不覆盖——候选表和详情页的口径必须一致。
+        try {
+            double[] tx = txSnap(code);
+            if (tx != null) {
+                if (turn <= 0 && tx[0] > 0) turn = tx[0];
+                if (mcap <= 0 && tx[1] > 0) mcap = tx[1];
+                if ((Double.isNaN(pe) || pe <= 0) && tx[2] > 0) pe = tx[2];
+            }
+        } catch (Throwable ignore) { }
 
         o.put("name", name);
         o.put("ind", ind);
