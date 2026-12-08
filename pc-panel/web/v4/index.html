@@ -1470,6 +1470,10 @@ html[data-theme="light"] .mbx{background:#F1F5FB}
           <option value="30" selected>最近 30 天</option>
           <option value="90">最近 90 天</option>
         </select>
+        <span class="rvonly" data-for="snap">看哪天</span>
+        <select id="rv-day" class="rvonly" data-for="snap" title="选历史某天：列表只留那天，AI 复盘也改成读那天的归档；选「全部」恢复铺开">
+          <option value="">全部（最新在上）</option>
+        </select>
         <span id="rv-meta"></span>
         <button id="rv-ai" class="rvbtn" title="把当日事实（环境/漏斗/板块/池子/耗时）拼成一段可直接粘给 AI 的复盘请求；文字里不含任何买卖建议">生成 AI 复盘</button>
         <div class="grow"></div>
@@ -1489,7 +1493,7 @@ html[data-theme="light"] .mbx{background:#F1F5FB}
           <button id="airv-x" class="rvbtn">关闭</button>
         </div>
         <textarea id="airv-tx" class="airvta" spellcheck="false"></textarea>
-        <div class="airvft">内容只有本机当日事实，<b>不含任何买卖建议</b>；粘到豆包 / DeepSeek 再让它归纳，结论仍属信息整理，不构成投资建议。</div>
+        <div class="airvft" id="airv-ft">内容只有本机当日事实，<b>不含任何买卖建议</b>；粘到豆包 / DeepSeek 再让它归纳，结论仍属信息整理，不构成投资建议。</div>
       </div>
     </div>
 
@@ -6170,6 +6174,7 @@ function bind(){
   if ($("rv-span")) $("rv-span").onchange = function(){ if (VIEWCUR==="review") loadReview(); };
   // AI 复盘请求：按钮 → 取数拼提示词 → 浮层（复制 / 存 md / 点遮罩关）
   if ($("rv-ai")) $("rv-ai").onclick = aiReview;
+  if ($("rv-day")) $("rv-day").onchange = function(){ RVDAY = this.value || ""; loadReview(); };
   if ($("airv-x")) $("airv-x").onclick = function(){ $("airv").hidden = true; };
   if ($("airv-copy")) $("airv-copy").onclick = function(){
     copyText($("airv-tx").value, "已复制 AI 复盘请求，粘到豆包 / DeepSeek 即可");
@@ -7638,13 +7643,43 @@ function ymdOf(d){
   return d.getFullYear()+"-"+p2(d.getMonth()+1)+"-"+p2(d.getDate());
 }
 
+var RVDAY = "";      // ""＝全部铺开；"20261208"＝只留这一天
+
+/* 日期下拉：把“能切的日期”摆到明面上。
+   选项来自同一次 journal 取数，不额外发请求；当日单独标"实时"，历史标"归档"，
+   因为两者能复盘的东西不一样——归档只存了环境/宽度/池子/耗时。 */
+function fillRvDay(days){
+  var sel = $("rv-day"); if (!sel) return;
+  var today = String((SH && SH.date) || "").slice(0, 10);
+  var h = '<option value="">全部（最新在上）</option>', seen = false;
+  for (var i = days.length - 1; i >= 0; i--){
+    var dt = String(days[i].date || "");
+    if (!dt) continue;
+    if (dt === RVDAY) seen = true;
+    h += '<option value="' + esc(dt) + '">' + esc(dt)
+       + (dt === today ? "（今天·实时）" : "（归档）") + '</option>';
+  }
+  sel.innerHTML = h;
+  sel.value = (RVDAY && seen) ? RVDAY : "";
+  RVDAY = sel.value;
+}
+
 function loadReview(){
   var n = Number($("rv-span").value) || 30;
   var to = new Date(), from = new Date(to.getTime() - (n-1)*864e5);
   $("rv-meta").textContent = "加载中…";
   get("/api/journal?from=" + ymdOf(from) + "&to=" + ymdOf(to)).then(function(d){
-    $("rv-meta").textContent = "共 " + (d.n||0) + " 个交易日";
-    renderReview(d.days || []);
+    var days = d.days || [];
+    fillRvDay(days);
+    var today = String((SH && SH.date) || "").slice(0, 10);
+    if (RVDAY){
+      $("rv-meta").textContent = RVDAY === today
+        ? "只看今天（" + RVDAY + "）"
+        : "只看 " + RVDAY + "（归档）· 区间共 " + (d.n||0) + " 个交易日";
+    } else {
+      $("rv-meta").textContent = "共 " + (d.n||0) + " 个交易日";
+    }
+    renderReview(days);
   }).catch(function(e){
     $("rv-meta").textContent = "取数失败";
     $("rvlist").innerHTML = '<div class="rvempty">' + esc(e.message) + '</div>';
@@ -7667,6 +7702,8 @@ function dlText(name, txt){
 function aiReview(){
   var btn = $("rv-ai");
   function back(msg, bad){ if (btn){ btn.disabled=false; btn.textContent="生成 AI 复盘"; } if (msg) toast(msg, !!bad); }
+  var today = String((SH && SH.date) || "").slice(0, 10);
+  if (RVDAY && RVDAY !== today) return aiReviewPast(RVDAY, btn, back);
   if (btn){ btn.disabled = true; btn.textContent = "取数中…"; }
   var day = String((SH && SH.date) || "").slice(0, 10);
   var pool = (SH && SH.pool) ? SH.pool : [];
@@ -7767,7 +7804,68 @@ function aiReview(){
 
     var txt = L.join("\n");
     if ($("airv-tx")) $("airv-tx").value = txt;
+    if ($("airv-ft")) $("airv-ft").innerHTML = '内容只有本机当日事实，<b>不含任何买卖建议</b>；粘到豆包 / DeepSeek 再让它归纳，结论仍属信息整理，不构成投资建议。';
     if ($("airv-sub")) $("airv-sub").textContent = (day || "—") + " · " + txt.length + " 字 · 五路数据（shell/cand/board/rows/journal）";
+    if ($("airv")) $("airv").hidden = false;
+    back();
+  }).catch(function(e){ back("取数失败：" + e.message, true); });
+}
+
+/* 历史某天的 AI 复盘：只用那天的归档，不掺现在的事实。
+   为什么单开一个函数：归档里只有 env/market/rows/cost 四项，板块热度与漏斗明细当天没存，
+   硬用实时接口补会把"今天的板块"写进"那天的复盘"，读起来像事实其实是错位。
+   缺的项就在输入里写"缺失"，让下游模型自己知道边界。 */
+function aiReviewPast(day, btn, back){
+  if (btn){ btn.disabled = true; btn.textContent = "取数中…"; }
+  get("/api/journal?from=" + day + "&to=" + day).then(function(jr){
+    var d = (jr && jr.days && jr.days[0]) || null;
+    if (!d){ back(day + " 没有归档记录", true); return; }
+    var env = d.env || {}, mk = d.market || {}, rows = d.rows || [], cost = d.cost || {};
+    var L = [];
+    L.push("# 短线复盘请求 · " + day + "（归档日，非实时）");
+    L.push("");
+    L.push("## 角色");
+    L.push("你是 A 股短线复盘助手。只做信息整理与逻辑校验：不给买卖建议、不给目标价、不预测涨跌。");
+    L.push("");
+    L.push("## 输入（本机 " + day + " 最后一轮的归档事实，缺失写「—」）");
+    L.push("注意：这是当天收盘后的归档快照，不是现在重新取的行情；下面提到「次日」指这一天之后的下一个交易日。");
+    L.push("");
+    L.push("- 宽度：涨 " + numS(mk.up, 0) + " / 平 " + numS(mk.flat, 0) + " / 跌 " + numS(mk.down, 0)
+      + "｜涨停 " + numS(mk.up_limit, 0) + "｜跌停 " + numS(mk.dt, 0));
+    L.push("- 环境：" + (env.state || "—") + "｜温度 " + (env.temp || "—") + "｜环境分 " + numS(env.score, 0)
+      + "｜仓位上限 " + numS(env.pos_cap, 0) + "%");
+    L.push("- 池子 " + rows.length + " 只" + (rows.length ? "：" : "（空）"));
+    var cap = 10;
+    for (var i = 0; i < Math.min(rows.length, cap); i++){
+      var x = rows[i] || {};
+      L.push("  " + (i + 1) + ". " + (x.name || "") + "（" + (x.code || "") + "）" + numS(x.price, 2) + " "
+        + pctS(x.chgp) + "，档位 " + (x.tier || "—") + "，评分 " + (x.score == null ? "—" : x.score)
+        + "，买卖点 " + (x.buy || "—") + "，止损 " + numS(x.stop, 2)
+        + "，ZG " + numS(x.zg, 2) + " / ZD " + numS(x.zd, 2) + "，位置 " + (x.dpos || "—"));
+    }
+    if (rows.length > cap) L.push("  …另有 " + (rows.length - cap) + " 只未列，明细见复盘页表格");
+    var sum = (cost.refresh || 0) + (cost.par || 0) + (cost.board || 0) + (cost.money || 0) + (cost.write || 0);
+    var rest = (cost.total || 0) - sum;
+    L.push("- 本轮耗时：总 " + msShow(cost.total) + "（取数 " + msShow(cost.refresh) + " / 判定 " + msShow(cost.par)
+      + " / 板块 " + msShow(cost.board) + " / 资金 " + msShow(cost.money) + " / 落账 " + msShow(cost.write)
+      + (rest > 20 ? " / 其余 " + msShow(rest) : "") + "）");
+    L.push("- 板块热度前三：缺失（归档没存板块热度）");
+    L.push("- 漏斗（基数 → 实盘过闸 → 候选 → 入选）与候选去向：缺失（归档没存漏斗与去向明细）");
+    L.push("- 战法胜率：缺失（本机样本，需当日接口现算）");
+    L.push("");
+    L.push("## 任务");
+    L.push("1. 三条结论：只从上面的数字里读，每条至少引用两个具体数值。");
+    L.push("2. 两个风险：找输入之间的互相矛盾或单点失效；明确区分「归档里有的」与「缺失的」，缺失项不要用常理补。");
+    L.push("3. 一条次日观察清单：最多 3 条，每条写「看什么 → 什么算成立 → 什么算失效」。");
+    L.push("");
+    L.push("## 禁忌");
+    L.push("- 不给买卖建议、不给目标价、不预测涨跌。");
+    L.push("- 不编造输入里没有的数据；缺失项一律写「缺失」，不要估算，也不要用现在的行情去替代那天。");
+    L.push("- 不复述输入原文，只输出归纳、矛盾点，以及你认为还需要补哪一项数据。");
+    var txt = L.join("\n");
+    if ($("airv-tx")) $("airv-tx").value = txt;
+    if ($("airv-ft")) $("airv-ft").innerHTML = '内容是 ' + esc(day) + ' 的归档快照（<b>不是现在的行情</b>），板块与漏斗当天没存、已在输入里标「缺失」；<b>不含任何买卖建议</b>。';
+    if ($("airv-sub")) $("airv-sub").textContent = day + " · " + txt.length + " 字 · 归档（环境/宽度/池子/耗时）";
     if ($("airv")) $("airv").hidden = false;
     back();
   }).catch(function(e){ back("取数失败：" + e.message, true); });
@@ -7775,6 +7873,14 @@ function aiReview(){
 
 function renderReview(days){
   var box = $("rvlist");
+  if (RVDAY){
+    days = days.filter(function(d){ return String(d.date || "") === RVDAY; });
+    if (!days.length){
+      box.innerHTML = '<div class="rvempty">' + esc(RVDAY) + ' 没有归档记录<br>'
+        + '<span style="color:#4A5866">PC 只在自己跑过轮的日子落账；这天没跑过就没有，切回「全部」看有记录的</span></div>';
+      return;
+    }
+  }
   if (!days.length){
     box.innerHTML = '<div class="rvempty">区间内没有 journal 记录<br>'
       + '<span style="color:#4A5866">每天跑完一轮才会落一个分区文件，没跑过就没有</span></div>';
