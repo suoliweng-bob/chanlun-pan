@@ -471,6 +471,30 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 .airvta{flex:1;margin:10px 12px 0;min-height:320px;background:#0D141B;color:var(--t1);
   border:1px solid var(--line2);border-radius:4px;padding:9px 11px;resize:none;
   font:11.5px/1.7 Consolas,"Cascadia Mono",ui-monospace,monospace}
+.rvtabs{display:flex;gap:2px;margin-left:6px}
+.rvt{background:#101820;border:1px solid #22303D;border-radius:3px;color:#7C8B9A;
+  font-size:10.5px;padding:2px 8px;cursor:pointer}
+.rvt.on{background:#1E2C3A;border-color:#31475A;color:#DCE6EF}
+/* 4.5.22：复盘提示词的"可读视图"。
+   为什么不再只给一个等宽 textarea：那是一段 1900 字的纯文本，标题、小节、列表全一个颜色
+   一个字号，白字铺满一屏，读三行就找不到自己在哪。这里按 Markdown 子集排一下：
+   标题加金色竖条、列表给序号、行内正负百分比按涨跌着色、数值等宽对齐。 */
+.artx{flex:1;overflow:auto;margin:10px 12px 0;padding:10px 14px;
+  background:#0D141B;border:1px solid var(--line2);border-radius:4px;
+  font:12.5px/1.85 "Microsoft YaHei","PingFang SC",sans-serif;color:#AEBCC9;
+  font-variant-numeric:tabular-nums;scrollbar-width:thin}
+.artx .rt-h1{font-size:14px;color:#E8EFF6;font-weight:600;margin:2px 0 12px;letter-spacing:.2px}
+.artx .rt-h2{font-size:12px;color:#E8EFF6;font-weight:600;margin:16px 0 7px;
+  padding-left:8px;border-left:2px solid #D9A441;line-height:1.5}
+.artx .rt-li{display:flex;gap:7px;margin:3px 0}
+.artx .rt-li .b{flex:0 0 auto;color:#5F7E94;min-width:12px}
+.artx .rt-li.sub{margin-left:16px}
+.artx .rt-li.sub .b{color:#4A6276}
+.artx .rt-p{margin:5px 0}
+.artx .rt-up{color:#F0736E}
+.artx .rt-dn{color:#47C79A}
+.artx .rt-cd{color:#7FA6C4;font-family:Consolas,ui-monospace,monospace;font-size:11.5px}
+.artx .rt-emp{color:#E8EFF6;font-weight:600}
 .airvft{padding:8px 12px 10px;font-size:10.5px;color:var(--t3)}
 .airvft b{color:var(--warn)}
 
@@ -835,6 +859,27 @@ html[data-theme="light"] .mbx{background:#F1F5FB}
 .wl b{display:block;font-size:12px;color:var(--t1);font-weight:500}
 .wl span{font-size:9.5px;color:var(--t3)}
 .concl{font-size:11px;color:var(--t2);line-height:1.6;margin-top:2px}
+/* 4.5.21：成本带 / 历史同类结构 两张窄卡（右栏 218px 宽，只能放小字） */
+.dim2{font-size:9.5px;color:#5F6E7E;font-weight:400;margin-left:5px;letter-spacing:0}
+.cband{display:flex;flex-direction:column;gap:3px;font-size:11px;color:var(--t2);margin-top:2px}
+.cband .row{display:flex;justify-content:space-between;gap:8px}
+.cband .row b{font-weight:600;color:#C8D3DE;font-variant-numeric:tabular-nums}
+.cband .barbox{height:5px;background:#151D26;border-radius:2px;position:relative;margin:5px 0 2px}
+/* 整条＝60 日 30–70 分位这一段的宽度；金色竖标才是现价位置。
+   第一版把整条涂成蓝色渐变，看着像"进度已达 100%"，与"低于 30 分位"直接矛盾 */
+.cband .barfill{position:absolute;left:0;top:0;bottom:0;background:#22303D;border-radius:2px}
+.cband .barmark{position:absolute;top:-2px;width:2px;height:9px;background:#D9A441;border-radius:1px}
+.foldb{float:right;font-size:9.5px;color:#5F8FB8;cursor:pointer;font-weight:400;letter-spacing:0;user-select:none}
+.foldb:hover{color:#8FBEE0}
+.abadge{display:inline-block;font-size:10px;padding:0 5px;border-radius:3px;background:#1B2733;color:#8FA2B5;margin-right:4px}
+.abadge.hot{background:#3A2020;color:#E8806E}
+.abadge.cold{background:#17322A;color:#5BD1A5}
+.astat{display:grid;grid-template-columns:34px 1fr 1fr 44px;gap:0 4px;font-size:10.5px;margin-top:3px;color:#8A97A5;font-variant-numeric:tabular-nums}
+.astat .h{color:#5F6E7E;font-size:9.5px}
+.astat .n{text-align:right}
+.alist{font-size:10px;color:#7C8B9A;margin-top:4px;line-height:1.7;font-variant-numeric:tabular-nums}
+.alist .li{display:flex;justify-content:space-between;gap:6px}
+
 
 /* ---------- 状态栏 24 ---------- */
 .statusbar{
@@ -1235,6 +1280,11 @@ html[data-theme="light"] .mbx{background:#F1F5FB}
           <div class="kv"><span class="k">ATR</span><span class="v" id="r-atr">—</span></div>
         </div>
       </div>
+      <div class="sec" id="sec-cost" hidden>
+        <h4>成本带<span class="dim2">VWAP + 分位，不是筹码</span></h4>
+        <div class="cband" id="c-body"><div class="row"><span>读取中…</span></div></div>
+        <div class="concl" id="c-note"></div>
+      </div>
       <div class="sec">
         <h4>该组胜率</h4>
         <div class="wl">
@@ -1244,6 +1294,12 @@ html[data-theme="light"] .mbx{background:#F1F5FB}
           <div><b id="w-t4">—</b><span>T+4</span></div>
         </div>
         <div class="concl" id="r-concl"></div>
+      </div>
+      <div class="sec" id="sec-ana" hidden>
+        <h4>历史同类结构<span class="dim2" id="a-tag">—</span><span class="foldb" id="a-fold">展开</span></h4>
+        <div id="a-brief" class="concl"></div>
+        <div id="a-body" hidden></div>
+        <div class="concl" id="a-note" hidden></div>
       </div>
     </aside>
     </div>
@@ -1512,11 +1568,13 @@ html[data-theme="light"] .mbx{background:#F1F5FB}
       <div class="airvbox">
         <div class="airvhd">
           <b>AI 复盘请求</b><span class="grow" id="airv-sub">—</span>
+          <span class="rvtabs"><button id="airv-pv" class="rvt on">预览</button><button id="airv-raw" class="rvt">原文</button></span>
           <button id="airv-copy" class="rvbtn">复制</button>
           <button id="airv-md" class="rvbtn">存 .md</button>
           <button id="airv-x" class="rvbtn">关闭</button>
         </div>
-        <textarea id="airv-tx" class="airvta" spellcheck="false"></textarea>
+        <div id="airv-view" class="artx"></div>
+        <textarea id="airv-tx" class="airvta" spellcheck="false" hidden></textarea>
         <div class="airvft" id="airv-ft">内容只有本机当日事实，<b>不含任何买卖建议</b>；粘到豆包 / DeepSeek 再让它归纳，结论仍属信息整理，不构成投资建议。</div>
       </div>
     </div>
@@ -2617,6 +2675,32 @@ function renderStatic(W, H, dpr){
     }
   }
 
+  // 成本带：20 / 60 日 VWAP 虚线（和右栏「成本带」卡同一个口径）。
+  // 这里的量来自同一次 /api/kline，价格基准和蜡烛完全一致，不会出现"线在图上、价在另一套"。
+  if (hasV && n >= 20){
+    var VL2 = [[60, "#5A8FD0"], [20, "#C98B4A"]];
+    for (var q8=0;q8<VL2.length;q8++){
+      var kk2 = VL2[q8][0];
+      if (n < kk2) continue;
+      var vw2 = vwapOfBars(bars, kk2);
+      if (!vw2) continue;
+      var y2 = Y(vw2);
+      if (y2 < padT || y2 > padT + ih) continue;
+      g.strokeStyle = VL2[q8][1]; g.globalAlpha = .7; g.lineWidth = 1;
+      g.setLineDash([5, 4]);
+      g.beginPath(); g.moveTo(padL, y2 + .5); g.lineTo(padL + iw, y2 + .5); g.stroke();
+      g.setLineDash([]); g.globalAlpha = 1;
+      var lb2 = "V" + kk2 + " " + vw2.toFixed(2);
+      g.font = "9px 'Segoe UI',sans-serif"; g.textAlign = "right";
+      var tw2 = g.measureText(lb2).width;
+      g.fillStyle = "rgba(11,16,22,0.8)";
+      g.fillRect(padL + iw - tw2 - 3, y2 - 10.5, tw2 + 3, 10);
+      g.fillStyle = VL2[q8][1];
+      g.fillText(lb2, padL + iw, y2 - 2.5);
+    }
+    g.globalAlpha = 1;
+  }
+
   // 笔
   if (K.bi && K.bi.length){
     g.strokeStyle = "#D9A441"; g.lineWidth = 1.4; g.beginPath();
@@ -2942,6 +3026,7 @@ function select(code, force){
   if (r) $("rname").textContent = r.name || "—";
 
   K = null; drawK();
+  loadAux(code, null);          // 4.5.21：盯盘台右栏也复用详情 aside，选中就把两张附卡填上
   var tk = performance.now();   // 量到"右栏真的换了张图"，不是量到"行变蓝"
   get("/api/kline/" + code + "?n=" + QN).then(function(d){
     if (SEL !== code) return;
@@ -6329,6 +6414,9 @@ function bind(){
   // AI 复盘请求：按钮 → 取数拼提示词 → 浮层（复制 / 存 md / 点遮罩关）
   if ($("rv-ai")) $("rv-ai").onclick = aiReview;
   if ($("rv-day")) $("rv-day").onchange = function(){ RVDAY = this.value || ""; loadReview(); };
+  if ($("a-fold")) $("a-fold").onclick = function(){ anaFold(!ANAFOLD); };
+  if ($("airv-pv")) $("airv-pv").onclick = function(){ airvMode("pv"); };
+  if ($("airv-raw")) $("airv-raw").onclick = function(){ airvMode("raw"); };
   if ($("airv-x")) $("airv-x").onclick = function(){ $("airv").hidden = true; };
   if ($("airv-copy")) $("airv-copy").onclick = function(){
     copyText($("airv-tx").value, "已复制 AI 复盘请求，粘到豆包 / DeepSeek 即可");
@@ -6616,7 +6704,157 @@ function renderDetail(){
   $("d-dtx").textContent = r.dtx || "本轮无结构读法";
   renderDAnn(r.ann, r.lhb);
   renderDPeer(r);          // A1：同板块可比
+  loadAux(r.code, DETSEQ); // 4.5.21：成本带 + 历史同类结构（异步，不挡K线）
   drawDetail();
+}
+
+/* ---------------- 4.5.21：成本带 + 历史同类结构（详情页右栏两张卡） ----------------
+   两张卡都走"按票缓存 + 10 分钟过期"：详情页每 5 秒被 mergeLive 重渲染一次，
+   不缓存就是每 5 秒打两次接口，而这两个数一天也就变一次。
+   取不到也不空着：卡里写清"取不到"，不拿别的数糊上去。 */
+var AUX = {}, AUXT = 600000;
+
+function loadAux(code, seq){
+  if (!code) return;
+  var A = AUX[code];
+  if (A && Date.now() - A.t < AUXT){ renderCost(A.cost, A.cerr); renderAna(A.ana, A.aerr); return; }
+  A = AUX[code] = { t: Date.now() };
+  renderCost(null, null);          // 先显示"读取中"
+  renderAna(null, null);
+  get("/api/cost?c=" + code).then(function(d){ A.cost = d; })
+    .catch(function(e){ A.cerr = e.message || "取不到"; })
+    .then(function(){
+      return get("/api/analog?c=" + code).then(function(d){ A.ana = d; })
+        .catch(function(e){ A.aerr = e.message || "取不到"; });
+    })
+    .then(function(){
+      if (seq != null && seq !== DETSEQ) return;
+      renderCost(A.cost, A.cerr); renderAna(A.ana, A.aerr);
+    });
+}
+
+/* 成本带：三个可复核的算术，外加一句"这不是筹码分布"。
+   pos：现价在 60 日 30–70 分位带里的位置（%）。>100 表示高于 70 分位，<0 低于 30 分位。 */
+function renderCost(d, err){
+  var sec = $("sec-cost"); if (!sec) return;
+  var body = $("c-body"), note = $("c-note");
+  if (!d){
+    if (err){ sec.hidden = false; body.innerHTML = '<div class="row"><span>取不到</span><b>'+esc(err)+'</b></div>'; note.textContent=""; }
+    else { sec.hidden = false; body.innerHTML = '<div class="row"><span>读取中…</span></div>'; note.textContent=""; }
+    return;
+  }
+  if (d.err){ sec.hidden = false; body.innerHTML = '<div class="row"><span>算不出</span><b>'+esc(d.err)+'</b></div>'; note.textContent=""; return; }
+  sec.hidden = false;
+  var px = Number(d.px) || 0;
+  var v20 = Number(d.vw20), v60 = Number(d.vw60), p30 = Number(d.p30), p70 = Number(d.p70);
+  var pos = Number(d.pos), band = Number(d.band);
+  var vs20 = (d.vs20 == null) ? "—" : ((d.vs20 > 0 ? "+" : "") + Number(d.vs20).toFixed(2) + "%");
+  var vs60 = (v60 > 0 && px > 0) ? (((px/v60 - 1) > 0 ? "+" : "") + ((px/v60 - 1) * 100).toFixed(2) + "%") : "—";
+  var posTxt, mark;
+  // 只有"分位带本身算不出来"（p30==p70）才不给位置；pos<0 是正常的"跌破 30 分位"
+  if (!(p70 > p30)){ posTxt = "分位带算不出"; mark = null; }
+  else if (pos > 100){ posTxt = "高于 70 分位 " + (pos - 100).toFixed(1) + "%"; mark = 100; }
+  else if (pos < 0){ posTxt = "低于 30 分位 " + (-pos).toFixed(1) + "%"; mark = 0; }
+  else { posTxt = "带内 " + pos.toFixed(0) + "%"; mark = pos; }
+  var h = '';
+  h += '<div class="row"><span>20 日 VWAP</span><b style="color:'+cls(px - v20)+'">'+fmt2(v20)+' <span style="font-size:9.5px">'+vs20+'</span></b></div>';
+  h += '<div class="row"><span>60 日 VWAP</span><b style="color:'+cls(px - v60)+'">'+fmt2(v60)+' <span style="font-size:9.5px">'+vs60+'</span></b></div>';
+  h += '<div class="row"><span>60 日 30–70 分位</span><b>'+fmt2(p30)+' ~ '+fmt2(p70)+'</b></div>';
+  if (mark != null){
+    h += '<div class="barbox"><div class="barfill" style="width:100%"></div>'
+       + '<div class="barmark" style="left:'+Math.max(0, Math.min(99, mark))+'%"></div></div>';
+  }
+  h += '<div class="row"><span>现价在带内</span><b>'+posTxt+'</b></div>';
+  body.innerHTML = h;
+  // 一行说完：右栏只有 218px 宽，这段说明原来占三行，把下面两张卡全顶到屏幕外
+  note.textContent = "带宽 " + (band > 0 ? band.toFixed(1) + "%" : "—")
+    + " · 成本带＝VWAP 与 60 日分位，不是筹码分布（不含套牢盘/换手衰减）";
+}
+
+/* 历史同类结构：当前这组中枢在历史上出现过几次、之后 5/10/20 日怎么走。
+   n<4 只列逐次记录、不给均值胜率——3 个样本算出来的"胜率 67%"是废话。 */
+var ANAFOLD = false;   // 右栏只有 828px，完整卡展开要 300px，默认折成一行摘要
+
+function anaFold(on){
+  ANAFOLD = on;
+  if ($("a-fold")) $("a-fold").textContent = on ? "收起" : "展开";
+  if ($("a-body")) $("a-body").hidden = !on;
+  if ($("a-note")) $("a-note").hidden = !on;
+  if ($("a-brief")) $("a-brief").hidden = on;
+}
+
+function renderAna(d, err){
+  var sec = $("sec-ana"); if (!sec) return;
+  var tag = $("a-tag"), body = $("a-body"), note = $("a-note"), brief = $("a-brief");
+  if (!d){
+    sec.hidden = false;
+    tag.textContent = err ? "取不到" : "读取中…";
+    body.innerHTML = err ? '<div class="alist">'+esc(err)+'</div>' : "";
+    note.textContent = ""; return;
+  }
+  if (d.err){ sec.hidden = false; tag.textContent = "不适用"; body.innerHTML = ""; note.textContent = d.err; return; }
+  var n = Number(d.n) || 0, thin = !!d.thin;
+  var now = d.now || {};
+  sec.hidden = false;
+  tag.textContent = "样本 " + n + " 次" + (thin ? "·太少" : "");
+  tag.style.color = thin ? "#D9A441" : "#5F6E7E";
+
+  var h = '';
+  h += '<div class="cband">';
+  h += '<div class="row"><span>当前位置</span><b>'+esc(now.pos || "—")+' · 宽 '+fmt2(now.w)+'%</b></div>';
+  h += '<div class="row"><span>中枢 ZG / ZD</span><b>'+fmt2(now.zg)+' / '+fmt2(now.zd)+'</b></div>';
+  var vz = (now.px_vs_zg == null) ? "—" : ((now.px_vs_zg > 0 ? "+" : "") + Number(now.px_vs_zg).toFixed(2) + "%");
+  h += '<div class="row"><span>现价距上沿</span><b style="color:'+cls(now.px_vs_zg)+'">'+vz+'</b></div>';
+  h += '</div>';
+
+  if (!thin){
+    h += '<div class="astat"><div class="h"></div><div class="h">均值</div><div class="h">中位</div><div class="h n">胜率</div>';
+    var labs = [["5 日后","h5"],["10 日后","h10"],["20 日后","h20"]];
+    for (var i=0;i<labs.length;i++){
+      var st = d[labs[i][1]] || {};
+      h += '<div>'+labs[i][0]+'</div>'
+         + '<div style="color:'+cls(st.mean)+'">'+((st.mean==null)?"—":(st.mean>0?"+":"")+Number(st.mean).toFixed(2))+'</div>'
+         + '<div style="color:'+cls(st.med)+'">'+((st.med==null)?"—":(st.med>0?"+":"")+Number(st.med).toFixed(2))+'</div>'
+         + '<div class="n">'+((st.win==null)?"—":st.win.toFixed(0)+"%")+'</div>';
+    }
+    h += '</div>';
+    var h5 = d.h5 || {}, h20 = d.h20 || {};
+    h += '<div class="cband" style="margin-top:3px"><div class="row"><span>5 日最差 / 最好</span><b>'
+       + ((h5.min==null)?"—":Number(h5.min).toFixed(2))+' / '+((h5.max==null)?"—":Number(h5.max).toFixed(2))+'</b></div>'
+       + '<div class="row"><span>20 日最差 / 最好</span><b>'
+       + ((h20.min==null)?"—":Number(h20.min).toFixed(2))+' / '+((h20.max==null)?"—":Number(h20.max).toFixed(2))+'</b></div></div>';
+  }
+
+  var ls = d.list || [];
+  if (ls.length){
+    h += '<div class="alist">';
+    for (var j=0;j<ls.length;j++){
+      var x = ls[j], dd = String(x.d || "");
+      dd = dd.length===8 ? (dd.slice(0,4)+"-"+dd.slice(4,6)+"-"+dd.slice(6,8)) : dd;
+      h += '<div class="li"><span>'+dd+'</span><span>'+fmt2(x.px)
+         + ' <span style="color:'+cls(x.r5)+'">'+(x.r5==null?"—":(x.r5>0?"+":"")+Number(x.r5).toFixed(1))+'</span>'
+         + ' <span style="color:'+cls(x.r10)+'">'+(x.r10==null?"—":(x.r10>0?"+":"")+Number(x.r10).toFixed(1))+'</span>'
+         + ' <span style="color:'+cls(x.r20)+'">'+(x.r20==null?"—":(x.r20>0?"+":"")+Number(x.r20).toFixed(1))+'</span></span></div>';
+    }
+    h += '<div style="color:#5F6E7E;font-size:9.5px">日期 · 当时价 · 后5/10/20 日涨跌%</div></div>';
+  }
+  body.innerHTML = h;
+
+  // 折起来时只留一行：位置 + 宽度 + 后 5 日与胜率，够判断"要不要点开"
+  if (brief){
+    var st5 = d.h5 || {};
+    brief.innerHTML = esc(now.pos || "—") + " · 宽 " + fmt2(now.w) + "% 后5日 "
+      + (st5.mean == null ? "—" : '<span style="color:' + cls(st5.mean) + '">'
+         + (st5.mean > 0 ? "+" : "") + Number(st5.mean).toFixed(2) + '</span>')
+      + " · 胜率 " + (st5.win == null ? "—" : st5.win.toFixed(0) + "%");
+  }
+  anaFold(ANAFOLD);
+
+  var nt = "按" + (d.pct||6) + "% 摆动切笔取最近中枢，历史里找位置档相同（上沿上方／中枢内／下沿下方）的时点，两次命中间隔≥20 根。";
+  if (thin) nt += "样本只有 " + n + " 次，不给均值和胜率，只看方向。";
+  else nt += "是分布不是概率，别当胜率用。";
+  if (d.bars) nt += " 取 " + d.bars + " 根日线（" + (d.src==="sina" ? "新浪，不复权" : "同花顺") + "）。";
+  note.textContent = nt;
 }
 
 /* 六档：6 个窗口 × T+1~T+4 净期望，最后一行详情来自同一张净期望表 */
@@ -7164,6 +7402,37 @@ function drawDetail(){
   }
 }
 
+/* 最近 n 根的成交量加权均价（典型价 (H+L+C)/3）。窗口里只要有一根没量就返回 null：
+   拿缺量的那一截去加权，算出来的线看着正常、其实是错的，不如不画。 */
+/* 同一件事，两种数据形状：drawCandles 收到的是 {h,l,c,v} 数组，renderStatic 收到的是 bars 对象数组。
+   分开写免得在热路径里做转换 */
+function vwapOfBars(bars, k){
+  var n = bars.length, from = Math.max(0, n - k);
+  if (n - from < k) return null;
+  var sv = 0, sx = 0;
+  for (var i=from;i<n;i++){
+    var q = Number(bars[i].v) || 0;
+    if (q <= 0) return null;
+    var tp = (Number(bars[i].h) + Number(bars[i].l) + Number(bars[i].c)) / 3;
+    sv += q; sx += tp * q;
+  }
+  return sv > 0 ? sx / sv : null;
+}
+
+function vwapLast(K, n){
+  var vv = K.v || [], hh = K.h || [], ll = K.l || [], cc = K.c || [];
+  var len = cc.length, from = Math.max(0, len - n);
+  if (len - from < n) return null;
+  var sv = 0, sx = 0;
+  for (var i=from;i<len;i++){
+    var q = Number(vv[i]) || 0;
+    if (q <= 0) return null;
+    var tp = (Number(hh[i]) + Number(ll[i]) + Number(cc[i])) / 3;
+    sv += q; sx += tp * q;
+  }
+  return sv > 0 ? sx / sv : null;
+}
+
 function drawCandles(g, K, W, H, zs){
   var n = (K.c||[]).length;
   if (!n){ g.fillStyle="#5F6E7E"; g.textAlign="center"; g.fillText("无 K 线", W/2, H/2); return; }
@@ -7207,6 +7476,33 @@ function drawCandles(g, K, W, H, zs){
     g.beginPath(); g.moveTo(padL, y1+0.5); g.lineTo(padL+iw, y1+0.5);
     g.moveTo(padL, y2+0.5); g.lineTo(padL+iw, y2+0.5); g.stroke();
     g.setLineDash([]);
+  }
+
+  // 成本带：20 / 60 日 VWAP 两条虚线。
+  // 用图上这份 K 自己的量现算，不拿 /api/cost 的数——那份是不复权的新浪日线，
+  // 和图上（同花顺前复权）的价格基准可能差一截，直接画会凭空多出一条"假支撑"。
+  if (hasV && n >= 20){
+    var VL = [[60, "#5A8FD0"], [20, "#C98B4A"]];
+    for (var q9=0;q9<VL.length;q9++){
+      var kn = VL[q9][0];
+      if (n < kn) continue;
+      var vw = vwapLast(K, kn);
+      if (!vw) continue;
+      var yv = Y(vw);
+      if (yv < padT || yv > padT + ih) continue;
+      g.strokeStyle = VL[q9][1]; g.globalAlpha = .7; g.lineWidth = 1;
+      g.setLineDash([5, 4]);
+      g.beginPath(); g.moveTo(padL, yv + .5); g.lineTo(padL + iw, yv + .5); g.stroke();
+      g.setLineDash([]); g.globalAlpha = 1;
+      var lb = "V" + kn + " " + vw.toFixed(2);
+      g.font = "9px 'Segoe UI',sans-serif"; g.textAlign = "right";
+      var tw = g.measureText(lb).width;
+      g.fillStyle = "rgba(11,16,22,0.8)";
+      g.fillRect(padL + iw - tw - 3, yv - 10.5, tw + 3, 10);
+      g.fillStyle = VL[q9][1];
+      g.fillText(lb, padL + iw, yv - 2.5);
+    }
+    g.globalAlpha = 1;
   }
 
   // 蜡烛
@@ -7853,6 +8149,57 @@ function dlText(name, txt){
   setTimeout(function(){ URL.revokeObjectURL(u); }, 3000);
 }
 
+/* ---------------- 4.5.22 文本可读性 ----------------
+   起因：复盘提示词那一屏 1900 字，全是同号同色的白字铺满，标题/小节/列表读不出层级。
+   这里做两件事：① 一个极轻的 Markdown 子集渲染（只认标题/列表/强调/行内代码，不引第三方库）；
+   ② 行内只给**带正负号**的百分比和亿元着色——中性数字（换手 4.65%、胜率 47.2%）不上色，
+   否则半个屏幕红红绿绿，比全白更乱。 */
+function rtInline(s){
+  s = esc(s);
+  s = s.replace(/`([^`\n]{1,60})`/g, '<span class="rt-cd">$1</span>');
+  s = s.replace(/\*\*([^*\n]{1,80})\*\*/g, '<span class="rt-emp">$1</span>');
+  s = s.replace(/(^|[^0-9.<])([+\-])(\d+(?:\.\d+)?)(%|亿|万)/g, function(_, pre, sg, nu, un){
+    return pre + '<span class="' + (sg === "+" ? "rt-up" : "rt-dn") + '">' + sg + nu + un + '</span>';
+  });
+  s = s.replace(/（(\d{6})）/g, '（<span class="rt-cd">$1</span>）');
+  return s;
+}
+
+function richText(txt){
+  var lines = String(txt || "").split("\n"), h = [], i;
+  for (i=0;i<lines.length;i++){
+    var ln = lines[i].replace(/\s+$/, ""), m;
+    if (!ln.trim()){ h.push('<div style="height:7px"></div>'); continue; }
+    if ((m = ln.match(/^#\s+(.*)$/))){ h.push('<div class="rt-h1">' + rtInline(m[1]) + '</div>'); continue; }
+    if ((m = ln.match(/^##\s+(.*)$/))){ h.push('<div class="rt-h2">' + rtInline(m[1]) + '</div>'); continue; }
+    if ((m = ln.match(/^(\s+)?(\d+)\.\s+(.*)$/))){
+      h.push('<div class="rt-li' + (m[1] ? " sub" : "") + '"><span class="b">' + m[2] + '.</span><span>'
+        + rtInline(m[3]) + '</span></div>'); continue;
+    }
+    if ((m = ln.match(/^\s+-\s+(.*)$/))){ h.push('<div class="rt-li"><span class="b">·</span><span>' + rtInline(m[1]) + '</span></div>'); continue; }
+    if ((m = ln.match(/^\s+(….*)$/))){
+      h.push('<div class="rt-li sub"><span class="b"></span><span style="color:#7C8B9A">' + rtInline(m[1]) + '</span></div>'); continue;
+    }
+    h.push('<div class="rt-p">' + rtInline(ln) + '</div>');
+  }
+  return h.join("");
+}
+
+/* 预览 / 原文两态。复制和存 .md 永远取 textarea 里的原文，不受显示态影响 */
+function airvMode(m){
+  var pv = (m !== "raw");
+  if ($("airv-view")) $("airv-view").hidden = !pv;
+  if ($("airv-tx")) $("airv-tx").hidden = pv;
+  if ($("airv-pv")) $("airv-pv").classList.toggle("on", pv);
+  if ($("airv-raw")) $("airv-raw").classList.toggle("on", !pv);
+}
+
+function airvShow(txt){
+  if ($("airv-tx")) $("airv-tx").value = txt;
+  if ($("airv-view")) $("airv-view").innerHTML = richText(txt);
+  airvMode("pv");     // 每次重新生成都回预览：上次停在原文，换一天打开会以为没排版
+}
+
 function aiReview(){
   var btn = $("rv-ai");
   function back(msg, bad){ if (btn){ btn.disabled=false; btn.textContent="生成 AI 复盘"; } if (msg) toast(msg, !!bad); }
@@ -7957,7 +8304,7 @@ function aiReview(){
     L.push("- 不复述输入原文，只输出归纳、矛盾点，以及你认为还需要补哪一项数据。");
 
     var txt = L.join("\n");
-    if ($("airv-tx")) $("airv-tx").value = txt;
+    airvShow(txt);
     if ($("airv-ft")) $("airv-ft").innerHTML = '内容只有本机当日事实，<b>不含任何买卖建议</b>；粘到豆包 / DeepSeek 再让它归纳，结论仍属信息整理，不构成投资建议。';
     if ($("airv-sub")) $("airv-sub").textContent = (day || "—") + " · " + txt.length + " 字 · 五路数据（shell/cand/board/rows/journal）";
     if ($("airv")) $("airv").hidden = false;
@@ -8017,7 +8364,7 @@ function aiReviewPast(day, btn, back){
     L.push("- 不编造输入里没有的数据；缺失项一律写「缺失」，不要估算，也不要用现在的行情去替代那天。");
     L.push("- 不复述输入原文，只输出归纳、矛盾点，以及你认为还需要补哪一项数据。");
     var txt = L.join("\n");
-    if ($("airv-tx")) $("airv-tx").value = txt;
+    airvShow(txt);
     if ($("airv-ft")) $("airv-ft").innerHTML = '内容是 ' + esc(day) + ' 的归档快照（<b>不是现在的行情</b>），板块与漏斗当天没存、已在输入里标「缺失」；<b>不含任何买卖建议</b>。';
     if ($("airv-sub")) $("airv-sub").textContent = day + " · " + txt.length + " 字 · 归档（环境/宽度/池子/耗时）";
     if ($("airv")) $("airv").hidden = false;

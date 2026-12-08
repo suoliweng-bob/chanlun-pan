@@ -899,6 +899,45 @@ SF=$(curl -s -N --max-time 4 "$B/api/stream" 2>/dev/null | head -3)
 echo "$SF" | grep -q '"next"' && ok "SSE 首帧自带 next（不为一个数字单开轮询）" || bad "SSE 帧没带 next"
 grep -q 'id="qnext"' "$IDX" && ok "顶栏有下一轮倒计时 chip" || bad "缺 qnext"
 
+# ---------- §6h 成本带 + 历史同类结构（4.5.21） ----------
+# 这两条接口都有"算得出来但没意义"的失败模式，所以断言不只看 200：
+# 成本带要 px 等于当日收盘（第一版 OHLC 字段错位，px 报了当天最低价，肉眼看不出）、
+# 同类结构要 n 与 thin 自洽（n<4 必须挂 thin，否则页面会拿 1 个样本算胜率）。
+CT=$(curl -s "$B/api/cost?c=600519" 2>/dev/null)
+echo "$CT" | grep -q '"vw20":1' && ok "cost 有 20 日 VWAP" || bad "cost 缺 vw20：${CT:0:80}"
+echo "$CT" | grep -q '"p30"' && echo "$CT" | grep -q '"p70"' && ok "cost 有 30/70 分位" || bad "cost 缺分位"
+echo "$CT" | grep -q '"pos":' && ok "cost 有带内位置" || bad "cost 缺 pos"
+CX=$(echo "$CT" | sed -n 's/.*"px":\([0-9.]*\).*/\1/p')
+KPX=$(curl -s "$B/api/kline/600519?n=3" 2>/dev/null | sed -n 's/.*"c":\([0-9.]*\).*/\1/p')
+[ -n "$CX" ] && ok "cost 的 px 有值" || bad "cost px 空"
+# 这一条就是防 4.5.21 那个 bug：OHLC 捕获组错位时 px 会等于当天最低价，其余数值看着都"正常"
+[ -n "$CX" ] && [ "$CX" = "$KPX" ] && ok "cost px == 当日收盘（$CX）" || bad "cost px=$CX ≠ kline 收盘 $KPX（OHLC 可能错位）"
+echo "$CT" | grep -q '"src":"sina"' && ok "cost 标注数据源（sina 不复权）" || bad "cost 没标 src"
+
+AN=$(curl -s "$B/api/analog?c=002131" 2>/dev/null)
+echo "$AN" | grep -q '"n":[0-9]' && ok "analog 有样本数 n" || bad "analog 缺 n：${AN:0:90}"
+echo "$AN" | grep -q '"now"' && grep -q '"pos"' <<<"$AN" && ok "analog 有当前位置档" || bad "analog 缺 now.pos"
+echo "$AN" | grep -q '"bars":1023' && ok "analog 用 1023 根日线（4 年样本）" || bad "analog 的 bars 不是 1023"
+# thin 必须与 n 反向对上：n>=4 不许挂 thin，n<4 必须挂
+AN2=$(curl -s "$B/api/analog?c=600519" 2>/dev/null)
+echo "$AN2" | grep -q '"thin":true' && ok "analog 样本<4 时挂 thin（600519）" || bad "600519 样本少却没标 thin"
+echo "$AN" | grep -q '"thin"' && bad "002131 样本够却标了 thin" || ok "analog 样本够时不标 thin"
+
+grep -q 'id="sec-cost"' "$IDX" && grep -q 'id="c-body"' "$IDX" && ok "右栏有成本带卡" || bad "缺 #sec-cost"
+grep -q 'id="sec-ana"' "$IDX" && grep -q 'id="a-brief"' "$IDX" && ok "右栏有历史同类结构卡（带摘要行）" || bad "缺 #sec-ana"
+grep -q '不是筹码分布' "$IDX" && ok "成本带写明不是筹码分布" || bad "缺筹码口径声明"
+grep -q 'function loadAux' "$IDX" && grep -q 'loadAux(code, null)' "$IDX" && ok "盯盘台与详情页都填附卡" || bad "loadAux 没挂到 select"
+grep -q 'function vwapOfBars' "$IDX" && ok "K 线自算 VWAP（不跨源取数）" || bad "缺 vwapOfBars"
+grep -q 'V" + kn' "$IDX" && ok "K 线标 V20/V60 读数" || bad "K 线没标读数"
+
+# ---------- §6i 长文本可读视图（4.5.22） ----------
+# 复盘提示词原来是一个等宽 textarea，1900 字同号同色；这里把它换成"预览 + 原文"两态。
+grep -q 'id="airv-view"' "$IDX" && ok "复盘浮层有预览层" || bad "缺 #airv-view"
+grep -q 'id="airv-raw"' "$IDX" && grep -q 'function airvMode' "$IDX" && ok "有预览/原文切换" || bad "缺 airvMode"
+grep -q 'function richText' "$IDX" && grep -q 'rt-h2' "$IDX" && ok "有 Markdown 子集渲染" || bad "缺 richText"
+grep -q 'function rtInline' "$IDX" && ok "行内正负百分比单独着色" || bad "缺 rtInline"
+grep -q 'id="airv-tx"' "$IDX" && ok "原文 textarea 保留（复制/存盘读它）" || bad "原文丢了，复制会拿到渲染后的字"
+
 rm -f /tmp/_pool_bak.$$
 
 echo "===== $PASS 通过 / $FAIL 失败 ====="

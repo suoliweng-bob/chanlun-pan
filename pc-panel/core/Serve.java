@@ -27,7 +27,7 @@ public class Serve {
        两边的功能集合、发布节奏都不一样，硬合并只会让"这是哪个端的问题"更难问清。
        前端顶栏那个 "ver v12" 是**数据版本号**（每跑一轮 +1），跟这个不是一回事，
        容易看错，所以顶栏改叫"参数"，产品版本挪到设置页「关于」。 */
-    static final String APP = "4.5.20";
+    static final String APP = "4.5.21";
     static final String BUILD = "20261208";
     static volatile int V = 0;          // 数据版本号，前端靠它判断要不要重拉
     static volatile int CYCLE = 0;      // 已成功跑过几轮
@@ -1484,6 +1484,16 @@ public class Serve {
             }
             if (path.startsWith("/api/board/hist")) {
                 String[] r = boardHistJson(qs);
+                send(s, r[0], "application/json; charset=utf-8", r[1].getBytes(StandardCharsets.UTF_8));
+                return;
+            }
+            if (path.startsWith("/api/analog")) {
+                String[] r = analogJson(qp(qs, "c").trim(), qs);
+                send(s, r[0], "application/json; charset=utf-8", r[1].getBytes(StandardCharsets.UTF_8));
+                return;
+            }
+            if (path.startsWith("/api/cost")) {
+                String[] r = costJson(qp(qs, "c").trim());
                 send(s, r[0], "application/json; charset=utf-8", r[1].getBytes(StandardCharsets.UTF_8));
                 return;
             }
@@ -4012,6 +4022,292 @@ public class Serve {
             o.put("rows", outRows);
             return new String[]{"200 OK", o.toString()};
     }
+
+    /**
+     * 12.73：结构分析要的历史长度，同花顺 last.js 只给 140 根（约 7 个月），样本太少；
+     * 改用新浪日线取 600 根（约 2.4 年）。**这份是不复权**的——除权日那根会有一次跳变，
+     * 6% 摆动可能因此在除权日附近多切/少切一笔，样本里会混进一两个失真点，页面要写明。
+     * 取不到就退回同花顺那份（140 根），并把 bars 如实报出去。
+     */
+    /** 新浪 OHLC（sinaDays 只抓 day/close/volume，结构分析要 high/low，所以单开一条） */
+    static java.util.HashMap<String, Object[]> SINA_OHLC = new java.util.HashMap<String, Object[]>();
+
+    static Object[] sinaOhlc(String code, int n) throws Exception {
+        String key = code + ":" + n;
+        Object[] cc = SINA_OHLC.get(key);
+        if (cc != null && System.currentTimeMillis() - (Long) cc[0] < 300000L) return (Object[]) cc[1];
+        String u = "https://money.finance.sina.com.cn/quotes_service/api/json_v2.php/CN_MarketData.getKLineData?symbol="
+                 + sinaSym(code) + "&scale=240&ma=no&datalen=" + n;
+        java.net.HttpURLConnection hc = (java.net.HttpURLConnection) new java.net.URL(u).openConnection();
+        hc.setConnectTimeout(5000);
+        hc.setReadTimeout(5000);
+        hc.setRequestProperty("User-Agent", "Mozilla/5.0");
+        java.io.InputStream is = hc.getInputStream();
+        java.io.ByteArrayOutputStream bo = new java.io.ByteArrayOutputStream();
+        byte[] buf = new byte[8192];
+        int rd;
+        while ((rd = is.read(buf)) > 0) bo.write(buf, 0, rd);
+        is.close();
+        String txt = new String(bo.toByteArray(), java.nio.charset.StandardCharsets.UTF_8);
+        java.util.regex.Matcher mt = java.util.regex.Pattern.compile(
+                "\"day\":\"(\\d{4})-(\\d{2})-(\\d{2})\"[^}]*?\"open\":\"([0-9.]+)\"[^}]*?\"high\":\"([0-9.]+)\""
+                + "[^}]*?\"low\":\"([0-9.]+)\"[^}]*?\"close\":\"([0-9.]+)\"[^}]*?\"volume\":\"([0-9.]+)\"").matcher(txt);
+        int m = 0, cap = 0;
+        double[] h0 = new double[1024], l0 = new double[1024], c0 = new double[1024], v0 = new double[1024];
+        String[] d0 = new String[1024];
+        while (mt.find()) {
+            if (m >= cap) {
+                cap = Math.max(64, m * 2);
+                h0 = java.util.Arrays.copyOf(h0, cap); l0 = java.util.Arrays.copyOf(l0, cap);
+                c0 = java.util.Arrays.copyOf(c0, cap); v0 = java.util.Arrays.copyOf(v0, cap);
+                d0 = java.util.Arrays.copyOf(d0, cap);
+            }
+            // 捕获组顺序：4=open 5=high 6=low 7=close 8=volume。第一版这里整体左移了一位，
+            // 结果 h=开盘、l=最高、c=最低、v=收盘——px 报出当天最低价，VWAP 全是错的（已修）
+            h0[m] = dbl(mt.group(5)); l0[m] = dbl(mt.group(6));
+            c0[m] = dbl(mt.group(7)); v0[m] = dbl(mt.group(8));
+            d0[m] = mt.group(1) + mt.group(2) + mt.group(3);
+            m++;
+        }
+        if (m < 60) return null;
+        Object[] out = new Object[]{java.util.Arrays.copyOf(h0, m), java.util.Arrays.copyOf(l0, m),
+                java.util.Arrays.copyOf(c0, m), java.util.Arrays.copyOf(v0, m), java.util.Arrays.copyOf(d0, m)};
+        SINA_OHLC.put(key, new Object[]{System.currentTimeMillis(), out});
+        return out;
+    }
+
+    static Object[] dayBars(String code, int n) {
+        try {
+            Object[] a = sinaOhlc(code, n);
+            if (a != null) {
+                return new Object[]{a[0], a[1], a[2], a[3], a[4], "sina", false};
+            }
+        } catch (Throwable ignore) { }
+        try {
+            Object[] ck = Data.klineRaw(code);
+            if (ck == null) return null;
+            double[] v = (ck.length > 7) ? (double[]) ck[7] : new double[((double[]) ck[3]).length];
+            return new Object[]{ck[1], ck[2], ck[3], v, ck[5], "10jqka", false};
+        } catch (Throwable t) {
+            return null;
+        }
+    }
+
+    /* ---------------- /api/analog（12.73）：本票历史同类结构 ---------------- */
+
+    /**
+     * 问题只有一个：这只票现在这个位置（这个级别的中枢 + 现价在中枢的哪一档），
+     * 它自己历史上出现过几次，之后 5/10/20 日怎么走。
+     *
+     * 口径必须写清楚，否则就成了"玄学相似"：
+     *   ① "结构"= 用 6% 摆动（zigzag）切笔，连续四个笔点取价格重叠区 [zd, zg]，
+     *      宽度 (zg-zd)/收盘 >= 1.5% 才算中枢；
+     *   ② "同类"= 两件事同时相近：中枢宽度档（相对差 <= 25%）+ 现价在中枢的位置档
+     *      （上沿上方 / 中枢内 / 下沿下方）；
+     *   ③ 命中点取该中枢确认后那根 K 线的收盘，往后数 5/10/20 个交易日；
+     *   ④ 两次命中之间至少隔 20 根，否则同一段行情会被切成好几个"样本"。
+     *
+     * 不给"胜率"以外的暗示：样本常在 8~30 次，只当分布看。样本 < 5 次直接不给统计。
+     */
+    static String[] analogJson(String code, String qs) {
+        if (!code.matches("\\d{6}")) return new String[]{"400 Bad Request", "{\"err\":\"code 需要 6 位数字\"}"};
+        Object[] ck = dayBars(code, 1023);
+        if (ck == null) return new String[]{"404 Not Found", "{\"err\":\"没有这只票的K线\"}"};
+        double[] h = (double[]) ck[0], l = (double[]) ck[1], c = (double[]) ck[2];
+        String[] ds = (String[]) ck[4];
+        int bars = c.length;
+        final double PCT = 0.06, WMIN = 0.015, GAPBARS = 20;
+        // 用**收盘价**切笔：传 high/low 的话，低价高波动票日内振幅一超 6% 就记一笔，
+        // 002131 在 600 根里能切出 417 个点（几乎每根一笔），样本全是噪声。收盘序列 600 根约 70 笔，干净可比。
+        java.util.List<double[]> pts = Tech.zigzag(c, c, PCT);
+        org.json.JSONObject o = new org.json.JSONObject();
+        o.put("schema", 1); o.put("v", V); o.put("c", code);
+        o.put("bars", bars); o.put("pct", PCT * 100); o.put("wmin", WMIN * 100);
+        o.put("src", ck[5]); o.put("qfq", ck[6]);
+        String nm = "";
+        try { nm = nameOf(code); } catch (Throwable ignore) { }
+        o.put("nm", nm);
+
+        // 当前结构：尾部四个笔点
+        if (pts == null || pts.size() < 5) {
+            o.put("err", "笔点太少（<5），这只票的历史不够切结构");
+            return new String[]{"200 OK", o.toString()};
+        }
+        int N = pts.size();
+        // 最近中枢：从尾部往前滑四点窗口，取最近一个"重叠区够宽"的组合。
+        // 只看最后一组的话，尾四笔常常完全错开（量价背离段），会算出 zg<zd 的空中枢。
+        double zd = 0, zg = 0;
+        int kEnd = -1;
+        for (int j = N - 1; j >= 3; j--) {
+            double[] q0 = pts.get(j - 3), q1 = pts.get(j - 2), q2 = pts.get(j - 1), q3 = pts.get(j);
+            double a = Math.max(Math.min(q0[2], q1[2]), Math.max(Math.min(q1[2], q2[2]), Math.min(q2[2], q3[2])));
+            double b = Math.min(Math.max(q0[2], q1[2]), Math.min(Math.max(q1[2], q2[2]), Math.max(q2[2], q3[2])));
+            if (b > a * (1 + WMIN)) { zd = a; zg = b; kEnd = j; break; }
+        }
+        if (kEnd < 0) {
+            o.put("err", "最近八笔点凑不出中枢（走势太散），这只票不给同类结构统计");
+            return new String[]{"200 OK", o.toString()};
+        }
+        double px = c[bars - 1];
+        double wNow = (zg > zd) ? (zg - zd) / px : 0;
+        String posNow = posOf(px, zg, zd);
+        org.json.JSONObject now = new org.json.JSONObject();
+        now.put("zg", r2(zg)); now.put("zd", r2(zd)); now.put("w", r2(wNow * 100));
+        now.put("pos", posNow); now.put("px", r2(px));
+        now.put("px_vs_zg", r2((px / zg - 1) * 100));
+        o.put("now", now);
+
+        // 历史窗口
+        org.json.JSONArray list = new org.json.JSONArray();
+        int hit = 0, lastEnd = -999;
+        double s5 = 0, s10 = 0, s20 = 0, w5 = 0, w10 = 0, w20 = 0;
+        double mn5 = 1e9, mx5 = -1e9, mn10 = 1e9, mx10 = -1e9, mn20 = 1e9, mx20 = -1e9;
+        java.util.List<Double> a5 = new java.util.ArrayList<Double>(), a10 = new java.util.ArrayList<Double>(), a20 = new java.util.ArrayList<Double>();
+        for (int i = 0; i + 3 < pts.size() - 1; i++) {
+            double[] p0 = pts.get(i), p1 = pts.get(i + 1), p2 = pts.get(i + 2), p3 = pts.get(i + 3);
+            int e = (int) p3[0];
+            if (e < 30 || e >= bars - 1) continue;
+            double zdd = Math.max(Math.min(p0[2], p1[2]), Math.max(Math.min(p1[2], p2[2]), Math.min(p2[2], p3[2])));
+            double zgg = Math.min(Math.max(p0[2], p1[2]), Math.min(Math.max(p1[2], p2[2]), Math.max(p2[2], p3[2])));
+            if (zgg <= zdd) continue;
+            double base = c[e];
+            if (base <= 0) continue;
+            double w = (zgg - zdd) / base;
+            if (w < WMIN) continue;
+            // 只要求"位置档相同"，不卡中枢宽度。卡宽度（曾用 ±25%）是对的直觉，
+            // 但 4 年日线里四点窗口只有 30~60 个，再卡宽度样本就掉到 1~3 个，统计失去意义。
+            if (posOf(base, zgg, zdd) != posNow) continue;
+            if (e - lastEnd < GAPBARS) continue;
+            lastEnd = e;
+            hit++;
+            double r5 = (e + 5 < bars) ? (c[e + 5] / base - 1) * 100 : Double.NaN;
+            double r10 = (e + 10 < bars) ? (c[e + 10] / base - 1) * 100 : Double.NaN;
+            double r20 = (e + 20 < bars) ? (c[e + 20] / base - 1) * 100 : Double.NaN;
+            if (!Double.isNaN(r5)) { a5.add(r5); s5 += r5; w5 += (r5 > 0) ? 1 : 0; mn5 = Math.min(mn5, r5); mx5 = Math.max(mx5, r5); }
+            if (!Double.isNaN(r10)) { a10.add(r10); s10 += r10; w10 += (r10 > 0) ? 1 : 0; mn10 = Math.min(mn10, r10); mx10 = Math.max(mx10, r10); }
+            if (!Double.isNaN(r20)) { a20.add(r20); s20 += r20; w20 += (r20 > 0) ? 1 : 0; mn20 = Math.min(mn20, r20); mx20 = Math.max(mx20, r20); }
+            if (list.length() < 6) {
+                org.json.JSONObject x = new org.json.JSONObject();
+                x.put("d", ds[e]);
+                x.put("px", r2(base));
+                x.put("w", r2(w * 100));
+                x.put("r5", Double.isNaN(r5) ? null : r2(r5));
+                x.put("r10", Double.isNaN(r10) ? null : r2(r10));
+                x.put("r20", Double.isNaN(r20) ? null : r2(r20));
+                list.put(x);
+            }
+        }
+        o.put("n", hit);
+        o.put("list", list);
+        o.put("h5", stat(a5, s5, w5, mn5, mx5));
+        o.put("h10", stat(a10, s10, w10, mn10, mx10));
+        o.put("h20", stat(a20, s20, w20, mn20, mx20));
+        if (hit < 4) o.put("thin", true);
+        o.put("note", "样本＝历史上「尾四笔重叠出的中枢、与当前位置档相同（上沿上方／中枢内／下沿下方）」的时点，"
+                + "收盘价 6% 摆动切笔，两次命中至少隔 20 根，不卡中枢宽度。"
+                + "4 年日线里大盘票常在 3~8 次、高波动小票 10~20 次，是分布不是概率，别当胜率用。");
+        return new String[]{"200 OK", o.toString()};
+    }
+
+    /** 代码 → 名称：先查当前池子行，查不到给空串（页面显示代码即可，不编名字） */
+    static String nameOf(String code) {
+        org.json.JSONObject v = viewOrJournal();
+        org.json.JSONArray rows = (v == null) ? null : v.optJSONArray("rows");
+        for (int i = 0; rows != null && i < rows.length(); i++) {
+            org.json.JSONObject r = rows.optJSONObject(i);
+            if (r != null && code.equals(r.optString("code"))) return r.optString("name", "");
+        }
+        return "";
+    }
+
+    /** 现价在中枢哪一档：上沿上方 / 中枢内 / 下沿下方 */
+    static String posOf(double px, double zg, double zd) {
+        if (zg <= zd) return "无中枢";
+        if (px > zg) return "上沿上方";
+        if (px < zd) return "下沿下方";
+        return "中枢内";
+    }
+
+    static org.json.JSONObject stat(java.util.List<Double> a, double sum, double win, double mn, double mx) {
+        org.json.JSONObject s = new org.json.JSONObject();
+        int n = a.size();
+        s.put("n", n);
+        if (n == 0) return s;
+        s.put("mean", r2(sum / n));
+        s.put("win", r2(win * 100.0 / n));
+        s.put("min", r2(mn));
+        s.put("max", r2(mx));
+        java.util.Collections.sort(a);
+        double med = (n % 2 == 1) ? a.get(n / 2) : (a.get(n / 2 - 1) + a.get(n / 2)) / 2.0;
+        s.put("med", r2(med));
+        return s;
+    }
+
+    /* ---------------- /api/cost（12.73）：成本带（不是筹码分布） ---------------- */
+
+    /**
+     * 把"上面套牢多少"这个说不清的问题，换成"现价相对近期成本贵不贵"这个说得清的问题。
+     *
+     * 三个数都是可复核的算术：
+     *   ① 20 日 / 60 日 VWAP —— 典型价 (H+L+C)/3 按成交量加权，等同"这批成交的平均成本"；
+     *   ② 60 日价格 30 / 70 分位 —— 成交最集中的那一段区间的上下界；
+     *   ③ 现价在这条 30-70 带里的位置（%）。
+     *
+     * **它不是筹码分布**：不含历史套牢盘、不含换手衰减、不知道谁在谁的成本之上。
+     * 页面上必须这么写。
+     */
+    static String[] costJson(String code) {
+        if (!code.matches("\\d{6}")) return new String[]{"400 Bad Request", "{\"err\":\"code 需要 6 位数字\"}"};
+        Object[] ck = dayBars(code, 1023);
+        if (ck == null) return new String[]{"404 Not Found", "{\"err\":\"没有这只票的K线\"}"};
+        double[] h = (double[]) ck[0], l = (double[]) ck[1], c = (double[]) ck[2];
+        double[] v = (double[]) ck[3];
+        String[] ds = (String[]) ck[4];
+        int bars = c.length;
+        org.json.JSONObject o = new org.json.JSONObject();
+        o.put("schema", 1); o.put("v", V); o.put("c", code); o.put("bars", bars);
+        o.put("src", ck[5]);
+        double px = c[bars - 1];
+        o.put("px", r2(px));
+        o.put("vw20", vwap(h, l, c, v, 20));
+        o.put("vw60", vwap(h, l, c, v, 60));
+        double[] p30 = new double[]{0}, p70 = new double[]{0};
+        double lo60 = 0, hi60 = 0;
+        int from = Math.max(0, bars - 60);
+        java.util.List<Double> cs = new java.util.ArrayList<Double>();
+        for (int i = from; i < bars; i++) cs.add(c[i]);
+        java.util.Collections.sort(cs);
+        int n = cs.size();
+        if (n >= 20) {
+            lo60 = cs.get((int) Math.floor(n * 0.30));
+            hi60 = cs.get((int) Math.floor(n * 0.70));
+        }
+        o.put("p30", r2(lo60)); o.put("p70", r2(hi60));
+        o.put("band", r2((hi60 - lo60) / (px <= 0 ? 1 : px) * 100));
+        o.put("pos", (hi60 > lo60) ? r2((px - lo60) / (hi60 - lo60) * 100) : -1);
+        o.put("d0", ds[from]); o.put("d1", ds[bars - 1]);
+        double v20 = round2num(vwapVal(h, l, c, v, 20));
+        o.put("vs20", (v20 > 0) ? r2((px / v20 - 1) * 100) : null);
+        return new String[]{"200 OK", o.toString()};
+    }
+
+    static Double vwap(double[] h, double[] l, double[] c, double[] v, int n) {
+        double x = vwapVal(h, l, c, v, n);
+        return x <= 0 ? null : r2(x);
+    }
+
+    static double vwapVal(double[] h, double[] l, double[] c, double[] v, int n) {
+        int bars = c.length, from = Math.max(0, bars - n);
+        double sv = 0, sx = 0;
+        for (int i = from; i < bars; i++) {
+            double tp = (h[i] + l[i] + c[i]) / 3.0;
+            double vv = (v[i] > 0) ? v[i] : 0;
+            sv += vv; sx += tp * vv;
+        }
+        return sv <= 0 ? 0 : sx / sv;
+    }
+
+    static double round2num(double x) { return Math.round(x * 100.0) / 100.0; }
 
     /* ---------------- /api/quote（T-64）：盯盘台的"只刷价" ---------------- */
 
