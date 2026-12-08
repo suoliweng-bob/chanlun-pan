@@ -9698,12 +9698,13 @@ function bindColResize(){
 }
 
 function _auD8(x){ var s=String(x||"").replace(/[^0-9]/g,""); return s.length===8? s.slice(4,6)+"-"+s.slice(6) : "—"; }
-function _auText(d){
-  var pt = (SH && SH.ptr) || {};
+function _auText(d, p){
+  p = p || {};
+  var on = !!p.configured;
   var l1;
   if (d){
     var rec = d.rec || {};
-    var steps = (rec.steps||[]).map(function(s){ return s.k + "=" + s.st; }).join(" · ");
+    var steps = (rec.steps||[]).map(function(x){ return x.k + "=" + x.st; }).join(" \u00b7 ");
     l1 = d.done
       ? ("本机数据：今天（" + _auD8(d.day) + "）盘后编排已跑完，用时 " + (rec.ms||0) + " ms" + (steps ? "（" + steps + "）" : ""))
       : (d.bus ? ("本机数据：今天（" + _auD8(d.day) + "）还没到 15:05，或上次没跑成")
@@ -9711,21 +9712,27 @@ function _auText(d){
   } else {
     l1 = "本机数据：收盘后 15:05 自动跑一轮定版";
   }
-  var where = pt.on ? (pt.mode === "local" ? "（本地目录）" : "（网络地址）") : "";
-  var l2 = pt.on
+  var where = on ? (p.mode === "local" ? "（本地目录）" : "（网络地址）") : "";
+  var l2 = on
     ? ("产线表（热度 / 5 日榜 / 席位 / 名单 / 闸门）：已配置指针" + where
-       + (pt.day ? ("，上次 " + _auD8(pt.day) + " 拉到") : "，还没成功拉到过")
-       + (pt.failn >= 3 ? ("｜连续失败 " + pt.failn + " 次") : ""))
+       + (p.day ? ("，上次 " + _auD8(p.day) + " 拉到") : "，还没成功拉到过")
+       + (p.failn >= 3 ? ("｜连续失败 " + p.failn + " 次") : ""))
     : "产线表（热度 / 5 日榜 / 席位 / 名单 / 闸门）：未配置指针，只能随包更新";
   return l1 + "<br>" + l2;
 }
 function renderAuto(){
   var el = $("s-au");
   if (!el) return;
-  el.innerHTML = _auText(null);
-  fetch("/api/eod").then(function(r){ return r.json(); }).then(function(d){
-    el.innerHTML = _auText(d);
-  }).catch(function(){});
+  // 两段各读各的出口：本机进度读 /api/eod，产线表状态读 /api/ptr。
+  // 都从 SH 拿会在"刚点完按钮"时显示上一轮结论（口径打架），这里一律现拉。
+  var load = function(){
+    Promise.all([
+      fetch("/api/eod").then(function(r){ return r.json(); }).catch(function(){ return null; }),
+      fetch("/api/ptr").then(function(r){ return r.json(); }).catch(function(){ return null; })
+    ]).then(function(a){ el.innerHTML = _auText(a[0], a[1]); });
+  };
+  el.innerHTML = _auText(null, null);
+  load();
   var b1 = $("s-ptr"), b2 = $("s-eod"), m = $("s-au-msg");
   if (b1) b1.onclick = function(){
     if (m) m.textContent = "拉取中…";
@@ -9733,8 +9740,10 @@ function renderAuto(){
     fetch("/api/ptr?run=1").then(function(r){ return r.json(); }).then(function(d){
       if (m) m.textContent = d.run || "已触发";
       b1.disabled = false;
-      renderAuto();
-      try { if (SH) renderChrome(); } catch(e){}
+      load();
+      fetch("/api/shell").then(function(r){ return r.json(); }).then(function(s){
+        SH = s; try { renderChrome(); } catch(e){}
+      }).catch(function(){});
     }).catch(function(e){ if (m) m.textContent = "失败：" + e; b1.disabled = false; });
   };
   if (b2) b2.onclick = function(){
@@ -9743,7 +9752,7 @@ function renderAuto(){
     fetch("/api/eod?run=1").then(function(r){ return r.json(); }).then(function(d){
       if (m) m.textContent = d.run === "busy" ? "正在跑别的任务，稍后再试" : "已完成";
       b2.disabled = false;
-      renderAuto();
+      load();
       try { refreshAll(); } catch(e){}
     }).catch(function(e){ if (m) m.textContent = "失败：" + e; b2.disabled = false; });
   };
