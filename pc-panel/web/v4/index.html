@@ -885,6 +885,16 @@ html[data-theme="light"] .mbx{background:#F1F5FB}
 .farch .fb s.up{color:#e06a5f}
 .farch .fb s.dn{color:#43c88e}
 .farch .fb e{font-size:9px;font-style:normal;line-height:1;color:#6b7686}
+/* T-113：累积线。逐日柱只说"每天多少"，累积说"这些天合起来是往上堆还是往回吐"。
+   折线不填充：右栏就 300px，填充色一重会盖过柱子。non-scaling-stroke 是因为
+   viewBox 320 与实际容器 280 不同宽，不加这条线会被横拉成粗细不均。 */
+.farc{display:block;width:100%;height:38px;margin:4px 0 2px}
+.farc .zero{stroke:rgba(150,160,180,.55);stroke-width:1;vector-effect:non-scaling-stroke}
+.farc .cl{fill:none;stroke:#84aede;stroke-width:1.6;vector-effect:non-scaling-stroke}
+.farc circle.st{fill:#5b6577}
+.farc circle.up{fill:#c8493f}
+.farc circle.dn{fill:#2f9e6b}
+.farc circle.fl{fill:#777}
 
 /* T-85：席位反查浮层 + 可点席位名 */
 .slk{cursor:pointer;text-decoration:none;color:inherit;border-bottom:1px dashed rgba(120,170,220,.5)}
@@ -6639,6 +6649,18 @@ function loadFArch(code, seq){
     if (box) box.innerHTML = '<div class="mut" style="font-size:10.5px">取不到（' + esc(e.message||"") + '）</div>';
   });
 }
+/* T-113：当日 vs 5 日均的判读写准确。
+   旧版不管方向只说"明显大于近期均量"——今天流出 10 亿、5 日均流出 3 亿，会被读成流入。
+   现在：同向时给倍数，反向时直接说"转为净流入/净流出"。 */
+function bigWord(lastV, avg5){
+  var big = Math.abs(lastV) > Math.abs(avg5) * 1.5 && avg5 !== 0;
+  if (!big) return "与近期均量相近";
+  if ((lastV > 0) === (avg5 > 0)){
+    return "今日" + (lastV > 0 ? "流入" : "流出") + "量是 5 日均的 "
+      + (Math.abs(lastV) / Math.abs(avg5)).toFixed(1) + " 倍";
+  }
+  return "今日转为净" + (lastV > 0 ? "流入" : "流出") + "（5 日均 " + (avg5 > 0 ? "流入" : "流出") + "）";
+}
 function renderFArch(d){
   var box = $("d-farch");
   if (!box) return;
@@ -6674,11 +6696,41 @@ function renderFArch(d){
   h += '<div class="l" style="font-size:10.5px;gap:8px;flex-wrap:wrap">'
     + '<span>当日 <b class="' + cls(lastV) + '">' + (lastV>0?"+":"") + lastV.toFixed(2) + '亿</b></span>'
     + '<span>' + n5 + ' 日均 <b class="' + cls(avg5) + '">' + (avg5>0?"+":"") + avg5.toFixed(2) + '亿</b></span>'
-    + '<span class="mut">' + (Math.abs(lastV) > Math.abs(avg5) * 1.5 && avg5 !== 0
-        ? "今日明显大于近期均量" : "与近期均量相近") + '</span></div>';
+    + '<span class="mut">' + bigWord(lastV, avg5) + '</span></div>';
   h += '<div class="l" style="font-size:10.5px;gap:8px;flex-wrap:wrap">'
     + '<span>近 ' + days.length + ' 日合计 <b class="' + cls(sum) + '">' + (sum>0?"+":"") + sum.toFixed(2) + '亿</b></span>'
     + '<span class="mut">净买 ' + upDays + '/' + days.length + ' 日</span></div>';
+  // T-113：累积线。只画折线 + 零轴 + 末点：柱子那排已经占了 46px，再叠填充会糊成一片。
+  var cum = [], run = 0;
+  for (var q = 0; q < vs.length; q++){ run += vs[q]; cum.push(run); }
+  // 只有 1 天时累积值就是当天那根柱本身，画出来是个点、等于噪声 —— 攒够 2 天才出
+  if (cum.length >= 2){
+    var VW = 320, VH = 38;
+    var cmin = Math.min(0, Math.min.apply(null, cum));
+    var cmax = Math.max(0, Math.max.apply(null, cum));
+    var crange = (cmax - cmin) || 1;
+    var cxof = function(i){ return (i / (cum.length - 1)) * VW; };
+    var cyof = function(v){ return VH - 3 - ((v - cmin) / crange) * (VH - 8); };
+    var pts = [];
+    for (var q2 = 0; q2 < cum.length; q2++) pts.push(cxof(q2).toFixed(1) + "," + cyof(cum[q2]).toFixed(1));
+    var lastC = cum[cum.length - 1];
+    var tailC = cum[Math.max(0, cum.length - 4)];      // 末段方向＝最后 3 天累积净变化
+    var slope = lastC - tailC;
+    var peak = Math.max.apply(null, cum), trough = Math.min.apply(null, cum);
+    h += '<svg class="farc" viewBox="0 0 ' + VW + ' ' + VH + '" preserveAspectRatio="none">'
+      + '<line class="zero" x1="0" y1="' + cyof(0).toFixed(1) + '" x2="' + VW + '" y2="' + cyof(0).toFixed(1) + '"/>'
+      + '<polyline class="cl" points="' + pts.join(" ") + '"/>'
+      + '<circle class="st" cx="0" cy="' + cyof(cum[0]).toFixed(1) + '" r="2.2"/>'
+      + '<circle class="' + cls(lastC) + '" cx="' + cxof(cum.length - 1).toFixed(1)
+      + '" cy="' + cyof(lastC).toFixed(1) + '" r="3"/></svg>';
+    h += '<div class="l" style="font-size:10.5px;gap:8px;flex-wrap:wrap">'
+      + '<span>累积 <b class="' + cls(lastC) + '">' + (lastC>0?"+":"") + lastC.toFixed(2) + '亿</b></span>'
+      + '<span class="mut">峰 ' + (peak>0?"+":"") + peak.toFixed(2) + ' / 谷 ' + trough.toFixed(2) + '</span>'
+      + '<span class="mut">末段' + (slope > 0.05 ? "仍在上堆" : (slope < -0.05 ? "在往回吐" : "走平")) + '</span></div>';
+  } else {
+    h += '<div class="l" style="font-size:10.5px"><span class="mut">累积线要 2 天起（现在 '
+      + cum.length + ' 天），明天起可见</span></div>';
+  }
   h += '<div class="ft">口径：主力净额（当日累计，单位亿）按日归档在本机，'
     + '自 ' + mdate(d.from || "") + ' 起共 ' + (d.total || days.length) + ' 天。'
     + '归档是<b>本机自记</b>，不是外部资金接口的历史数据，别和东财口径混着比。</div>';
