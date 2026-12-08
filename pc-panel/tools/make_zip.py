@@ -28,7 +28,10 @@ SKIP_DIRS = {"__pycache__", ".git", "jre", "legacy", "test", "poc"}
 SKIP_EXT = {".pyc", ".bak", ".log", ".err", ".class~"}
 SKIP_FILES = {"CandTest.java", "PickTest.java", "serve.log", "serve.err", "open.log",
               # 早期 Python 原型，现在是纯 Java，带出去只会让人以为还得装 Python
-              "serve.py", "panel_lib.py", "build_demo.py", "sync_core.sh"}
+              "serve.py", "panel_lib.py", "build_demo.py", "sync_core.sh",
+              # pool.txt 是"用户手调的名单"：打包机上那份是样本池，
+              # 覆盖安装会把它代入真机，把用户攒的池子冲掉（12-08 已踩过一次）
+              "pool.txt"}
 
 
 def skip(rel, name):

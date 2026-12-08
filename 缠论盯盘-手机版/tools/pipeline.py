@@ -239,17 +239,18 @@ LAYERS = [
        ["gen_seat.py", "90"],
        # 12-07：公告源 ann 在 data_sources 里声明 group=slow，但全仓没有任何地方按 slow 跑过它，
        # "周末/按需"从没落到代码上。pick 的惰性现取只够查得到"快进名单的那几只"，
-       # 观察区/被 skip 的票一直显示未查。这里盘后把名单+观察+跳过+PC 池子这几十只一次查好
-       # （约 50 只 / 4 秒 / 并发 10），不碰全市场——那是 slow 组的事。
-       ["ann_warm.py"]],
+       # 观察区/被 skip 的票一直显示未查。
+       # 12-08 起改成 --all 全市场预跑（4401 只 / 并发 24 / 约 50 秒），不再是"名单那几十只"：
+       # 只有全市场都缓存过，任意一只票点开详情才不会去现场等网络。
+       ["ann_warm.py", "--all"]],
       ["../assets/lhb.json", "../assets/lhb5.json", "../assets/boardhot.json",
-       "../assets/boardflow.json", "../assets/seats.json", "ann_cov.json"],
+       "../assets/boardflow.json", "../assets/seats.json", "ann_cov.json", "ann_cov_all.json"],
       note="东财榜单 18:00 后才齐；本层只算不发，日期一致性由 L5 的发布校验把关。"
            "11.15.4 起席位画像也进来——它原来只在发版时手跑，页面上的「次日中位」会静默过期。"
            "12-07 起 gen_flow.py（板块主力净额 boardflow.json）也并进来：它此前不在任何层，"
            "表停在旧日期，靠 L5 的日期校验才暴露，只能人工补跑。代价约 +110 秒。"
-           "12-07 起 ann_warm.py（公告硬事件预热，仅名单/观察/跳过/池子约 50 只）也进本层，"
-           "产出 ann_cov.json 供核对：当日查了几只、几只近 10 日有减持/解禁/预亏/问询/停牌/退市风险"),
+           "12-07 起 ann_warm.py（公告硬事件预热）也进本层；12-08 起改 --all 全市场（约 50 秒），"
+           "产出 ann_cov_all.json 供核对：当日查了几只、几只近 10 日有减持/解禁/预亏/问询/停牌/退市风险"),
 
     L("L5", "发布（清单 + APK 内置兜底表）", ["L4", "L6"], "meta",
       [["__publish__"]],
