@@ -305,7 +305,12 @@ public class Runner {
         try {
             if (!"force".equals(mode) && pf.exists()) {
                 JSONObject o = new JSONObject(new String(Files.readAllBytes(pf.toPath()), StandardCharsets.UTF_8));
-                if (skip || today.equals(o.optString("day", ""))) {
+                // 4.5.11：当天这份如果是旧版产出的（没有逐只去向），就别复用——
+                // 否则升级后页面要"显示 —"一直等到明天才有人名单，用户会当成没修好。
+                boolean noTrace = o.optJSONArray("trace") == null || o.optJSONArray("trace").length() == 0;
+                if (!skip && noTrace && o.optInt("n_cand", 0) > 0) {
+                    System.out.println("PICK 重跑：当天快照缺逐只去向（旧版产出）n_cand=" + o.optInt("n_cand"));
+                } else if (skip || today.equals(o.optString("day", ""))) {
                     System.out.println("PICK 复用" + (skip ? "（skip）" : "当天结果") + " n_pick=" + o.optInt("n_pick"));
                     return o;
                 }
