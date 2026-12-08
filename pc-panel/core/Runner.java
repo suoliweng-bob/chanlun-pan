@@ -85,6 +85,10 @@ public class Runner {
         File assets = new File(args.length > 1 ? args[1] : "assets");
         String pool = args.length > 2 ? args[2] : "300118:observe:0\n002129:observe:0\n600519:observe:0";
         String pickMode = args.length > 3 ? args[3] : "auto";
+        // T-106 单票刷新（点了票立刻算）：只更新 view.json，不写历史、不写账本——
+        // 否则每点一次票就多一条"轮次"，复盘时这些都成了脏数据。
+        String onlyEnv = System.getenv("CHANLUN_ONLY");
+        boolean onlyMode = onlyEnv != null && onlyEnv.trim().length() >= 6;
 
         // 第 3 个参数既可以是一串池子内容，也可以是一个池子文件路径。
         // 以前只认内容：传 "pool.txt" 会被当成"一只叫 pool.txt 的票"，池子整个空掉，
@@ -130,7 +134,14 @@ public class Runner {
         String json = null;
         String err = null;
         try {
-            json = Data.refresh(ctx, true);
+            // T-106：选中即算。环境变量给了票就只重算这一只，其余票沿用上次结果——
+            // 点了票要立刻出判定，不该等到下一个整分钟。
+            String only1 = System.getenv("CHANLUN_ONLY");
+            if (only1 != null && only1.trim().length() >= 6) {
+                json = Data.refresh(ctx, true, only1.trim().split(",")[0]);
+            } else {
+                json = Data.refresh(ctx, true);
+            }
         } catch (Throwable t) {
             err = t.toString();
             t.printStackTrace();
@@ -166,7 +177,7 @@ public class Runner {
         if (track != null) view.put("track", track);
         stage(4, 7, "历史");
         long th0 = System.currentTimeMillis();
-        saveHist(base, view);
+        if (!onlyMode) saveHist(base, view);
         T_HIST = System.currentTimeMillis() - th0;
         // 同一份视图也落盘：serve.py 直接把它当 /api/panel 返回，保证"页面直出"与"服务模式"是同一份数据
         long tw1 = System.currentTimeMillis();
@@ -203,14 +214,14 @@ public class Runner {
             // 收盘后有变化（比如 15:10 拿到定版价）照样写。
             boolean dup = !com.doubao.chanlun.Data.isTradingSession()
                     && Journal.sameData(Journal.lastRec(base), rec);
-            boolean wrote = dup ? false : Journal.append(base, rec);
+            boolean wrote = !onlyMode && !dup && Journal.append(base, rec);
             // skip 分支别打 cycle：这一轮压根没走 append，rec 里的 cycle 还是占位的 1，
             // 打出来会让人以为"轮次倒回 1 了"
             System.out.println("TIMING split vd=" + T_VD + " kl=" + T_KL + " ann=" + T_AN);
         System.out.println("TIMING rows=" + T_ROWS + " cand=" + T_CAND + " board=" + T_BOARD
                 + " money=" + T_MONEY + " bt=" + T_BT + " pick=" + T_PICK + " track=" + T_TRACK
                 + " hist=" + T_HIST + " refresh=" + Data.LAST_MS + " total=" + wall);
-        System.out.println("JOURNAL " + (dup ? "skip（非交易时段·数据未变）" : wrote ? "append" : "skip（同 cycle）")
+        System.out.println("JOURNAL " + (onlyMode ? "skip（单票刷新·不记账本）" : dup ? "skip（非交易时段·数据未变）" : wrote ? "append" : "skip（同 cycle）")
                     + (dup ? "" : " cycle=" + rec.optInt("cycle")) + " date=" + rec.optString("date")
                     + " fp=" + rec.optString("fp") + " rows=" + rec.optJSONArray("rows").length()
                     + " cost=" + cp.optLong("total") + "ms(refresh=" + Data.LAST_MS + " par=" + Data.PAR + " board=" + T_BOARD

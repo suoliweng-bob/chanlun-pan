@@ -27,7 +27,7 @@ public class Serve {
        两边的功能集合、发布节奏都不一样，硬合并只会让"这是哪个端的问题"更难问清。
        前端顶栏那个 "ver v12" 是**数据版本号**（每跑一轮 +1），跟这个不是一回事，
        容易看错，所以顶栏改叫"参数"，产品版本挪到设置页「关于」。 */
-    static final String APP = "4.5.6";
+    static final String APP = "4.5.7";
     static final String BUILD = "20261208";
     static volatile int V = 0;          // 数据版本号，前端靠它判断要不要重拉
     static volatile int CYCLE = 0;      // 已成功跑过几轮
@@ -982,7 +982,13 @@ public class Serve {
         }
     }
 
-    static boolean runOnce() {
+    static boolean runOnce() { return runOnce(null); }
+
+    /**
+     * T-106：only != null 时只重算这一只（Data.refresh 的 only 分支，其余票沿用上次结果）。
+     * 用途：点了某只票立刻要判定，不能等下一个整分钟。
+     */
+    static boolean runOnce(String only) {
         // 先记"这一轮用的是哪个池子"，再起 Runner：中途失败也算数，
         // 前端要的是"这版池子已经被跑过"，不是"这版池子跑成功了"（成功与否看 v 和 err）
         String rev = poolRev();
@@ -1001,6 +1007,7 @@ public class Serve {
             // 让 Runner 打两行 [phase]（报价/市场/票/指数 各多少毫秒）。只多两行日志，
             // 但"取数 5.6 秒到底花在报价还是花在票"这种问题不用再猜（T-99）。
             pb.environment().put("CHANLUN_TICK", "1");
+            if (only != null && only.length() == 6) pb.environment().put("CHANLUN_ONLY", only);
             pb.directory(root.toFile());
             pb.redirectErrorStream(true);
             Process p = pb.start();
@@ -1414,6 +1421,23 @@ public class Serve {
                 String body = "{\"schema\":1,\"started\":" + started
                         + ",\"d\":\"" + FlowScan.day() + "\",\"n\":" + FlowScan.got() + "}";
                 send(s, "200 OK", "application/json; charset=utf-8", body.getBytes(StandardCharsets.UTF_8));
+                return;
+            }
+            // T-106：选中即算——前端点了票就把这只报上来，服务端立刻单票重算一轮
+            if (path.startsWith("/api/focus")) {
+                String c0 = qp(qs, "c").trim();
+                org.json.JSONObject o0 = new org.json.JSONObject();
+                o0.put("schema", 1);
+                o0.put("c", c0);
+                boolean ok0 = false;
+                // 只在盘中、且当前没有一轮在跑时才抢跑：跟定时轮 killer 是同一个 RUNLOCK，
+                // 抢不到就等下一分钟——宁可慢一拍，也不许两轮同时写 view.json
+                if (c0.length() == 6 && com.doubao.chanlun.Data.isTradingSession() && RUNLOCK.tryAcquire()) {
+                    try { ok0 = runOnce(c0); } finally { RUNLOCK.release(); }
+                }
+                o0.put("ran", ok0);
+                o0.put("v", V);
+                send(s, "200 OK", "application/json; charset=utf-8", o0.toString().getBytes(StandardCharsets.UTF_8));
                 return;
             }
             // T-85：席位反查——?name=席位全名，返回该席位在 data/lhb/ 那段区间里的逐笔上榜明细

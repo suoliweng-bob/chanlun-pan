@@ -7548,12 +7548,25 @@ function toggleComps(name){
 
 /* 从任何地方跳到个股工作区。不在今日池子的票也放进去——只有行情和 K 线，没有判定，
    页面会明说。这比"点了没反应"或者"导出 404"好。 */
+var _fcAt = {}, _fcLast = "";
+function focusKick(code){
+  if (!code || code.length !== 6) return;
+  if (QS.live !== true) return;              // 收盘后不算：数据不会变，白跑一轮
+  if (_fcLast === code && Date.now() - (_fcAt[code] || 0) < 60000) return;  // 一分钟内重复点不重跑
+  _fcLast = code; _fcAt[code] = Date.now();
+  fetch("/api/focus?c=" + code).then(function(r){ return r.json(); }).then(function(d){
+    if (d && d.ran) refreshAll();             // 跑完才重新载入，避免读到旧 version
+  }).catch(function(){});
+}
 function openStock(code, name){
   if (!code) return;
   SEL = code;
   LITENM = name || "";
   DET = null; DETCODE = "";
   switchView("detail");
+  // T-106：选中即算。点了票就让服务端只重算这一只（约 1–2 秒），
+  // 不必等下一个整分钟才看到新判定。失败也无所谓，下一轮整分钟照旧。
+  focusKick(code);
 }
 
 // 给 tools/ui_board.py 留的钩子：整个页面在一个 IIFE 里，CDP 的 Runtime.evaluate 够不着
