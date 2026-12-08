@@ -361,6 +361,9 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 .bdgrid .bc .ld{font-style:normal;font-size:9.5px;color:#C08A3E;border:1px solid #3A2C18;border-radius:2px;padding:0 3px;margin-left:4px}
 .lvchip{font-size:10.5px;color:#8FA0B2;border:1px solid #1E2A36;border-radius:3px;padding:0 5px;white-space:nowrap}
 .lvchip.off{color:#C08A3E;border-color:#3A2C18}
+/* 12.75：日期徽标按落后天数上色（0 灰 / 1~2 黄 / >=3 红），与顶栏一致 */
+.lvchip.cwarn{color:#D9BC5E;border-color:#5E4C22}
+.lvchip.cbad{color:#F0736E;border-color:#5A2A28}
 .bdgrid .hd{color:var(--t3);font-size:10.5px;background:#0E1319;position:sticky;top:0;z-index:1}
 .sec[hidden],.sixbox[hidden]{display:none}
 .bdgrid>div.rowb{cursor:pointer}
@@ -895,6 +898,11 @@ html[data-theme="light"] .mbx{background:#F1F5FB}
 .feed.warn::before{content:"●";margin-right:4px;font-size:8px;vertical-align:1px}
 .chip.stale{border-color:#7a4a22;background:rgba(224,164,90,.08)}
 .chip.stale b{color:#E0A45A}
+/* 12.75：顶栏日期徽标按"落后几个交易日"上色，0 不染、1~2 黄、>=3 红 */
+.chip.cwarn{border-color:#6b5726;background:rgba(224,196,90,.06)}
+.chip.cwarn b{color:#D9BC5E}
+.chip.cbad{border-color:#6d3230;background:rgba(240,115,110,.07)}
+.chip.cbad b{color:#F0736E}
 .live{display:inline-flex;align-items:center;gap:5px}
 .led{width:6px;height:6px;border-radius:50%;background:var(--t3)}
 .led.on{background:var(--dn);box-shadow:0 0 6px rgba(31,191,135,.6)}
@@ -1196,7 +1204,11 @@ html[data-theme="light"] .mbx{background:#F1F5FB}
     <div class="chip" id="qnext" title="结构：全池 K 线重算成千/中枢/买卖点的时刻；判定每分钟收一根 bar 才重算一次，价格另走 5 秒通道">
       结构 <b id="qsat">—</b> <em id="qnextv"></em>
     </div>
-    <div class="chip" id="qchip">数据 <b id="qdate">—</b></div>
+    <!-- 12.75：一枚"数据 xxxx"拆成三枚。它原来只代表行情日，却和板块页的"数据 12-07"并排出现，
+         看上去像自相矛盾，实际是两个来源（行情 vs 产线表）。拆开后每枚各说各的日期。 -->
+    <div class="chip" id="qchip" title="行情：最后一根 bar 的日期。价格 3 秒一跳，判定按轮更新">行情 <b id="qdate">—</b></div>
+    <div class="chip" id="fchip" title="资金：资金流扫描与当日龙虎榜的日期（本机盘后自己算，不等产线）">资金 <b id="fdate">—</b></div>
+    <div class="chip" id="achip" title="资产：产线表（板块热度/5日榜/席位/名单/闸门）的最新日期">资产 <b id="adate">—</b></div>
     <div class="spacer"></div>
     <div class="meta" id="envmini"></div>
     <button class="btn" id="back" title="返回上一层：回到上一个视点（Alt+← 或 Backspace）。返回栈也进记忆，重开浏览器还能退一次">← 返回</button>
@@ -1527,6 +1539,7 @@ html[data-theme="light"] .mbx{background:#F1F5FB}
     <div class="view" id="view-board" hidden>
       <div class="bdbar">
         <span id="bd-head">—</span>
+        <span class="lvchip" id="bd-hotday" title="板块热度表（四项百分位）是哪天的：产线表，落后就说明那边没出，不是行情旧"></span>
         <span class="warn" id="bd-flowday"></span>
         <span class="lvchip" id="bd-live" title="全市场现价扫描的时间与覆盖面"></span>
         <div class="grow"></div>
@@ -2411,8 +2424,21 @@ function renderChrome(){
   renderAbout();
   $("cycle").textContent = SH.cycle==null?"—":SH.cycle;
   var q = SH.quote || {};
-  var d = (q.time||SH.date||"").replace(/^(\d{4})(\d{2})(\d{2}).*$/,"$1-$2-$3");
-  $("qdate").textContent = d || (SH.date||"—");
+  var as = SH.asof || {};
+  // 12.75：顶栏三枚都从同一个 asof 块取，前端不再自己拼日期，也不再两处各算一遍
+  function _md(x){ var v=String(x||"").replace(/[^0-9]/g,"").slice(0,8); return v.length===8? v.slice(4,6)+"-"+v.slice(6):"—"; }
+  function _cls(g){ return (g==null||g<0)?"":(g>=3?"cbad":(g>=1?"cwarn":"")); }
+  var qd = as.quote || q.time || SH.date || "";
+  $("qdate").textContent = _md(qd);
+  // 资金日取"扫描"与"龙虎榜"里较新的那天：两者都是本机盘后产物，谁新显示谁
+  var mday = [as.flow, as.lhb].filter(Boolean).sort().pop() || "";
+  $("fdate").textContent = _md(mday);
+  $("adate").textContent = _md(as.asset);
+  var ag = ((as.gap||{}).asset);
+  $("achip").className = "chip " + _cls(ag);
+  $("achip").title = as.asset
+    ? ("产线资产表最新 " + _md(as.asset) + (ag>0 ? "｜落后 " + ag + " 个交易日（产线未出表，不是行情旧）" : "｜与行情同日"))
+    : "没有产线资产表";
   var f = SH.feed || {};
   // 服务端早就把"屏幕上这份数据是不是当前的"分好级了（周末/未开盘/盘中过期/今天没取到），
   // 前端一直只用了 quote/kline/ann 三个字段，level 和 msg 烂在接口里没人看。
@@ -5402,6 +5428,15 @@ function mNote(){
     info.textContent = "窗口 " + wn + " 日" + (seg2 ? "（" + seg2 + "）" : "") + " · " + (d.n||0) + " 个板块";
     note.innerHTML = '<b>按板块</b>：把窗口内上过榜的票按板块名聚合，看钱往哪个方向聚。'
       + d.note + '。板块名来自产线口径，与「板块」页的板块清单同源。';
+    // 12.75：窗口按"已出榜的交易日"算，天然可能比顶栏的当日榜晚一天。
+    // 以前这里只写"窗口 12-01~12-07"，顶栏写"12-08"，看图的人会当故障；把差异原因写在下面。
+    var lhbNow = ((SH.asof || {}).lhb || "").replace(/[^0-9]/g, "").slice(0, 8);
+    var dDay = String(d.date || "").replace(/[^0-9]/g, "").slice(0, 8);
+    if (dDay && lhbNow && dDay !== lhbNow){
+      note.innerHTML += '<br><b>这张 5 日表截至 ' + dDay.slice(4,6) + '-' + dDay.slice(6)
+        + '，当日榜已到 ' + lhbNow.slice(4,6) + '-' + lhbNow.slice(6)
+        + '：窗口按「已出榜的交易日」算，差这天是正常的，不是数据坏了</b>';
+    }
     return;
   }
   if (win > 1){
@@ -9421,6 +9456,14 @@ function renderBoard(){
       dp2.push(dm(BD.snap_dup[di].d) + " 与 " + dm(BD.snap_dup[di].same) + " 内容一致（" + BD.snap_dup[di].pct + "%），不当新一天");
     }
     dupTxt = " · " + dp2.join("；");
+  }
+  // 12.75：热度表单独标日期。以前它只在 head 里写"截至 12-07"，和右边"资金口径 12-08"
+  // 并排，看图的人会以为有一个是错的——其实是两个来源，各标各的就不会再误读。
+  var hd = $("bd-hotday");
+  if (hd){
+    var hg = BD.hotGap == null ? 0 : BD.hotGap;
+    hd.textContent = "热度表 " + dm(BD.day || "") + (hg > 0 ? "｜落后 " + hg + " 个交易日（产线未出）" : "");
+    hd.className = "lvchip " + (hg >= 3 ? "cbad" : (hg >= 1 ? "cwarn" : ""));
   }
   $("bd-flowday").textContent = BD.degraded
     ? "（降级：没有 board 段）"

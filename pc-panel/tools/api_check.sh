@@ -233,7 +233,8 @@ okf = all(("flow_in" in x or "flow_n" in x) for x in bs[:20])
 print("OK" if (okn and not bad and okf) else "NO n=%s bad=%s f=%s" % (okn,bad,okf))
 ' > /tmp/_bd.txt
 [ "$(cat /tmp/_bd.txt)" = "OK" ] && ok "board 主题/板块数与声明一致，资金字段已规范为 flow_in/flow_n" || bad "board 结构异常 $(cat /tmp/_bd.txt)"
-echo "$BD" | grep -q '"head":"截至' && ok "board 带口径抬头" || bad "board 缺 head"
+# 12.75：head 不再写"截至 12-07"（日期交给徽标，能上色、能标落后天数），但口径本身必须还在
+echo "$BD" | grep -q '"head":"参评' && ok "board 带口径抬头（日期改由徽标给）" || bad "board 缺 head：${BD:0:80}"
 BCN=$(echo "$BD" | python3 -c 'import sys,json;b=[x for x in json.load(sys.stdin)["boards"] if x.get("cn")];print(1 if b else 0)')
 eq "board 板块带候选数 cn" "$BCN" "1"
 
@@ -937,6 +938,33 @@ grep -q 'id="airv-raw"' "$IDX" && grep -q 'function airvMode' "$IDX" && ok "有�
 grep -q 'function richText' "$IDX" && grep -q 'rt-h2' "$IDX" && ok "有 Markdown 子集渲染" || bad "缺 richText"
 grep -q 'function rtInline' "$IDX" && ok "行内正负百分比单独着色" || bad "缺 rtInline"
 grep -q 'id="airv-tx"' "$IDX" && ok "原文 textarea 保留（复制/存盘读它）" || bad "原文丢了，复制会拿到渲染后的字"
+
+# ---------- §6j 数据时效（12.75，全项目唯一出口） ----------
+HL=$(curl -s "$B/api/health" 2>/dev/null)
+echo "$HL" | grep -q '"items"' && ok "health 有 items" || bad "health 缺 items：${HL:0:90}"
+N=$(echo "$HL" | grep -o '"k":"' | wc -l)
+[ "$N" -ge 10 ] && ok "health 覆盖 $N 项（>=10）" || bad "health 只覆盖 $N 项，少于 10"
+echo "$HL" | grep -qE '"trade":"[0-9]{8}"' && ok "health 给出最近已收盘交易日" || bad "health 缺 trade 或不是 8 位"
+echo "$HL" | grep -q '"gap":' && ok "health 每项带交易日 gap" || bad "health 缺 gap"
+echo "$HL" | grep -q '"src":"' && ok "health 每项标来源" || bad "health 缺 src（无法回答哪来）"
+# boardHot 必须被判成落后（产线那份就是 12-07），否则说明 gap 算法没生效
+# 用 python 解 JSON：grep 靠字段顺序，JSONObject 键序不保证，换机器就误红
+echo "$HL" | python3 -c "import json,sys;d=json.load(sys.stdin);a=[x for x in d['items'] if x['k']=='boardHot'];sys.exit(0 if a and a[0]['gap']>=1 else 1)" \
+  && ok "板块热度被识别为落后（产线未出表）" || bad "板块热度 gap 不生效"
+SH=$(curl -s "$B/api/shell" 2>/dev/null)
+echo "$SH" | grep -q '"asof":{' && ok "shell 有 asof 块（顶栏三枚同源）" || bad "shell 缺 asof"
+echo "$SH" | grep -q '"quote":"[0-9]' && ok "asof 有行情日" || bad "asof 缺行情日"
+echo "$SH" | grep -q '"asset":"[0-9]' && ok "asof 有资产日" || bad "asof 缺资产日"
+
+BD2=$(curl -s "$B/api/board" 2>/dev/null)
+echo "$BD2" | python3 -c "import json,sys;d=json.load(sys.stdin);sys.exit(0 if d.get('err') or (isinstance(d.get('hotGap'),int) and d['hotGap']>=0) else 1)" \
+  && ok "board 给出热度表落后天数（未就绪时跳过）" || bad "board 的 hotGap 缺失或为 -1：${BD2:0:90}"
+echo "$BD2" | grep -q '"until 12-\|"head":"截至' && bad "board head 仍带'截至'前缀（和热度表徽标重复）" || ok "board head 已去日期前缀"
+
+grep -q 'id="fchip"' "$IDX" && grep -q 'id="achip"' "$IDX" && ok "顶栏拆成行情/资金/资产三枚" || bad "顶栏仍是单枚"
+grep -q 'id="bd-hotday"' "$IDX" && ok "板块页有热度表日期徽标" || bad "缺 #bd-hotday"
+grep -q '不是数据坏了' "$IDX" && ok "资金页说明 5 日窗口与当日榜差一天的原因" || bad "缺窗口差异说明"
+grep -q 'static org.json.JSONObject asofBlock()' core/Serve.java && ok "asof 由服务端统一算（前端不另算）" || bad "缺 asofBlock"
 
 rm -f /tmp/_pool_bak.$$
 

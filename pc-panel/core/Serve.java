@@ -1462,6 +1462,12 @@ public class Serve {
                         uiStateGet().getBytes(StandardCharsets.UTF_8));
                 return;
             }
+            if ("/api/health".equals(path)) {
+                // 12.75：全项目数据时效的唯一出口。每项都答"哪天、哪来、差几个交易日"。
+                send(s, "200 OK", "application/json; charset=utf-8",
+                        healthJson().getBytes(StandardCharsets.UTF_8));
+                return;
+            }
             if ("/api/shell".equals(path)) {
                 send(s, "200 OK", "application/json; charset=utf-8",
                         shellJson().getBytes(StandardCharsets.UTF_8));
@@ -1835,8 +1841,16 @@ public class Serve {
         }
         o.put("day", bd.optString("day", ""));
         o.put("date", bd.optString("date", ""));
-        o.put("head", bd.optString("head", ""));
+        // 12.75：head 里那句"截至 12-07"与右边新加的"热度表 12-07"重复，同一句写两遍日期更容易误读。
+        // 去掉日期前缀，日期一律由专门的徽标给（它还能标落后天数、还能上色）。
+        String hd = bd.optString("head", "");
+        hd = hd.replaceFirst("^截至 [0-9]{2}-[0-9]{2} ｜ ", "");
+        o.put("head", hd);
         o.put("flowDay", bd.optString("flowDay", ""));
+        // 12.75：热度表是产线出的，资金是本机算的，两者本来就可能差一天。
+        // 页面上必须各带一个日期标签，否则"截至 12-07"与顶栏"12-08"并排出现就是自相矛盾。
+        o.put("hotGap", busGap(norm8(bd.optString("date", "")), wantBus()));
+        o.put("want", wantBus());
         // T-76 的配套：形态码只在"板块快照日 = 资金扫描日"时才出（价和钱不同天拼出来的码不算结论）。
         // 不同日本人没有码，但门禁和页面都得能区分"今天不该有"与"字段丢了"，所以这里把原因写出来。
         String bday = bd.optString("day", ""), fday = bd.optString("flowDay", "");
@@ -1910,6 +1924,12 @@ public class Serve {
         java.util.ArrayList<String> days = new java.util.ArrayList<String>();
         java.util.ArrayList<java.util.LinkedHashMap<String, Double>> maps =
                 new java.util.ArrayList<java.util.LinkedHashMap<String, Double>>();
+        // 12.75：每档记来源（flow / boardhist）。两组文件的"档名"口径不同：
+        // boardhist 是按写档那天命名、装的是当天能取到的最新净额，实际内容常比档名晚一天
+        // （实测 boardhist/20261204 的内容 = flow/20261207，boardhist/20261207 的内容 = flow/20261208）。
+        // 跨来源直接比"内容是否相同"，必然把真新数据判成重复（12-08 就是这样被丢掉、标签落到 12-07 上）。
+        // 所以只在同来源之间做去重，跨来源一律当作独立的一天。
+        java.util.ArrayList<String> srcs = new java.util.ArrayList<String>();
         java.util.HashMap<String, Double> t1All = new java.util.HashMap<String, Double>();
         org.json.JSONArray dup = new org.json.JSONArray();
         for (String d8 : all) {
@@ -1944,10 +1964,11 @@ public class Serve {
                 }
             }
             if (one.isEmpty()) continue;
+            String src = rows != null ? "boardhist" : "flow";
             t1All.putAll(t1);        // top1 与"算不算新的一天"无关，重复快照的也要留（集中度照算）
-            // 与上一个保留日比对：内容一致就不再算作独立的一天
+            // 与上一个保留日比对：只有同来源才比内容，跨来源不判重（口径见上）
             int idx = days.size() - 1;
-            if (idx >= 0) {
+            if (idx >= 0 && srcs.get(idx).equals(src)) {
                 java.util.LinkedHashMap<String, Double> prev = maps.get(idx);
                 int ov = 0, same = 0;
                 for (java.util.Map.Entry<String, Double> e : one.entrySet()) {
@@ -1971,6 +1992,7 @@ public class Serve {
             }
             days.add(d8);
             maps.add(one);
+            srcs.add(src);
         }
         java.util.LinkedHashMap<String, java.util.ArrayList<Double>> ser =
                 new java.util.LinkedHashMap<String, java.util.ArrayList<Double>>();
@@ -5446,6 +5468,230 @@ public class Serve {
     }
 
     /** 骨架：一次请求画完整个框架。字段口径见 docs/开发/接口契约.md 第 2 节。 */
+    // ===== 12.75 数据时效：/api/health 与 /api/shell.asof 共用同一份事实 =====
+
+    static String d8Of(java.util.Date t) {
+        return new java.text.SimpleDateFormat("yyyyMMdd").format(t);
+    }
+
+    /** 2026-12-08 / 20261208 / 2026/12/08 统一成 8 位；认不出返回空串（宁可说"不知道"，不猜） */
+    static String norm8(String s) {
+        if (s == null) return "";
+        String x = s.trim().replace("-", "").replace("/", "");
+        if (x.length() >= 8 && x.substring(0, 8).matches("[0-9]{8}")) return x.substring(0, 8);
+        return "";
+    }
+
+    /** 只按周一到周五算，法定节假日不特殊处理（宁可多算一天，也不假装精确） */
+    static boolean busDay(String ymd) {
+        try {
+            java.util.Calendar c = java.util.Calendar.getInstance();
+            c.setTime(new java.text.SimpleDateFormat("yyyyMMdd").parse(ymd));
+            int wd = c.get(java.util.Calendar.DAY_OF_WEEK);
+            return wd != java.util.Calendar.SUNDAY && wd != java.util.Calendar.SATURDAY;
+        } catch (Throwable t) {
+            return false;
+        }
+    }
+
+    static String shiftDay(String ymd, int n) {
+        try {
+            java.util.Calendar c = java.util.Calendar.getInstance();
+            c.setTime(new java.text.SimpleDateFormat("yyyyMMdd").parse(ymd));
+            c.add(java.util.Calendar.DAY_OF_MONTH, n);
+            return d8Of(c.getTime());
+        } catch (Throwable t) {
+            return ymd;
+        }
+    }
+
+    static String prevBus(String ymd) {
+        String x = ymd;
+        for (int i = 0; i < 30; i++) {
+            x = shiftDay(x, -1);
+            if (busDay(x)) return x;
+        }
+        return x;
+    }
+
+    /** b 比 a 落后几个工作日（含 b、不含 a）。a 比 b 新返回 0；a 认不出返回 -1（缺失） */
+    static int busGap(String a, String b) {
+        if (a == null || !a.matches("[0-9]{8}")) return -1;
+        if (a.compareTo(b) >= 0) return 0;
+        int n = 0;
+        String x = a;
+        for (int i = 0; i < 400 && x.compareTo(b) < 0; i++) {
+            x = shiftDay(x, 1);
+            if (busDay(x)) n++;
+        }
+        return n;
+    }
+
+    /** 最近一个"已收盘"的交易日。盘前（<15:05）仍是上一个交易日 ——
+     *  否则 09:15 一开机，全部表都会因为"今天还没收盘"被判落后，等于每天早上一片红。 */
+    static String wantBus() {
+        String t = d8Of(new java.util.Date());
+        java.util.Calendar c = java.util.Calendar.getInstance();
+        int hm = c.get(java.util.Calendar.HOUR_OF_DAY) * 100 + c.get(java.util.Calendar.MINUTE);
+        if (busDay(t) && hm >= 1505) return t;
+        return prevBus(t);
+    }
+
+    static org.json.JSONObject hItem(String k, String nm, String have, String want,
+                                     String sla, String src, String file) {
+        org.json.JSONObject it = new org.json.JSONObject();
+        int gap = busGap(have, want);
+        it.put("k", k);
+        it.put("nm", nm);
+        it.put("have", have == null ? "" : have);
+        it.put("want", want);
+        it.put("gap", gap);
+        it.put("sla", sla);
+        it.put("src", src);
+        if (file != null && !file.isEmpty()) it.put("file", file);
+        int tol = "S4".equals(sla) ? 5 : 0;
+        boolean ok = gap >= 0 && gap <= tol;
+        String st;
+        if (gap < 0) st = "miss";
+        else if (gap == 0) st = "ok";
+        else if (ok) st = "slow";
+        else if (gap <= 2) st = "warn";
+        else st = "bad";
+        it.put("st", st);
+        it.put("ok", ok);
+        return it;
+    }
+
+    static String dayOfDoc(org.json.JSONObject d, String... keys) {
+        if (d == null) return "";
+        for (String k : keys) {
+            Object o = d.opt(k);
+            if (o == null || o == org.json.JSONObject.NULL) continue;
+            String x = norm8(String.valueOf(o));
+            if (!x.isEmpty()) return x;
+        }
+        return "";
+    }
+
+    static String healthJson() {
+        String want = wantBus();
+        org.json.JSONObject out = new org.json.JSONObject();
+        out.put("schema", 1);
+        out.put("trade", want);
+        out.put("today", new java.text.SimpleDateFormat("yyyy-MM-dd").format(new java.util.Date()));
+        out.put("at", Fmt.now());
+
+        org.json.JSONObject v = viewOrJournal();
+        String qd = v == null ? "" : norm8(v.optString("date", ""));
+        String sd = STRUCT_AT > 0 ? d8Of(new java.util.Date(STRUCT_AT)) : "";
+        Path fl = FlowScan.latest();
+        Path lb = LhbScan.latest();
+        String fday = fl == null ? "" : norm8(fl.getFileName().toString());
+        String lday = lb == null ? "" : norm8(lb.getFileName().toString());
+
+        org.json.JSONObject bh = assetDoc("boardhot.json");
+        org.json.JSONObject l5 = assetDoc("lhb5.json");
+        org.json.JSONObject se = assetDoc("seats.json");
+        org.json.JSONObject pk = assetDoc("pick.json");
+        org.json.JSONObject rg = assetDoc("regime.json");
+        org.json.JSONObject me = assetDoc("maxexp.json");
+        org.json.JSONObject lc = assetDoc("lcb.json");
+
+        // 台账：track_bt.json 最新一条 days[].d（它就是"这套回测跑到哪天"）
+        String tday = "";
+        try {
+            org.json.JSONObject bt = btDoc();
+            org.json.JSONArray days = bt == null ? null : bt.optJSONArray("days");
+            for (int i = 0; days != null && i < days.length(); i++) {
+                String d = norm8(days.optJSONObject(i) == null ? "" : days.optJSONObject(i).optString("d", ""));
+                if (!d.isEmpty() && d.compareTo(tday) > 0) tday = d;
+            }
+        } catch (Throwable ignore) { }
+
+        org.json.JSONArray items = new org.json.JSONArray();
+        items.put(hItem("quote", "行情", qd, want, "S0", "公网", ""));
+        items.put(hItem("struct", "笔/中枢", sd, want, "S1", "本机重算", "data/view.json"));
+        items.put(hItem("flow", "资金流扫描", fday, want, "S2", "本机扫描", fl == null ? "" : fl.toString()));
+        items.put(hItem("lhb", "当日龙虎榜", lday, want, "S2", "本机扫描", lb == null ? "" : lb.toString()));
+        items.put(hItem("boardHot", "板块热度", dayOfDoc(bh, "date"), want, "S3", "产线表", "assets/boardhot.json"));
+        items.put(hItem("lhb5", "5日龙虎榜", dayOfDoc(l5, "date"), want, "S3", "产线表", "assets/lhb5.json"));
+        items.put(hItem("seat", "席位画像", dayOfDoc(se, "date", "to"), want, "S3", "产线表", "assets/seats.json"));
+        items.put(hItem("pick", "名单", dayOfDoc(pk, "day", "date"), want, "S3", "产线表", "assets/pick.json"));
+        items.put(hItem("regime", "闸门", dayOfDoc(rg, "date"), want, "S3", "产线表", "assets/regime.json"));
+        items.put(hItem("ledger", "台账/回测", tday, want, "S4", "产线表", "assets/track_bt.json"));
+        items.put(hItem("maxexp", "闸门上限", dayOfDoc(me, "asof", "date"), want, "S4", "产线表", "assets/maxexp.json"));
+        items.put(hItem("lcb", "闸门落库", dayOfDoc(lc, "date"), want, "S4", "产线表", "assets/lcb.json"));
+        out.put("items", items);
+
+        // 台账/闸门上限这类慢变量（S4）单独计，不混进"当日数据落后"——
+        // 它们是周更/月更，报成 bad 会天天挂红条，红条一多就没人看了
+        int bad = 0, warn = 0, miss = 0, slow = 0, slowBad = 0;
+        for (int i = 0; i < items.length(); i++) {
+            org.json.JSONObject it = items.optJSONObject(i);
+            String st = it.optString("st", "");
+            if ("miss".equals(st)) { miss++; continue; }
+            if ("S4".equals(it.optString("sla", ""))) {
+                if (it.optBoolean("ok", false)) slow++; else slowBad++;
+                continue;
+            }
+            if ("bad".equals(st)) bad++;
+            else if ("warn".equals(st)) warn++;
+        }
+        out.put("bad", bad);
+        out.put("warn", warn);
+        out.put("miss", miss);
+        out.put("slow", slow);
+        out.put("slowBad", slowBad);
+        // 一句话结论：只报最要紧的那件事，不堆形容词
+        String ymd = want.length() == 8 ? want.substring(0, 4) + "-" + want.substring(4, 6) + "-" + want.substring(6, 8) : want;
+        String head;
+        if (miss > 0) head = "有 " + miss + " 项没载入";
+        else if (bad > 0) head = "有 " + bad + " 项落后 3 个交易日以上";
+        else if (warn > 0) head = "有 " + warn + " 项落后 1~2 个交易日（多为产线未出表）";
+        else if (slowBad > 0) head = "当日数据齐（" + ymd + "）｜" + slowBad + " 项慢变量落后（台账/闸门类，非当日数据）";
+        else head = "全部数据都在 " + ymd;
+        out.put("head", head);
+        return out.toString();
+    }
+
+    /** 顶栏三枚胶囊与页签徽标都吃这一份，避免两处各算一遍日期 */
+    static org.json.JSONObject asofBlock() {
+        org.json.JSONObject o = new org.json.JSONObject();
+        String want = wantBus();
+        org.json.JSONObject v = viewOrJournal();
+        String qd = v == null ? "" : norm8(v.optString("date", ""));
+        String sd = STRUCT_AT > 0 ? d8Of(new java.util.Date(STRUCT_AT)) : "";
+        Path fl = FlowScan.latest();
+        Path lb = LhbScan.latest();
+        String fday = fl == null ? "" : norm8(fl.getFileName().toString());
+        String lday = lb == null ? "" : norm8(lb.getFileName().toString());
+        String bd = dayOfDoc(assetDoc("boardhot.json"), "date");
+        String a5 = dayOfDoc(assetDoc("lhb5.json"), "date");
+        String se = dayOfDoc(assetDoc("seats.json"), "date", "to");
+
+        o.put("trade", want);
+        o.put("quote", qd);
+        o.put("struct", sd);
+        o.put("board", bd);
+        o.put("flow", fday);
+        o.put("lhb", lday);
+        o.put("lhb5", a5);
+        o.put("seat", se);
+        // 资产日 = 这批产线表里最新的那天，顶栏"资产"那枚胶囊用它
+        String ast = "";
+        for (String d : new String[]{bd, a5, se}) if (!d.isEmpty() && d.compareTo(ast) > 0) ast = d;
+        o.put("asset", ast);
+        org.json.JSONObject gp = new org.json.JSONObject();
+        gp.put("quote", busGap(qd, want));
+        gp.put("struct", busGap(sd, want));
+        gp.put("board", busGap(bd, want));
+        gp.put("flow", busGap(fday, want));
+        gp.put("lhb", busGap(lday, want));
+        gp.put("asset", busGap(ast, want));
+        o.put("gap", gp);
+        return o;
+    }
+
     static String shellJson() {
         org.json.JSONObject o = new org.json.JSONObject();
         o.put("schema", 1);
@@ -5461,6 +5707,8 @@ public class Serve {
         }
         if (v.optBoolean("_degraded", false)) o.put("degraded", true);
         o.put("date", v.optString("date", ""));
+        // 12.75：一处交代所有日期。前端不再自己拼"数据 xxxx"，也不会两处打架
+        o.put("asof", asofBlock());
 
         // 新鲜度整份现算一次，quote 和 feed 共用同一个结论，免得两处口径打架
         org.json.JSONObject lvNow = Runner.buildFeed(v.optString("quote_time", ""), v.optString("date", ""));
