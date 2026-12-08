@@ -799,9 +799,15 @@ public class Runner {
     }
 
     /**
-     * 当日分时：新浪 5 分钟线（和手机端 Data.intraday 同一个接口、同一个 scale），
-     * 取最后一天的全部 bar，顺带累计出均价（VWAP），前端画成一条价线 + 一条均价线 + 量柱。
-     * 一天 48 根，datalen=60 正好覆盖一天多一点。
+     * 当日分时：新浪分钟线，取最后一天的全部 bar，顺带累计出均价（VWAP）。
+     *
+     * T-94 三处改动：
+     * ① 粒度从 scale=5（48 根）升到 scale=1（240 根）——同一接口同一域名，只换参数；
+     *    拿不到就退回 5 分钟，宁可粗也不要空着。
+     * ② 补 o/h/l 三个数组和 o0（今开）：前端要画"今开/日高/日低"和十字光标读数，
+     *    只靠收盘价算出来的是"最高收盘"，不是真最高。
+     * ③ 当天缓存原来"同一天就永不重拉"——盘中十点打开详情看到的是九点半那一份。
+     *    改成 10 分钟内复用，超过就重取；跨日一律重取。
      */
     private static JSONObject minuteOf(File base, String code, String qday) {
         if (code == null || code.isEmpty()) return null;
@@ -811,39 +817,15 @@ public class Runner {
         try {
             if (f.exists()) {
                 old = new JSONObject(new String(Files.readAllBytes(f.toPath()), StandardCharsets.UTF_8));
-                if (qday.equals(old.optString("d", ""))) return old;
+                long age = System.currentTimeMillis() - f.lastModified();
+                if (qday.equals(old.optString("d", "")) && age < 10L * 60 * 1000) return old;
             }
         } catch (Throwable ignore) { }
         try {
-            String u = "https://quotes.sina.cn/cn/api/json_v2.php/CN_MarketDataService.getKLineData?symbol="
-                    + sinaSym(code) + "&scale=5&ma=no&datalen=60";
-            JSONArray a = new JSONArray(httpGet(u, "https://finance.sina.com.cn/"));
-            if (a.length() < 6) return old;
-            JSONObject lastB = a.optJSONObject(a.length() - 1);
-            if (lastB == null) return old;
-            String d0 = lastB.optString("day", "");
-            if (d0.length() < 10) return old;
-            d0 = d0.substring(0, 10);
-            JSONArray t = new JSONArray(), pp = new JSONArray(), vv = new JSONArray(), av = new JSONArray();
-            double cumA = 0, cumV = 0;
-            for (int i = 0; i < a.length(); i++) {
-                JSONObject o = a.optJSONObject(i);
-                if (o == null) continue;
-                String d = o.optString("day", "");
-                if (!d.startsWith(d0)) continue;
-                double cl = o.optDouble("close", 0), vol = o.optDouble("volume", 0), am = o.optDouble("amount", 0);
-                if (cl <= 0) continue;
-                cumA += am; cumV += vol;
-                t.put(d.length() >= 16 ? d.substring(11, 16) : d);
-                pp.put(round2(cl));
-                vv.put(Math.round(vol));
-                av.put(round2(cumV > 0 ? cumA / cumV : cl));
-            }
-            if (pp.length() < 6) return old;
-            JSONObject c = new JSONObject();
+            JSONObject c = minuteFetch(code, qday, 1, 300);
+            if (c == null) c = minuteFetch(code, qday, 5, 60);
+            if (c == null) return old;
             c.put("d", qday);          // 行情日（缓存失效用）
-            c.put("day", d0);          // 这条分时属于哪一天
-            c.put("t", t); c.put("p", pp); c.put("v", vv); c.put("av", av);
             if (!dir.exists()) dir.mkdirs();
             writeUtf8(f, c.toString());
             return c;
@@ -851,6 +833,55 @@ public class Runner {
             System.err.println("MIN " + code + " 失败: " + e);
             fail("分时 " + code);
             return old;
+        }
+    }
+
+    /** 拉一次分钟线并折成 {day,t,p,o,h,l,v,av,o0}；拿不到返回 null（调用方决定要不要退回旧缓存） */
+    private static JSONObject minuteFetch(String code, String qday, int scale, int datalen) {
+        try {
+            String u = "https://quotes.sina.cn/cn/api/json_v2.php/CN_MarketDataService.getKLineData?symbol="
+                    + sinaSym(code) + "&scale=" + scale + "&ma=no&datalen=" + datalen;
+            JSONArray a = new JSONArray(httpGet(u, "https://finance.sina.com.cn/"));
+            if (a.length() < 6) return null;
+            JSONObject lastB = a.optJSONObject(a.length() - 1);
+            if (lastB == null) return null;
+            String d0 = lastB.optString("day", "");
+            if (d0.length() < 10) return null;
+            d0 = d0.substring(0, 10);
+            JSONArray t = new JSONArray(), pp = new JSONArray(), oo = new JSONArray(),
+                      hh = new JSONArray(), ll = new JSONArray(), vv = new JSONArray(), av = new JSONArray();
+            double cumA = 0, cumV = 0, o0 = 0;
+            for (int i = 0; i < a.length(); i++) {
+                JSONObject o = a.optJSONObject(i);
+                if (o == null) continue;
+                String d = o.optString("day", "");
+                if (!d.startsWith(d0)) continue;
+                double cl = o.optDouble("close", 0), vol = o.optDouble("volume", 0), am = o.optDouble("amount", 0);
+                double op = o.optDouble("open", 0), hi = o.optDouble("high", 0), lo = o.optDouble("low", 0);
+                if (cl <= 0) continue;
+                if (o0 <= 0 && op > 0) o0 = op;
+                if (hi <= 0) hi = cl;
+                if (lo <= 0) lo = cl;
+                cumA += am; cumV += vol;
+                t.put(d.length() >= 16 ? d.substring(11, 16) : d);
+                pp.put(round2(cl));
+                oo.put(round2(op > 0 ? op : cl));
+                hh.put(round2(hi));
+                ll.put(round2(lo));
+                vv.put(Math.round(vol));
+                av.put(round2(cumV > 0 ? cumA / cumV : cl));
+            }
+            if (pp.length() < 6) return null;
+            JSONObject c = new JSONObject();
+            c.put("day", d0);          // 这条分时属于哪一天
+            c.put("t", t); c.put("p", pp); c.put("v", vv); c.put("av", av);
+            c.put("o", oo); c.put("h", hh); c.put("l", ll);
+            c.put("o0", round2(o0));
+            c.put("sc", scale);        // 粒度：1=分钟，5=五分钟（前端只用来标注）
+            return c;
+        } catch (Throwable e) {
+            System.err.println("MIN " + code + " scale=" + scale + " 失败: " + e);
+            return null;
         }
     }
 

@@ -452,7 +452,11 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 .pbtn.on{color:var(--gold);border-color:var(--line2);background:var(--panel3)}
 .dbody{flex:1;display:flex;min-height:0}
 .dleft{flex:1;display:flex;flex-direction:column;min-width:0;padding:8px 12px 0}
-#dcanvas{display:block;width:100%;flex:1 1 auto;min-height:240px}
+/* T-94：分时图要单独一层画光标，主图不再自己重绘——主图一层、光标一层，
+   鼠标一动只清上面那层，价线不会闪 */
+.dwrap{position:relative;flex:1 1 auto;min-height:240px;min-width:0}
+#dcanvas{display:block;width:100%;height:100%}
+#dcursor{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none}
 .sixbox{flex:0 0 auto;padding:6px 0 10px}
 .sixtab{display:grid;grid-template-columns:96px repeat(4,minmax(0,1fr)) 66px;font-size:11px;max-width:600px}
 .sixtab>div{padding:3px 6px;border-bottom:1px solid #12181F;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -1269,7 +1273,10 @@ html[data-theme="light"] .mbx{background:#F1F5FB}
       </div>
       <div class="dbody">
         <div class="dleft">
-          <canvas id="dcanvas"></canvas>
+          <div class="dwrap">
+            <canvas id="dcanvas"></canvas>
+            <canvas id="dcursor"></canvas>
+          </div>
           <div class="sixbox">
             <div class="sixlab" style="font-size:10.5px;color:#5F6E7E;padding:2px 6px 4px">
               六档净期望（%）· 当前口径所在行为当前窗口
@@ -5341,8 +5348,7 @@ function bind(){
       var v = this.getAttribute("data-p");
       if (v === DP) return;
       setPeriod(v);
-      var kd2 = (DET && DET.k && DET.k.d) || "";
-      $("d-src").textContent = (kd2 ? d8(kd2) : "") + (DET && DET.reg ? " · " + DET.reg : "");
+      $("d-src").textContent = srcMeta();
       drawDetail();
     };
   }
@@ -5558,6 +5564,14 @@ function renderDetailLite(){
   try { drawDetail(); } catch (err) { console.warn("lite draw", err); }
 }
 
+/* 右上角那行「数据日」：分时按分时自己所属的那一天写，别拿日线的日期冒充 */
+function srcMeta(){
+  if (DP === "min1" && DET && DET.kmin && DET.kmin.day)
+    return "分时 " + String(DET.kmin.day).slice(5) + (DET.reg ? " · " + DET.reg : "");
+  var kd = (DET && ((DET.k && DET.k.d) || (DET.kw && DET.kw.d))) || "";
+  return (kd ? d8(kd) : "") + (DET && DET.reg ? " · " + DET.reg : "");
+}
+
 function renderDetail(){
   if (!DET) return;
   var r = DET;
@@ -5566,7 +5580,7 @@ function renderDetail(){
   $("d-price").innerHTML = '<span class="'+cls(r.chgp)+'">'+fmt2(r.price)
     + ' <span style="font-size:11.5px">'+pct(r.chgp)+'</span></span>';
   var kd = (r.k && r.k.d) || (r.kw && r.kw.d) || "";
-  $("d-src").textContent = (kd ? d8(kd) : "") + (r.reg ? " · " + r.reg : "");
+  $("d-src").textContent = srcMeta();
   var di = $("d-ind");
   if (r.ind){ di.hidden = false; di.setAttribute("data-ind", r.ind); di.textContent = r.ind + " 板块 ›"; }
   else { di.hidden = true; di.removeAttribute("data-ind"); }
@@ -5947,8 +5961,11 @@ function drawDetail(){
   if (!src){ g.fillStyle = "#5F6E7E"; g.textAlign="center"; g.fillText("该周期无数据", W/2, H/2); return; }
 
   if (DP === "min1") drawMinute(g, src, W, H);
-  else drawCandles(g, src, W, H,
+  else {
+    drawCandles(g, src, W, H,
       (DP === "day" && DET.zg != null && DET.zd != null) ? [DET.zg, DET.zd] : null);
+    clearMinCursor();      // 从分时切走，别把十字线留在蜡烛图上
+  }
 }
 
 function drawCandles(g, K, W, H, zs){
@@ -6063,54 +6080,277 @@ function drawCandles(g, K, W, H, zs){
   }
 }
 
+/* ------------- 分时图（T-94：真实时间轴 / 量柱 / 双轴 / 关键位 / 十字光标） -------------
+   原来这一版只有"价线 + 均价线 + 昨收虚线 + 4 条网格"，四个毛病：
+   1) X 轴按"第几个点"等距排：上午 10:30 只有 6 根也铺满全屏，看着像走完了一天；
+      下午补满又整体重排，同一根 bar 的位置会跳。
+   2) 分时数据里一直有 v，画的时候一根量柱都没用——看不出哪一段在放量。
+   3) 右列只有价格，涨跌幅得自己减昨收。
+   4) 今开/日高/日低/涨停价一个都不在图上，而短线第一个问题恰恰是"还有多少空间"。
+   改法见下面四段，几何算完存进 MINV，光标层照着它画，主图不重绘。 */
+var MINV = null, MINBOUND = false;
+/* 切到其它周期时要把光标层擦干，不然会留上一张分时的十字线 */
+function clearMinCursor(){
+  var cv = $("dcursor");
+  if (!cv) return;
+  var g = cv.getContext("2d");
+  g.setTransform(1,0,0,1,0,0);
+  g.clearRect(0,0,cv.width,cv.height);
+}
+
+/* "09:35" → 距开盘第几分钟。上午 09:30–11:30 记 0–120，下午 13:00–15:00 记 120–240，
+   午休里的时间贴到 120——所以 X 轴上午休不占宽度，价格线不会中间空一段。 */
+function minMM(t){
+  var s = String(t || ""), hh = parseInt(s.substr(0,2),10), mi = parseInt(s.substr(3,2),10);
+  if (!isFinite(hh) || !isFinite(mi)) return -1;
+  var m = hh*60 + mi;
+  if (m >= 570 && m <= 690) return m - 570;            // 09:30–11:30
+  if (m >= 780 && m <= 900) return 120 + (m - 780);    // 13:00–15:00
+  if (m > 690 && m < 780) return 120;                  // 午休：贴到 11:30
+  return m < 570 ? 0 : 240;
+}
+/* 涨跌停比例：创业板/科创 20%、北交所 30%、ST 5%、其余 10%。
+   口径与后端 Universe 一致；这里只用来画参考线，判定不依赖它。 */
+function limRatio(code, name){
+  var c = String(code || ""), nm = String(name || "").toUpperCase();
+  if (/^(688|689)/.test(c)) return 0.20;
+  if (/^(300|301)/.test(c)) return 0.20;
+  if (/^(8|4|92)/.test(c)) return 0.30;
+  if (nm.indexOf("ST") >= 0) return 0.05;
+  return 0.10;
+}
+
 function drawMinute(g, M, W, H){
-  var p = M.p || [], t = M.t || [], av = M.av || [];
+  MINV = null;
+  var p = M.p || [], t = M.t || [], av = M.av || [], vv = M.v || [];
+  var hh = M.h || [], ll = M.l || [];
   var n = p.length;
   if (!n){ g.fillStyle="#5F6E7E"; g.textAlign="center"; g.fillText("无分时", W/2, H/2); return; }
-  var base = Number(M.prev || DET.prev || 0);
-  if (!base) base = p[0];
-  var padL = 6, padR = 52, padT = 12, padB = 18;
-  var iw = W - padL - padR, ih = H - padT - padB;
-  var hi = -1e9, lo = 1e9;
-  for (var i=0;i<n;i++){ if (p[i]>hi) hi=p[i]; if (p[i]<lo) lo=p[i]; }
-  if (av.length) for (var j=0;j<av.length;j++){ if (av[j]>hi) hi=av[j]; if (av[j]<lo&&av[j]>0) lo=av[j]; }
-  if (base>hi) hi=base; if (base<lo) lo=base;
-  var sp = hi-lo; if (sp<=0) sp = base*0.01 || 1;
-  hi += sp*0.1; lo -= sp*0.1; sp = hi-lo;
-  var Y = function(v){ return padT + (hi-v)/sp*ih; };
-  var X = function(i){ return padL + iw*i/(n-1 || 1); };
 
+  // 昨收：优先分时自带，其次整行的 prev；两样都没有就用（现价, 涨幅）反推——
+  // 绝不能用 p[0] 顶替，那是"今开"，拿它当 0% 基准，涨跌幅整条都是错的
+  var code0 = (DET && DET.code) || DETCODE || "";
+  var base = Number(M.prev || (DET && DET.prev) || 0) || 0;
+  if (!base && DET && DET.price != null && DET.chgp != null && (1 + Number(DET.chgp)/100) > 0)
+    base = Number(DET.price) / (1 + Number(DET.chgp)/100);
+  if (!base) base = p[0];
+  var lr = limRatio(code0, DET && DET.name);
+  var ztP = Math.round(base * (1 + lr) * 100) / 100;
+  var zdP = Math.round(base * (1 - lr) * 100) / 100;
+
+  var padL = 6, padR = 84, padT = 24, padB = 18;
+  var iw = W - padL - padR;
+  var vh = volH(H), vgap = vh ? 10 : 0;
+  var volBot = vh ? (H - padB) : 0, volTop = vh ? (volBot - vh) : 0;
+  var ih = H - padT - padB - (vh ? vh + vgap : 0);
+
+  var hi = -1e9, lo = 1e9, i, k;
+  for (i=0;i<n;i++){ if (p[i]>hi) hi=p[i]; if (p[i]<lo) lo=p[i]; }
+  for (i=0;i<hh.length;i++){ var hv = Number(hh[i]); if (hv>hi) hi=hv; }
+  for (i=0;i<ll.length;i++){ var lv2 = Number(ll[i]); if (lv2>0 && lv2<lo) lo=lv2; }
+  for (i=0;i<av.length;i++){ if (av[i]>hi) hi=av[i]; if (av[i]>0 && av[i]<lo) lo=av[i]; }
+  if (base>hi) hi=base; if (base<lo) lo=base;
+  var sp = hi - lo; if (sp <= 0) sp = base*0.01 || 1;
+  hi += sp*0.08; lo -= sp*0.08; sp = hi - lo;
+  var Y = function(v){ return padT + (hi - v)/sp*ih; };
+  var mm = [], anyMM = false;
+  for (i=0;i<n;i++){ var q = minMM(t[i]); mm.push(q); if (q >= 0) anyMM = true; }
+  // 时间串解析不出来（理论上不会）就退回等距，宁可位置不精确也别整张图空着
+  var X = anyMM
+    ? function(i2){ var m2 = (mm[i2] >= 0) ? mm[i2] : 240*i2/(n-1 || 1); return padL + iw*m2/240; }
+    : function(i2){ return padL + iw*i2/(n-1 || 1); };
+
+  // ---- 网格 + 双轴：左边价格，右边涨跌幅（% 标在价格右边半格） ----
   g.strokeStyle="#1A2029"; g.lineWidth=1;
-  g.fillStyle="#5F6E7E"; g.font="9.5px 'Segoe UI',sans-serif"; g.textAlign="left";
-  for (var q=0;q<=4;q++){
-    var y = padT + ih*q/4;
+  g.font="9.5px 'Segoe UI',sans-serif"; g.textAlign="left";
+  for (k=0;k<=4;k++){
+    var y = padT + ih*k/4, pv = hi - sp*k/4;
     g.beginPath(); g.moveTo(padL,y+0.5); g.lineTo(padL+iw,y+0.5); g.stroke();
-    g.fillText((hi - sp*q/4).toFixed(2), padL+iw+4, y+3.5);
+    g.fillStyle="#5F6E7E"; g.fillText(pv.toFixed(2), padL+iw+4, y+3.5);
+    var pc2 = (pv/base - 1)*100;
+    g.fillStyle = pc2 > 0.001 ? "rgba(240,74,79,0.75)" : (pc2 < -0.001 ? "rgba(31,191,135,0.75)" : "rgba(140,150,160,0.75)");
+    g.fillText((pc2>0?"+":"") + pc2.toFixed(2) + "%", padL+iw+48, y+3.5);
   }
-  // 昨收基准线
+  // 昨收基准线（0% 那条），比网格亮一点
   var yb = Y(base);
-  g.strokeStyle="rgba(140,150,160,0.5)"; g.setLineDash([3,3]);
+  g.strokeStyle="rgba(150,160,172,0.6)"; g.setLineDash([3,3]);
   g.beginPath(); g.moveTo(padL,yb+0.5); g.lineTo(padL+iw,yb+0.5); g.stroke();
   g.setLineDash([]);
 
+  // ---- 涨停 / 跌停：落在可见区间才画线，落在外面改成顶部文字，免得被裁成一条边线 ----
+  var ztIn = ztP <= hi && ztP >= lo, zdIn = zdP <= hi && zdP >= lo;
+  if (ztIn){
+    var yz = Y(ztP);
+    g.strokeStyle="rgba(240,74,79,0.55)"; g.setLineDash([5,3]);
+    g.beginPath(); g.moveTo(padL,yz+0.5); g.lineTo(padL+iw,yz+0.5); g.stroke(); g.setLineDash([]);
+  }
+  if (zdIn){
+    var yd2 = Y(zdP);
+    g.strokeStyle="rgba(31,191,135,0.5)"; g.setLineDash([5,3]);
+    g.beginPath(); g.moveTo(padL,yd2+0.5); g.lineTo(padL+iw,yd2+0.5); g.stroke(); g.setLineDash([]);
+  }
+
+  // ---- 量柱：颜色跟着这一根的涨跌（第一根比昨收），超过当日均量 2 倍加亮 ----
+  if (vh){
+    // 柱宽跟着点数走：1 分钟 240 根时是细柱，老缓存 5 分钟 48 根时自动变粗，
+    // 不然整天只有几根位置上的细线，像坏了
+    var vmax = volMax(vv), bw = Math.max(1, iw/Math.max(1,n)*0.72), avgV = 0;
+    for (i=0;i<vv.length;i++) avgV += (Number(vv[i]) || 0);
+    avgV = avgV / Math.max(1, vv.length);
+    g.strokeStyle="#161D25"; g.lineWidth=1;
+    g.beginPath(); g.moveTo(padL,volTop-0.5); g.lineTo(padL+iw,volTop-0.5); g.stroke();
+    for (i=0;i<n;i++){
+      var v0 = Number(vv[i]) || 0;
+      var bh = Math.min(vh-2, v0/vmax*(vh-2));
+      var up0 = (i ? p[i] >= p[i-1] : p[i] >= base);
+      var hot = avgV > 0 && v0 > avgV*2;
+      g.fillStyle = up0 ? (hot ? "rgba(240,74,79,1)" : "rgba(240,74,79,0.8)")
+                        : (hot ? "rgba(31,191,135,1)" : "rgba(31,191,135,0.8)");
+      g.fillRect(X(i) - bw/2, volBot - bh, bw, bh);
+    }
+    // 量读数放在量区上沿的缝里、并加底衬：写在柱子上会被早盘那几根高柱盖住
+    var vtxt = "量 " + volTxt(vv[n-1]) + (avgV>0 ? " · 均 " + volTxt(avgV) : "");
+    g.font="9px 'Segoe UI',sans-serif"; g.textAlign="left";
+    var vtw = g.measureText(vtxt).width;
+    g.fillStyle="rgba(11,16,22,0.86)";
+    g.fillRect(padL, volTop-vgap+1, vtw+8, 12);
+    g.fillStyle="#7C8B9A";
+    g.fillText(vtxt, padL+4, volTop-vgap+10);
+  }
+
+  // ---- 价线 + 均价线 ----
   g.strokeStyle="#C8AA5A"; g.lineWidth=1.2;
   g.beginPath();
-  for (var i2=0;i2<n;i2++){ var xx=X(i2), yy=Y(p[i2]); i2?g.lineTo(xx,yy):g.moveTo(xx,yy); }
+  for (i=0;i<n;i++){ var xx=X(i), yy=Y(p[i]); i?g.lineTo(xx,yy):g.moveTo(xx,yy); }
   g.stroke();
   if (av.length){
-    g.strokeStyle="rgba(200,200,200,0.55)"; g.lineWidth=1;
+    g.strokeStyle="rgba(200,205,212,0.6)"; g.lineWidth=1;
     g.beginPath();
     var started=false;
-    for (var i3=0;i3<av.length;i3++){
-      if (!(av[i3]>0)) continue;
-      var x3=X(i3), y3=Y(av[i3]);
+    for (i=0;i<av.length;i++){
+      if (!(av[i] > 0)) continue;
+      var x3=X(i), y3=Y(av[i]);
       if (!started){ g.moveTo(x3,y3); started=true; } else g.lineTo(x3,y3);
     }
     g.stroke();
   }
-  g.fillStyle="#5F6E7E"; g.font="9.5px 'Segoe UI',sans-serif";
-  g.textAlign="left";  g.fillText(t[0]||"", padL, H-4);
-  g.textAlign="right"; g.fillText(t[n-1]||"", padL+iw, H-4);
+  // 最新价：小圆点 + 右轴数值（位置与阅读习惯一致，盯盘时眼睛不用来回找）
+  var lastP = Number(p[n-1]);
+  if (lastP > 0){
+    var lx = X(n-1), ly = Y(lastP);
+    g.fillStyle="#E8C46A"; g.beginPath(); g.arc(lx, ly, 2.2, 0, Math.PI*2); g.fill();
+    g.fillStyle="#C8AA5A"; g.font="9.5px 'Segoe UI',sans-serif"; g.textAlign="left";
+    g.fillText(lastP.toFixed(2), padL+iw+4, ly-3);
+  }
+
+  // ---- 时间轴：固定五个刻度，午休一条竖线；没走到的部分留白 ----
+  g.fillStyle="#5F6E7E"; g.font="9px 'Segoe UI',sans-serif";
+  var ticks = [[0,"09:30"],[60,"10:30"],[120,"11:30/13:00"],[180,"14:00"],[240,"15:00"]];
+  for (k=0;k<ticks.length;k++){
+    var m3 = ticks[k][0], tx = padL + iw*m3/240;
+    g.strokeStyle = m3===120 ? "rgba(90,104,120,0.55)" : "rgba(50,60,74,0.9)";
+    g.beginPath(); g.moveTo(tx+0.5, padT); g.lineTo(tx+0.5, H-padB); g.stroke();
+    g.textAlign = m3===0 ? "left" : (m3===240 ? "right" : "center");
+    g.fillText(ticks[k][1], tx, H-5);
+  }
+
+  // ---- 顶部关键位：左「开/高/低」，右「涨停/距」 ----
+  var o0 = Number(M.o0 || 0);
+  if (!o0 && M.o && M.o.length) o0 = Number(M.o[0]) || 0;
+  var dayHi = hi, dayLo = lo;
+  if (hh.length){ dayHi = -1e9; for (i=0;i<hh.length;i++) dayHi = Math.max(dayHi, Number(hh[i])||0); }
+  else dayHi = Math.max.apply(null, p);
+  if (ll.length){ dayLo = 1e9; for (i=0;i<ll.length;i++){ var q2 = Number(ll[i])||0; if (q2>0) dayLo = Math.min(dayLo, q2); } }
+  else dayLo = Math.min.apply(null, p);
+  g.font="9.5px 'Segoe UI',sans-serif"; g.textAlign="left"; g.fillStyle="#7C8B9A";
+  var ltxt = (o0>0 ? "开 " + o0.toFixed(2) + "  " : "") + "高 " + dayHi.toFixed(2) + "  低 " + dayLo.toFixed(2);
+  g.fillText(ltxt, padL+2, padT-9);
+  var gap = lastP > 0 ? (ztP/lastP - 1) * 100 : 0;
+  g.textAlign="right";
+  var rtxt = "涨停 " + ztP.toFixed(2) + " (" + (lr*100).toFixed(0) + "%)" + (lastP>0 ? " 距 " + gap.toFixed(2) + "%" : "");
+  g.fillStyle = gap > 0 && gap < 3 ? "#F04A4F" : "#7C8B9A";
+  g.fillText(rtxt, padL+iw, padT-9);
+  if (!ztIn && ztP > hi){
+    g.fillStyle="rgba(240,74,79,0.75)"; g.textAlign="right";
+    g.fillText("▲ 涨停在视窗上方", padL+iw, padT+10);
+  }
+
+  MINV = { ok:true, padL:padL, padT:padT, padB:padB, iw:iw, ih:ih, volTop:volTop, volBot:volBot,
+           hi:hi, lo:lo, sp:sp, base:base, p:p, av:av, vv:vv, t:t, mm:mm, n:n, X:X, Y:Y,
+           ztP:ztP, zdP:zdP, H:H, W:W };
+  bindMinHover();
+}
+
+/* 光标层：只在分时页挂（其它周期没有这一层的语义）。
+   鼠标一动只清这一层——主图的价线不会跟着闪。 */
+function bindMinHover(){
+  if (MINBOUND) return;
+  var cv = $("dcursor");
+  if (!cv) return;
+  var wrap = cv.parentNode;
+  if (!wrap) return;
+  wrap.addEventListener("mousemove", drawMinCursor);
+  wrap.addEventListener("mouseleave", function(){ drawMinCursor(null); });
+  MINBOUND = true;
+}
+
+function drawMinCursor(ev){
+  var cv = $("dcursor");
+  if (!cv) return;
+  var v = MINV;
+  var W = cv.clientWidth | 0, H = cv.clientHeight | 0;
+  if (W < 40 || H < 40) return;
+  var dpr = window.devicePixelRatio || 1;
+  if (cv.width !== Math.round(W*dpr) || cv.height !== Math.round(H*dpr)){
+    cv.width = Math.round(W*dpr); cv.height = Math.round(H*dpr);
+  }
+  var g = cv.getContext("2d");
+  g.setTransform(dpr,0,0,dpr,0,0);
+  g.clearRect(0,0,W,H);
+  if (!v || !v.ok || DP !== "min1" || ev == null) return;
+  var r = cv.getBoundingClientRect();
+  var mx = ev.clientX - r.left, my = ev.clientY - r.top;
+  var bot = v.volBot || (v.padT + v.ih);
+  if (mx < v.padL || mx > v.padL + v.iw || my < v.padT || my > bot) return;
+
+  // 找离鼠标最近的那一根：直接按"分钟→像素"反算，再扫一遍比绝对差
+  var mAt = (mx - v.padL) / v.iw * 240, best = 0, bd = 1e9, i;
+  for (i=0;i<v.n;i++){
+    var mi = (v.mm[i] >= 0) ? v.mm[i] : 240*i/(v.n-1 || 1);
+    var dd = Math.abs(mi - mAt);
+    if (dd < bd){ bd = dd; best = i; }
+  }
+  var xi = v.X(best), pi = Number(v.p[best]) || 0, yi = v.Y(pi);
+  var pc3 = (pi / v.base - 1) * 100;
+
+  g.strokeStyle="rgba(150,160,172,0.55)"; g.lineWidth=1;
+  g.beginPath(); g.moveTo(xi+0.5, v.padT); g.lineTo(xi+0.5, bot); g.stroke();
+  if (my <= v.padT + v.ih){
+    g.strokeStyle="rgba(150,160,172,0.35)";
+    g.beginPath(); g.moveTo(v.padL, my+0.5); g.lineTo(v.padL+v.iw, my+0.5); g.stroke();
+  }
+  // 读数条：时间 / 价 / 涨跌幅 / 均价 / 该段量
+  var a0 = Number(v.av[best]) || 0, vol0 = Number(v.vv[best]) || 0;
+  var txt = (v.t[best] || "") + "   " + pi.toFixed(2) + "   "
+          + (pc3>0?"+":"") + pc3.toFixed(2) + "%"
+          + (a0>0 ? "   均价 " + a0.toFixed(2) : "")
+          + (vol0>0 ? "   量 " + volTxt(vol0) : "");
+  g.font="10px 'Segoe UI',sans-serif"; g.textAlign="left";
+  var tw = g.measureText(txt).width;
+  var bx = v.padL + 6, by = v.padT + 6;
+  g.fillStyle="rgba(11,16,22,0.9)"; g.fillRect(bx, by, tw+10, 17);
+  g.strokeStyle="rgba(90,104,120,0.7)"; g.strokeRect(bx+0.5, by+0.5, tw+9, 16);
+  g.fillStyle = pc3>0.001 ? "#F04A4F" : (pc3<-0.001 ? "#1FBF87" : "#9AA7B4");
+  g.fillText(txt, bx+5, by+12);
+
+  // 右轴价格标签 + 底部时间标签：鼠标走哪读到哪
+  g.fillStyle="#0E141B"; g.fillRect(v.padL+v.iw+2, yi-7, 50, 14);
+  g.fillStyle="#C8AA5A"; g.fillText(pi.toFixed(2), v.padL+v.iw+5, yi+4);
+  var tl = v.t[best] || "";
+  g.font="9px 'Segoe UI',sans-serif";
+  var tlw = g.measureText(tl).width;
+  g.fillStyle="#0E141B"; g.fillRect(xi - tlw/2 - 3, H-16, tlw+6, 13);
+  g.fillStyle="#9AA7B4"; g.textAlign="center"; g.fillText(tl, xi, H-6);
 }
 
 
