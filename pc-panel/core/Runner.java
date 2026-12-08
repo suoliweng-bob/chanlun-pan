@@ -32,7 +32,8 @@ import java.util.Date;
 public class Runner {
 
     /** T-05：出图阶段各段耗时，buildViewObj 里写，main 里读进 journal.cost */
-    static long T_ROWS, T_CAND, T_BOARD, T_MONEY, T_BT;
+    static long T_ROWS, T_CAND, T_BOARD, T_MONEY, T_BT, T_TRACK, T_HIST, T_PICK;
+    static long T_VD, T_KL, T_AN;
 
     /** 前端用得到的字段，要和 panel_lib.py 的 KEEP 保持一致 */
     private static final String[] KEEP = {
@@ -149,14 +150,21 @@ public class Runner {
 
         // 选股：一天算一次，结果落 data/pick.json；行情轮询不必每轮重算
         stage(2, 7, "选股");
+        long tk0 = System.currentTimeMillis();
         JSONObject pick = loadOrRunPick(base, ctx, pickMode);
+        T_PICK = System.currentTimeMillis() - tk0;
 
         stage(3, 7, "视图");
+        long tp0 = System.currentTimeMillis();
         JSONObject track = trackUpdate(base, pick, json);
+        long tp1 = System.currentTimeMillis();
         JSONObject view = buildViewObj(base, json, ms, pick, ctx);
+        T_TRACK = tp1 - tp0;
         if (track != null) view.put("track", track);
         stage(4, 7, "历史");
+        long th0 = System.currentTimeMillis();
         saveHist(base, view);
+        T_HIST = System.currentTimeMillis() - th0;
         // 同一份视图也落盘：serve.py 直接把它当 /api/panel 返回，保证"页面直出"与"服务模式"是同一份数据
         long tw1 = System.currentTimeMillis();
         stage(5, 7, "写盘");
@@ -195,7 +203,11 @@ public class Runner {
             boolean wrote = dup ? false : Journal.append(base, rec);
             // skip 分支别打 cycle：这一轮压根没走 append，rec 里的 cycle 还是占位的 1，
             // 打出来会让人以为"轮次倒回 1 了"
-            System.out.println("JOURNAL " + (dup ? "skip（非交易时段·数据未变）" : wrote ? "append" : "skip（同 cycle）")
+            System.out.println("TIMING split vd=" + T_VD + " kl=" + T_KL + " ann=" + T_AN);
+        System.out.println("TIMING rows=" + T_ROWS + " cand=" + T_CAND + " board=" + T_BOARD
+                + " money=" + T_MONEY + " bt=" + T_BT + " pick=" + T_PICK + " track=" + T_TRACK
+                + " hist=" + T_HIST + " refresh=" + Data.LAST_MS + " total=" + wall);
+        System.out.println("JOURNAL " + (dup ? "skip（非交易时段·数据未变）" : wrote ? "append" : "skip（同 cycle）")
                     + (dup ? "" : " cycle=" + rec.optInt("cycle")) + " date=" + rec.optString("date")
                     + " fp=" + rec.optString("fp") + " rows=" + rec.optJSONArray("rows").length()
                     + " cost=" + cp.optLong("total") + "ms(refresh=" + Data.LAST_MS + " par=" + Data.PAR + " board=" + T_BOARD
@@ -729,9 +741,18 @@ public class Runner {
         try {
             if (f.exists()) {
                 old = new JSONObject(new String(Files.readAllBytes(f.toPath()), StandardCharsets.UTF_8));
-                // T-69 起 k 里多了 v（成交量）。旧缓存没这个字段，页面会画成一条平线，
-                // 所以不认它当今日缓存，重新取一次；断网时下面还有 stale 兜底。
-                if (qday.equals(old.optString("d", "")) && old.has("v")) return old;
+                // 今日缓存可直接复用：d 是行情日，a 是公告数组。
+                // 原来这里判的是 old.has("v") —— 那是 K 线文件（T-69 加了成交量 v）的条件，
+                // 抄到公告这里就成了恒假：公告文件里从来没有 v，于是每轮都重新联网取 14 只票的
+                // 公告列表 + 前 3 条正文，实测 rows 段 10s 里有 9.4s 是这块（真机更久）。
+                // 只有 err=1（上一轮取数失败）才允许重取，别把失败也缓存成"今天没有公告"。
+                boolean errBefore = old.optInt("err", 0) == 1;
+                if (qday.equals(old.optString("d", "")) && old.has("a")) {
+                    // 取数失败的那份也别每轮重打：5 分钟内不再试，页面上它就是"取不到"，
+                    // 比每分钟为 14 只票白跑一次 0.8s 划算。
+                    if (!errBefore) return old;
+                    if (System.currentTimeMillis() - old.optLong("ts", 0L) < 300000L) return old;
+                }
             }
         } catch (Throwable ignore) { }
         try {
@@ -765,6 +786,7 @@ public class Runner {
                 c.put("a", a);
             }
             if (!dir.exists()) dir.mkdirs();
+            c.put("ts", System.currentTimeMillis());
             writeUtf8(f, c.toString());
             return c;
         } catch (Throwable e) {
@@ -1084,9 +1106,12 @@ public class Runner {
             for (int i = 0; i < rows.length(); i++) {
                 JSONObject r = rows.optJSONObject(i);
                 if (r == null) continue;
+                long q0 = System.currentTimeMillis();
                 JSONObject o = verdictOf(r);
                 o.put("g", Store.group(ctx, r.optString("code", "")));
+                T_VD += System.currentTimeMillis() - q0;
                 String ccode = r.optString("code", "");
+                long q1 = System.currentTimeMillis();
                 JSONObject kl = klineOf(base, ccode, view_day);
                 if (kl != null) o.put("k", kl);
                 JSONObject kw = klineOf(base, ccode, view_day, 1000);
@@ -1097,8 +1122,11 @@ public class Runner {
                 if (k30 != null) o.put("k30", k30);
                 JSONObject kmn = minuteOf(base, ccode, view_day);
                 if (kmn != null) o.put("kmin", kmn);
+                T_KL += System.currentTimeMillis() - q1;
+                long q2 = System.currentTimeMillis();
                 JSONObject an = annOf(base, ctx, ccode, view_day);
                 if (an != null) o.put("ann", an);
+                T_AN += System.currentTimeMillis() - q2;
                 slim.put(o);
             }
         }
