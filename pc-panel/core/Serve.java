@@ -3868,6 +3868,51 @@ public class Serve {
         return new String[]{"200 OK", o.toString()};
     }
 
+    /* 轻取数：新浪日线（scale=240 = 日线）。只服务预览与门禁，不参与任何判定。 */
+    static java.util.HashMap<String, Object[]> SINA_DAY = new java.util.HashMap<String, Object[]>();
+
+    static String sinaSym(String code) {
+        if (code.startsWith("6")) return "sh" + code;
+        if (code.startsWith("4") || code.startsWith("8") || code.startsWith("92")) return "bj" + code;
+        return "sz" + code;
+    }
+
+    static org.json.JSONArray sinaDays(String code, int n) throws Exception {
+        String key = code + ":" + n;
+        Object[] c = SINA_DAY.get(key);
+        if (c != null && System.currentTimeMillis() - (Long) c[0] < 300000L)
+            return (org.json.JSONArray) c[1];
+        String u = "https://money.finance.sina.com.cn/quotes_service/api/json_v2.php/CN_MarketData.getKLineData?symbol="
+                 + sinaSym(code) + "&scale=240&ma=no&datalen=" + n;
+        java.net.HttpURLConnection hc = (java.net.HttpURLConnection) new java.net.URL(u).openConnection();
+        hc.setConnectTimeout(5000);
+        hc.setReadTimeout(5000);
+        hc.setRequestProperty("User-Agent", "Mozilla/5.0");
+        java.io.InputStream is = hc.getInputStream();
+        java.io.ByteArrayOutputStream bo = new java.io.ByteArrayOutputStream();
+        byte[] buf = new byte[8192];
+        int rd;
+        while ((rd = is.read(buf)) > 0) bo.write(buf, 0, rd);
+        is.close();
+        String txt = new String(bo.toByteArray(), java.nio.charset.StandardCharsets.UTF_8);
+        java.util.regex.Matcher mt = java.util.regex.Pattern.compile(
+                "\"day\":\"(\\d{4})-(\\d{2})-(\\d{2})\"[^}]*?\"close\":\"([0-9.]+)\""
+                + "(?:[^}]*?\"volume\":\"([0-9.]+)\")?").matcher(txt);
+        org.json.JSONArray out = new org.json.JSONArray();
+        while (mt.find()) {
+            org.json.JSONObject x = new org.json.JSONObject();
+            x.put("d", mt.group(1) + mt.group(2) + mt.group(3));
+            x.put("c", Double.parseDouble(mt.group(4)));
+            if (mt.group(5) != null) x.put("v", Double.parseDouble(mt.group(5)));
+            out.put(x);
+        }
+        if (out.length() > 0) {
+            Object[] cc = new Object[]{System.currentTimeMillis(), out};
+            SINA_DAY.put(key, cc);
+        }
+        return out;
+    }
+
     /* ---------------- /api/brief/{code}（候选票轻预览，T-95） ---------------- */
 
     /**
@@ -3956,36 +4001,42 @@ public class Serve {
         o.put("mcap", mcap);
         if (!Double.isNaN(pe)) o.put("pe", pe);
 
-        // 最近 20 根日线：与 /api/kline 同一个取数入口（Data.klineRaw，2 分钟内复用）
+        // 最近 20 根日线：走新浪日线接口（scale=240），**不**调 Data.klineRaw。
+        // 原来借 klineRaw，但非池票 KCACHE 必然不命中，会现场跑一遍完整缠论（1.5~4 秒），
+        // 抽屉就永远停在"取数中"——真机第一次点正是这么卡的。这里换轻取数 + 5 分钟缓存。
         try {
-            Object[] ck = Data.klineRaw(code);
-            if (ck != null) {
-                double[] cc = (double[]) ck[3];
-                String[] dd = (String[]) ck[5];
-                double[] vv2 = ck.length > 7 ? (double[]) ck[7] : null;
-                int m = cc == null ? 0 : cc.length;
+            org.json.JSONArray raw = sinaDays(code, 30);
+            int m = raw == null ? 0 : raw.length();
+            if (m > 0) {
                 int from = Math.max(0, m - 20);
                 org.json.JSONArray days = new org.json.JSONArray();
                 double sum = 0, hi20 = -1e9, lo20 = 1e9;
                 for (int i = from; i < m; i++) {
-                    org.json.JSONObject x = new org.json.JSONObject();
-                    x.put("d", dd != null && i < dd.length ? dd[i] : "");
-                    x.put("c", cc[i]);
-                    if (vv2 != null && i < vv2.length) x.put("v", vv2[i]);
+                    org.json.JSONObject x = raw.optJSONObject(i);
+                    double c0 = x.optDouble("c", 0);
                     days.put(x);
-                    sum += cc[i];
-                    if (cc[i] > hi20) hi20 = cc[i];
-                    if (cc[i] < lo20) lo20 = cc[i];
+                    sum += c0;
+                    if (c0 > hi20) hi20 = c0;
+                    if (c0 < lo20) lo20 = c0;
                 }
                 o.put("days", days);
                 org.json.JSONObject st = new org.json.JSONObject();
                 int mn = m - from;
                 st.put("n", mn);
-                if (mn > 1 && cc[m - 1] > 0) {
-                    double last = cc[m - 1];
-                    if (m - 6 >= 0 && cc[m - 6] > 0) st.put("chg5", (last / cc[m - 6] - 1) * 100);
-                    if (m - 11 >= 0 && cc[m - 11] > 0) st.put("chg10", (last / cc[m - 11] - 1) * 100);
-                    if (m - 21 >= 0 && cc[m - 21] > 0) st.put("chg20", (last / cc[m - 21] - 1) * 100);
+                double last = raw.optJSONObject(m - 1).optDouble("c", 0);
+                if (last > 0) {
+                    if (m - 6 >= 0) {
+                        double b5 = raw.optJSONObject(m - 6).optDouble("c", 0);
+                        if (b5 > 0) st.put("chg5", (last / b5 - 1) * 100);
+                    }
+                    if (m - 11 >= 0) {
+                        double b10 = raw.optJSONObject(m - 11).optDouble("c", 0);
+                        if (b10 > 0) st.put("chg10", (last / b10 - 1) * 100);
+                    }
+                    if (m - 21 >= 0) {
+                        double b20 = raw.optJSONObject(m - 21).optDouble("c", 0);
+                        if (b20 > 0) st.put("chg20", (last / b20 - 1) * 100);
+                    }
                 }
                 if (mn > 0) {
                     double ma = sum / mn;
@@ -3995,6 +4046,8 @@ public class Serve {
                 st.put("hi20", hi20);
                 st.put("lo20", lo20);
                 o.put("st", st);
+            } else {
+                o.put("kerr", "日线取不到（接口回空）");
             }
         } catch (Throwable t) {
             o.put("kerr", "日线取不到：" + t.getMessage());

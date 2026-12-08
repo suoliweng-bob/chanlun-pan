@@ -1,0 +1,107 @@
+<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>国电南瑞 600406 收盘技术解构 2026-12-07</title><style>
+:root{--ink:#1c1a17;--dim:#6f6a62;--line:#dcd5c6;--bg:#f6f2e9;--card:#fff;--red:#a8321f;--green:#1f6b4a;--blue:#1b4f8a;--gold:#a8801c;--brown:#6b4a2a}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:13px/1.5 -apple-system,"PingFang SC","Microsoft YaHei",sans-serif;-webkit-text-size-adjust:100%}
+.wrap{max-width:520px;margin:0 auto;padding:10px 10px 30px}
+header{background:var(--ink);color:#fff;border-radius:10px;padding:12px 14px}header h1{margin:0 0 4px;font-size:17px;font-weight:800}
+header .asof{font-size:11.5px;color:#d8d2c4;line-height:1.55}
+h2{font-size:15px;margin:18px 0 8px;padding-left:8px;border-left:4px solid var(--red)}
+h3{font-size:13px;margin:12px 0 6px;color:#4a443a}
+.card{background:var(--card);border:1px solid var(--line);border-radius:9px;padding:10px 12px;margin:8px 0}
+.lead{background:#fff;border:1px solid var(--line);border-left:5px solid var(--red);border-radius:9px;padding:10px 12px;margin:10px 0}
+.lead p{margin:0 0 6px;font-size:13px}.lead p:last-child{margin:0}
+.big{font-size:15.5px;font-weight:800;line-height:1.45;margin-bottom:6px;color:#8f2a17}
+.kpis{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 2px}
+.kpi{flex:1 1 30%;min-width:92px;background:#fff;border:1px solid var(--line);border-radius:8px;padding:6px 8px}
+.kpi b{display:block;font-size:15px;font-variant-numeric:tabular-nums}.kpi span{font-size:10.5px;color:var(--dim)}
+ul{margin:4px 0 4px 16px;padding:0}li{margin:2px 0;font-size:12.5px}
+.os{list-style:none;margin:0;padding:0}.os li{display:flex;justify-content:space-between;gap:8px;border-bottom:1px dotted #e2dbcb;padding:3px 0;font-size:12.5px}
+.os li:last-child{border:0}.os li>span:first-child{color:#4a443a}
+.tw{overflow-x:auto;-webkit-overflow-scrolling:touch}
+table{width:100%;border-collapse:collapse;table-layout:fixed;background:#fff;border:1px solid var(--line);font-size:11.5px}
+th,td{padding:4px 5px;border-bottom:1px solid #eee7d8;vertical-align:top;overflow-wrap:anywhere}
+th{background:#efe7d6;font-size:10.5px;font-weight:700;color:#4a3c26;text-align:left}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
+.nb{white-space:nowrap}
+td.num{font-variant-numeric:tabular-nums}
+.s-h{color:#a8321f;font-weight:700;font-size:15px}
+.s-c{color:#1f6b4a;font-weight:600;font-size:13px;text-decoration:underline dotted}
+.s-w{color:#1b4f8a;font-weight:600;font-size:14px}
+.s-r{color:#a8801c;font-weight:700;font-size:13px}
+.s-s{background:#efe3d2;color:#6b4a2a;font-size:11px;padding:1px 4px;border-radius:3px}
+.s-i{color:#1c1a17;font-weight:700}
+.tag{display:inline-block;font-size:10px;padding:1px 5px;border-radius:3px;background:#efe3d2;color:#6b4a2a;margin-right:4px}
+.bar{position:relative;height:12px;border-radius:3px;background:#e6e0d3;margin:8px 0 2px}
+.bar .fill{position:absolute;left:0;top:0;height:12px;border-right:7px solid currentColor}
+.bar .lbl{position:absolute;top:13px;font-size:9.5px;color:#6f6a62;white-space:nowrap}
+.foot{color:#7a746a;font-size:10.5px;margin-top:14px}
+
+/* --- 窄屏可读性修正（避免窄屏表格文字挤压重叠） --- */
+@media(max-width:640px){
+ table{table-layout:auto;max-width:100%}
+ td,th{padding:3px 3px}
+ td.n,th.n,.num{white-space:normal}
+ .card-table{display:block;background:transparent;border:0;width:100%}
+ .card-table colgroup{display:none}
+ .card-table tbody,.card-table thead{display:block;width:100%}
+ .card-table thead,.card-table th{display:none}
+ .card-table tr{display:block;width:100%;box-sizing:border-box;background:#fff;border:1px solid #e5e7eb;border-radius:8px;margin:7px 0;padding:7px 10px}
+ .card-table tr:has(th){display:none}
+ .card-table td{display:inline-grid;grid-template-columns:52px minmax(0,1fr);gap:6px;width:49.5%;vertical-align:top;border:0;padding:2px 0;text-align:left;white-space:normal;word-break:normal;overflow-wrap:anywhere;font-size:11.8px}
+ .card-table td::before{content:attr(data-label);color:#6b7280;font-size:10px;font-weight:600;white-space:nowrap}
+ .card-table td.wide{width:100%}
+ .card-table td:first-child{display:block;width:100%;font-size:15.5px;font-weight:700;border-bottom:1px solid #e9ecef;padding:0 0 5px;margin-bottom:4px}
+ .card-table td:first-child::before{display:none}
+ .card-table td.n{text-align:left}
+ .scroll{border:0;background:transparent;padding:0}
+}
+
+.lead .ln{margin:0 0 6px;font-size:13px}
+.lead .ln b{color:#8f2a17}
+.warn{background:#fdf4e3;border:1px solid #e6cf9a;border-radius:8px;padding:7px 9px;font-size:12px;margin:8px 0}
+.warn b{color:#8c5a12}
+.mini{color:#6f6a62;font-size:11px}
+.os2{list-style:none;margin:0;padding:0}
+.os2 li{display:flex;gap:8px;border-bottom:1px dotted #e2dbcb;padding:3px 0;font-size:12.5px}
+.os2 li:last-child{border:0}
+.os2 .k{flex:0 0 84px;color:#4a443a}
+.os2 .v{flex:1}
+.t0{background:#fff;border:1px solid var(--line);border-left:5px solid var(--red);border-radius:9px;padding:9px 11px;margin:8px 0}
+.t0 h3{margin:0 0 6px;font-size:13.5px;color:#8f2a17}
+.chip{display:inline-block;font-size:10.5px;padding:1px 5px;border-radius:3px;background:#efe3d2;color:#6b4a2a;margin-right:4px}
+.sub{margin:12px 0 4px;font-size:12.5px;letter-spacing:.02em;color:#6f6a62;font-weight:700;border-left:3px solid #a8801c;padding-left:6px}
+</style>.lst{margin:4px 0 8px;padding-left:18px}.lst li{font-size:13px;line-height:1.65;color:#333;margin:3px 0}.lst b{color:#111}</head><body><div class="wrap">
+<header><h1>国电南瑞 600406</h1><div class="asof">截至 2026-12-07 收盘｜池外观察｜数据取数 15:26</div></header>
+
+<h2>一、首屏与结论三层</h2>
+<div class="lead"><p class="big">国电南瑞 ｜ 2026-12-07 ｜ 收盘 24.88（+1.06%，+0.26）｜ 开 24.78 高 24.88 低 24.31 ｜ 额 12.01 亿（额比 1.10）｜ 换手 0.61% ｜ VWAP 24.67</p>
+<p class="ln"><b>客观事实</b>　收盘 24.88（+1.06%），额 12.01 亿＝昨 1.10，换手 0.61%，VWAP 24.67、收盘偏离 +0.83%。<span class="s-s">池外观察</span></p>
+<p class="ln"><b>结构结论</b>　MA20 24.34（距现价 +2.23%）、MA60 23.27（+6.92%），20 日区间位 <b>96.7%</b>、60 日区间位 98.1%；今日 股价在MA20 上方。</p>
+<p class="ln"><b>盘面性质</b>　放量上涨</p>
+</div>
+<h2>二、日线量价（12 日）与分时四段</h2>
+<div class="tw"><table class="card-table"><colgroup><col style="width:12%"><col style="width:20%"><col style="width:18%"><col style="width:26%"><col style="width:24%"></colgroup><thead><tr><th>日期</th><th>n收盘</th><th>n涨跌幅</th><th>n额(亿)</th><th>n换手</th></tr></thead><tbody><tr><td class="wide" data-label="日期">11-20</td><td class="" data-label="收盘">24.94</td><td class="" data-label="涨跌幅">+0.40%</td><td class="" data-label="额(亿)">17.86</td><td class="" data-label="换手">0.91%</td></tr><tr><td class="wide" data-label="日期">11-23</td><td class="" data-label="收盘">24.92</td><td class="" data-label="涨跌幅">-0.08%</td><td class="" data-label="额(亿)">15.29</td><td class="" data-label="换手">0.78%</td></tr><tr><td class="wide" data-label="日期">11-24</td><td class="" data-label="收盘">24.72</td><td class="" data-label="涨跌幅">-0.80%</td><td class="" data-label="额(亿)">14.70</td><td class="" data-label="换手">0.75%</td></tr><tr><td class="wide" data-label="日期">11-25</td><td class="" data-label="收盘">24.60</td><td class="" data-label="涨跌幅">-0.49%</td><td class="" data-label="额(亿)">11.06</td><td class="" data-label="换手">0.56%</td></tr><tr><td class="wide" data-label="日期">11-26</td><td class="" data-label="收盘">24.59</td><td class="" data-label="涨跌幅">-0.04%</td><td class="" data-label="额(亿)">7.71</td><td class="" data-label="换手">0.39%</td></tr><tr><td class="wide" data-label="日期">11-27</td><td class="" data-label="收盘">24.81</td><td class="" data-label="涨跌幅">+0.89%</td><td class="" data-label="额(亿)">14.37</td><td class="" data-label="换手">0.73%</td></tr><tr><td class="wide" data-label="日期">11-30</td><td class="" data-label="收盘">24.47</td><td class="" data-label="涨跌幅">-1.37%</td><td class="" data-label="额(亿)">16.46</td><td class="" data-label="换手">0.84%</td></tr><tr><td class="wide" data-label="日期">12-01</td><td class="" data-label="收盘">24.40</td><td class="" data-label="涨跌幅">-0.29%</td><td class="" data-label="额(亿)">8.27</td><td class="" data-label="换手">0.42%</td></tr><tr><td class="wide" data-label="日期">12-02</td><td class="" data-label="收盘">24.26</td><td class="" data-label="涨跌幅">-0.57%</td><td class="" data-label="额(亿)">9.62</td><td class="" data-label="换手">0.50%</td></tr><tr><td class="wide" data-label="日期">12-03</td><td class="" data-label="收盘">24.47</td><td class="" data-label="涨跌幅">+0.87%</td><td class="" data-label="额(亿)">8.53</td><td class="" data-label="换手">0.44%</td></tr><tr><td class="wide" data-label="日期">12-04</td><td class="" data-label="收盘">24.62</td><td class="" data-label="涨跌幅">+0.61%</td><td class="" data-label="额(亿)">10.92</td><td class="" data-label="换手">0.56%</td></tr><tr><td class="wide" data-label="日期">12-07</td><td class="" data-label="收盘">24.88</td><td class="" data-label="涨跌幅">+1.06%</td><td class="" data-label="额(亿)">12.01</td><td class="" data-label="换手">0.61%</td></tr></tbody></table></div>
+<p class="mini">量价转折点：3 日内最大单日跌幅 +0.61%，出现在 12-04</p>
+<div class="sub">分时四段（决定性时段：09:30-10:00（段内振幅最大 24.32→24.78））</div>
+<ul class="lst"><li><b>09:30-10:00</b>　2.41 亿 亿 · 占 19.7% · 高 <span class="num">24.78</span> / 低 <span class="num">24.32</span></li><li><b>10:00-11:30</b>　3.20 亿 亿 · 占 26.2% · 高 <span class="num">24.76</span> / 低 <span class="num">24.42</span></li><li><b>13:00-14:30</b>　3.76 亿 亿 · 占 30.8% · 高 <span class="num">24.79</span> / 低 <span class="num">24.60</span></li><li><b>14:30-15:00</b>　2.73 亿 亿 · 占 22.3% · 高 <span class="num">24.88</span> / 低 <span class="num">24.73</span></li></ul>
+<h2>三、VWAP 偏离与均线区间</h2>
+<div class="card"><p class="ln" style="margin:0">当日 VWAP <b>24.67</b>，收盘偏离 <b>+0.83%</b>；昨日 VWAP 24.48（对比 +0.79%）；全天在均价。</p></div>
+<div class="tw"><table class="card-table"><colgroup><col style="width:18%"><col style="width:20%"><col style="width:20%"><col style="width:21%"><col style="width:21%"></colgroup><thead><tr><th>均线</th><th>n数值</th><th>n距现价</th><th>n20日区间位</th><th>n60日区间位</th></tr></thead><tbody><tr><td class="wide" data-label="均线">MA5</td><td class="" data-label="数值">24.53</td><td class="" data-label="距现价">+1.44%</td><td class="" data-label="20日区间位">96.7%</td><td class="" data-label="60日区间位">98.1%</td></tr><tr><td class="wide" data-label="均线">MA10</td><td class="" data-label="数值">24.58</td><td class="" data-label="距现价">+1.21%</td><td class="" data-label="20日区间位">—</td><td class="" data-label="60日区间位">—</td></tr><tr><td class="wide" data-label="均线">MA20</td><td class="" data-label="数值">24.34</td><td class="" data-label="距现价">+2.23%</td><td class="" data-label="20日区间位">—</td><td class="" data-label="60日区间位">—</td></tr><tr><td class="wide" data-label="均线">MA60</td><td class="" data-label="数值">23.27</td><td class="" data-label="距现价">+6.92%</td><td class="" data-label="20日区间位">—</td><td class="" data-label="60日区间位">—</td></tr><tr><td class="wide" data-label="均线">MA120</td><td class="" data-label="数值">23.15</td><td class="" data-label="距现价">+7.45%</td><td class="" data-label="20日区间位">—</td><td class="" data-label="60日区间位">—</td></tr></tbody></table></div>
+<h2>四、简化缠论与相对强度</h2>
+<div class="card"><p class="ln" style="margin:0">笔：向上笔（第 48 笔，23.10→24.94）；中枢 [22.27, 23.32]、中轴 22.80；位置 <b>中枢上 距上沿+6.7%</b>；背驰 <b>无</b>；买卖点 无。<br><b>与今日分时结构是否一致</b>：一致：中枢上 距上沿+6.7% 与全天走势同向</p></div>
+<div class="tw"><table class="card-table"><colgroup><col style="width:40%"><col style="width:30%"><col style="width:30%"></colgroup><thead><tr><th>口径</th><th>n当日</th><th>n5 日</th></tr></thead><tbody><tr><td class="wide" data-label="口径">上证指数</td><td class="" data-label="当日">-0.50%</td><td class="" data-label="5 日">-2.01%</td></tr><tr><td class="wide" data-label="口径">本票</td><td class="" data-label="当日">+1.06%</td><td class="" data-label="5 日">+1.68%</td></tr><tr><td class="wide" data-label="口径">超额</td><td class="" data-label="当日">+1.56%</td><td class="" data-label="5 日">+3.69%</td></tr></tbody></table></div>
+<h2>五、关键位与三情景</h2>
+<div class="sub">关键位</div>
+<ul class="lst"><li><b>压力1</b>　<span class="num">24.88</span>　今日最高，收复才谈修复</li><li><b>压力2</b>　<span class="num">24.53</span>　MA5，短线成本线</li><li><b>压力3</b>　<span class="num">24.34</span>　MA20，中期多空线</li><li><b>支撑1</b>　<span class="num">24.31</span>　今日最低</li><li><b>支撑2</b>　<span class="num">23.10</span>　20 日最低</li><li><b>失效位</b>　<span class="num">23.55</span>　跌破即结构失效（定稿口径）</li></ul>
+<div class="sub">三情景</div>
+<ul class="lst"><li><b>偏强</b>　站上 24.88 且 30 分钟额 ≥3.00 亿　→ <span class="num">24.34（MA20）</span></li><li><b>基准</b>　在 24.31—24.88 之间震荡且额 ≤12.01 亿　→ <span class="num">24.53（MA5）</span></li><li><b>偏弱</b>　跌破 24.31 且额 ≥12.01 亿　→ <span class="num">23.10（20 日低）</span></li></ul>
+<h2>六、方法与数据缺口</h2>
+<ul>
+<li>日线 140 根（10jqka last.js，末根用收盘实时价补齐）；分钟线 268 根三段；缠论用 3 年逐年序列重算（非 140 根）。</li>
+<li>换手＝成交量÷流通股本，流通股本由今日换手率反推，历史换手为近似值；VWAP＝累计成交额÷累计成交量。</li>
+<li>缺口：分钟线为同花顺分时快照，非逐笔</li>
+</ul>
+<div class="foot"><p>本页为公开行情数据整理，不构成投资建议，不指导实盘买卖。</p></div>
+
+</div></body></html>
