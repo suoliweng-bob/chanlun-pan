@@ -101,7 +101,8 @@ public class ThemeActivity extends Activity {
     void render() {
         head.setText(BoardHot.ok() ? (BoardHot.head() + "\n" + mode + "：" + BoardHot.modeTip(mode)
                 + "\n点主题展开三级细分板块，再点板块进板块页（成分 ≥8 只才参评）"
-                + "\n主力净流入（当日累计）在板块页的板块体检里按成分加总，这里不重复算")
+                + "\n主力净流入（当日累计）在板块页的板块体检里按成分加总，这里不重复算"
+                + "\n热度分是四项百分位加权＝相对排名，不等于在涨：≥80 分而当日中位为负的，行尾标 ⚠ 相对强·绝对弱")
                 : "板块热表（assets/boardhot.json）没读到，重装当前版本");
         // 榜单
         tabs.removeAllViews();
@@ -303,7 +304,7 @@ public class ThemeActivity extends Activity {
         TextView v = new TextView(this);
         v.setText(valueText(th.m1, th.amt, th.zt, th.onb, th.score));
         v.setTextSize(13);
-        v.setTextColor(valueColor(th.m1, th.zt, th.onb, th.score));
+        v.setTextColor(valueColor(th.m1, th.m5, th.zt, th.onb, th.score));
         l1.addView(v);
         r.addView(l1);
 
@@ -311,9 +312,10 @@ public class ThemeActivity extends Activity {
         // 11.9.4：一行里 5 个数字，格式全走 Num —— 谁带符号、谁给几位、谁带单位由口径定，页面不再各写
         l2.setText("5日 " + Num.pct(th.m5) + " ｜ 上涨 " + Num.share(th.up)
                 + " ｜ 额 " + Num.amt(th.amt) + " ｜ 涨停 " + Num.cnt(th.zt, "家")
-                + " ｜ 在榜 " + Num.cnt(th.onb) + "/5 天 ｜ 热度 " + Num.cnt(th.score));
+                + " ｜ 在榜 " + Num.cnt(th.onb) + "/5 天 ｜ 热度 " + Num.cnt(th.score)
+                + (relStrongAbsWeak(th.score, th.m1, th.m5) ? " ｜ ⚠ 相对强·绝对弱" : ""));
         l2.setTextSize(10.5f);
-        l2.setTextColor(Palette.TXT4);
+        l2.setTextColor(relStrongAbsWeak(th.score, th.m1, th.m5) ? Palette.WARN : Palette.TXT4);
         l2.setPadding(0, dp(3), 0, 0);
         // 11.9.8：六个数字一行放不下时原来直接省略号截断（「额 266.6亿...」后面的涨停/在榜/热度全看不到）。
         // 允许折成两行——被截掉的信息等于没有，折行至少读得到。
@@ -353,9 +355,10 @@ public class ThemeActivity extends Activity {
         TextView m = new TextView(this);
         m.setText(Words.COMP + " " + Num.cnt(b.n) + " ｜ 5日 " + Num.pct(b.m5) + " ｜ 上涨 "
                 + Num.share(b.up) + " ｜ 额 " + Num.amt(b.amt) + " ｜ 涨停 " + Num.cnt(b.zt)
-                + " ｜ 热度 " + Num.cnt(b.score));
+                + " ｜ 热度 " + Num.cnt(b.score)
+                + (relStrongAbsWeak(b.score, b.m1, b.m5) ? " ｜ ⚠ 相对强·绝对弱" : ""));
         m.setTextSize(10.5f);
-        m.setTextColor(Palette.TXT5);
+        m.setTextColor(relStrongAbsWeak(b.score, b.m1, b.m5) ? Palette.WARN : Palette.TXT5);
         // 11.9.8：同上，板块行也不再省略号截断
         m.setSingleLine(false);
         m.setMaxLines(2);
@@ -381,6 +384,15 @@ public class ThemeActivity extends Activity {
         return r;
     }
 
+    /**
+     * 12-10（P2）：热度是「涨幅 / 额环比 / 上涨占比 / 涨停」四项百分位加权，它只说明这块在
+     * 全市场里排得靠前，不说明它在涨。分数 ≥80 而当日中位或 5 日为负，就是「相对强、绝对弱」——
+     * 这种票买进去照样亏，必须显式标出来，不能让 92 分看起来像利好。
+     */
+    boolean relStrongAbsWeak(double score, double m1, double m5) {
+        return score >= 80 && (m1 < 0 || m5 < 0);
+    }
+
     String valueText(double m1, double amt, int zt, int onb, double score) {
         if (Words.MODE_AMT.equals(mode)) return Num.amt(amt);
         if ("涨停".equals(mode)) return Num.cnt(zt, "家");
@@ -389,11 +401,16 @@ public class ThemeActivity extends Activity {
         return Num.pct(m1);
     }
 
-    int valueColor(double m1, int zt, int onb, double score) {
+    int valueColor(double m1, double m5, int zt, int onb, double score) {
         if (Words.MODE_AMT.equals(mode)) return Palette.TXT0;
         if ("涨停".equals(mode)) return zt > 0 ? Palette.UP : Palette.TXT3;
         if (Words.MODE_ONB.equals(mode)) return onb >= 3 ? Palette.KEY : Palette.TXT2;
-        if (Words.MODE_SCORE.equals(mode)) return score >= 60 ? Palette.KEY : Palette.TXT2;
+        // 12-10（P2）：≥80 分但绝对口径为负时染告警色——金色是「可以动手」，这种局面不该给金
+        if (Words.MODE_SCORE.equals(mode)) {
+            // 12-10：当日中位为负、或 5 日为负，都算「绝对口径不成立」（电机Ⅲ 今天 98.7 分但 5 日 -1.64）
+            if (relStrongAbsWeak(score, m1, m5)) return Palette.WARN;
+            return score >= 60 ? Palette.KEY : Palette.TXT2;
+        }
         return Num.c(m1);
     }
 }
