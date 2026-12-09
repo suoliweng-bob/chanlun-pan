@@ -61,6 +61,12 @@ public class WrSync {
     };
     /** 11.16.8：本轮有多少张是「指针没地址、用包内内置表兜底」的，回执里单独交代 */
     static volatile int ASSET_HIT = 0;
+    /**
+     * 11.16.9：指针三个地址全都没通，就认为「这一轮到不了远端」，后续 13 张直接走包内表，
+     * 不再逐张等 8～12 秒超时——否则 13 张串行要 150 秒以上，100 秒预算一用完，
+     * 排在后面的名单/分桶/闸门全被记成 skip，页面就停在上一两天的旧名单上。
+     */
+    static volatile boolean REMOTE_DEAD = false;
     /** 9.2.5：同一进程内只允许一轮在跑，避免切页时并发起多个线程把 CDN 打满 */
     static volatile boolean RUNNING = false;
     /** 9.2.5：本轮起始时间。线程异常退出没来得及复位时，3 分钟后自动解除，不会永久卡死刷新 */
@@ -107,6 +113,7 @@ public class WrSync {
      */
     static String fetch(Context c, String name, String url, String[] why) {
         why[0] = "";
+        if (REMOTE_DEAD) return assetFallback(c, name, "ptr-fail", why);
         if (url == null || url.trim().isEmpty()) {
             // 11.16.8：指针没给地址（或指针拉失败已被清空）时，不再静默留空，
             // 直接回落到包内同一批表——它们是同一批产线产物、指纹自洽，
@@ -559,10 +566,13 @@ public class WrSync {
                 // 旧短链去拉表——旧短链给的是上一批表，会被新指纹判成「不符」，
                 // 形成「一半新一半旧」又说不清的状态。清掉映射与指纹，让 fetch 回落到包内表。
                 ASSET_HIT = 0;
+                REMOTE_DEAD = false;
                 if (!pullPointer(c)) {
                     CDN_MAP = new org.json.JSONObject();
                     DIGEST_MEM = null;
                     Store.prefs(c).edit().remove(K_CDNMAP).remove(K_DIGEST).apply();
+                    // 11.16.9：指针都拉不到，这一轮不必再逐张试远端（每张要等 8～12 秒）
+                    REMOTE_DEAD = true;
                 }
                 // 10.7.41：口径快照。拉表途中用户在别的页切口径时，只写缓存不即时 apply，
                 // 交给 recreate()/applyCache() 统一灌，避免「一半新口径、一半旧口径」混排。
@@ -752,6 +762,7 @@ public class WrSync {
                 StringBuilder lb = new StringBuilder();
                 lb.append("落地 ").append(okc[0]).append("/").append(realTotal);
                 if (ASSET_HIT > 0) lb.append(" · 内置兜底 ").append(ASSET_HIT).append(" 张");
+                if (REMOTE_DEAD) lb.append(" · 指针未通");
                 if (okc[0] == realTotal) {
                     if (nospec.isEmpty()) lb.append(" · 指纹全对");
                     else lb.append(" · 无指纹 ").append(nospec.size()).append("：").append(joinBad(nospec));
