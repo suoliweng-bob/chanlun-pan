@@ -19,14 +19,14 @@
 "pc:安装.ps1": "80bdafa7732c6db307cd360f33a7f7d014448135",
 "pc:打开面板.vbs": "6965df8c7157f134215afd537c20ff87ba862488",
 "缠论盯盘-手机版/AndroidManifest.xml": "c73559e1f9904304076d7ff00368caf6c3980080",
-"缠论盯盘-手机版/build.sh": "5f620b95e23ac9cfca3a415092ce4c9c0b0d71e3",
+"缠论盯盘-手机版/build.sh": "5fcf493c7e256b8e524d895033374f30019ec698",
 "缠论盯盘-手机版/res/raw/help.txt": "5c7b8c3dc844cf7bf02d85268f67299ae32700cf",
 "缠论盯盘-手机版/src/com/doubao/chanlun/AlarmReceiver.java": "4dc1c031ebcf3d908251b2d1f702727f0eab8aea",
 "缠论盯盘-手机版/src/com/doubao/chanlun/AutoCand.java": "31cef17564ee9bb83ac359681d36c03c79444a9b",
 "缠论盯盘-手机版/src/com/doubao/chanlun/BaseStat.java": "09d4b5f93d5137c441546c7fd83032f034218c63",
 "缠论盯盘-手机版/src/com/doubao/chanlun/BiEngine.java": "3866849622e81b2593222862dd66125e215d622a",
 "缠论盯盘-手机版/src/com/doubao/chanlun/BkHist.java": "c5f5203bb2d64334d374e97b5d97a800e558ff6f",
-"缠论盯盘-手机版/src/com/doubao/chanlun/BlockActivity.java": "2fd2a4a8c41c560527a3eb792933ca46e26e8e36",
+"缠论盯盘-手机版/src/com/doubao/chanlun/BlockActivity.java": "f832eafe7a033be183e71a71e5d162fc98c7bbff",
 "缠论盯盘-手机版/src/com/doubao/chanlun/BoardFlow.java": "690b9332510338648a6243d2cc0252c040c07e1e",
 "缠论盯盘-手机版/src/com/doubao/chanlun/BoardHot.java": "354d56b84993c36e937044bb75ffa078085a46c5",
 "缠论盯盘-手机版/src/com/doubao/chanlun/BootReceiver.java": "39f60a62ae944ac0165cfdd99e160854e8fce076",
@@ -408,5 +408,5 @@
 "缠论盯盘-手机版/tools/warm_qfq.py": "2bc2473d4c9e1ba95d90db4277a5a306aa4360fd",
 "缠论盯盘-手机版/tools/wr_guard.py": "18a5f8d5ae7296f06f24c894a19d91e26485899a"
 },
-"ts": "2026-12-09 21:10"
+"ts": "2026-12-09 21:25"
 }

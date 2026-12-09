@@ -1460,6 +1460,8 @@ public class BlockActivity extends Activity {
         // ── 11.8.8：页面骨架改成「一行定调 + 我的暴露 + 列表」，体检卡全部下移到列表之后并默认折叠。
         // 原来列表上方有 2 行口径说明 + 2 行样本统计 + 6 张卡 + 集中度警示，约 24 行才看到第一只股票。
         _bk = bk;
+        // 12-10：进页时把当日龙虎榜读进来（只读本机缓存/包内，不联网），行内席位标签与上榜统计都靠它
+        try { Lhb.load(this); } catch (Throwable ignore) { }
         _head = new LinearLayout(this);
         _head.setOrientation(LinearLayout.VERTICAL);
         _head.setPadding(0, dp(1), 0, dp(4));
@@ -1472,6 +1474,35 @@ public class BlockActivity extends Activity {
         _qLine.setLineSpacing(dp(2), 1f);
         _qLine.setPadding(0, dp(2), 0, dp(3));
         _head.addView(_qLine);
+
+        // 12-10：本板块今日上榜一行。回答「这个板块的钱是谁在买」——游资 / 机构 / 北向各几只。
+        // 只陈列，不排序、不给结论；点这行进资金观察页看逐只席位。
+        TextView _lb = new TextView(this);
+        final int[] lc = {0, 0, 0, 0};   // 上榜总数 / 游资 / 机构 / 北向
+        for (int i = 0; i < ps.size(); i++) {
+            String cd = ps.get(i).optString("code", "");
+            Lhb.F lf = Lhb.ok() ? Lhb.of(cd) : null;
+            if (lf == null) continue;
+            lc[0]++;
+            String vd = Lhb.verdict(lf);
+            if (vd.startsWith("游资")) lc[1]++;
+            else if (vd.startsWith("机构")) lc[2]++;
+            else if (vd.startsWith("北向")) lc[3]++;
+        }
+        if (lc[0] > 0) {
+            _lb.setText("本板块今日上榜 " + lc[0] + " 只 ｜ 游资 " + lc[1] + " · 机构 " + lc[2]
+                    + " · 北向 " + lc[3] + " ｜ 看逐只席位 ›");
+            _lb.setTextSize(11);
+            _lb.setTextColor(Palette.ACCENT);
+            _lb.setPadding(0, dp(1), 0, dp(3));
+            _lb.setOnClickListener(new View.OnClickListener() {
+                @Override public void onClick(View v) {
+                    try { startActivity(new android.content.Intent(BlockActivity.this, LhbActivity.class)); }
+                    catch (Throwable ignore) { }
+                }
+            });
+            _head.addView(_lb);
+        }
 
         // 我的暴露行：只在确实有名单/池落在本板块时出现，一行说完，含「押注单一」风险提示
         _mineLine = new TextView(this);
@@ -2262,6 +2293,15 @@ public class BlockActivity extends Activity {
         double net = o.optDouble("net", Double.NaN);
         if (!Double.isNaN(net) && !Double.isInfinite(net)) {
             sb.append(" · 净期望 ").append(Num.pct(net));
+        }
+        // 12-10：今日上榜的票补一句席位性质——同一个板块里，游资主导和机构主导是两回事。
+        // 只取 verdict 的第一段，行是单行的，写长了会把后面的净期望挤掉。
+        Lhb.F lf = Lhb.ok() ? Lhb.of(code) : null;
+        if (lf != null) {
+            String vd = Lhb.verdict(lf);
+            int dot = vd.indexOf(" · ");
+            if (dot > 0) vd = vd.substring(0, dot);
+            if (!vd.isEmpty()) sb.append(" · 榜上·").append(vd);
         }
         if (me && _rankN > 0) sb.append(" · 本板块第 ").append(_rankK).append("/").append(_rankN);
         sub.setText(sb.toString());
