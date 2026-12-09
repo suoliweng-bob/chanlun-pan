@@ -83,8 +83,8 @@ public class WrSync {
 
     /** 10.7.41：一键拉表的张数（不含战法表两张——它们走战法页「检查更新」，另行交代口径） */
     /** 12-10：16 张核心（判定/净期望/画像/股性/名单×2/模型/展示/台账×2/分桶×2/闸门）
-     *  + 6 张展示类（板块热/板块净额/席位/龙虎榜/多日资金/主题链）= 21 张 */
-    static final int PULL_TOTAL = 21;
+     *  + 7 张展示类（板块热/板块净额/席位/龙虎榜/多日资金/主题链/逐票资金 stockflow）= 22 张 */
+    static final int PULL_TOTAL = 22;
 
     /** 10.7.41：上一轮失败明细（表名+原因码），供设置页「完整性」段显示；重启后从 pref 读回 */
     public static volatile String LAST_FAIL = "";
@@ -749,8 +749,9 @@ public class WrSync {
                 //   位置特意排在大台账之前：这六张合计 253KB，而 track 两份 15.9MB 一超时就整轮收工，
                 //   排前面保证弱网下「板块/席位这些能看的」先落地。
                 //   指纹与上次落地一致就跳过下载 —— 平时一天只有两三张会变，其余不必重下。
+                //  12-10（P1）：stockflow.json 一并进来——板块页要靠它回答「这块的净流入是不是一只票的钱」
                 String[] dispN = {"boardhot.json", "boardflow.json", "seats.json",
-                        "lhb.json", "lhb5.json", "chain.json"};
+                        "lhb.json", "lhb5.json", "chain.json", "stockflow.json"};
                 for (int i = 0; i < dispN.length; i++) {
                     nm = dispN[i];
                     String dn = cdnUrl(c, nm);
@@ -772,6 +773,7 @@ public class WrSync {
                     if ("seats.json".equals(nm)) { Seat.ok = false; Seat.load(c); }
                     if ("lhb.json".equals(nm)) { Lhb.ok = false; Lhb.load(c); }
                     if ("lhb5.json".equals(nm)) { Money.ok = false; Money.load(c); }
+                    if ("stockflow.json".equals(nm)) { StockFlow.ok = false; StockFlow.load(c); }
                     okc[0]++;
                 }
 

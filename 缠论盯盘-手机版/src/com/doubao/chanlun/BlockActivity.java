@@ -1504,6 +1504,59 @@ public class BlockActivity extends Activity {
             _head.addView(_lb);
         }
 
+        // 12-10（P1）：资金点名行。回答「这块的净流入是板块性买盘，还是一两只票的钱」。
+        // 口径写死：产线盘后逐票主力净额（stockflow.json），与上方东财当日累计实时口径不同源，不混用、不平均。
+        try { StockFlow.load(this); } catch (Throwable ignore) { }
+        if (StockFlow.ok() && !Double.isNaN(StockFlow.mf(bk))) {
+            double mfv = StockFlow.mf(bk);
+            String[][] tp = StockFlow.top(bk);
+            HashMap<String, String> nmOf = new HashMap<String, String>();
+            for (int i = 0; i < ps.size(); i++) {
+                String cd0 = ps.get(i).optString("code", "");
+                String nn = ps.get(i).optString("name", "");
+                if (!cd0.isEmpty() && !nn.isEmpty()) nmOf.put(cd0, nn);
+            }
+            StringBuilder fb = new StringBuilder();
+            fb.append("盘后资金 ").append(StockFlow.date()).append(" ｜ 合计 ")
+              .append(mfv > 0 ? "净流入 " : mfv < 0 ? "净流出 " : "")
+              .append(Num.amtSigned(Math.abs(mfv)))
+              .append(" ｜ 流入 ").append(StockFlow.inN(bk)).append("/").append(StockFlow.totN(bk)).append(" 只");
+            double t1 = Double.NaN;
+            if (tp != null && tp.length > 0 && tp[0] != null) {
+                fb.append(" ｜ 前三 ");
+                int lim = Math.min(3, tp.length);
+                for (int i = 0; i < lim; i++) {
+                    if (tp[i] == null) continue;
+                    if (i > 0) fb.append("、");
+                    String cd0 = tp[i][0];
+                    String nn = nmOf.get(cd0);
+                    if (nn == null || nn.isEmpty()) nn = PickTrack.quoteName(cd0);
+                    if (nn == null || nn.isEmpty()) nn = cd0;
+                    double v = Double.parseDouble(tp[i][1]);
+                    fb.append(nn).append(" ").append(Num.amtSigned(v));
+                    if (mfv > 0 && v > 0) fb.append("(").append(Num.pct(v / mfv * 100, 0)).append(")");
+                    if (i == 0) t1 = v;
+                }
+            }
+            // 集中度判定：单只占板块净额 ≥60% 就是「一只票定板块」，这是要看见的风险，不是推荐理由
+            TextView lf2 = new TextView(this);
+            String conc;
+            boolean warn = false;
+            if (mfv > 0 && !Double.isNaN(t1) && t1 > 0) {
+                double sh = t1 / mfv * 100;
+                if (sh >= 60) { warn = true; conc = " ｜ ⚠ 单只占 " + Num.pct(sh, 0) + "：这块的净流入主要来自这一只票，不是板块性买盘"; }
+                else conc = " ｜ 单只最高占 " + Num.pct(sh, 0) + "（不到 60%，属板块性买盘）";
+            } else if (mfv < 0) {
+                conc = " ｜ 板块整体净流出，点名的这几只是流出最少（或逆势流入）的";
+            } else conc = "";
+            lf2.setText(fb.toString() + conc);
+            lf2.setTextSize(11);
+            lf2.setTextColor(warn ? Palette.WARN : Palette.TXT3);
+            lf2.setLineSpacing(dp(2), 1f);
+            lf2.setPadding(0, dp(1), 0, dp(3));
+            _head.addView(lf2);
+        }
+
         // 我的暴露行：只在确实有名单/池落在本板块时出现，一行说完，含「押注单一」风险提示
         _mineLine = new TextView(this);
         _mineLine.setVisibility(TextView.GONE);
