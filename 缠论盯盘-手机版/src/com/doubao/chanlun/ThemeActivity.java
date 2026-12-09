@@ -145,6 +145,7 @@ public class ThemeActivity extends Activity {
                 for (int c = 0; c < chs.size(); c++) {
                     list.addView(chainBlock(chs.get(c), th));
                 }
+                addThemeStocks(th);
                 List<BoardHot.B> bs = BoardHot.boards(th.id, mode);
                 if (bs.isEmpty()) {
                     TextView e = new TextView(this);
@@ -276,6 +277,163 @@ public class ThemeActivity extends Activity {
             n++;
         }
         return n == 0 ? Double.NaN : sum / n;
+    }
+
+    /**
+     * 12-10（B 案）：主题展开后直接给「这个主题里的票」，不用再点细分板块。
+     * 排序口径＝量化资金的当日操作：先名单命中（产线今天押的），再按主力净额大小；
+     * 每行写清它属于哪个细分板块、净额多少、今天是否上榜（席位性质），点票进详情。
+     * 数据全部本地表（board.json 成分 + stockflow 盘后净额 + lhb 上榜），不联网、不推测。
+     */
+    void addThemeStocks(BoardHot.T th) {
+        try { StockFlow.load(this); } catch (Throwable ignore) { }
+        try { Lhb.load(this); } catch (Throwable ignore) { }
+        final java.util.HashMap<String, String[]> M = new java.util.HashMap<String, String[]>();
+        java.util.List<BoardHot.B> bs0 = BoardHot.boards(th.id, mode);
+        for (int i = 0; i < bs0.size(); i++) {
+            BoardHot.B b = bs0.get(i);
+            java.util.List<org.json.JSONObject> mem = Data.peers(this, b.name, null);
+            for (int k = 0; k < mem.size(); k++) {
+                org.json.JSONObject o = mem.get(k);
+                String cd = o.optString("code", "");
+                if (cd.length() != 6 || M.containsKey(cd)) continue;
+                M.put(cd, new String[]{o.optString("name", cd), b.name, ""});
+            }
+        }
+        if (M.isEmpty()) return;
+        // 名单命中：以产线今日名单集为准（Data.PKP）
+        java.util.HashSet<String> pk = new java.util.HashSet<String>();
+        try {
+            synchronized (Data.PKP) {
+                for (int i = 0; i < Data.PKP.size(); i++) pk.add(Data.PKP.get(i).optString("code", ""));
+            }
+        } catch (Throwable ignore) { }
+        final java.util.HashMap<String, Double> NV = new java.util.HashMap<String, Double>();
+        double sum = 0; int inN = 0, outN = 0;
+        for (java.util.Map.Entry<String, String[]> e : M.entrySet()) {
+            double v = StockFlow.net(e.getKey());
+            NV.put(e.getKey(), v);
+            if (!Double.isNaN(v)) { sum += v; if (v > 0) inN++; else if (v < 0) outN++; }
+        }
+        java.util.List<String> codes = new java.util.ArrayList<String>(M.keySet());
+        java.util.Collections.sort(codes, new java.util.Comparator<String>() {
+            @Override public int compare(String a, String b) {
+                boolean pa = pk.contains(a), pb = pk.contains(b);
+                if (pa != pb) return pa ? -1 : 1;
+                double x = NV.containsKey(a) ? NV.get(a) : Double.NaN;
+                double y = NV.containsKey(b) ? NV.get(b) : Double.NaN;
+                boolean nx = Double.isNaN(x) || Double.isInfinite(x);
+                boolean ny = Double.isNaN(y) || Double.isInfinite(y);
+                if (nx && ny) return a.compareTo(b);
+                if (nx) return 1;
+                if (ny) return -1;
+                return Double.compare(y, x);
+            }
+        });
+
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setPadding(dp(10), dp(2), dp(10), dp(6));
+
+        TextView hd = new TextView(this);
+        hd.setText("本主题个股 · 先名单后资金 ｜ 共 " + M.size() + " 只"
+                + (StockFlow.ok() ? " ｜ 净流入 " + inN + " · 净流出 " + outN
+                   + " · 合计 " + Num.amtSigned(sum) + "（" + StockFlow.date() + " 盘后）"
+                   : " ｜ 资金表未落地，只按名单/代码排"));
+        hd.setTextSize(11);
+        hd.setTextColor(Palette.TXT3);
+        hd.setPadding(0, dp(2), 0, dp(3));
+        hd.setLineSpacing(dp(2), 1f);
+        box.addView(hd);
+
+        // 12-10：只给「流入前 12」会把净流出最大的那几只挡住（圣邦今天 -3.55 亿，在前 12 里根本看不到）。
+        // 补一行「净流出前三」——量化资金的操作是双向的，只报流入等于只讲一半。
+        java.util.List<String> outs = new java.util.ArrayList<String>();
+        for (java.util.Map.Entry<String, Double> e : NV.entrySet())
+            if (e.getValue() != null && !Double.isNaN(e.getValue()) && e.getValue() < 0) outs.add(e.getKey());
+        java.util.Collections.sort(outs, new java.util.Comparator<String>() {
+            @Override public int compare(String a, String b) { return Double.compare(NV.get(a), NV.get(b)); }
+        });
+        if (!outs.isEmpty()) {
+            StringBuilder ob = new StringBuilder("净流出前三：");
+            int lim = Math.min(3, outs.size());
+            for (int i = 0; i < lim; i++) {
+                if (i > 0) ob.append("、");
+                String[] mt = M.get(outs.get(i));
+                ob.append(mt == null ? outs.get(i) : mt[0]).append(" ").append(Num.amtSigned(NV.get(outs.get(i))));
+            }
+            TextView ot = new TextView(this);
+            ot.setText(ob.toString());
+            ot.setTextSize(10.5f);
+            ot.setTextColor(Palette.TXT4);
+            ot.setPadding(0, 0, 0, dp(3));
+            ot.setLineSpacing(dp(2), 1f);
+            box.addView(ot);
+        }
+
+        final int CAP0 = 12;
+        int shown = Math.min(CAP0, codes.size());
+        for (int i = 0; i < shown; i++) box.addView(themeStockRow(codes.get(i), M.get(codes.get(i)), pk, NV));
+        if (codes.size() > CAP0) {
+            final java.util.List<String> rest = codes.subList(CAP0, codes.size());
+            final TextView more = new TextView(this);
+            more.setText("展开其余 " + rest.size() + " 只");
+            more.setTextSize(11);
+            more.setTextColor(Palette.ACCENT);
+            more.setPadding(dp(2), dp(4), dp(2), dp(6));
+            more.setOnClickListener(new View.OnClickListener() {
+                @Override public void onClick(View v) {
+                    int at = box.indexOfChild(more);
+                    if (at < 0) return;
+                    for (int k = 0; k < rest.size(); k++)
+                        box.addView(themeStockRow(rest.get(k), M.get(rest.get(k)), pk, NV), at + k);
+                    box.removeView(more);
+                }
+            });
+            box.addView(more);
+        }
+        list.addView(box);
+    }
+
+    View themeStockRow(final String code, String[] meta, java.util.HashSet<String> pk,
+                       java.util.HashMap<String, Double> nv) {
+        LinearLayout r = new LinearLayout(this);
+        r.setOrientation(LinearLayout.HORIZONTAL);
+        r.setGravity(Gravity.CENTER_VERTICAL);
+        r.setPadding(dp(2), dp(4), dp(2), dp(4));
+
+        TextView n = new TextView(this);
+        StringBuilder sb = new StringBuilder();
+        sb.append(meta[0]).append("  ").append(code);
+        String tg = pk.contains(code) ? "名单" : "";
+        Lhb.F lf = Lhb.ok() ? Lhb.of(code) : null;
+        String vd = lf == null ? "" : Lhb.verdict(lf);
+        int dot = vd.indexOf(" · ");
+        if (dot > 0) vd = vd.substring(0, dot);
+        sb.append(" ｜ ").append(meta[1]);
+        if (!tg.isEmpty()) sb.append(" ｜ 名单");
+        if (!vd.isEmpty()) sb.append(" ｜ 榜·").append(vd);
+        n.setText(sb.toString());
+        n.setTextSize(11.5f);
+        n.setTextColor(pk.contains(code) ? Palette.KEY : Palette.TXT2);
+        n.setSingleLine(true);
+        n.setEllipsize(TextUtils.TruncateAt.END);
+        r.addView(n, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+
+        double v = nv.containsKey(code) ? nv.get(code) : Double.NaN;
+        TextView val = new TextView(this);
+        val.setText(Double.isNaN(v) ? "--" : Num.amtSigned(v));
+        val.setTextSize(11.5f);
+        val.setTextColor(Double.isNaN(v) ? Palette.TXT5 : Num.c(v));
+        r.addView(val);
+
+        r.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v2) {
+                try { startActivity(Router.detail(ThemeActivity.this, Data.BID, code)); }
+                catch (Throwable ignore) { }
+            }
+        });
+        return r;
     }
 
     LinearLayout themeRow(final BoardHot.T th) {
