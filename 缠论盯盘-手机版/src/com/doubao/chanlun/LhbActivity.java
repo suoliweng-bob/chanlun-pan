@@ -90,7 +90,7 @@ public class LhbActivity extends Activity {
         if (!Lhb.ok()) {
             sub.setText("包内没有 lhb.json（产线未跑或当日不入包），本页无数据");
         } else {
-            sub.setText(Lhb.date() + " 盘后 · " + Lhb.n() + " 只上榜 · 席位名来自交易所");
+            sub.setText(Lhb.date() + " 盘后 · " + Lhb.n() + " 只上榜 · 席位名来自交易所" + (Lhb.src.isEmpty() ? "" : " · " + Lhb.src));
         }
         sub.setTextSize(10.5f);
         sub.setTextColor(Palette.TXT5);
@@ -357,7 +357,7 @@ public class LhbActivity extends Activity {
         bar.addView(lb3);
         bar.addView(lb5);
         TextView dt = new TextView(this);
-        dt.setText("  截至 " + Money.mmdd(Money.date()) + "（" + Money.dayCount() + " 个交易日明细）");
+        dt.setText("  截至 " + Money.mmdd(Money.date()) + "（" + Money.dayCount() + " 个交易日明细）" + (Money.src.isEmpty() ? "" : " · " + Money.src));
         dt.setTextSize(11);
         dt.setTextColor(Palette.TXT4);
         bar.addView(dt);

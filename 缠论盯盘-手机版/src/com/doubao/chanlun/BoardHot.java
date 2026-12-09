@@ -54,6 +54,8 @@ public final class BoardHot {
     static String date = "";
     static int thr = 8, stocks = 0, nb = 0;
     static boolean ok = false;
+    /** 12-10：这份表是远端拉到的还是包内兜底，页面表头标来源用 */
+    public static String src = "";
     static final List<T> TS = new ArrayList<T>();
     static final List<B> BS = new ArrayList<B>();
 
@@ -61,7 +63,7 @@ public final class BoardHot {
     public static boolean load(Context c) {
         if (ok) return true;
         String s = null;
-        try { s = WrSync.assetTxt(c, "boardhot.json"); } catch (Throwable ignore) { }
+        try { s = WrSync.assetText(c, "boardhot.json"); src = WrSync.srcOf(c, "boardhot.json"); } catch (Throwable ignore) { }
         if (s == null || s.length() < 20) return false;
         try {
             JSONObject j = new JSONObject(s);
@@ -121,7 +123,7 @@ public final class BoardHot {
         RS.clear();
         chainVer = "";
         String s = null;
-        try { s = WrSync.assetTxt(c, "chain.json"); } catch (Throwable ignore) { }
+        try { s = WrSync.assetText(c, "chain.json"); } catch (Throwable ignore) { }
         if (s == null || s.length() < 20) return;
         try {
             JSONObject j = new JSONObject(s);
@@ -187,7 +189,7 @@ public final class BoardHot {
         if (!ok) return "板块热表未取到";
         String d = date;
         if (d.length() == 8) d = d.substring(4, 6) + "-" + d.substring(6, 8);
-        return "截至 " + d + " ｜ 参评 " + nb + " 板块 / " + stocks + " 只 ｜ 成分≥" + thr + " 只";
+        return "截至 " + d + " ｜ 参评 " + nb + " 板块 / " + stocks + " 只 ｜ 成分≥" + thr + " 只" + (src.isEmpty() ? "" : " · " + src);
     }
 
     public static String modeTip(String mode) {

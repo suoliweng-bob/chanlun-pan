@@ -34,6 +34,8 @@ public final class Money {
     }                                        // d 的每项：{日序, 净额, 机构, 股通, 游资, 板, 涨幅}
 
     static boolean ok = false;
+    /** 12-10：这份表是远端拉到的还是包内兜底，页面表头标来源用 */
+    public static String src = "";
     static String date = "";
     static String note = "";
     static int n = 0;
@@ -58,7 +60,7 @@ public final class Money {
     public static boolean load(Context c) {
         if (ok) return true;
         String s = null;
-        try { s = WrSync.assetTxt(c, "lhb5.json"); } catch (Throwable ignore) { }
+        try { s = WrSync.assetText(c, "lhb5.json"); src = WrSync.srcOf(c, "lhb5.json"); } catch (Throwable ignore) { }
         if (s == null || s.length() < 20) return false;
         try {
             JSONObject j = new JSONObject(s);

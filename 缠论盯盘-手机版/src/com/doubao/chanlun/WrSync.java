@@ -36,6 +36,11 @@ public class WrSync {
     public static final String K_PROFZ = "profiles_live";       // 8.34.0 个股画像（zigzag）
     public static final String K_PROFS = "profiles_strict_live"; // 8.34.0 个股画像（strict）
     public static final String K_MAX = "maxexp_live";           // 8.46.9 三口径展示表（净中值/踩雷率/四天上限）
+    /** 12-10：六张展示类表（板块热/板块净额/席位/龙虎榜/多日资金/主题链）的本机缓存键。
+     *  以前这几张只读包内 APK，装一次包就冻结在打包那天——包是 11:13 打的、产线 20:04 才翻牌，
+     *  结果首页上闸门写着 12-09、下面板块热度还停在 12-08。改成走指针后与判定表同一节奏。 */
+    public static final String K_TBL = "tbl_live_";             // 表全文，键名 = K_TBL + 文件名
+    public static final String K_TBLMD5 = "tbl_md5_";           // 上次落地时的指纹，键名同上
     /** 9.2.5：连续失败次数与最后一次失败时间——弱网下按 5/15/30 分钟退避，别每切一页打一轮 */
     public static final String K_FAILN = "wr_fail_n";
     public static final String K_FAILTS = "wr_fail_ts";
@@ -77,7 +82,9 @@ public class WrSync {
     public static volatile String LAST = "";
 
     /** 10.7.41：一键拉表的张数（不含战法表两张——它们走战法页「检查更新」，另行交代口径） */
-    static final int PULL_TOTAL = 16;
+    /** 12-10：16 张核心（判定/净期望/画像/股性/名单×2/模型/展示/台账×2/分桶×2/闸门）
+     *  + 6 张展示类（板块热/板块净额/席位/龙虎榜/多日资金/主题链）= 21 张 */
+    static final int PULL_TOTAL = 21;
 
     /** 10.7.41：上一轮失败明细（表名+原因码），供设置页「完整性」段显示；重启后从 pref 读回 */
     public static volatile String LAST_FAIL = "";
@@ -199,6 +206,32 @@ public class WrSync {
         } finally {
             if (in != null) try { in.close(); } catch (Throwable ignore) { }
         }
+    }
+
+    /**
+     * 12-10：展示类表的统一入口——本机拉下来的那份优先，没有才读包内。
+     * 只负责「给哪一份文本」，解析仍在各表自己的类里，所以不涉及任何表结构改动。
+     */
+    public static String assetText(Context c, String name) {
+        if (c == null || name == null || name.isEmpty()) return null;
+        String t = Store.prefs(c).getString(K_TBL + name, "");
+        if (t != null && t.trim().length() > 1) return t.trim();
+        return assetTxt(c, name);
+    }
+
+    /** 12-10：这份表现在是「远端拉到的」还是「包内兜底」，页面表头标来源用 */
+    public static String srcOf(Context c, String name) {
+        String t = c == null ? "" : Store.prefs(c).getString(K_TBL + name, "");
+        return (t == null || t.trim().isEmpty()) ? "包内兜底" : "远端";
+    }
+
+    /** 12-10：指针里的 md5 与上次落地时记的一致就不必再下一遍（PC 侧「同版 N 张」用的就是这个判据） */
+    static boolean md5Same(Context c, String name) {
+        org.json.JSONObject spec = specOf(c, name);
+        if (spec == null) return false;
+        String md5 = spec.optString("md5", "");
+        if (md5.length() != 32) return false;
+        return md5.equals(Store.prefs(c).getString(K_TBLMD5 + name, ""));
     }
 
     /** 8.38.0：公网映射（assets/cdn_map.json），逻辑文件名 -> 公网完整 URL。
@@ -536,6 +569,16 @@ public class WrSync {
         if (!force && !newDay) {
             java.util.Calendar c0 = java.util.Calendar.getInstance();
             int hm = c0.get(java.util.Calendar.HOUR_OF_DAY) * 60 + c0.get(java.util.Calendar.MINUTE);
+            // 12-10：20:40 之后今日还没在 20:40 后拉过 → 必拉。
+            // 产线 19:59–20:04 才翻 snapshot、20:30 那班才把当日表推到固定地址；
+            // 没有这个锚点，手机要白等到 23:30 那一轮才拿到当天的板块/席位。
+            if (hm >= 20 * 60 + 40) {
+                c0.set(java.util.Calendar.HOUR_OF_DAY, 20);
+                c0.set(java.util.Calendar.MINUTE, 40);
+                c0.set(java.util.Calendar.SECOND, 0);
+                c0.set(java.util.Calendar.MILLISECOND, 0);
+                if (last < c0.getTimeInMillis()) newDay = true;
+            }
             if (hm >= 23 * 60 + 30) {
                 c0.set(java.util.Calendar.HOUR_OF_DAY, 23);
                 c0.set(java.util.Calendar.MINUTE, 30);
@@ -554,6 +597,7 @@ public class WrSync {
         RUN_TS = now;
         /** 10.7.41：本轮落地张数（16 张口径，不再是「4 张核心表」） */
         final int[] okc = {0};
+        final int[] samec = {0};                  // 12-10：指纹没变、免下载的张数（「只拉变动的」）
         final boolean[] pickOk = {false};         // 名单（pick）有没有真的换掉
         final java.util.ArrayList<String> fails = new java.util.ArrayList<String>();
         final java.util.ArrayList<String> nospec = new java.util.ArrayList<String>();
@@ -701,7 +745,37 @@ public class WrSync {
                     }
                 }
 
-                // ⑨ 台账两份（大表，独立失败互不影响）
+                // ⑨ 展示类六张（12-10 起走指针；以前只读包内，装一次包就停在打包那天）
+                //   位置特意排在大台账之前：这六张合计 253KB，而 track 两份 15.9MB 一超时就整轮收工，
+                //   排前面保证弱网下「板块/席位这些能看的」先落地。
+                //   指纹与上次落地一致就跳过下载 —— 平时一天只有两三张会变，其余不必重下。
+                String[] dispN = {"boardhot.json", "boardflow.json", "seats.json",
+                        "lhb.json", "lhb5.json", "chain.json"};
+                for (int i = 0; i < dispN.length; i++) {
+                    nm = dispN[i];
+                    String dn = cdnUrl(c, nm);
+                    if (dn == null || dn.trim().isEmpty()) { fails.add(shortName(nm) + "(nourl)"); continue; }
+                    if (!timeLeft(t0)) { fails.add(shortName(nm) + "(skip)"); continue; }
+                    if (md5Same(c, nm)) { samec[0]++; okc[0]++; continue; }
+                    wy[0] = ""; wy[1] = "";
+                    String db = fetch(c, nm, dn, wy);
+                    if (db == null) { fails.add(shortName(nm) + "(" + wy[0] + ")"); continue; }
+                    if ("nospec".equals(wy[1])) nospec.add(shortName(nm));
+                    org.json.JSONObject dsp = specOf(c, nm);
+                    Store.prefs(c).edit()
+                            .putString(K_TBL + nm, db)
+                            .putString(K_TBLMD5 + nm, dsp == null ? "" : dsp.optString("md5", ""))
+                            .apply();
+                    // 解析各自在自己类里，这里只是把「这份文本」塞进去重算一次；不动任何表结构
+                    if ("boardhot.json".equals(nm) || "chain.json".equals(nm)) { BoardHot.ok = false; BoardHot.load(c); }
+                    if ("boardflow.json".equals(nm)) { BoardFlow.ok = false; BoardFlow.load(c); }
+                    if ("seats.json".equals(nm)) { Seat.ok = false; Seat.load(c); }
+                    if ("lhb.json".equals(nm)) { Lhb.ok = false; Lhb.load(c); }
+                    if ("lhb5.json".equals(nm)) { Money.ok = false; Money.load(c); }
+                    okc[0]++;
+                }
+
+                // ⑩ 台账两份（大表，独立失败互不影响）
                 for (int d = 0; d < 2; d++) {
                     nm = Data.biFileFor(d, "track");
                     String tu = trackUrlOf(c, d);
@@ -714,7 +788,7 @@ public class WrSync {
                     okc[0]++;
                 }
 
-                // ⑩ 分桶表两份
+                // ⑪ 分桶表两份
                 for (int d = 0; d < 2; d++) {
                     nm = Data.biFileFor(d, "bucket_alpha");
                     String bu = bucketUrlOf(c, d);
@@ -729,7 +803,7 @@ public class WrSync {
                     okc[0]++;
                 }
 
-                // ⑪ 弱市闸门（一份，两口径共用）
+                // ⑫ 弱市闸门（一份，两口径共用）
                 nm = "regime.json";
                 if (!timeLeft(t0)) { fails.add(shortName(nm) + "(skip)"); }
                 else {
@@ -761,6 +835,7 @@ public class WrSync {
                 }
                 StringBuilder lb = new StringBuilder();
                 lb.append("落地 ").append(okc[0]).append("/").append(realTotal);
+                if (samec[0] > 0) lb.append(" · 同版 ").append(samec[0]);
                 if (ASSET_HIT > 0) lb.append(" · 内置兜底 ").append(ASSET_HIT).append(" 张");
                 if (REMOTE_DEAD) lb.append(" · 指针未通");
                 if (okc[0] == realTotal) {

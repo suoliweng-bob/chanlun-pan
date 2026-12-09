@@ -47,6 +47,8 @@ public final class Lhb {
     }
 
     static boolean ok = false;
+    /** 12-10：这份表是远端拉到的还是包内兜底，页面表头标来源用 */
+    public static String src = "";
     static String date = "";
     static int n = 0;
     static final HashMap<String, F> M = new HashMap<String, F>();
@@ -69,7 +71,7 @@ public final class Lhb {
     public static boolean load(Context c) {
         if (ok) return true;
         String s = null;
-        try { s = WrSync.assetTxt(c, "lhb.json"); } catch (Throwable ignore) { }
+        try { s = WrSync.assetText(c, "lhb.json"); src = WrSync.srcOf(c, "lhb.json"); } catch (Throwable ignore) { }
         if (s == null || s.length() < 20) return false;
         try {
             JSONObject j = new JSONObject(s);

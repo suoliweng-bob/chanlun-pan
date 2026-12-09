@@ -39,6 +39,8 @@ public final class Seat {
     }
 
     static boolean ok = false;
+    /** 12-10：这份表是远端拉到的还是包内兜底，页面表头标来源用 */
+    public static String src = "";
     static String date = "";
     static int minN = 20;
     static double baseMed = Double.NaN;
@@ -70,7 +72,7 @@ public final class Seat {
     public static boolean load(Context c) {
         if (ok) return true;
         String s = null;
-        try { s = WrSync.assetTxt(c, "seats.json"); } catch (Throwable ignore) { }
+        try { s = WrSync.assetText(c, "seats.json"); src = WrSync.srcOf(c, "seats.json"); } catch (Throwable ignore) { }
         if (s == null || s.length() < 20) { ok = false; return false; }
         try {
             JSONObject o = new JSONObject(s);
