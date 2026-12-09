@@ -34,10 +34,14 @@ DEFAULT = [
     "pick.json", "pick_strict.json",
     "track.json", "track_strict.json",
     "tactics.json", "tactics_strict.json", "model_pick.json",
-    "winrate_zigzag_pool.json", "winrate_strict.json",
+    "winrate_zigzag_pool.json",
+    # 12-09：winrate_strict.json 移出清单。它在 url_map 里挂的是已失效的短链（verify_cdn 天天报 403），
+    # 且两端口径都不读它——客户端真读的判定表是 wr_strict.json / wr_zigzag.json（见 11.5.13 注）。
     "winrate2_zigzag.json", "winrate2_strict.json",
     "bucket_alpha.json", "bucket_alpha_strict.json", "regime.json",
-    "profile/zigzag.json", "profile/strict.json", "profile/schema.json",
+    # 12-09：profile/zigzag.json、profile/strict.json 同理移出（CDN 对象 403，已被 profiles_*.json 取代，
+    # PC 端 Java 与手机端 Java 全仓零引用）。profile/schema.json 地址仍有效，保留。
+    "profile/schema.json",
     "sample_check_zigzag.json", "sample_check_strict.json",
     "profiles_zigzag.json", "profiles_strict.json",
     # 9.1.0：按票六档净期望（手机端首页/详情主行 + 六档卡用）
