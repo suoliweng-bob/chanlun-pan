@@ -414,7 +414,7 @@ def fund_date_check(snap):
 
 
 def publish():
-    """L5：先校验再替换。清单 md5 全对才回填，内置表三份整体换。"""
+    """L5：先校验再替换。清单 md5、资金表日期都先过一遍，才动 13 份内置表。"""
     msgs = []
     # 1) 分发清单：只列契约内的 18 项，url 沿用 url_map.json
     p, _ = run_cmd(["manifest.py", "--urls", os.path.join(HERE, "url_map.json")] + MANIFEST_FILES)
@@ -425,7 +425,21 @@ def publish():
     if bad:
         return False, "清单 md5 对不上：%s" % ",".join(bad)
     msgs.append("清单 %d 项 md5 全对" % len(mf["files"]))
-    # 2) APK 内置兜底表：整份替换，避免半截 JSON 进包
+    # 2) 12-09：资金面日期校验提到替换之前 —— L6 已把当日资金表写进 assets/，先确认它们
+    #    与当日快照同日，再动 13 份内置表。原来放在最后，一旦拒发就是「内置表已换新、
+    #    清单还留旧」的错位（12-09 实测：assets 全替换完之后才返回 False，而回滚只覆盖
+    #    manifest.json，assets 留在新、清单留在旧，两边不同步）。
+    try:
+        pj = json.load(io.open(os.path.join(HERE, "pick.json"), encoding="utf-8"))
+        snap = str(pj.get("day") or (pj.get("ver") or "").replace("PICK-", "") or "")
+    except Exception:
+        snap = ""
+    if snap:
+        _fd = fund_date_check(snap)
+        if _fd:
+            return False, "资金面日期不一致（内置表未替换）：" + "；".join(_fd)
+        msgs.append("资金面 %d 表日期一致" % len(FUND_TABLES))
+    # 3) APK 内置兜底表：整份替换，避免半截 JSON 进包
     for name in ASSET_FILES:
         src = os.path.join(HERE, name)
         dst = os.path.join(ASSETS, name)
@@ -445,23 +459,13 @@ def publish():
             return False, "内置表 %s 内容为空" % name
         os.replace(tmp, dst)
     msgs.append("内置表 %d 份已替换" % len(ASSET_FILES))
-    # 3) 8.46.2：快照日期写进包里，界面据此显示「快照/实时」，用户能看出手机跑的是哪一天的表
-    try:
-        pj = json.load(io.open(os.path.join(HERE, "pick.json"), encoding="utf-8"))
-        snap = str(pj.get("day") or (pj.get("ver") or "").replace("PICK-", "") or "")
-    except Exception:
-        snap = ""
+    # 4) 8.46.2：快照日期写进包里，界面据此显示「快照/实时」，用户能看出手机跑的是哪一天的表
     if snap:
         tmp = os.path.join(ASSETS, "snapshot_date.txt") + ".tmp"
         with io.open(tmp, "w", encoding="utf-8") as fp:
             fp.write(snap + "\n")
         os.replace(tmp, os.path.join(ASSETS, "snapshot_date.txt"))
         msgs.append("快照日期 %s" % snap)
-        _fd = fund_date_check(snap) if snap else []
-    if _fd:
-        return False, "资金面日期不一致：" + "；".join(_fd)
-    if snap:
-        msgs.append("资金面 %d 表日期一致" % len(FUND_TABLES))
     return True, "；".join(msgs)
 
 

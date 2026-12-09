@@ -134,6 +134,26 @@ def one_day(d, board):
     return out, bad
 
 
+def latest_kline_day():
+    """默认取数日＝当日最新 K 线日（tools/data_manifest.json 的 sample_end，由 L1 写）。
+
+    12-09 定案：原来读 assets/snapshot_date.txt，而该文件只有 L5 发布成功才写，取数日期
+    于是等发布、发布又等取数日期，每天必须手工强制重跑 L6 才推得动。改读 sample_end 断环，
+    取不到再回退 snapshot_date，与旧版行为一致。
+    """
+    p = os.path.join(HERE, "data_manifest.json")
+    try:
+        j = json.load(io.open(p, encoding="utf-8"))
+        d = str(j.get("sample_end") or "").replace("-", "")[:8]
+        if len(d) == 8:
+            return d
+    except Exception:
+        pass
+    p = os.path.join(ASSETS, "snapshot_date.txt")
+    raw = io.open(p, encoding="utf-8").read().strip() if os.path.exists(p) else ""
+    return raw.replace("-", "")[:8]
+
+
 def main():
     # 11.15.0：原先按「去掉 -- 开头」取位置参数，`--days 10` 里的 10 会被当成日期，
     # 于是 L6 层第一次跑就报「需要 8 位日期」。改成显式扫描，--days 吃掉它的值。
@@ -155,11 +175,9 @@ def main():
             last = a
         i += 1
     if not last:
-        p = os.path.join(ASSETS, "snapshot_date.txt")
-        raw = io.open(p, encoding="utf-8").read().strip() if os.path.exists(p) else ""
-        last = raw.replace("-", "")[:8]
+        last = latest_kline_day()
     if len(last) != 8:
-        print("需要 8 位日期，或先写 assets/snapshot_date.txt")
+        print("需要 8 位日期（或 tools/data_manifest.json 里没有 sample_end、assets/snapshot_date.txt 也缺失）")
         return 2
 
     days = plan_days(last, need)

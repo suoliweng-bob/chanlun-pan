@@ -69,16 +69,33 @@ def b2c_n(bname, board, got):
     return sum(1 for c, b in board.items() if b == bname and c in got)
 
 
+def latest_kline_day():
+    """默认取数日＝当日最新 K 线日（tools/data_manifest.json 的 sample_end，由 L1 写）。
+
+    12-09 定案：原来读 assets/snapshot_date.txt，而该文件只有 L5 发布成功才写，取数日期
+    于是等发布、发布又等取数日期，每天必须手工强制重跑才推得动。改读 sample_end 断环，
+    取不到再回退 snapshot_date，与旧版行为一致。
+    """
+    p = os.path.join(HERE, "data_manifest.json")
+    try:
+        j = json.load(io.open(p, encoding="utf-8"))
+        d = str(j.get("sample_end") or "").replace("-", "")[:8]
+        if len(d) == 8:
+            return d
+    except Exception:
+        pass
+    p = os.path.join(ASSETS, "snapshot_date.txt")
+    raw = io.open(p, encoding="utf-8").read().strip() if os.path.exists(p) else ""
+    return raw.replace("-", "")[:8]
+
+
 def main():
     date = sys.argv[1] if len(sys.argv) > 1 else None
     board = json.load(io.open(os.path.join(ASSETS, "board.json"), encoding="utf-8"))
     tmap = json.load(io.open(os.path.join(HERE, "theme_map.json"), encoding="utf-8"))
     b2t = tmap.get("map", {}) if isinstance(tmap, dict) else {}
     if date is None:
-        try:
-            date = io.open(os.path.join(ASSETS, "snapshot_date.txt"), encoding="utf-8").read().strip()
-        except Exception:
-            date = time.strftime("%Y%m%d")
+        date = latest_kline_day() or time.strftime("%Y%m%d")
 
     codes = sorted(board.keys())
     cdir = os.path.join(HERE, "cache")

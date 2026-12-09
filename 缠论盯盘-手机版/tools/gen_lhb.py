@@ -187,12 +187,31 @@ def ma20(code, d):
         return None
     return round((k[ds[i]][1] / (s / 20.0) - 1) * 100, 2)
 
+def latest_kline_day():
+    """默认取数日＝当日最新 K 线日（tools/data_manifest.json 的 sample_end，由 L1 写）。
+
+    12-09 定案：这里原来读 assets/snapshot_date.txt，而该文件只有 L5 发布成功才写，
+    于是同一个进程里「取数日期」等「发布」，而「发布」又等「取数日期」——12-08、12-09
+    连续两天卡在同一个环上，必须手工强制重跑 L6 才推得动。sample_end 与发布状态无关，
+    改读它即可断环；取不到再回退 snapshot_date，行为与旧版一致。
+    """
+    p = os.path.join(HERE, "data_manifest.json")
+    try:
+        j = json.load(io.open(p, encoding="utf-8"))
+        d = str(j.get("sample_end") or "").replace("-", "")[:8]
+        if len(d) == 8:
+            return d
+    except Exception:
+        pass
+    p = os.path.join(ASSETS, "snapshot_date.txt")
+    raw = io.open(p, encoding="utf-8").read().strip() if os.path.exists(p) else ""
+    return raw.replace("-", "")[:8]
+
+
 def main():
     date = sys.argv[1] if len(sys.argv) > 1 else ""
     if not date:
-        p = os.path.join(ASSETS, "snapshot_date.txt")
-        raw = io.open(p, encoding="utf-8").read().strip() if os.path.exists(p) else ""
-        date = raw.replace("-", "")[:8]
+        date = latest_kline_day()
     d = "%s-%s-%s" % (date[:4], date[4:6], date[6:8])
 
     top = allrows(RN_TOP, d)
