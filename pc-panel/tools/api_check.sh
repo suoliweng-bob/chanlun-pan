@@ -709,6 +709,21 @@ curl -s "$B/api/params/dry?opt_amt=3" >/dev/null
 NV1=$(curl -s "$B/api/params" | python3 -c 'import sys,json;print(json.load(sys.stdin)["n_ver"])')
 eq "dry 不追加参数存档" "$NV0" "$NV1"
 
+# ---- 版本时间线与回到某版（4.8.0）----
+PV=$(curl -s "$B/api/params/versions")
+echo "$PV" | python3 -c 'import sys,json;d=json.load(sys.stdin);assert d["ok"] and isinstance(d["versions"],list) and isinstance(d["n"],int)' \
+  && ok "GET /api/params/versions 可用" || bad "版本列表不对：$PV"
+S1=$(curl -s -X POST -H "Content-Type: application/json" "$B/api/params?opt_turn_max=19")
+echo "$S1" | grep -q '"ok":true' && ok "改一项参数成功（为回到旧版造一版存档）" || bad "$S1"
+TV=$(curl -s "$B/api/params/versions" | python3 -c 'import sys,json;print(json.load(sys.stdin)["versions"][-1]["t"])')
+TVE=$(python3 -c 'import urllib.parse,sys;print(urllib.parse.quote(sys.argv[1]))' "$TV")
+RS=$(curl -s -X POST -H "Content-Type: application/json" "$B/api/params?ver=$TVE")
+echo "$RS" | grep -q '"ok":true' && ok "回到指定版本成功" || bad "回到 $TV 失败：$RS"
+eq "回到旧版后换手上限回 18" \
+   "$(curl -s "$B/api/params" | python3 -c 'import sys,json;print([p["v"] for p in json.load(sys.stdin)["params"] if p["k"]=="opt_turn_max"][0])')" "18"
+RV=$(curl -s -X POST -H "Content-Type: application/json" "$B/api/params?ver=1999-01-01%2000:00:00")
+echo "$RV" | grep -q '"ok":false' && ok "不存在的版本被拒" || bad "乱给的版本居然过了：$RV"
+
 # ---- journal 体积与归档（T-51 / E8）----
 JJ=$(curl -s "$B/api/journal/stat")
 echo "$JJ" | grep -q '"schema":1' && ok "GET /api/journal/stat 给统计" || bad "journal 统计不对：$JJ"

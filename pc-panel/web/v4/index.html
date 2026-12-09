@@ -272,6 +272,26 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 }
 .ssb:hover{color:var(--t1);border-color:var(--line2)}
 .ssb.on{color:var(--t1);border-color:var(--blue);background:var(--panel3)}
+/* 4.8.0 宽屏左目录：≥1200px 时胶囊换左侧目录，右边内容仍是单列。
+   没做成两套 HTML，是因为文字只有一份——改一处文案两处都得动，早晚对不上。 */
+.ssdir{display:none}
+@media (min-width:1200px){
+  .setwrap{max-width:1180px;display:grid;grid-template-columns:168px minmax(0,1fr);
+    column-gap:20px;align-items:start}
+  .setwrap .ssnav{display:none}
+  .setwrap .ssdir{grid-column:1;grid-row:1 / span 10;display:block;position:sticky;top:8px}
+  .setwrap .ssfind,.setwrap .sgroup,.setwrap .vwrap{grid-column:2}
+}
+.ssdir .sdh{font-size:10.5px;color:var(--t3);margin:0 0 6px 2px}
+.ssdir .ssb{display:block;width:100%;text-align:left;border-radius:7px;margin-bottom:4px;padding:7px 10px}
+.ssdir .sdh2{font-size:10px;color:#5F6E7E;line-height:1.5;margin-top:8px}
+/* 版本时间线（4.8.0） */
+.vrow{display:flex;align-items:center;gap:10px;padding:5px 0;font-size:11.5px;
+  border-bottom:1px solid rgba(255,255,255,.04)}
+.vrow .vt{color:var(--t3);flex:0 0 84px;font-variant-numeric:tabular-nums}
+.vrow .vy{flex:1;color:var(--t2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.vrow .vbak{flex:0 0 auto;height:22px;padding:0 8px;font-size:10.5px}
+.vtit{font-size:10.5px;color:var(--t3);margin-bottom:2px}
 /* 设置项搜索（4.7.0）：11 块还能靠记位置，等做到 16 块就得靠搜，先把入口放上 */
 .ssfind{display:flex;gap:8px;align-items:center;margin:0 0 10px}
 .ssfind input{
@@ -1380,6 +1400,14 @@ html[data-theme="light"] .mbx{background:#F1F5FB}
     <!-- 设置（T-21）：按「会不会改结果」分四组，顶部胶囊直接跳，12 个块不必一路滚到底 -->
     <div class="view" id="view-set" hidden>
       <div class="setwrap">
+        <nav class="ssdir" id="ssdir">
+          <div class="sdh">本页目录</div>
+          <button class="ssb on" data-go="sg-data">数据与选股</button>
+          <button class="ssb" data-go="sg-ui">外观与操作</button>
+          <button class="ssb" data-go="sg-exp">导出与截图</button>
+          <button class="ssb" data-go="sg-about">关于</button>
+          <div class="sdh2">前两组会改结果<br>后两组只是看</div>
+        </nav>
         <div class="ssnav">
           <button class="ssb" data-go="sg-data">数据与选股</button>
           <button class="ssb" data-go="sg-ui">外观与操作</button>
@@ -1409,6 +1437,26 @@ html[data-theme="light"] .mbx{background:#F1F5FB}
           <div class="shint">
             这六项就是候选过滤的硬条件，Opt.cur 每轮读一次；存本机 <code>data/*.prefs</code>。<br>
             每次保存前会把旧值追加到 <code>data/params/versions.jsonl</code>，回滚取最后一版——所以能来回退，不会把口径改丢。
+          </div>
+        </div>
+
+        <div class="setsec">
+          <h4>参数版本时间线<span class="dim2">最近 8 版</span><span class="stg next">下一轮</span></h4>
+          <div id="s-vers"><div class="dim">读取中…</div></div>
+          <div class="shint">「回到这版」会立刻重跑一轮，当前名单被替换；同一秒存两次时按时间只能回到最后那一次。</div>
+        </div>
+
+        <div class="setsec">
+          <h4>设置备份<span class="dim2">参数 / 外观 / 上次操作</span><span class="stg mix">导入后下一轮或重启</span></h4>
+          <div class="srowb">
+            <button class="sbtn" id="set-exp">导出设置 JSON</button>
+            <button class="sbtn" id="set-imp">导入设置 JSON</button>
+            <input type="file" id="set-file" accept=".json,application/json" hidden>
+            <span class="shint" id="set-imp-note" style="margin:0;line-height:24px"></span>
+          </div>
+          <div class="shint">
+            只带这四样：六项选股参数、外观（字号/行高/起始页）、上次操作记忆、表格列宽。<br>
+            不带 K 线、名单、台账——那些是数据，不是设置。换机器时导入一份就够了。
           </div>
         </div>
 
@@ -4433,6 +4481,139 @@ function resetParams(){
   toast("已填回默认值，点「保存并重跑一轮」才生效");
 }
 
+/* 4.8.0 版本时间线：最近 8 版，每版和上一版比一次差异。
+   差异在前端算，因为参数名称只在这边有；后端只管按时间顺序把原始值吐出来。 */
+function loadVersions(){
+  var box = $("s-vers"); if (!box) return Promise.resolve();
+  return get("/api/params/versions").then(function(d){
+    var vs = d.versions || [];
+    if (!vs.length){
+      box.innerHTML = '<div class="dim">还没有存档——点过一次「保存」才会出现</div>';
+      return;
+    }
+    var names = {};
+    var ps = (PARAMS && PARAMS.params) || [];
+    for (var i=0;i<ps.length;i++) names[ps[i].k] = String(ps[i].name).replace(/[%]|\(亿\)/g, "");
+    var h = '<div class="vtit">最近 ' + vs.length + ' 版　·　总共 ' + (d.n || 0) + ' 版存档</div>';
+    for (var j=vs.length-1; j>=0; j--){
+      var a = vs[j], b = (j>0) ? vs[j-1] : null;
+      var dif = [];
+      if (b && a.p && b.p){
+        for (var k in a.p){
+          if (!b.p.hasOwnProperty(k)) continue;
+          var x = Number(a.p[k]), y = Number(b.p[k]);
+          if (x !== y) dif.push((names[k] || k) + " " + y + "→" + x);
+        }
+      }
+      var sum = dif.length ? (dif.slice(0,2).join("，") + (dif.length > 2 ? " 等 " + dif.length + " 项" : ""))
+                           : (b ? "和上一版一样" : "这一版没得比（最早的一版）");
+      h += '<div class="vrow"><span class="vt">' + esc(String(a.t || "").substr(5)) + '</span>'
+         + '<span class="vy" title="' + esc(dif.join("，")) + '">' + esc(sum) + '</span>'
+         + '<button class="sbtn vbak" data-t="' + esc(a.t || "") + '">回到这版</button></div>';
+    }
+    box.innerHTML = h;
+    var bs = box.querySelectorAll(".vbak");
+    for (var q=0;q<bs.length;q++) bs[q].onclick = function(){ restoreVer(this.getAttribute("data-t")); };
+  }).catch(function(e){
+    box.innerHTML = '<div class="dim">版本读取失败：' + esc(e.message) + '</div>';
+  });
+}
+
+function restoreVer(t){
+  if (!t) return;
+  if (!confirm("回到 " + t + " 这一版会立刻重跑一轮，当前这一屏名单将被替换。继续？")) return;
+  post("/api/params?ver=" + encodeURIComponent(t)).then(function(d){
+    toast("已回到 " + (d.from || t) + "，正在重跑一轮…");
+    loadParams(); loadVersions();
+    return get("/api/version").then(function(v){
+      var v0 = v.v || 0;
+      return kickRefresh().then(function(){ waitRound(v0); });
+    });
+  }).catch(function(e){ toast(e.message, true); });
+}
+
+/* 设置备份：只带"能写回"的四类。参数写回 prefs、外观写回 localStorage、上次操作写回 ui_state。
+   K 线/名单/台账不带——那是数据不是设置。 */
+function nowStamp(){
+  var d = new Date(), z = function(n){ return (n<10?"0":"") + n; };
+  return d.getFullYear() + "-" + z(d.getMonth()+1) + "-" + z(d.getDate()) + " "
+       + z(d.getHours()) + ":" + z(d.getMinutes());
+}
+function setExportSet(){
+  var box = $("s-params"), p = {};
+  var ins = box ? box.querySelectorAll("input[data-k]") : [];
+  for (var i=0;i<ins.length;i++) p[ins[i].getAttribute("data-k")] = Number(ins[i].value);
+  var o = {
+    schema: 2,
+    app: (SH && SH.app) || "",
+    at: nowStamp(),
+    params: p,
+    layout: LAY
+  };
+  try { o.ui = memSnapshot(); } catch(e){}
+  var txt = JSON.stringify(o, null, 2);
+  var blob = new Blob([txt], { type: "application/json" });
+  var a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = "chanlun-settings-" + String((SH && SH.date) || "").replace(/-/g, "") + ".json";
+  document.body.appendChild(a); a.click(); document.body.removeChild(a);
+  setTimeout(function(){ URL.revokeObjectURL(a.href); }, 2000);
+  toast("已导出：参数 " + Object.keys(p).length + " 项 + 外观 + 上次操作");
+}
+
+function setImportSet(file){
+  if (!file) return;
+  var note = $("set-imp-note");
+  if (note) note.textContent = "正在读文件…";
+  var fr = new FileReader();
+  fr.onload = function(){
+    var o;
+    try { o = JSON.parse(String(fr.result)); }
+    catch(e){ if (note) note.textContent = "不是合法 JSON"; toast("导入失败：不是合法 JSON", true); return; }
+    var p = o.params || {}, q = [], n = 0;
+    for (var k in p){
+      if (!/^opt_/.test(k)) continue;
+      if (!isFinite(Number(p[k]))) continue;
+      q.push(k + "=" + encodeURIComponent(p[k])); n++;
+    }
+    var steps = [];
+    if (q.length) steps.push(post("/api/params?" + q.join("&")));
+    if (o.ui) steps.push(fetch("/api/ui/state?d=" + encodeURIComponent(JSON.stringify(o.ui)),
+        { method: "POST", headers: { "Content-Type": "application/json" } }).then(function(r){ return r.json(); }));
+    Promise.all(steps).then(function(){
+      if (o.layout && typeof o.layout === "object"){
+        for (var kk in o.layout) LAY[kk] = o.layout[kk];
+        try { localStorage.setItem(LSK, JSON.stringify(LAY)); } catch(e){}
+      }
+      if (note) note.textContent = "导入完成：参数 " + n + " 项";
+      toast("导入完成：参数 " + n + " 项已写回，下一轮生效；外观要重开窗口才全部生效");
+      loadParams(); loadVersions();
+    }).catch(function(e){
+      if (note) note.textContent = "导入失败";
+      toast("导入失败：" + e.message, true);
+    });
+  };
+  fr.onerror = function(){ if (note) note.textContent = "读文件失败"; };
+  fr.readAsText(file);
+}
+
+/* 宽屏左目录的滚动联动：从最下面一组往上找第一个"已经到顶"的组 */
+function setNavOn(g){
+  var bs = document.querySelectorAll(".ssnav .ssb, .ssdir .ssb");
+  for (var i=0;i<bs.length;i++)
+    bs[i].className = "ssb" + (bs[i].getAttribute("data-go") === g ? " on" : "");
+}
+function setSpy(){
+  var v = $("view-set"); if (!v) return;
+  var gs = ["sg-about", "sg-exp", "sg-ui", "sg-data"], cur = "sg-data";
+  var vt = v.getBoundingClientRect().top;
+  for (var i=0;i<gs.length;i++){
+    var el = $(gs[i]); if (!el) continue;
+    if (el.getBoundingClientRect().top - vt <= 72){ cur = gs[i]; break; }
+  }
+  setNavOn(cur);
+}
+
 function rollbackParams(){
   if (!confirm("回滚到上一版参数会立刻重跑一轮扫描，当前这一屏名单将被替换。继续？")) return;
   post("/api/params?rollback=1").then(function(d){
@@ -4625,9 +4806,18 @@ function bindAdd(){
         var g = this.getAttribute("data-go");
         var el = g ? document.getElementById(g) : null;
         if (el && el.scrollIntoView) el.scrollIntoView({ block: "start" });
-        for (var j = 0; j < bs.length; j++) bs[j].className = "ssb" + (bs[j] === this ? " on" : "");
+        setNavOn(g);
       };
     }
+  })();
+  // 4.8.0：左目录滚动联动 + 设置备份
+  (function(){
+    var v = $("view-set");
+    if (v) v.onscroll = function(){ setSpy(); };
+    var ex = $("set-exp"), im = $("set-imp"), fi = $("set-file");
+    if (ex) ex.onclick = setExportSet;
+    if (im && fi) im.onclick = function(){ fi.value = ""; fi.click(); };
+    if (fi) fi.onchange = function(){ setImportSet(this.files && this.files[0]); };
   })();
   if ($("shot-top")) $("shot-top").onclick = shotPage;
   if ($("theme")) $("theme").onclick = toggleTheme;
@@ -6604,7 +6794,7 @@ function switchView(v){
   $("view-grid").hidden = (v !== "grid");
   if (v === "board") loadBoard();
   if (v === "money") loadMoney();
-  if (v === "set") { renderSet(); loadParams(); loadJournal(); loadNamesStat(); }
+  if (v === "set") { renderSet(); loadParams(); loadVersions(); loadJournal(); loadNamesStat(); setSpy(); }
   if (v === "review") switchRvTab(RVTAB);
   if (v === "pick") loadCand();
   if (v === "detail"){

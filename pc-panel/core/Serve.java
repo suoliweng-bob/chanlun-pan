@@ -27,7 +27,7 @@ public class Serve {
        两边的功能集合、发布节奏都不一样，硬合并只会让"这是哪个端的问题"更难问清。
        前端顶栏那个 "ver v12" 是**数据版本号**（每跑一轮 +1），跟这个不是一回事，
        容易看错，所以顶栏改叫"参数"，产品版本挪到设置页「关于」。 */
-    static final String APP = "4.7.1";
+    static final String APP = "4.8.0";
     static final String BUILD = "20261209";
     static volatile int V = 0;          // 数据版本号，前端靠它判断要不要重拉
     static volatile int CYCLE = 0;      // 已成功跑过几轮
@@ -845,6 +845,54 @@ public class Serve {
         return o.toString();
     }
 
+    /** 版本时间线（4.8.0）：最近 8 版，带每版参数与指纹。
+        差异比较放在前端做——那边已经有参数名称，后端只负责把原始值按时间顺序吐出来。 */
+    static String paramsVersionsJson() {
+        java.util.List<org.json.JSONObject> all = paramsVers();
+        int from = Math.max(0, all.size() - 8);
+        org.json.JSONArray a = new org.json.JSONArray();
+        for (int i = from; i < all.size(); i++) {
+            org.json.JSONObject o = all.get(i);
+            org.json.JSONObject x = new org.json.JSONObject();
+            try {
+                x.put("i", i);
+                x.put("t", o.optString("t", ""));
+                x.put("why", o.optString("why", ""));
+                x.put("fp", o.optString("fp", ""));
+                x.put("p", o.optJSONObject("p") == null ? new org.json.JSONObject() : o.optJSONObject("p"));
+            } catch (Throwable ignore) { }
+            a.put(x);
+        }
+        org.json.JSONObject r = new org.json.JSONObject();
+        try {
+            r.put("schema", 1);
+            r.put("ok", true);
+            r.put("n", all.size());
+            r.put("versions", a);
+        } catch (Throwable ignore) { }
+        return r.toString();
+    }
+
+    /** 回到某一版：按存档里的 t（yyyy-MM-dd HH:mm:ss）定位；同一秒多次保存时取最后一条。
+        与 rollback 的区别：rollback 只认最后一版，这里能挑中间任意一版。 */
+    static String paramsRestoreJson(String qs) {
+        String ver = qp(qs, "ver").trim();
+        if (ver.isEmpty()) return poolErr("缺少 ver（版本时间）");
+        java.util.List<org.json.JSONObject> all = paramsVers();
+        org.json.JSONObject hit = null;
+        for (org.json.JSONObject o : all) if (ver.equals(o.optString("t", ""))) hit = o;
+        if (hit == null) return poolErr("没有这一版：" + ver);
+        org.json.JSONObject p = hit.optJSONObject("p");
+        if (p == null) return poolErr("这一版没有参数");
+        android.content.Context c = octx();
+        paramsPush(c, "before-restore");
+        for (int i = 0; i < P_KEYS.length; i++)
+            Store.setDbl(c, P_KEYS[i], p.optDouble(P_KEYS[i], P_DEF[i]));
+        System.out.println("PARAMS 回到 " + ver);
+        return "{\"schema\":1,\"ok\":true,\"from\":\"" + ver + "\","
+                + "\"need\":\"回到这一版后要重跑一轮才生效\"}";
+    }
+
     /* ---------------- /api/ui/state（T-110：跨浏览器/跨机器记上次操作） ----------------
      * 整块 JSON 存在 .prefs 的 ui_state 键里：前端启动读一次，改动 debounce 后写回。
      * 为什么不只放前端 localStorage：换浏览器、换机器、清缓存都会丢；
@@ -1482,6 +1530,11 @@ public class Serve {
                         "application/json; charset=utf-8", body.getBytes(StandardCharsets.UTF_8));
                 return;
             }
+            if ("/api/params/versions".equals(path)) {
+                send(s, "200 OK", "application/json; charset=utf-8",
+                        paramsVersionsJson().getBytes(StandardCharsets.UTF_8));
+                return;
+            }
             if ("/api/params/dry".equals(path)) {
                 String body = paramsDryJson(qs);
                 send(s, "200 OK", "application/json; charset=utf-8",
@@ -1496,7 +1549,8 @@ public class Serve {
                                 poolErr(g).getBytes(StandardCharsets.UTF_8));
                         return;
                     }
-                    String body = qp(qs, "rollback").equals("1") ? paramsRollbackJson() : paramsSetJson(qs);
+                    String body = qp(qs, "rollback").equals("1") ? paramsRollbackJson()
+                            : (!qp(qs, "ver").trim().isEmpty() ? paramsRestoreJson(qs) : paramsSetJson(qs));
                     send(s, body.contains("\"ok\":true") ? "200 OK" : "400 Bad Request",
                             "application/json; charset=utf-8", body.getBytes(StandardCharsets.UTF_8));
                     return;
