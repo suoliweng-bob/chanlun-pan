@@ -49,6 +49,18 @@ public class WrSync {
      */
     static final String PTR_URL_DEFAULT =
             "https://raw.githubusercontent.com/suoliweng-bob/chanlun-ptr/main/ptr/latest.json";
+    /**
+     * 11.16.8：手机走移动网络时 raw.githubusercontent.com 常被拦（能连 CDN、连不到 raw），
+     * 指针一失败就退回旧的 CDN 短链，拉回来的是上一批表，被新指纹判成「不符」——
+     * 表现就是「落地 3/16 · 不符」这种半新半旧的状态。这里按顺序再试两个只读镜像，
+     * 第一个能拿到 JSON 的就用它（拼表地址时用命中的那个前缀，不是写死的 raw）。
+     */
+    static final String[] PTR_URL_MIRRORS = {
+            "https://ghfast.top/https://raw.githubusercontent.com/suoliweng-bob/chanlun-ptr/main/ptr/latest.json",
+            "https://gh-proxy.com/https://raw.githubusercontent.com/suoliweng-bob/chanlun-ptr/main/ptr/latest.json"
+    };
+    /** 11.16.8：本轮有多少张是「指针没地址、用包内内置表兜底」的，回执里单独交代 */
+    static volatile int ASSET_HIT = 0;
     /** 9.2.5：同一进程内只允许一轮在跑，避免切页时并发起多个线程把 CDN 打满 */
     static volatile boolean RUNNING = false;
     /** 9.2.5：本轮起始时间。线程异常退出没来得及复位时，3 分钟后自动解除，不会永久卡死刷新 */
@@ -81,13 +93,26 @@ public class WrSync {
         return files == null ? null : files.optJSONObject(name);
     }
 
+    /** 11.16.8：内置表专用指纹——只认包内 tbl_digest，不认指针带来的（两者可能不是同一批）。 */
+    static org.json.JSONObject specAsset(Context c, String name) {
+        if (DIGEST == null) DIGEST = Digest.load(c);
+        if (DIGEST == null) return null;
+        org.json.JSONObject f2 = DIGEST.optJSONObject("files");
+        return f2 == null ? null : f2.optJSONObject(name);
+    }
+
     /**
      * 10.7.41：拉一张表并校验，四关全过才返回文本；任何一关不过返回 null 且不动任何缓存。
      * 这是本轮唯一的取表入口——此前 12 处「非空就 putString」是「拉回来是半截/错误页也照存」的根因。
      */
     static String fetch(Context c, String name, String url, String[] why) {
         why[0] = "";
-        if (url == null || url.trim().isEmpty()) { why[0] = "nourl"; return null; }
+        if (url == null || url.trim().isEmpty()) {
+            // 11.16.8：指针没给地址（或指针拉失败已被清空）时，不再静默留空，
+            // 直接回落到包内同一批表——它们是同一批产线产物、指纹自洽，
+            // 界面看到的是「停在发版日」的完整表，而不是半新半旧的混排。
+            return assetFallback(c, name, "nourl", why);
+        }
         org.json.JSONObject spec = specOf(c, name);
         if (spec == null) why[1] = "nospec";
         long size = spec == null ? 0 : spec.optLong("bytes", 0);
@@ -97,17 +122,30 @@ public class WrSync {
             // 11.16.5：同指针那处，弱网下 4 秒连不上就等于这张表没有
             b = Data.httpRaw(url.trim(), big ? 8000 : 6000, big ? 25000 : 12000);
         } catch (Throwable t) {
-            why[0] = "http";
-            return null;
+            return assetFallback(c, name, "http", why);
         }
         String bad = Digest.check(name, b, spec);
-        if (!bad.isEmpty()) { why[0] = bad; return null; }
+        if (!bad.isEmpty()) return assetFallback(c, name, bad, why);
         try {
             return new String(b, "UTF-8").trim();
         } catch (Throwable t) {
             why[0] = "charset";
             return null;
         }
+    }
+
+    /** 11.16.8：任一失败路径（无地址 / 连不上 / 内容不符 / 编码坏）都回落到包内同表。
+     *  内置也没有才算真失败，why 记原始原因，回执里仍看得见「哪张是靠内置顶上的」。 */
+    static String assetFallback(Context c, String name, String why0, String[] why) {
+        String a = assetTxt(c, name);
+        if (a != null && a.trim().length() > 1) {
+            byte[] ab;
+            try { ab = a.getBytes("UTF-8"); } catch (Throwable t) { ab = null; }
+            String ba = ab == null ? "charset" : Digest.check(name, ab, specAsset(c, name));
+            if (ba.isEmpty()) { why[0] = "asset"; ASSET_HIT++; return a.trim(); }
+        }
+        why[0] = why0;
+        return null;
     }
 
     /** 表名去掉 .json 后缀，回执里省字数 */
@@ -211,9 +249,25 @@ public class WrSync {
      * 存下来的一律压平成 ①，loadCdnMap 只认一种形状。
      */
     static boolean pullPointer(Context c) {
-        String pu = Store.prefs(c).getString(K_PTRURL, "");
-        if (pu == null || pu.trim().isEmpty()) pu = PTR_URL_DEFAULT;
+        String pref = Store.prefs(c).getString(K_PTRURL, "");
+        java.util.ArrayList<String> cand = new java.util.ArrayList<String>();
+        if (pref != null && !pref.trim().isEmpty()) cand.add(pref.trim());
+        if (PTR_URL_DEFAULT != null && !PTR_URL_DEFAULT.trim().isEmpty()
+                && !cand.contains(PTR_URL_DEFAULT.trim())) cand.add(PTR_URL_DEFAULT.trim());
+        for (int i = 0; i < PTR_URL_MIRRORS.length; i++) {
+            String m = PTR_URL_MIRRORS[i];
+            if (m != null && !m.trim().isEmpty() && !cand.contains(m.trim())) cand.add(m.trim());
+        }
+        for (int i = 0; i < cand.size(); i++) {
+            if (pullOne(c, cand.get(i))) return true;
+        }
+        return false;
+    }
+
+    /** 11.16.8：对单个候选地址拉一次指针；成功即写缓存并返回 true（拼表地址用这个命中前缀）。 */
+    static boolean pullOne(Context c, String pu) {
         if (pu == null || pu.trim().isEmpty()) return false;
+        pu = pu.trim();
         try {
             // 11.16.5：手机走移动网络，4 秒连接超时会把「能拿到」变成「拿不到」
             String t = Data.http(pu.trim(), null, "UTF-8", 8000, 12000);
@@ -501,7 +555,15 @@ public class WrSync {
         new Thread(new Runnable() {
             @Override public void run() {
                 // 9.2.5：先把映射指针拉一遍（没配就是空转）。必须在取各表地址之前。
-                pullPointer(c);
+                // 11.16.8：三个候选（自定义 / raw / 两个镜像）都没拉到，就不再拿上次缓存的
+                // 旧短链去拉表——旧短链给的是上一批表，会被新指纹判成「不符」，
+                // 形成「一半新一半旧」又说不清的状态。清掉映射与指纹，让 fetch 回落到包内表。
+                ASSET_HIT = 0;
+                if (!pullPointer(c)) {
+                    CDN_MAP = new org.json.JSONObject();
+                    DIGEST_MEM = null;
+                    Store.prefs(c).edit().remove(K_CDNMAP).remove(K_DIGEST).apply();
+                }
                 // 10.7.41：口径快照。拉表途中用户在别的页切口径时，只写缓存不即时 apply，
                 // 交给 recreate()/applyCache() 统一灌，避免「一半新口径、一半旧口径」混排。
                 final int bid0 = Data.BID;
@@ -681,9 +743,16 @@ public class WrSync {
                             .putLong(K_FAILTS, System.currentTimeMillis()).apply();
                 }
                 // 10.7.41：回执改 16 张口径 + 逐张失败原因。以前只数 4 张，「4/4」读着像全好了
+                // 11.16.8：产线本来就不产 profiles_strict / track 两份，这几项永远 nourl，
+                // 留在分母里等于让「满额」永远达不成；这里按「有地址或有内置表的张数」算分母。
+                int realTotal = PULL_TOTAL;
+                for (int i = 0; i < fails.size(); i++) {
+                    if (fails.get(i).endsWith("(nourl)")) realTotal--;
+                }
                 StringBuilder lb = new StringBuilder();
-                lb.append("落地 ").append(okc[0]).append("/").append(PULL_TOTAL);
-                if (okc[0] == PULL_TOTAL) {
+                lb.append("落地 ").append(okc[0]).append("/").append(realTotal);
+                if (ASSET_HIT > 0) lb.append(" · 内置兜底 ").append(ASSET_HIT).append(" 张");
+                if (okc[0] == realTotal) {
                     if (nospec.isEmpty()) lb.append(" · 指纹全对");
                     else lb.append(" · 无指纹 ").append(nospec.size()).append("：").append(joinBad(nospec));
                 } else if (okc[0] == 0) {

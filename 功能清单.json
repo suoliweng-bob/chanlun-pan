@@ -1043,7 +1043,7 @@
    },
    "risk": "",
    "related": [],
-   "last_ver": "11.16.7"
+   "last_ver": "11.16.8"
   },
   {
    "id": "F-053",
@@ -1408,7 +1408,7 @@
     "F-071",
     "F-072"
    ],
-   "last_ver": "11.16.7"
+   "last_ver": "11.16.8"
   },
   {
    "id": "F-077",
@@ -1459,7 +1459,7 @@
     "F-060",
     "F-051"
    ],
-   "last_ver": "11.16.7"
+   "last_ver": "11.16.8"
   },
   {
    "id": "F-079",
@@ -1576,7 +1576,7 @@
     "date": "2026-12-09",
     "result": "manual"
    },
-   "last_ver": "11.16.7"
+   "last_ver": "11.16.8"
   },
   {
    "id": "F-084",
@@ -1677,7 +1677,7 @@
     "date": "2026-12-09",
     "result": "manual"
    },
-   "last_ver": "11.16.7"
+   "last_ver": "11.16.8"
   },
   {
    "id": "F-088",
@@ -2372,7 +2372,7 @@
     "date": "2026-12-09",
     "result": "manual"
    },
-   "last_ver": "11.16.7"
+   "last_ver": "11.16.8"
   },
   {
    "id": "F-113",
@@ -3496,7 +3496,7 @@
     "F-083",
     "F-087"
    ],
-   "last_ver": "11.16.7"
+   "last_ver": "11.16.8"
   },
   {
    "id": "F-152",
@@ -3531,7 +3531,7 @@
     "F-148",
     "F-083"
    ],
-   "last_ver": "11.16.7",
+   "last_ver": "11.16.8",
    "desc": "一次只跑一套，避免两套数同屏互相污染"
   },
   {
@@ -3562,7 +3562,7 @@
     "F-086",
     "F-016"
    ],
-   "last_ver": "11.16.7",
+   "last_ver": "11.16.8",
    "desc": "避免一套出错或重算连带另一套，也让加功能不用写两遍"
   },
   {
@@ -3571,7 +3571,7 @@
    "cat": "ui",
    "status": "active",
    "since": "v8.19.0",
-   "last_ver": "11.16.7",
+   "last_ver": "11.16.8",
    "last_check": {
     "date": "2026-12-09",
     "result": "pass"
@@ -3672,7 +3672,7 @@
    "cat": "选股/胜率",
    "status": "active",
    "since": "v8.19.2",
-   "last_ver": "11.16.7",
+   "last_ver": "11.16.8",
    "code": "TacTableSt.java(内置表); PickLocal.java(tacBody/tacVer/tacCount/checkUpdate 按 BID 分路, K_TACS/K_TACVS); WrSync.java(tacUrl 分路); ZzTacActivity/StTacActivity(版本行)",
    "spec": "用严格笔端点重算 495.6 万条票×日样本（_samples_strict.py），按同一套战法门（样本≥2000、前后半段同向、至少两年为正、均值>0）出 tactics_strict.json，过门 6 条全在平市档加分3/4；App 侧两套表各用各的常量与缓存键，严格笔不再显示「没有战法库」。",
    "deps": "tools/nfq_samples_strict.npz; tools/gen_tac_bi.py; tools/_gen_tactable.py strict",
@@ -4189,7 +4189,7 @@
     "F-173",
     "F-070"
    ],
-   "last_ver": "11.16.2",
+   "last_ver": "11.16.8",
    "since": "9.0.0",
    "status": "active"
   },
@@ -4217,7 +4217,7 @@
     "F-176",
     "F-160"
    ],
-   "last_ver": "11.16.7",
+   "last_ver": "11.16.8",
    "desc": "每只票各自的六档净期望与笔数"
   },
   {
@@ -4481,7 +4481,7 @@
    "code": "Digest.java / WrSync.fetch / assets/tbl_digest.json / tools/build_cdn_map.py",
    "spec": "10.7.41：原来 18 项映射里一键拉 16 张，判据只有「非空」就覆盖缓存，且回执只数 4 张核心表。改为：新增 assets/tbl_digest.json（18 项 md5+字节数，manifest 取 14 张、4 张现算），App 拉每张过四关（非空 / 字节数 / 原始字节 md5 / 结构可解析，大表只做轻结构校验），任一不过不写缓存、不动内存、不 apply；回执改「落地 N/16 · 不符 k：表名(原因)」；设置页 wrFull 末尾追加一行完整性（不新增控件行）；指纹按原始字节算（Data.httpRaw），指针 latest.json 的 md5 一并保存不再丢弃。",
    "since": "10.7.41",
-   "last_ver": "11.16.7",
+   "last_ver": "11.16.8",
    "status": "on",
    "checks": [],
    "deps": [

@@ -18,6 +18,11 @@ import os
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 
+# 11.16.8：内置映射一律指向固定地址（与 assets 里的表、tbl_digest 同批）。
+# 原先用 url_map 的 CDN 短链，短链是「上一批」上传的，表一换就成了
+# 「期望新指纹、实际拉旧表」——只要指针拉不到，内置兜底必然全线 md5 不符。
+PTR_BASE = "https://raw.githubusercontent.com/suoliweng-bob/chanlun-ptr/main/ptr/"
+
 # App（WrSync）实际拉取的逻辑文件名，顺序即 cdn_map 内顺序
 # 含 refresh 的 13 项 + tacUrl 用的两套战法表（共 15 项）
 NEED = [
@@ -43,11 +48,12 @@ def main():
     um = json.load(io.open(os.path.join(HERE, "url_map.json"), encoding="utf-8"))
     out, missing = {}, []
     for fn in NEED:
-        u = um.get(fn, "")
-        if not u:
-            missing.append(fn)
+        if os.path.exists(os.path.join(ROOT, "assets", fn)):
+            out[fn] = PTR_BASE + fn
+        elif um.get(fn):
+            out[fn] = um[fn]
         else:
-            out[fn] = u
+            missing.append(fn)
     if missing:
         print("缺少公网地址，先上传并回填 url_map：%s" % ",".join(missing))
         return 1
