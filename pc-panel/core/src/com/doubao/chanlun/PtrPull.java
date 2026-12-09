@@ -114,14 +114,24 @@ public class PtrPull {
         return new String(Files.readAllBytes(java.nio.file.Paths.get(loc.trim())), StandardCharsets.UTF_8);
     }
 
-    /** 表地址解析：http 原样；绝对路径原样；相对路径相对"指针文件所在目录"；http 指针里给相对地址则视为无地址 */
+    /**
+     * 表地址解析：http 原样；绝对路径原样；相对路径按"指针所在的那一层"解析——
+     * 本地指针取同目录，http 指针取同 URL 目录（4.5.27：固定托管点用相对名，以前这里直接当无地址，
+     * 导致"把整目录挂到一个固定地址"这条路走不通，31 张全判无地址）。
+     */
     static String resolve(String ptrLoc, String u) {
         if (u == null) return "";
         String t = u.trim();
         if (t.isEmpty()) return "";
         if (isHttp(t)) return t;
         if (t.matches("^[A-Za-z]:[\\\\/].*") || t.startsWith("\\\\") || t.startsWith("/")) return t;
-        if (isHttp(ptrLoc)) return "";
+        if (isHttp(ptrLoc)) {
+            int q = ptrLoc.indexOf('?');
+            String p = q >= 0 ? ptrLoc.substring(0, q) : ptrLoc;
+            int slash = p.lastIndexOf('/');
+            if (slash < 0) return "";
+            return p.substring(0, slash + 1) + t;
+        }
         File base = new File(ptrLoc).getParentFile();
         if (base == null) return "";
         return new File(base, t).getAbsolutePath();
@@ -217,11 +227,14 @@ public class PtrPull {
                         continue;
                     }
                 }
+                // 写盘用原文，不能 trim：源文件末尾若带换行（snapshot_date.txt 是 9 字节、
+                // chain.json 也带行尾换行），trim 后落盘只有 8 字节，md5 永远对不上源，
+                // 于是每次拉表都判它"更新"——这就是长期挂在回执里的那 1~2 张假更新。
                 File tmp = new File(dst.getAbsolutePath() + ".tmp");
                 try {
                     FileOutputStream fo = new FileOutputStream(tmp);
                     try {
-                        fo.write(bd.getBytes(StandardCharsets.UTF_8));
+                        fo.write(body.getBytes(StandardCharsets.UTF_8));
                         fo.flush();
                         fo.getFD().sync();
                     } finally { fo.close(); }
