@@ -79,6 +79,39 @@ def pull():
     return got, (total or 0)
 
 
+# 2026-12-09：东财 clist 在本机已整片取不到（连沪深A股都返回空），
+# 北交所改用新浪行情中心 node=hs_bjs（实测 page=1 正常返回 bj920000 安徽凤凰）。
+# 只取 code/name 两个字段，其余一律不用。
+SINA = ("https://vip.stock.finance.sina.com.cn/quotes_service/api/json_v2.php/"
+        "Market_Center.getHQNodeData?page={p}&num=80&sort=symbol&asc=1&node=hs_bjs")
+
+
+def pull_sina(pages=8):
+    got = {}
+    for p in range(1, pages + 1):
+        try:
+            req = urllib.request.Request(SINA.format(p=p), headers={
+                "User-Agent": UA,
+                "Referer": "https://vip.stock.finance.sina.com.cn/mkt/"})
+            body = urllib.request.urlopen(req, timeout=20).read().decode("utf-8", "replace")
+            arr = json.loads(body) or []
+        except Exception as e:
+            print("  新浪第 %d 页失败: %s" % (p, e))
+            break
+        if not arr:
+            break
+        before = len(got)
+        for x in arr:
+            c, n = str(x.get("code", "")).strip(), str(x.get("name", "")).strip()
+            if len(c) == 6 and c.isdigit() and n:
+                got[c] = n
+        print("  新浪第 %d 页 +%d，累计 %d" % (p, len(got) - before, len(got)))
+        if len(got) == before:
+            break
+        time.sleep(0.8)
+    return got, len(got)
+
+
 def main():
     dry = "--dry" in sys.argv
     with open(NAMES, encoding="utf-8") as f:
@@ -87,7 +120,10 @@ def main():
     before = len(n)
 
     bj, total = pull()
-    print("东财北交所 total=%d 取到 %d 只" % (total, len(bj)))
+    if not bj:
+        print("东财返回 0，改用新浪 hs_bjs")
+        bj, total = pull_sina()
+    print("北交所 total=%d 取到 %d 只" % (total, len(bj)))
     seg = {}
     for c in bj:
         seg[c[:2]] = seg.get(c[:2], 0) + 1

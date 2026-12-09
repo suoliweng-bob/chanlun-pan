@@ -27,8 +27,8 @@ public class Serve {
        两边的功能集合、发布节奏都不一样，硬合并只会让"这是哪个端的问题"更难问清。
        前端顶栏那个 "ver v12" 是**数据版本号**（每跑一轮 +1），跟这个不是一回事，
        容易看错，所以顶栏改叫"参数"，产品版本挪到设置页「关于」。 */
-    static final String APP = "4.5.28";
-    static final String BUILD = "20261208";
+    static final String APP = "4.5.29";
+    static final String BUILD = "20261209";
     static volatile int V = 0;          // 数据版本号，前端靠它判断要不要重拉
     static volatile int CYCLE = 0;      // 已成功跑过几轮
     static volatile int NEXT = 0;       // 距下一轮还有几秒（-1 = 不自动跑）
@@ -1454,6 +1454,37 @@ public class Serve {
                     System.out.flush();
                     System.exit(0);
                 }, "quit").start();
+                return;
+            }
+            if ("/api/update".equals(path)) {
+                // 4.5.29（FR-178）：检查更新。原先划掉的唯一理由是"没有稳定的最新版地址"，
+                // 现在 GitHub 固定仓库已就绪，读 pc/version.json 就能说清「本地 vs 线上」。
+                // 只做"告诉你有没有新版"，不自动下载、不自动替换——包换不换由人决定。
+                org.json.JSONObject o = new org.json.JSONObject();
+                o.put("cur", APP);
+                o.put("ok", false);
+                try {
+                    String u = "https://raw.githubusercontent.com/suoliweng-bob/chanlun-ptr/main/pc/version.json";
+                    java.nio.file.Path du = assets.getParent().resolve("data").resolve("update_url.txt");
+                    if (Files.isRegularFile(du)) {
+                        for (String ln : new String(Files.readAllBytes(du), StandardCharsets.UTF_8).split("\n")) {
+                            String t = ln.trim();
+                            if (t.startsWith("http")) { u = t; break; }
+                        }
+                    }
+                    String body = PtrPull.readLoc(u);
+                    org.json.JSONObject j = new org.json.JSONObject(body);
+                    String latest = j.optString("ver", "");
+                    o.put("latest", latest);
+                    o.put("notes", j.optString("notes", ""));
+                    o.put("url", j.optString("url", ""));
+                    o.put("at", j.optString("at", ""));
+                    o.put("hasNew", cmpVer(APP, latest) < 0);
+                    o.put("ok", true);
+                } catch (Throwable t) {
+                    o.put("err", t.getClass().getSimpleName() + ": " + t.getMessage());
+                }
+                send(s, "200 OK", "application/json; charset=utf-8", o.toString().getBytes(StandardCharsets.UTF_8));
                 return;
             }
             if ("/api/version".equals(path)) {
@@ -6161,6 +6192,19 @@ public class Serve {
         if (n.endsWith(".svg")) return "image/svg+xml";
         if (n.endsWith(".ico")) return "image/x-icon";
         return "application/octet-stream";
+    }
+
+    /** 4.5.29：版本号按点分段比大小（"4.5.9" 要比 "4.5.10" 小，字符串直比会判反）。 */
+    static int cmpVer(String a, String b) {
+        String[] x = (a == null ? "" : a.trim()).split("\\.");
+        String[] y = (b == null ? "" : b.trim()).split("\\.");
+        for (int i = 0; i < Math.max(x.length, y.length); i++) {
+            int xi = 0, yi = 0;
+            try { xi = i < x.length ? Integer.parseInt(x[i]) : 0; } catch (Throwable ignore) { }
+            try { yi = i < y.length ? Integer.parseInt(y[i]) : 0; } catch (Throwable ignore) { }
+            if (xi != yi) return xi < yi ? -1 : 1;
+        }
+        return 0;
     }
 
     static void send(Socket s, String status, String ctype, byte[] body) throws IOException {
