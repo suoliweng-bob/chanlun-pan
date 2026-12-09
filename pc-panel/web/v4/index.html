@@ -73,7 +73,12 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 .chip{
   height:20px;padding:0 6px;border:1px solid var(--line2);border-radius:3px;
   display:inline-flex;align-items:center;gap:4px;font-size:10.5px;color:var(--t2);
+  position:relative;   /* 4.12.1：落后角标要绝对定位 */
 }
+/* 4.12.1：产线表比本机行情旧时，行情日期胶囊右上角一颗点 */
+.chip.ptrstale{border-color:#7a4a22}
+.chip.ptrstale::after{content:"";position:absolute;top:-3px;right:-3px;width:6px;height:6px;
+  border-radius:50%;background:#D79A5B}
 .chip b{color:var(--t1);font-weight:500}
 .chip em{font-style:normal;color:var(--t3);font-size:11px;margin-left:2px}
 /* [hidden] 的 UA 样式是 display:none，但会被 .chip 的 inline-flex 盖掉；
@@ -314,8 +319,24 @@ html[data-theme="light"] .stip .sh b{color:#16212E}
 .stip .q1{margin-top:6px;padding-top:6px;border-top:1px dashed rgba(255,255,255,.10);font-size:10.5px;color:#8FA0B2}
 .stip .q1 b{font-size:11.5px;color:#E8EEF5}
 html[data-theme="light"] .stip .q1{border-top-color:rgba(0,0,0,.10)}
+/* 4.12.1：产线表手动补——卡片底部的动作块 */
+.stip .ptr{margin-top:7px;padding-top:6px;border-top:1px solid rgba(255,255,255,.09)}
+html[data-theme="light"] .stip .ptr{border-top-color:rgba(0,0,0,.09)}
+.stip .ptr .msg{font-size:11px;line-height:1.55;color:#93A3B5;margin:5px 0 6px}
+.stip .ptr .msg.warn{color:#D79A5B}
+.stip .ptr .msg.ok{color:#5FA97C}
+.stip .act{font:inherit;font-size:11px;line-height:18px;padding:2px 9px;border-radius:4px;
+  border:1px solid rgba(120,170,220,.45);background:rgba(62,123,182,.16);color:#9CC3E8;cursor:pointer}
+.stip .act:hover{background:rgba(62,123,182,.34)}
+.stip .act:active{transform:translateY(1px)}
 html[data-theme="light"] .stip .q1 b{color:#16212E}
 .stip .q1.bad{color:#C07A46}
+.stip .md{font-size:11px;color:#9AA9B9;line-height:1.55;margin-top:5px;white-space:normal}
+html[data-theme="light"] .stip .md{color:#5A6A7A}
+.stip .bar{height:3px;background:rgba(255,255,255,.10);border-radius:2px;margin:7px 0 3px;overflow:hidden}
+.stip .bar i{display:block;height:3px;background:#3E7BB6}
+html[data-theme="light"] .stip .bar{background:rgba(0,0,0,.10)}
+.stip .pos{font-size:10.5px;color:#7C8B9B}
 
 /* 4.10.0 快捷键表（设置页） */
 .ktab{width:100%;border-collapse:collapse;font-size:12px}
@@ -4190,7 +4211,7 @@ function expPick(){
    语义先定死：表格里的价是"本轮快照"（最多差一分钟），卡片第一屏也只抄这一份，
    真正加值是停住 800ms 后补一次单只最新价——"确认这个价现在还成立吗"。
    代价是请求，所以三层挡：停住才发、同一只 3 秒不重复、全局队列只有 1 个在飞。 */
-var STIP = { on:true, code:"", timer:0, busy:false, at:0, cached:{} };
+var STIP = { on:true, showing:false, code:"", timer:0, busy:false, at:0, cached:{} };
 var LSK_STIP = "v4.stip.v1";
 
 function stipLoad(){
@@ -4228,22 +4249,88 @@ function stipBody(r){
   if (r.lb) x.push('连板 ' + r.lb);
   if (r.bk) x.push(esc(r.bk)); else if (r.ind) x.push(esc(r.ind));
   if (x.length) h += '<div class="kv">' + x.join('　') + '</div>';
-  h += '<div class="q1" id="stip-q">停住一会儿，补一次最新价…</div>';
   return h;
+}
+/** 通用入口：内容由调用方拼好，传进来只管摆放与补价。
+    4.12.0 起四类部位共用——盯盘行、候选行、顶栏胶囊、参数行。 */
+function stipOpen(html, x, y, rr, q1code){
+  if (!STIP.on || !html) return;
+  var el = $("stip");
+  if (!el) return;
+  STIP.showing = true;
+  STIP.code = q1code || "";
+  el.innerHTML = html + (q1code ? '<div class="q1" id="stip-q">停住一会儿，补一次最新价…</div>' : "");
+  if (typeof ptrWire === "function") ptrWire();
+  el.hidden = false;
+  el.style.left = "-900px"; el.style.top = y + "px";   // 先挪走再量宽，否则宽度按上次内容算
+  stipPlace(x, y, rr);
+  clearTimeout(STIP.timer);
+  if (q1code) STIP.timer = setTimeout(function(){ stipQ1(q1code); }, 800);
 }
 function stipShow(code, x, y, rr){
   if (!STIP.on || !code) return;
   var r = stipRowOf(code);
   if (!r) return;
-  var el = $("stip");
-  if (!el) return;
-  STIP.code = code;
-  el.innerHTML = stipBody(r);
-  el.hidden = false;
-  el.style.left = "-900px"; el.style.top = y + "px";   // 先挪走再量宽，否则宽度按上次内容算
-  stipPlace(x, y, rr);
-  clearTimeout(STIP.timer);
-  STIP.timer = setTimeout(function(){ stipQ1(code); }, 800);
+  stipOpen(stipBody(r), x, y, rr, code);
+}
+function candRowOf(code){
+  var a = (CAND && CAND.rows) ? CAND.rows : [];
+  for (var i=0;i<a.length;i++) if (a[i].code === code) return a[i];
+  return null;
+}
+/** 候选行：盯盘行那套字段候选也有，多一样东西——为什么入选（why）。 */
+function stipCandBody(r){
+  var h = '<div class="sh"><b>' + esc(r.name || "") + '</b><i class="cd">' + esc(r.code) + '</i>';
+  if (SH && SH.date) h += '<i class="sd">数据 ' + esc(SH.date) + (SH.quote_time ? " " + esc(SH.quote_time) : "") + '</i>';
+  h += '</div>';
+  h += '<div class="pr"><b class="' + cls(r.chgp) + '">' + fmt2(r.price) + '</b>'
+     + '<span class="' + cls(r.chgp) + '">' + stipPct(r.chgp) + '</span>'
+     + '<i class="tm">候选 · 本轮快照</i></div>';
+  h += '<div class="kv"><em>量比</em> ' + stipNum(r.vr) + '　<em>成交额</em> ' + stipNum(r.amt)
+     + ' 亿　<em>行业</em> ' + esc(r.ind || "—") + '</div>';
+  if (r.stg){
+    var g = (typeof STGT !== "undefined" && STGT[r.stg]) ? STGT[r.stg] : String(r.stg);
+    if (g.length > 18) g = g.slice(0, 18) + "…";   // 档位有时给的是整句原因，卡里放不下
+    h += '<div class="kv"><em>阶段</em> ' + esc(g) + '</div>';
+  }
+  var why = r.why || r.desc || "";   // 产线给的候选只有 desc（成交/量比/π），本地扫出来的才有 why
+  if (why){
+    var ws = String(why).split("\n").slice(0, 3), t = [];
+    for (var i=0;i<ws.length;i++) t.push(esc(ws[i].length > 56 ? ws[i].slice(0, 56) + "…" : ws[i]));
+    h += '<div class="md">' + t.join('<br>') + '</div>';
+  }
+  return h;
+}
+/** 顶栏胶囊：只回答"这个数是怎么来的、什么时候的"，不补价（日期类没有实时价可补）。 */
+function stipChipBody(el){
+  var tip = el.getAttribute("data-tip");
+  if (tip == null){ tip = el.getAttribute("title") || ""; el.setAttribute("data-tip", tip); el.removeAttribute("title"); }
+  var t = (el.textContent || "").replace(/\s+/g, " ").replace(/^\s+|\s+$/g, "");
+  var h = '<div class="sh"><b>' + esc(t) + '</b></div>';
+  if (tip) h += '<div class="md">' + esc(tip) + '</div>';
+  // 4.12.1：数据日期胶囊是"表新不新"唯一合适的落脚点，动作块只挂行情那颗
+  if (el.id === "qchip"){
+    ptrLoad();
+    h += '<div class="ptr" id="stip-ptr">' + ptrLine() + '</div>';
+  }
+  return h;
+}
+/** 参数行：给人一句"这个值现在落在区间哪一头"，比只说范围直观。 */
+function stipParamBody(tr){
+  var inp = tr.querySelector(".pin");
+  var k = inp ? inp.getAttribute("data-k") : "";
+  var ps = (PARAMS && PARAMS.params) ? PARAMS.params : [], p = null;
+  for (var i=0;i<ps.length;i++) if (ps[i].k === k) p = ps[i];
+  if (!p) return "";
+  var v = Number(inp.value), lo = p.lo, hi = p.hi;
+  var pos = (lo == null || hi == null || hi <= lo) ? null : Math.max(0, Math.min(100, (v - lo) / (hi - lo) * 100));
+  var h = '<div class="sh"><b>' + esc(p.name) + '</b><i class="cd">' + esc(p.k) + '</i></div>';
+  h += '<div class="pr"><b>' + esc(String(inp.value)) + '</b><span class="tm">默认 ' + p.def
+     + '　范围 ' + (lo == null ? "—" : (lo + "–" + hi + (p.unit || ""))) + '</span></div>';
+  if (pos != null) h += '<div class="bar"><i style="width:' + pos.toFixed(0) + '%"></i></div>'
+     + '<div class="pos">当前值在区间 ' + pos.toFixed(0) + '% 位置（越左越松，越右越严）</div>';
+  if (p.desc) h += '<div class="md">' + esc(p.desc) + '</div>';
+  return h;
 }
 function stipPlace(x, y, rr){
   var el = $("stip");
@@ -4297,11 +4384,195 @@ function stipPaintQ(html){
 }
 function stipHide(){
   clearTimeout(STIP.timer);
+  clearTimeout(STIP.kill);
+  STIP.showing = false;
   STIP.code = "";
   var el = $("stip");
   if (el){ el.hidden = true; el.innerHTML = ""; }
 }
+/** 4.12.1：卡里有按钮了，退出要留 260ms——鼠标从胶囊拐进卡片中间有缝，
+    直接隐藏就点不到「立即更新」。 */
+function stipHideSoon(){
+  clearTimeout(STIP.kill);
+  STIP.kill = setTimeout(stipHide, 260);
+}
+
+/* ---------------- 4.12.1 产线表手动补 ----------------
+   自动班次是 09:30 / 20:30 / 21:30，机器没开机那一班就空过；而"上游到底出没出今天的表"
+   以前只能靠猜。这里把三件事摆明：上游停在哪天、本机拉到哪天、点一下会怎样。
+   口径（用户定的）：按钮永不禁用；点击 0ms 先改 UI；45 秒兜底；10 秒去抖。
+   为什么兜底是 45 秒不是 8 秒：/api/ptr?run=1 是同步拉 31 张表，实测常 20~40 秒，
+   卡在 8 秒只会把"正在拉"误报成"没回应"。 */
+var PTR = { st:"idle", at:0, asof:"", day:"", upd:0, same:0, fail:0, failn:0,
+            msg:"", cfg:null, loadAt:0, coolAt:0, note:"", noteAt:0 };
+var PTR_COOL = 10000, PTR_WAIT = 45000;
+
+function ptrD8(s){
+  s = s || ""; s = String(s).replace(/-/g, "");
+  return s.length >= 8 ? (s.slice(0,4) + "-" + s.slice(4,6) + "-" + s.slice(6,8)) : (s || "—");
+}
+function ptrNorm(s){ return String(s || "").replace(/-/g, "").slice(0, 8); }
+function ptrHm(ms){
+  if (!ms) return "—";
+  var d = new Date(ms);
+  return ("0"+d.getHours()).slice(-2) + ":" + ("0"+d.getMinutes()).slice(-2);
+}
+/* 卡片底部那一块。单独成函数：状态变了只重画这一块，
+   不整卡 innerHTML 重写——重写会把鼠标下的元素换掉，点击就丢。 */
+function ptrLine(){
+  var lag = !!(PTR.asof && SH && SH.date && ptrNorm(PTR.asof) !== ptrNorm(SH.date));
+  var pk = (SH && SH.pick && SH.pick.day) ? ptrD8(SH.pick.day)
+           : (PTR.asof ? ptrD8(PTR.asof) + "（上游）" : "—");
+  var h = '<div class="kv"><em>本机</em> 行情 ' + esc(ptrD8(SH && SH.date)) + ' · 名单 ' + esc(pk) + '</div>';
+  h += '<div class="kv"><em>上游</em> ' + (PTR.cfg === false ? '未配置指针' : esc(ptrD8(PTR.asof)) + ' · ' + esc(ptrHm(PTR.at)) + ' 核对') + '</div>';
+  var cls = "", msg = PTR.msg;
+  // 临时提示（正在拉取 / 刚核对过 / 未配指针）优先，否则会被下面的数值兜底吞掉——
+  // 4.12.1 第一版就是这样：点了有反应但提示一闪就被"已是最新"盖了。
+  var note = (PTR.note && Date.now() - PTR.noteAt < 8000) ? PTR.note : "";
+  if (PTR.st === "busy"){ msg = PTR.msg || "拉取中…（31 张表，通常 20~40 秒）"; }
+  else if (PTR.st === "fail"){ cls = "warn"; msg = msg || ("失败 " + (PTR.fail || 1) + " 张 ｜ 点下面重试"); }
+  else if (PTR.upd > 0){
+    cls = "ok";
+    msg = "更新 " + PTR.upd + " 张 · 同版 " + PTR.same + (PTR.fail ? "、失败 " + PTR.fail : "") + " · 刚核对 " + ptrHm(Date.now());
+  }
+  else if (lag){ cls = "warn"; msg = "上游还没出今天（" + ptrD8(PTR.asof) + "），产线约 20:04 翻牌 → 20:30 自动到"; }
+  else { msg = "已是最新 · " + (PTR.same || 0) + " 张同版 · 刚核对 " + ptrHm(PTR.at); }
+  if (note){ msg = note; if (!cls) cls = "ok"; }
+  h += '<div class="msg ' + cls + '" id="stip-ptrmsg">' + esc(msg) + '</div>';
+  h += '<button class="act" id="stip-ptrb" type="button">' + (PTR.st === "busy" ? "拉取中…" : "立即更新") + '</button>';
+  return h;
+}
+/** 按钮是每次重画新生成的，绑在这里而不是全局委托：
+    委托在"内容重写 + 鼠标同时移动"时偶发丢命中，按钮自己的监听不会。 */
+function ptrWire(){
+  var b = $("stip-ptrb");
+  if (!b || b.__w) return;
+  b.__w = 1;
+  b.addEventListener("click", function(ev){
+    ev.preventDefault(); ev.stopPropagation();
+    ptrRun();
+  });
+}
+function ptrPaint(){
+  var box = $("stip-ptr");
+  if (box){ box.innerHTML = ptrLine(); ptrWire(); }
+  var q = $("qchip");
+  if (q){
+    var lag = !!(PTR.asof && SH && SH.date && ptrNorm(PTR.asof) !== ptrNorm(SH.date));
+    q.classList.toggle("ptrstale", lag && PTR.st !== "busy");
+  }
+}
+function ptrAbsorb(d){
+  if (!d) return;
+  PTR.asof = d.asof || PTR.asof;
+  PTR.day  = d.day  || "";
+  PTR.failn = d.failn || 0;
+  PTR.cfg = !!d.configured;
+  var det = d.detail;
+  PTR.at = d.at || PTR.at;
+}
+/* 读回执：3 秒内不重复打接口（悬停会反复触发 stipChipBody） */
+function ptrLoad(){
+  if (Date.now() - PTR.loadAt < 3000) return;
+  PTR.loadAt = Date.now();
+  fetch("/api/ptr").then(function(r){ return r.json(); }).then(function(d){
+    ptrAbsorb(d);
+    var det = d.detail;
+    if (typeof det === "string") { try { det = JSON.parse(det); } catch (e) { det = {}; } }
+    det = det || {};
+    if (PTR.st !== "busy"){
+      PTR.upd = det.upd || 0; PTR.same = det.same || 0; PTR.fail = det.fail || 0;
+      PTR.st = PTR.fail > 0 ? "fail" : "idle";
+      if (PTR.st === "fail"){
+        var it = det.items || [], f0 = null;
+        for (var i=0;i<it.length;i++) if (it[i] && it[i].st === "fail") { f0 = it[i]; break; }
+        PTR.msg = "失败 " + PTR.fail + " 张" + (f0 && f0.why ? "：" + f0.why : "") + " ｜ 点下面重试";
+      }
+    }
+    ptrPaint();
+  }).catch(function(){});
+}
+/* 点一下会怎样：永不禁用，任何状态都给一句人话 */
+function ptrRun(cb){
+  var now = Date.now();
+  if (PTR.st === "busy"){
+    PTR.note = "正在拉取，别重复点（31 张表要跑一会儿）"; PTR.noteAt = now;
+    ptrPaint(); if (cb) cb(PTR.note);
+    return;
+  }
+  if (PTR.coolAt && now - PTR.coolAt < PTR_COOL){
+    PTR.note = "刚核对过，10 秒内不再重复"; PTR.noteAt = now;
+    ptrPaint(); if (cb) cb(PTR.note);
+    return;
+  }
+  if (PTR.cfg === false){
+    PTR.note = "还没配指针地址：设置 → 数据与选股 → 产线表指针"; PTR.noteAt = now;
+    ptrPaint(); if (cb) cb(PTR.note);
+    return;
+  }
+  PTR.st = "busy"; PTR.msg = "拉取中…（31 张表，通常 20~40 秒）"; PTR.coolAt = now; PTR.note = "";
+  ptrPaint();                                   // 先改 UI，再发请求——绝不"点了没动静"
+  var settled = false;
+  var to = setTimeout(function(){
+    if (settled) return;
+    settled = true;
+    PTR.st = "fail"; PTR.msg = "45 秒没回应（服务可能刚重启），稍后再点一次";
+    ptrPaint(); if (cb) cb(PTR.msg);
+  }, PTR_WAIT);
+  fetch("/api/ptr?run=1").then(function(r){ return r.json(); }).then(function(d){
+    if (settled) return;
+    settled = true; clearTimeout(to);
+    if (d && d.run === "busy"){
+      PTR.st = "fail";
+      PTR.msg = "服务刚起正在跑首轮，约 30 秒后再点";
+      ptrPaint(); if (cb) cb(PTR.msg);
+      return;
+    }
+    ptrAbsorb(d);
+    var det = d && d.detail;
+    if (typeof det === "string") { try { det = JSON.parse(det); } catch (e) { det = {}; } }
+    det = det || {};
+    PTR.upd = det.upd || 0; PTR.same = det.same || 0; PTR.fail = det.fail || 0;
+    PTR.at = det.at || PTR.at;
+    if (PTR.fail > 0){
+      var it = det.items || [], f0 = null;
+      for (var i=0;i<it.length;i++) if (it[i] && it[i].st === "fail") { f0 = it[i]; break; }
+      PTR.st = "fail";
+      PTR.msg = "失败 " + PTR.fail + " 张" + (f0 && f0.why ? "：" + f0.why : "") + " ｜ 点下面重试";
+    } else if (PTR.upd > 0){
+      PTR.st = "ok";
+      PTR.msg = "更新 " + PTR.upd + " 张 · 同版 " + PTR.same + " · 刚核对 " + ptrHm(Date.now());
+    } else {
+      PTR.st = "idle";
+      var lag = !!(PTR.asof && SH && SH.date && ptrNorm(PTR.asof) !== ptrNorm(SH.date));
+      PTR.msg = lag
+        ? ("上游还是 " + ptrD8(PTR.asof) + "，没有新表可拉（产线约 20:04 翻牌）")
+        : ("已是最新 · " + PTR.same + " 张同版 · 刚核对 " + ptrHm(Date.now()));
+    }
+    ptrPaint(); if (cb) cb(PTR.msg);
+    if (typeof refreshAll === "function" && PTR.upd > 0) { try { refreshAll(); } catch (e) {} }
+  }).catch(function(){
+    if (settled) return;
+    settled = true; clearTimeout(to);
+    PTR.st = "fail"; PTR.msg = "请求失败（服务可能没起来）｜ 点下面重试"; ptrPaint(); if (cb) cb(PTR.msg);
+  });
+}
+
+/** 一次把四类部位的 title 换成卡片口径，避免原生提示与卡片先后弹两次。 */
+function stipPrep(){
+  var cs = document.querySelectorAll(".topbar .chip[title]");
+  for (var i=0;i<cs.length;i++){
+    cs[i].setAttribute("data-tip", cs[i].getAttribute("title") || "");
+    cs[i].removeAttribute("title");
+  }
+}
 function stipBind(){
+  stipPrep();
+  // 4.12.1：卡原来挂在右栏 K 线容器（.kwrap）里，那层有缩放/裁切，
+  // 右栏折叠或未渲染时卡的 offsetWidth 会算成 0——看不见也点不到按钮。
+  // 弹层本来就该在 body 下，搬出来最省事。
+  var se = $("stip");
+  if (se && se.parentNode && se.parentNode !== document.body) document.body.appendChild(se);
   var tb = $("tbody");
   if (!tb) return;
   tb.addEventListener("mouseover", function(ev){
@@ -4316,13 +4587,63 @@ function stipBind(){
     stipShow(code, ev.clientX, ev.clientY, rr);
   }, true);
   document.addEventListener("mouseout", function(ev){
-    if (!STIP.code) return;
+    if (!STIP.showing) return;
     var rt = ev.relatedTarget;
     var box = $("stip");
     if (box && rt && box.contains && box.contains(rt)) return;
-    if (rt && rt.closest && rt.closest(".row")) return;
-    stipHide();
+    if (rt && rt.closest && rt.closest(".row,.prow,.chip,tr")) return;
+    stipHideSoon();
   }, true);
+  // 候选表行：与盯盘行同一套字段，另加"为什么入选"（why）
+  var cb = $("cand-rows");
+  if (cb) cb.addEventListener("mouseover", function(ev){
+    if (!STIP.on) return;
+    var t0 = ev.target;
+    if (t0 && t0.closest && t0.closest(".padd,.pdv,.pkstg")) return;   // 这三个自带提示，不抢
+    var el = t0;
+    while (el && el !== cb && !(el.classList && el.classList.contains("prow"))) el = el.parentNode;
+    if (!el || el === cb) return;
+    var code = el.getAttribute("data-code");
+    if (!code) return;
+    var rr = el.getBoundingClientRect();
+    if (code === STIP.code && $("stip") && !$("stip").hidden){ stipPlace(ev.clientX, ev.clientY, rr); return; }
+    var r = candRowOf(code);
+    if (r) stipOpen(stipCandBody(r), ev.clientX, ev.clientY, rr, code);
+  }, true);
+
+  // 顶栏胶囊：说清"这个数怎么来的"，不补价
+  var tp = document.querySelector(".topbar");
+  if (tp) tp.addEventListener("mouseover", function(ev){
+    if (!STIP.on) return;
+    var el = ev.target;
+    while (el && el !== tp && !(el.classList && el.classList.contains("chip"))) el = el.parentNode;
+    if (!el || el === tp) return;
+    var rr = el.getBoundingClientRect();
+    stipOpen(stipChipBody(el), ev.clientX, ev.clientY, rr, "");
+  }, true);
+
+  // 卡片自己也是"停住区"：鼠标进卡不关，离开才关（4.12.1 加了按钮）
+  var box = $("stip");
+  if (box){
+    box.addEventListener("mouseover", function(){ clearTimeout(STIP.kill); });
+    box.addEventListener("mouseleave", function(){ stipHideSoon(); });
+  }
+
+  // 参数行：说清"这个值落在区间哪一头"
+  var pb = $("s-params");
+  if (pb) pb.addEventListener("mouseover", function(ev){
+    if (!STIP.on) return;
+    if (ev.target && ev.target.tagName === "INPUT") return;   // 输入框里不弹，会挡手
+    var el = ev.target;
+    while (el && el !== pb && el.tagName !== "TR") el = el.parentNode;
+    if (!el || el === pb || el.tagName !== "TR") return;
+    if (el.classList && el.classList.contains("phead")) return;
+    var html = stipParamBody(el);
+    if (!html) return;
+    var rr = el.getBoundingClientRect();
+    stipOpen(html, ev.clientX, ev.clientY, rr, "");
+  }, true);
+
   tb.addEventListener("scroll", stipHide);
   window.addEventListener("resize", stipHide);
 }
@@ -10650,16 +10971,17 @@ function renderAuto(){
   load();
   var b1 = $("s-ptr"), b2 = $("s-eod"), m = $("s-au-msg");
   if (b1) b1.onclick = function(){
-    if (m) m.textContent = "拉取中…";
-    b1.disabled = true;
-    fetch("/api/ptr?run=1").then(function(r){ return r.json(); }).then(function(d){
-      if (m) m.textContent = d.run || "已触发";
-      b1.disabled = false;
+    // 4.12.1：与顶栏胶囊里那枚按钮走同一套（ptrRun），结论文案一字不差；
+    // 不再 b1.disabled=true —— 请求挂住时按钮会永久灰掉，只能刷页面才恢复。
+    ptrLoad();
+    if (m) m.textContent = "拉取中…（31 张表，通常 20~40 秒）";
+    ptrRun(function(t){
+      if (m) m.textContent = t;
       load();
       fetch("/api/shell").then(function(r){ return r.json(); }).then(function(s){
         SH = s; try { renderChrome(); } catch(e){}
       }).catch(function(){});
-    }).catch(function(e){ if (m) m.textContent = "失败：" + e; b1.disabled = false; });
+    });
   };
   if (b2) b2.onclick = function(){
     if (m) m.textContent = "跑一轮中（约 1 分钟）…";

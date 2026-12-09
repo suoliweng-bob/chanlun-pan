@@ -32,6 +32,9 @@ public class PtrPull {
     public static volatile String LAST = "";
     /** 上次成功拉到表的日期 yyyyMMdd */
     public static volatile String DAY = "";
+    /** 4.12.1：指针里的 asof（上游数据到哪天）。DAY 是"本机哪天拉成功"，
+        两者常不同——界面要回答"为什么还是昨天的"，必须知道上游停在哪。 */
+    public static volatile String ASOF = "";
     /** 最近一次明细 JSON（给 /api/ptr 展开看） */
     public static volatile String DETAIL = "{}";
     /** 上次尝试的时刻（epoch ms） */
@@ -173,6 +176,8 @@ public class PtrPull {
                 return LAST;
             }
             JSONObject j = new JSONObject(txt.trim());
+            String topAs = j.optString("asof", "").trim();
+            if (!topAs.isEmpty()) ASOF = topAs;
             JSONObject tb = j.optJSONObject("tables");
             if (tb == null) tb = j;
             int upd = 0, skip = 0, fail = 0, miss = 0;
