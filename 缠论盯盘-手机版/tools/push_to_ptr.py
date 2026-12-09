@@ -10,7 +10,9 @@ it. A public repo gives a stable raw URL instead:
     https://raw.githubusercontent.com/<user>/<repo>/<branch>/ptr/latest.json
 
 The panel's 15-minute tick then pulls it by itself - no push step, no "PC must
-be online at 16:20", no "PC has been off for three days so the folder is stale".
+be online when the publisher runs" (the publish slots are 09:30 / 20:30 / 21:30,
+and the 20:30 one only makes sense because production flips its snapshot at
+19:59-20:04), no "PC has been off for three days so the folder is stale".
 
 Layout it writes (one directory, flat, pointer lists relative names - which is
 what PtrPull resolves against the pointer's own directory):

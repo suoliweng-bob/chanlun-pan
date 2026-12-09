@@ -1,7 +1,7 @@
 # set_autostart.ps1 - register the panel to start when Windows starts
 #
 # Why: the delivery chain assumes the service is up when the check-in window
-# opens (09:30 / 16:30 / 21:30). If the box was off for several days, the user
+# opens (09:30 / 20:30 / 21:30). If the box was off for several days, the user
 # boots it and forgets to double-click, then the task in the cloud cannot reach
 # the PC and today's tables stay behind. A startup shortcut removes that step.
 #

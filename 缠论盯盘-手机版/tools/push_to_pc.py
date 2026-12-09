@@ -150,7 +150,7 @@ def main():
 
     zip_path = ''
     if not a.no_zip:
-        # 名字带时分：同一天跑两次（16:20 与 22:00 补跑）不能互相覆盖，
+        # 名字带时分：同一天跑两次（20:30 首发与 21:30 确认）不能互相覆盖，
         # 否则第一次搬失败要重试时，包已经被第二次的空包顶掉了
         zip_path = os.path.join(a.out, 'ptr-%s-%s.zip' % (asof8, time.strftime('%H%M')))
         # 只装变了的；latest.json 每次都装（指针本身必须最新）。
