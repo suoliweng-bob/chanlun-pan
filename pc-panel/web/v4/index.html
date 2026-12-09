@@ -4418,7 +4418,15 @@ function updateDirty(){
 }
 
 /* 4.7.1：参数输入统一入口 —— 先算脏标记，再看越界，最后排一次预览 */
+/* 4.9.0：预设按钮的"已套用"标记只在套用那一刻亮；之后手改、填默认、放弃，都该熄掉 */
+var PRESET_KEEP = false;
+function clearPresetUI(){
+  var bs = document.querySelectorAll(".pst");
+  for (var i=0;i<bs.length;i++) bs[i].classList.remove("on");
+  var h = $("p-preset"); if (h) h.textContent = "";
+}
 function onParamInput(){
+  if (!PRESET_KEEP) clearPresetUI();   // 手改/填默认/放弃都算"离开预设"
   updateDirty();
   checkRange();
   scheduleDry();
@@ -4491,7 +4499,7 @@ function saveParamsOnly(){
 
 function discardParams(){
   if (!P_DIRTY) { toast("没有未保存的改动"); return; }
-  loadParams().then(function(){ toast("已放弃改动，回到已保存的口径"); });
+  loadParams().then(function(){ clearPresetUI(); toast("已放弃改动，回到已保存的口径"); });
 }
 var P_DIRTY = 0;
 
@@ -4688,7 +4696,8 @@ function applyPreset(k){
     var kk = ins[i].getAttribute("data-k");
     if (set.hasOwnProperty(kk)) ins[i].value = set[kk];
   }
-  if (typeof onParamInput === "function") onParamInput();
+  PRESET_KEEP = true;
+  try { if (typeof onParamInput === "function") onParamInput(); } finally { PRESET_KEEP = false; }
   var bs = document.querySelectorAll(".pst");
   for (var q=0;q<bs.length;q++) bs[q].classList.toggle("on", bs[q].getAttribute("data-p") === k);
   var nm = { def: "默认", strict: "严格", loose: "宽松" }[k] || k;
