@@ -4603,8 +4603,12 @@ function setNavOn(g){
   for (var i=0;i<bs.length;i++)
     bs[i].className = "ssb" + (bs[i].getAttribute("data-go") === g ? " on" : "");
 }
+/* 点目录跳过去时，滚动产生的 spy 会把高亮拽回上一组（尤其点最后一组、页面已到底滚不动），
+   所以点击后锁 1.6 秒，让用户先看到自己点的那一项是亮的。 */
+var SPYLOCK = 0;
 function setSpy(){
   var v = $("view-set"); if (!v) return;
+  if (Date.now() < SPYLOCK) return;
   var gs = ["sg-about", "sg-exp", "sg-ui", "sg-data"], cur = "sg-data";
   var vt = v.getBoundingClientRect().top;
   for (var i=0;i<gs.length;i++){
@@ -4806,7 +4810,7 @@ function bindAdd(){
         var g = this.getAttribute("data-go");
         var el = g ? document.getElementById(g) : null;
         if (el && el.scrollIntoView) el.scrollIntoView({ block: "start" });
-        setNavOn(g);
+        SPYLOCK = Date.now() + 1600; setNavOn(g);
       };
     }
   })();
