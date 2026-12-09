@@ -285,6 +285,21 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 .ssdir .sdh{font-size:10.5px;color:var(--t3);margin:0 0 6px 2px}
 .ssdir .ssb{display:block;width:100%;text-align:left;border-radius:7px;margin-bottom:4px;padding:7px 10px}
 .ssdir .sdh2{font-size:10px;color:#5F6E7E;line-height:1.5;margin-top:8px}
+/* 4.9.0 块级"改动影响谁"小徽标：两端共用 / 只影响这台电脑 */
+.sshare{font-size:10px;font-weight:400;padding:1px 6px;border-radius:9px;margin-left:6px;
+  color:#8CB6D9;border:1px solid rgba(90,150,200,.35);vertical-align:1px;white-space:nowrap}
+.sshare.pc{color:#AEB6C4;border-color:rgba(140,150,170,.3)}
+/* 4.9.0 预设档 */
+.pset{display:flex;gap:8px;align-items:center;margin:6px 0 0;font-size:11px;color:var(--t3);flex-wrap:wrap}
+.pset .sbtn{height:22px;padding:0 9px;font-size:10.5px}
+.pset .sbtn.on{border-color:#3E7FA8;color:#BFE0F5}
+/* 4.9.0 更新日志 */
+.vhist{margin-top:8px}
+.vhist .vh{display:flex;gap:8px;font-size:11.5px;padding:4px 0;align-items:flex-start;
+  border-bottom:1px solid rgba(255,255,255,.04)}
+.vhist .vh b{flex:0 0 48px;color:var(--t2);font-variant-numeric:tabular-nums}
+.vhist .vh span{flex:0 0 72px;color:var(--t3)}
+.vhist .vh i{flex:1;color:var(--t2);font-style:normal;line-height:1.55}
 /* 版本时间线（4.8.0） */
 .vrow{display:flex;align-items:center;gap:10px;padding:5px 0;font-size:11.5px;
   border-bottom:1px solid rgba(255,255,255,.04)}
@@ -1423,8 +1438,15 @@ html[data-theme="light"] .mbx{background:#F1F5FB}
           <div class="sgh">数据与选股<span class="dim2">改这里会影响下一轮结果，动之前先看清楚</span></div>
 
         <div class="setsec">
-          <h4>选股参数<span class="dim2">T-44</span><span class="stg next">下一轮</span></h4>
+          <h4>选股参数<span class="dim2">T-44</span><span class="stg next">下一轮</span><span class="sshare">手机端同样生效</span></h4>
           <div id="s-params"><div class="dim">读取中…</div></div>
+          <div class="pset">
+            <span>套一套：</span>
+            <button class="sbtn pst" data-p="def">默认</button>
+            <button class="sbtn pst" data-p="strict">严格</button>
+            <button class="sbtn pst" data-p="loose">宽松</button>
+            <span class="shint" id="p-preset" style="margin:0"></span>
+          </div>
           <div class="shint" id="p-dry" style="min-height:17px"></div>
           <div class="srowb">
             <button class="sbtn" id="p-save">保存并重跑一轮</button>
@@ -1461,7 +1483,7 @@ html[data-theme="light"] .mbx{background:#F1F5FB}
         </div>
 
         <div class="setsec">
-          <h4>数据自动更新<span class="dim2">产线表、盘后编排、局域网</span><span class="stg mix">下一轮 / 重启</span></h4>
+          <h4>数据自动更新<span class="dim2">产线表、盘后编排、局域网</span><span class="stg mix">下一轮 / 重启</span><span class="sshare">手机端同样生效</span></h4>
           <div class="shint" id="s-au" style="line-height:1.9">—</div>
           <div class="srowb">
             <button class="sbtn" id="s-ptr">检查产线表更新</button>
@@ -1480,7 +1502,7 @@ html[data-theme="light"] .mbx{background:#F1F5FB}
         </div>
 
         <div class="setsec">
-          <h4>名单<span class="dim2">T-53 · 新股搜不到看这里</span><span class="stg now">立即</span></h4>
+          <h4>名单<span class="dim2">T-53 · 新股搜不到看这里</span><span class="stg now">立即</span><span class="sshare">手机端同样生效</span></h4>
           <div id="s-nm"><div class="dim">读取中…</div></div>
           <div class="srowb">
             <button class="sbtn" id="nm-reload">重读名单（不用重启）</button>
@@ -1512,7 +1534,7 @@ html[data-theme="light"] .mbx{background:#F1F5FB}
           <div class="sgh">外观与操作<span class="dim2">只改你看到的样子，不改算法口径</span></div>
 
         <div class="setsec">
-          <h4>外观<span class="stg now">立即</span></h4>
+          <h4>外观<span class="stg now">立即</span><span class="sshare pc">只影响这台电脑</span></h4>
           <div class="srow"><span>表格字号</span>
             <select id="s-fs">
               <option value="11">小 11</option>
@@ -1530,7 +1552,7 @@ html[data-theme="light"] .mbx{background:#F1F5FB}
         </div>
 
         <div class="setsec">
-          <h4>启动<span class="stg boot">下次启动</span></h4>
+          <h4>启动<span class="stg boot">下次启动</span><span class="sshare pc">只影响这台电脑</span></h4>
           <div class="srow"><span>打开时进入</span>
             <select id="s-start">
               <option value="watch">盯盘台</option>
@@ -1572,7 +1594,7 @@ html[data-theme="light"] .mbx{background:#F1F5FB}
         </div>
 
         <div class="setsec">
-          <h4>表格列<span class="dim2">宽度可直接在表头右边缘拖</span><span class="stg now">立即</span></h4>
+          <h4>表格列<span class="dim2">宽度可直接在表头右边缘拖</span><span class="stg now">立即</span><span class="sshare pc">只影响这台电脑</span></h4>
           <div class="srowb" style="margin-bottom:8px">
             <button class="sbtn" id="s-compact">1280 紧凑列</button>
             <button class="sbtn" id="s-allcol">显示全部 18 列</button>
@@ -1635,6 +1657,7 @@ html[data-theme="light"] .mbx{background:#F1F5FB}
             <button class="sbtn" id="btn-upd">检查更新</button>
             <span class="dim" id="s-upd">未检查 · 只查程序版本，重拉行情按 F5</span>
           </div>
+          <div class="vhist" id="s-hist"></div>
           <div class="srowb" style="margin-top:8px">
             <button class="sbtn" id="btn-diag">复制诊断信息</button>
             <span class="dim" id="s-diag">报问题前点这里，省得手抄版本与接口状态</span>
@@ -2599,6 +2622,7 @@ function checkUpdate(){
       if (el) el.textContent = "检查失败：" + ((d && d.err) || "无响应");
       return;
     }
+    renderHist(d.hist);
     if (d.hasNew){
       el.innerHTML = '发现新版 <b>' + esc(d.latest) + '</b>（当前 ' + esc(d.cur) + '）'
         + (d.url ? ' · <a href="' + esc(d.url) + '" target="_blank" rel="noreferrer">下载</a>'
@@ -2609,6 +2633,23 @@ function checkUpdate(){
       el.textContent = "已是最新（" + d.cur + "）" + (d.at ? " · 线上记录 " + d.at : "");
     }
   }).catch(function(e){ if (el) el.textContent = "检查失败：" + (e && e.message ? e.message : e); });
+}
+
+/* 4.9.0 更新日志：线上 version.json 带 hist 时列最近三版，没带就只说"线上没记历史" */
+function renderHist(hist){
+  var box = $("s-hist"); if (!box) return;
+  if (!hist || !hist.length){
+    box.innerHTML = '<div class="dim" style="font-size:11px">线上版本文件还没带历史（只看当前一版）</div>';
+    return;
+  }
+  var h = '<div class="vtit">最近 ' + hist.length + ' 版改了什么</div>';
+  for (var i=0;i<hist.length && i<3;i++){
+    var a = hist[i] || {};
+    h += '<div class="vh"><b>' + esc(a.ver || "?") + '</b>'
+       + '<span>' + esc((a.at || "").substr(5)) + '</span>'
+       + '<i>' + esc(a.notes || "") + '</i></div>';
+  }
+  box.innerHTML = h;
 }
 
 /* ---------------- 关于（E11 版本号） ----------------
@@ -4618,6 +4659,44 @@ function setSpy(){
   setNavOn(cur);
 }
 
+/* 4.9.0 折叠记忆：与"上次操作记忆(T-110)"同一套存储，不新增机制。
+   两件事：上次停在哪个组（高亮用）、滚到哪儿（位置用）。 */
+function setRemember(){
+  var v = $("view-set"); if (!v) return;
+  var bs = document.querySelectorAll(".ssdir .ssb.on, .ssnav .ssb.on");
+  MEM.setGo = bs.length ? (bs[0].getAttribute("data-go") || "") : "";
+  MEM.setTop = Math.max(0, Math.round(v.scrollTop));
+}
+function setRestore(){
+  if (!MEM.on) return;
+  var v = $("view-set"); if (!v || v.hidden) return;
+  if (MEM.setTop > 0) v.scrollTop = MEM.setTop;
+  if (MEM.setGo){ SPYLOCK = Date.now() + 900; setNavOn(MEM.setGo); }
+}
+
+/* 4.9.0 预设档：只往输入框里填，不保存、不重跑——套完还得自己点一次 */
+var PSET = {
+  def:    { opt_chg_min: 2,   opt_chg_max: 7.5, opt_turn_min: 2, opt_turn_max: 18, opt_amt: 0.8, opt_bonus_min: 2 },
+  strict: { opt_chg_min: 3,   opt_chg_max: 7,   opt_turn_min: 3, opt_turn_max: 12, opt_amt: 3,   opt_bonus_min: 2 },
+  loose:  { opt_chg_min: 1.5, opt_chg_max: 9,   opt_turn_min: 1, opt_turn_max: 25, opt_amt: 0.5, opt_bonus_min: 2 }
+};
+function applyPreset(k){
+  var set = PSET[k]; if (!set) return;
+  var box = $("s-params"); if (!box) return;
+  var ins = box.querySelectorAll("input[data-k]");
+  for (var i=0;i<ins.length;i++){
+    var kk = ins[i].getAttribute("data-k");
+    if (set.hasOwnProperty(kk)) ins[i].value = set[kk];
+  }
+  if (typeof onParamInput === "function") onParamInput();
+  var bs = document.querySelectorAll(".pst");
+  for (var q=0;q<bs.length;q++) bs[q].classList.toggle("on", bs[q].getAttribute("data-p") === k);
+  var nm = { def: "默认", strict: "严格", loose: "宽松" }[k] || k;
+  var hint = $("p-preset");
+  if (hint) hint.textContent = "已套用「" + nm + "」，还没保存";
+  toast("已套用「" + nm + "」——只是填进输入框，要点保存才生效");
+}
+
 function rollbackParams(){
   if (!confirm("回滚到上一版参数会立刻重跑一轮扫描，当前这一屏名单将被替换。继续？")) return;
   post("/api/params?rollback=1").then(function(d){
@@ -4813,6 +4892,11 @@ function bindAdd(){
         SPYLOCK = Date.now() + 1600; setNavOn(g);
       };
     }
+  })();
+  // 4.9.0：预设档三键
+  (function(){
+    var bs = document.querySelectorAll(".pst");
+    for (var i=0;i<bs.length;i++) bs[i].onclick = function(){ applyPreset(this.getAttribute("data-p")); };
   })();
   // 4.8.0：左目录滚动联动 + 设置备份
   (function(){
@@ -6794,11 +6878,15 @@ function switchView(v){
     // 切走时这个页面会重建参数表，没保存的改动就没了 —— 与其静默丢掉，不如说一句
     toast("参数有 " + P_DIRTY + " 项未保存，切走后这些改动会丢失", true);
   }
+  if (prev === "set" && v !== "set") setRemember();   // 4.9.0：走之前把"停在哪一组、滚到哪"记下
   $("view-set").hidden = (v !== "set");
   $("view-grid").hidden = (v !== "grid");
   if (v === "board") loadBoard();
   if (v === "money") loadMoney();
-  if (v === "set") { renderSet(); loadParams(); loadVersions(); loadJournal(); loadNamesStat(); setSpy(); }
+  if (v === "set") {
+    renderSet(); loadParams(); loadVersions(); loadJournal(); loadNamesStat(); setSpy();
+    setTimeout(setRestore, 500); setTimeout(setRestore, 1500);   // 4.9.0：两次，等内容撑高再校一遍
+  }
   if (v === "review") switchRvTab(RVTAB);
   if (v === "pick") loadCand();
   if (v === "detail"){
@@ -10492,7 +10580,8 @@ function runBench(){
      L2 后端 .prefs 的 ui_state，换浏览器/换机器/清缓存都还在（本地服务与页面时钟同源，ts 可直接比）。
    写入：本地立即写，后端 debounce 1000ms 合并成一次 POST，切页签、连点行都不会打出一串请求。 */
 var MEMKEY = "v4.ui.v1";
-var MEM = { on: true, ts: 0, tab: "", code: "", sort: "", desc: true, grp: "" };
+var MEM = { on: true, ts: 0, tab: "", code: "", sort: "", desc: true, grp: "",
+            setTop: 0, setGo: "" };   // 4.9.0：设置页停在哪、滚到哪
 var MEM_TOUCH = 0, MEM_T = 0;
 /* T-112「返回上一层」：页签之间跳转时把"从哪儿来的"压栈，按返回到上一视点。
    MEM_NB = 正在返回中，这一次 switchView 不许再压栈，否则会自己套自己转不出去。 */
@@ -10547,11 +10636,14 @@ function memMerge(a) {
   if (typeof a.sort === "string") MEM.sort = a.sort;
   if (typeof a.desc === "boolean") MEM.desc = a.desc;
   if (typeof a.grp === "string") MEM.grp = a.grp;
+  if (typeof a.setTop === "number" && a.setTop >= 0) MEM.setTop = Math.round(a.setTop);
+  if (typeof a.setGo === "string") MEM.setGo = a.setGo;
 }
 
 function memSnapshot() {
   return { ts: Date.now(), tab: VIEWCUR || "", code: SEL || "",
-           sort: sortKey || "", desc: !!sortDesc, grp: GRP || "" };
+           sort: sortKey || "", desc: !!sortDesc, grp: GRP || "",
+           setTop: MEM.setTop || 0, setGo: MEM.setGo || "" };
 }
 
 function memSave() {
@@ -10586,7 +10678,8 @@ function memPull() {
 }
 
 function memReset() {
-  MEM = { on: MEM.on, ts: 0, tab: "", code: "", sort: "", desc: true, grp: "" };
+  MEM = { on: MEM.on, ts: 0, tab: "", code: "", sort: "", desc: true, grp: "",
+          setTop: 0, setGo: "" };
   MEM_BACK = [];
   try { localStorage.removeItem(MEMKEY); } catch (e) { }
   fetch("/api/ui/state?d=" + encodeURIComponent("{}"),

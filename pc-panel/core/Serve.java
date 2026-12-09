@@ -27,7 +27,7 @@ public class Serve {
        两边的功能集合、发布节奏都不一样，硬合并只会让"这是哪个端的问题"更难问清。
        前端顶栏那个 "ver v12" 是**数据版本号**（每跑一轮 +1），跟这个不是一回事，
        容易看错，所以顶栏改叫"参数"，产品版本挪到设置页「关于」。 */
-    static final String APP = "4.8.0";
+    static final String APP = "4.9.0";
     static final String BUILD = "20261209";
     static volatile int V = 0;          // 数据版本号，前端靠它判断要不要重拉
     static volatile int CYCLE = 0;      // 已成功跑过几轮
@@ -1682,6 +1682,9 @@ public class Serve {
                     o.put("url", j.optString("url", ""));
                     o.put("at", j.optString("at", ""));
                     o.put("hasNew", cmpVer(APP, latest) < 0);
+                    // 4.9.0：线上版本文件若带 hist（最近几版），一并吐给界面，省得再抓一次
+                    org.json.JSONArray hh = j.optJSONArray("hist");
+                    o.put("hist", hh == null ? new org.json.JSONArray() : hh);
                     o.put("ok", true);
                 } catch (Throwable t) {
                     o.put("err", t.getClass().getSimpleName() + ": " + t.getMessage());
