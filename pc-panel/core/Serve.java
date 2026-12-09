@@ -27,7 +27,7 @@ public class Serve {
        两边的功能集合、发布节奏都不一样，硬合并只会让"这是哪个端的问题"更难问清。
        前端顶栏那个 "ver v12" 是**数据版本号**（每跑一轮 +1），跟这个不是一回事，
        容易看错，所以顶栏改叫"参数"，产品版本挪到设置页「关于」。 */
-    static final String APP = "4.9.0";
+    static final String APP = "4.10.0";
     static final String BUILD = "20261209";
     static volatile int V = 0;          // 数据版本号，前端靠它判断要不要重拉
     static volatile int CYCLE = 0;      // 已成功跑过几轮
@@ -929,6 +929,86 @@ public class Serve {
         return "{\"schema\":1,\"ok\":true,\"ts\":" + ts + "}";
     }
 
+    /* ---------------- /api/keys（4.10.0：快捷键可改） ----------------
+     * 只开放"动作型"五个：帮助 / 命令面板 / 截图 / 切主题 / 切网格。
+     * 切工作区 Ctrl+1~6、周期 1~5、↑↓ Enter Esc、Ctrl+A/Ctrl+C 这些是位置语义或系统习惯，
+     * 改了反而错位，所以不进表；F5 刷新与返回上一层标固定（F5 是所有人都长的肌肉记忆）。
+     * 存 prefs 的 hotkeys 键，结构 {act: combo}，与 ui_state 同一套；非法组合一律拒。
+     */
+    static final String K_KEYS = "hotkeys";
+    static final String[] KEY_EDIT = {"help", "pal", "shot", "theme", "grid"};
+    static final String[] KEY_FIX = {"refresh", "back"};
+    static final java.util.regex.Pattern KEY_COMBO =
+            java.util.regex.Pattern.compile("^(?:(?:ctrl|alt|shift)\\+)*(?:[a-z0-9]|f1|f2|backspace|enter|escape|space|arrowup|arrowdown|delete|tab)$");
+
+    static String keyDef(String act) {
+        switch (act) {
+            case "help":    return "?";
+            case "pal":     return "ctrl+k";
+            case "shot":    return "ctrl+shift+s";
+            case "theme":   return "ctrl+shift+l";
+            case "grid":    return "ctrl+g";
+            case "refresh": return "f5";
+            case "back":    return "backspace";
+        }
+        return "";
+    }
+
+    static String keysGet() {
+        org.json.JSONObject saved = null;
+        try {
+            String raw = Store.prefs(octx()).getString(K_KEYS, "");
+            if (raw != null && !raw.trim().isEmpty()) saved = new org.json.JSONObject(raw);
+        } catch (Throwable ignore) { }
+        org.json.JSONObject keys = new org.json.JSONObject();
+        org.json.JSONObject def = new org.json.JSONObject();
+        for (String a : KEY_EDIT) {
+            String d = keyDef(a);
+            def.put(a, d);
+            String v = saved == null ? "" : saved.optString(a, "");
+            keys.put(a, v.isEmpty() ? d : v);
+        }
+        for (String a : KEY_FIX) {
+            String d = keyDef(a);
+            def.put(a, d);
+            keys.put(a, d);      // 固定的即使被手改文件也按默认走，界面才说得准
+        }
+        org.json.JSONObject o = new org.json.JSONObject();
+        o.put("schema", 1);
+        o.put("ok", true);
+        o.put("keys", keys);
+        o.put("def", def);
+        org.json.JSONArray fx = new org.json.JSONArray();
+        for (String a : KEY_FIX) fx.put(a);
+        o.put("fix", fx);
+        return o.toString();
+    }
+
+    static String keysSet(String qs) {
+        org.json.JSONObject cur = new org.json.JSONObject();
+        try {
+            String raw = Store.prefs(octx()).getString(K_KEYS, "");
+            if (raw != null && !raw.trim().isEmpty()) cur = new org.json.JSONObject(raw);
+        } catch (Throwable ignore) { }
+        int n = 0;
+        for (String a : KEY_EDIT) {
+            String v = qp(qs, a).trim().toLowerCase();
+            if (v.isEmpty()) continue;
+            if (v.length() > 24 || !KEY_COMBO.matcher(v).matches())
+                return poolErr("组合不认识：" + a + "=" + v + "（要像 ctrl+k 或 f1 这种）");
+            cur.put(a, v);
+            n++;
+        }
+        if (n == 0) return poolErr("没有要改的项");
+        try {
+            Store.prefs(octx()).edit().putString(K_KEYS, cur.toString()).apply();
+        } catch (Throwable t) {
+            return poolErr("写 prefs 失败：" + t.getClass().getSimpleName());
+        }
+        String js = keysGet();
+        return js.replace("\"ok\":true", "\"ok\":true,\"n\":" + n);
+    }
+
     /* ---------------- /api/journal（T-51 / E8：journal 体积可见 + 归档，只搬不删） ----------------
      * 台账、复盘、重建都读 data/journal/*.jsonl，所以这里绝不做删除：
      * 过期文件整体 move 到 data/journal_archive/，读不到就当没有，但人工还能翻。
@@ -1478,6 +1558,7 @@ public class Serve {
                     && !"/api/scan".equals(path) && !"/api/journal/prune".equals(path)
                     && !"/api/names/reload".equals(path)
                     && !"/api/ui/state".equals(path)
+                    && !"/api/keys".equals(path)
                     && !"/api/flowscan".equals(path)
                     && !"/api/lhbscan".equals(path)
                     && !"/api/lan".equals(path)) {
@@ -1539,6 +1620,23 @@ public class Serve {
                 String body = paramsDryJson(qs);
                 send(s, "200 OK", "application/json; charset=utf-8",
                         body.getBytes(StandardCharsets.UTF_8));
+                return;
+            }
+            if ("/api/keys".equals(path)) {
+                if ("POST".equals(method)) {
+                    String g = writeGuard(origin, host, ctype);
+                    if (g != null) {
+                        send(s, "403 Forbidden", "application/json; charset=utf-8",
+                                poolErr(g).getBytes(StandardCharsets.UTF_8));
+                        return;
+                    }
+                    String body = keysSet(qs);
+                    send(s, body.contains("\"ok\":true") ? "200 OK" : "400 Bad Request",
+                            "application/json; charset=utf-8", body.getBytes(StandardCharsets.UTF_8));
+                    return;
+                }
+                send(s, "200 OK", "application/json; charset=utf-8",
+                        keysGet().getBytes(StandardCharsets.UTF_8));
                 return;
             }
             if ("/api/params".equals(path)) {

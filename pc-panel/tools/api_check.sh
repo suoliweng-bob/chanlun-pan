@@ -1053,6 +1053,23 @@ PYEOF
 [ $? -eq 0 ] && ok "开关本身过写保护（别的机器关不掉它）" || bad "开局域网后别的机器也能改开关"
 curl -s -X POST -o /dev/null -w '%{http_code}' "$B/api/lan?on=0" | grep -q '403' && ok "写接口缺 JSON 头一律拒" || bad "写接口对无头请求放行"
 
+# ---------- §6o 快捷键可改（4.10.0） ----------
+K0=$(curl -s "$B/api/keys")
+echo "$K0" | python3 -c "import json,sys;d=json.load(sys.stdin);k=d.get('keys',{});sys.exit(0 if d.get('ok') and len(k)==7 and k.get('pal')=='ctrl+k' else 1)" \
+  && ok "键位接口吐出七项、默认对得上" || bad "键位接口没吐出七项或默认值不对"
+echo "$K0" | python3 -c "import json,sys;d=json.load(sys.stdin);sys.exit(0 if d.get('fix')==['refresh','back'] else 1)" \
+  && ok "刷新与返回被标成固定项（不让人改）" || bad "固定项没标出来，前端会当成能改"
+tailk=$(curl -s -X POST -H "Content-Type: application/json" -d '{}' "$B/api/keys?theme=ctrl%2Balt%2Bt")
+echo "$tailk" | python3 -c "import json,sys;d=json.load(sys.stdin);sys.exit(0 if d.get('n')==1 and d.get('keys',{}).get('theme')=='ctrl+alt+t' else 1)" \
+  && ok "改键生效并回吐新表" || bad "改键没生效"
+curl -s -X POST -H "Content-Type: application/json" -d '{}' "$B/api/keys?help=q%21" | grep -q '"ok":false' \
+  && ok "认不出的组合被拒（不会写进表里）" || bad "乱填的组合被收下了"
+curl -s -X POST -H "Content-Type: application/json" -d '{}' "$B/api/keys?refresh=ctrl%2Br" | grep -q '"ok":false' \
+  && ok "固定项改不动（挡在服务端，不只靠界面）" || bad "固定项能被接口改掉"
+curl -s -X POST -o /dev/null -w '%{http_code}' "$B/api/keys?pal=f9" | grep -q '403' \
+  && ok "改键接口缺 JSON 头一律拒" || bad "改键接口对无头请求放行"
+curl -s -X POST -H "Content-Type: application/json" -d '{}' "$B/api/keys?theme=ctrl%2Bshift%2Bl" > /dev/null
+
 rm -f /tmp/_pool_bak.$$
 
 echo "===== $PASS 通过 / $FAIL 失败 ====="

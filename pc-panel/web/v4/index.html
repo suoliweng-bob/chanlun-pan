@@ -293,6 +293,15 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 .pset{display:flex;gap:8px;align-items:center;margin:6px 0 0;font-size:11px;color:var(--t3);flex-wrap:wrap}
 .pset .sbtn{height:22px;padding:0 9px;font-size:10.5px}
 .pset .sbtn.on{border-color:#3E7FA8;color:#BFE0F5}
+/* 4.10.0 快捷键表（设置页） */
+.ktab{width:100%;border-collapse:collapse;font-size:12px}
+.ktab th{text-align:left;font-weight:400;color:var(--t3);font-size:10.5px;padding:2px 10px 6px 0}
+.ktab th:nth-child(2){width:150px}
+.ktab th:nth-child(3){width:150px}
+.ktab td{padding:4px 10px 4px 0;border-bottom:1px solid rgba(255,255,255,.04);vertical-align:middle}
+.ktab td:nth-child(2) kbd{font-size:11px}
+.ktab .sbtn{height:22px;padding:0 8px;font-size:10.5px}
+.ktab .sbtn.on{border-color:#C8892B;color:#F4C77B}
 /* 4.9.0 更新日志 */
 .vhist{margin-top:8px}
 .vhist .vh{display:flex;gap:8px;font-size:11.5px;padding:4px 0;align-items:flex-start;
@@ -1611,6 +1620,15 @@ html[data-theme="light"] .mbx{background:#F1F5FB}
             窗口位置/大小做不到：页面跑在浏览器里，拿不到也改不了窗口几何，那是启动器的事。
           </div>
         </div>
+        </div>
+
+        <div class="setsec">
+          <h4>快捷键<span class="dim2">只开放五件常用事，F5 与返回固定</span><span class="stg now">立即</span><span class="sshare pc">只影响这台电脑</span></h4>
+          <div id="s-keys"><div class="dim">读取中…</div></div>
+          <div class="shint">
+            改完立刻生效，不用重启；存本机 <code>data/*.prefs</code>，跟"上次操作记忆"一样跟着数据目录走。<br>
+            切工作区 Ctrl+1~6、周期 1~5、↑↓ / Enter / Esc、Ctrl+A / Ctrl+C 是位置语义和系统习惯，不进可改表。
+          </div>
         </div>
 
         <div class="sgroup" id="sg-exp">
@@ -4142,6 +4160,136 @@ function expPick(){
   expRows(ps, "选股_" + today8() + ".csv");
 }
 
+/* ---------------- 快捷键面板（T-42） ----------------
+   4.10.0：表里五个动作（帮助/命令面板/截图/切主题/切网格）改成可改键位，
+   其余仍是硬编码——位置语义（Ctrl+1~6、1~5）和系统习惯（Esc/Ctrl+A/Ctrl+C）不该让人改，
+   F5 与"返回上一层"也固定：那是跨软件一致的肌肉记忆，改了只会自己绊自己。 */
+var KEYS_DEF = { help: "?", pal: "ctrl+k", shot: "ctrl+shift+s", theme: "ctrl+shift+l",
+                 grid: "ctrl+g", refresh: "f5", back: "backspace" };
+var KEYS = {};
+for (var _k in KEYS_DEF) KEYS[_k] = KEYS_DEF[_k];
+var KEYS_FIX = { refresh: 1, back: 1 };
+var KEY_LABEL = { help: "打开快捷键帮助", pal: "命令面板", shot: "截图当前这一屏",
+                  theme: "切主题（深→灰→浅）", grid: "切网格 / 盯盘",
+                  refresh: "刷新全部行情", back: "返回上一层" };
+var KEY_WORD = { ctrl: "Ctrl", alt: "Alt", shift: "Shift", backspace: "Backspace",
+                 enter: "Enter", escape: "Esc", space: "空格", arrowup: "↑",
+                 arrowdown: "↓", arrowleft: "←", delete: "Delete", tab: "Tab" };
+
+function comboOf(ev){
+  var p = [];
+  if (ev.ctrlKey || ev.metaKey) p.push("ctrl");
+  if (ev.altKey) p.push("alt");
+  if (ev.shiftKey) p.push("shift");
+  var k = ev.key || "";
+  if (k === " ") k = "space";
+  k = k.toLowerCase();
+  if (!k) return "";
+  p.push(k);
+  return p.join("+");
+}
+function keyAct(ev){
+  var c = comboOf(ev);
+  if (!c) return "";
+  for (var a in KEYS) if (KEYS[a] === c) return a;
+  return "";
+}
+function fmtCombo(c){
+  if (!c) return "—";
+  return c.split("+").map(function(x){
+    return KEY_WORD[x] || (x.length === 1 ? x.toUpperCase() : x.charAt(0).toUpperCase() + x.slice(1));
+  }).join(" + ");
+}
+function loadKeys(){
+  return get("/api/keys").then(function(d){
+    if (d && d.keys){
+      for (var a in d.keys) KEYS[a] = d.keys[a];
+      if (d.def) KEYS_DEF = d.def;
+    }
+    renderKeyTable(); renderHelpKeys();
+  }).catch(function(){
+    renderKeyTable(); renderHelpKeys();
+  });
+}
+function renderHelpKeys(){
+  var rows = document.querySelectorAll(".kb tr[data-hk]");
+  for (var i=0;i<rows.length;i++){
+    var a = rows[i].getAttribute("data-hk");
+    var td = rows[i].getElementsByTagName("td")[0];
+    if (!td || !KEYS[a]) continue;
+    var ws = fmtCombo(KEYS[a]).split(" + ");
+    td.innerHTML = ws.map(function(w){ return "<kbd>" + esc(w) + "</kbd>"; }).join("+");
+  }
+}
+function renderKeyTable(){
+  var box = $("s-keys"); if (!box) return;
+  if (!box.getAttribute("data-built") || true){
+    var acts = ["help", "pal", "shot", "theme", "grid", "refresh", "back"];
+    var h = '<table class="ktab"><tr><th>做什么</th><th>当前组合</th><th></th></tr>';
+    for (var i=0;i<acts.length;i++){
+      var a = acts[i], fix = !!KEYS_FIX[a];
+      h += '<tr><td>' + esc(KEY_LABEL[a]) + '</td>'
+         + '<td><kbd>' + esc(fmtCombo(KEYS[a])) + '</kbd></td>'
+         + '<td>' + (fix
+              ? '<span class="dim" style="font-size:10.5px">固定，不开放改</span>'
+              : '<button class="sbtn kedit" data-a="' + a + '">改</button> '
+                + '<button class="sbtn kdef" data-a="' + a + '">恢复默认</button>')
+         + '</td></tr>';
+    }
+    box.innerHTML = h + '</table>';
+    var ed = box.querySelectorAll(".kedit");
+    for (var q=0;q<ed.length;q++) ed[q].onclick = function(){ beginKeyEdit(this.getAttribute("data-a"), this); };
+    var df = box.querySelectorAll(".kdef");
+    for (var r=0;r<df.length;r++) df[r].onclick = function(){
+      var a = this.getAttribute("data-a");
+      if (KEYS[a] === KEYS_DEF[a]){ toast("已经是默认组合了"); return; }
+      commitKey(a, KEYS_DEF[a]);
+    };
+  }
+}
+function beginKeyEdit(a, btn){
+  if (KEYS_FIX[a]){ toast("这一项固定，不能改", true); return; }
+  var old = btn.textContent;
+  btn.textContent = "按键…";
+  btn.classList.add("on");
+  var done = false;
+  function h(ev){
+    if (done) return;
+    ev.preventDefault();
+    ev.stopPropagation();
+    if (ev.key === "Escape"){
+      done = true;
+      document.removeEventListener("keydown", h, true);
+      btn.textContent = old; btn.classList.remove("on");
+      return;
+    }
+    var c = comboOf(ev);
+    if (!c || /^(ctrl|alt|shift)$/.test(c)) return;   // 只按修饰键，继续等真正的键
+    done = true;
+    document.removeEventListener("keydown", h, true);
+    btn.textContent = old; btn.classList.remove("on");
+    commitKey(a, c);
+  }
+  document.addEventListener("keydown", h, true);
+}
+function commitKey(a, c){
+  if (KEYS_FIX[a]){ toast("这一项固定，不能改", true); return; }
+  if (!c) return;
+  var clash = "";
+  for (var k in KEYS) if (k !== a && !KEYS_FIX[k] && KEYS[k] === c) clash = k;
+  if (clash && !confirm("这个组合已经给「" + KEY_LABEL[clash] + "」用了。\n替换后它会回到默认（"
+        + fmtCombo(KEYS_DEF[clash]) + "）。继续？")) return;
+  var q = a + "=" + encodeURIComponent(c);
+  if (clash) q += "&" + clash + "=" + encodeURIComponent(KEYS_DEF[clash]);
+  post("/api/keys?" + q).then(function(d){
+    if (d && d.keys) for (var k2 in d.keys) KEYS[k2] = d.keys[k2];
+    renderKeyTable(); renderHelpKeys();
+    toast(clash
+      ? ("已改「" + KEY_LABEL[a] + "」为 " + fmtCombo(c) + "；「" + KEY_LABEL[clash] + "」回到默认")
+      : ("已改「" + KEY_LABEL[a] + "」为 " + fmtCombo(c)));
+  }).catch(function(e){ toast(e.message, true); });
+}
+
 /* ---------------- 快捷键面板（T-42） ---------------- */
 function openHelp(){
   var m = $("helpmask");
@@ -4963,30 +5111,19 @@ function bindAdd(){
   if ($("helpx")) $("helpx").onclick = closeHelp;
   var hmask = $("helpmask");
   if (hmask) hmask.onmousedown = function(ev){ if (ev.target === hmask) closeHelp(); };
+  loadKeys();   // 4.10.0：启动就按服务端的键位走，不等用户进设置页
   document.addEventListener("keydown", function(ev){
-    // Ctrl+Shift+L 切主题：打字时也放行（这是全局外观，跟输入内容无关）
-    if (ev.ctrlKey && ev.shiftKey && (ev.key === "L" || ev.key === "l")){
-      ev.preventDefault(); toggleTheme(); return;
-    }
-    // Ctrl+Shift+S 截图：浏览器自己也可能占这个组合（另存为/网页捕获），
-    // 拦住之后照样出图；万一被浏览器抢走，顶栏「截图」按钮永远在
-    // Ctrl+K：命令面板。放在最前面，输入框里也能唤出（搜代码时不抢 A/C，但 K 是显式组合键）
-    if (ev.ctrlKey && (ev.key === "k" || ev.key === "K")){
-      ev.preventDefault();
-      if (PAL.on) closePal(); else openPal();
-      return;
-    }
-    if (ev.ctrlKey && ev.shiftKey && (ev.key === "S" || ev.key === "s")){
-      ev.preventDefault(); shotPage(); return;
-    }
-    if (ev.ctrlKey && !ev.shiftKey && (ev.key === "g" || ev.key === "G")){
-      ev.preventDefault(); switchView(VIEWCUR === "grid" ? "watch" : "grid"); return;
-    }
+    // 4.10.0：这五个动作走可改键位表。顺序未变——都带 Ctrl 类修饰，打字时也放行
+    var ka = keyAct(ev);
+    if (ka === "theme"){ ev.preventDefault(); toggleTheme(); return; }
+    if (ka === "pal"){ ev.preventDefault(); if (PAL.on) closePal(); else openPal(); return; }
+    if (ka === "shot"){ ev.preventDefault(); shotPage(); return; }
+    if (ka === "grid"){ ev.preventDefault(); switchView(VIEWCUR === "grid" ? "watch" : "grid"); return; }
     var t = ev.target || {};
     var tag = (t.tagName || "").toLowerCase();
     var typing = (tag === "input" || tag === "textarea" || t.isContentEditable === true);
     if (typing) return;
-    if (ev.key === "?" || ev.key === "F1"){
+    if (ka === "help" || ev.key === "F1"){
       ev.preventDefault();
       if ($("helpmask") && !$("helpmask").hidden) closeHelp(); else openHelp();
       return;
@@ -10856,16 +10993,16 @@ else boot();
     <div style="padding:10px 12px 12px">
       <div class="kbh">表格：点选看详情；Ctrl+点击多选，Shift+点击连选，Ctrl+A 全选</div>
       <table class="kb">
-        <tr><td><kbd>Ctrl</kbd>+<kbd>K</kbd></td><td>命令面板：搜功能名直接执行（功能入口放不下时都收在这里）</td></tr>
-        <tr><td><kbd>?</kbd> / <kbd>F1</kbd></td><td>开关这张表</td></tr>
+        <tr data-hk="pal"><td><kbd>Ctrl</kbd>+<kbd>K</kbd></td><td>命令面板：搜功能名直接执行（功能入口放不下时都收在这里）</td></tr>
+        <tr data-hk="help"><td><kbd>?</kbd> / <kbd>F1</kbd></td><td>开关这张表</td></tr>
         <tr><td><kbd>Ctrl</kbd>+<kbd>C</kbd></td><td>复制选中行（多选时为 TSV，可直接贴 Excel）</td></tr>
         <tr><td><kbd>Ctrl</kbd>+<kbd>A</kbd></td><td>全选当前表格</td></tr>
         <tr><td><kbd>Ctrl</kbd>+<kbd>1</kbd>…<kbd>6</kbd></td><td>切到 盯盘 / 选股 / 板块 / 复盘 / 设置 / 详情</td></tr>
         <tr><td><kbd>↑</kbd> <kbd>↓</kbd></td><td>上下移动选中行</td></tr>
         <tr><td><kbd>Enter</kbd></td><td>打开选中行详情</td></tr>
         <tr><td><kbd>F5</kbd></td><td>刷新全部行情（重拉数据，不重载页面；查程序新版请到设置页「关于」）</td></tr>
-        <tr><td><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>L</kbd></td><td>切主题（深 → 灰 → 浅）</td></tr>
-        <tr><td><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>S</kbd></td><td>把当前这一屏存成 PNG（同顶栏「截图」）</td></tr>
+        <tr data-hk="theme"><td><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>L</kbd></td><td>切主题（深 → 灰 → 浅）</td></tr>
+        <tr data-hk="shot"><td><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>S</kbd></td><td>把当前这一屏存成 PNG（同顶栏「截图」）</td></tr>
         <tr><td><kbd>Esc</kbd></td><td>关弹层 / 清多选</td></tr>
         <tr><td>双击行</td><td>看详情</td></tr>
         <tr><td>右键行</td><td>详情 / 板块 / 公告 / 自选 / 代码 / 导出 / 移出</td></tr>
