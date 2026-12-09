@@ -71,8 +71,11 @@ def raw_url(repo, branch, rel):
     if 'gitee.com' in b:
         return '%s/raw/%s/%s' % (b, branch, rel)
     if 'github.com' in b:
+        # NOT raw.githubusercontent.com: measured on the panel's machine it
+        # times out (000 after 15s), while github.com/<u>/<r>/raw/<branch>/...
+        # answers 200 in under a second. Same bytes, different host.
         path = b[len('https://github.com/'):]
-        return 'https://raw.githubusercontent.com/%s/%s/%s' % (path, branch, rel)
+        return 'https://github.com/%s/raw/%s/%s' % (path, branch, rel)
     if 'gitlab.com' in b:
         return '%s/-/raw/%s/%s' % (b, branch, rel)
     return '%s/raw/%s/%s' % (b, branch, rel)
@@ -86,6 +89,7 @@ def main():
     ap.add_argument('--branch', default='', help='default: whatever the clone has, master if empty')
     ap.add_argument('--dir', default=os.path.expanduser('~/.chanlun-ptr-repo'))
     ap.add_argument('--msg', default='')
+    ap.add_argument('--push-url', default='', help='git@... remote for push; default = repo')
     ap.add_argument('--dry', action='store_true')
     ap.add_argument('--no-verify', action='store_true')
     a = ap.parse_args()
@@ -152,7 +156,7 @@ def main():
     else:
         sh(['git', 'commit', '-m', msg], cwd=src_dir)
 
-    url = push_url(a.repo, a.user, a.token)
+    url = a.push_url or push_url(a.repo, a.user, a.token)
     # keep the token out of .git/config: push to an explicit url
     sh(['git', 'push', '--force', url, 'HEAD:refs/heads/%s' % branch], cwd=src_dir)
     print('pushed to %s (branch %s)' % (a.repo, branch))

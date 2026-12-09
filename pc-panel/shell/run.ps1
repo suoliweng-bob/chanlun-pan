@@ -40,4 +40,4 @@ $cp = (Join-Path $root 'core\out') + ';' + (Join-Path $root 'core\json.jar')
 Set-Location -LiteralPath $root
 
 Write-Host "本地服务启动中：每 $Interval 秒一轮，地址 http://127.0.0.1:$Port"
-& $java '-Dfile.encoding=UTF-8' '-cp' $cp 'com.doubao.chanlun.Serve' $root $Interval $Port
+& $java '-Dfile.encoding=UTF-8' '-Djava.net.preferIPv4Stack=true' '-cp' $cp 'com.doubao.chanlun.Serve' $root $Interval $Port
