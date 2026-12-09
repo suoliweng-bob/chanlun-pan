@@ -24,6 +24,9 @@ import java.util.List;
  */
 public class ThemeActivity extends Activity {
 
+    /** 12-10：主题个股的口径筛选。0 全部 / 1 净流入 ≥0.5亿 / 2 净流出 ≥0.5亿 / 3 只看名单 */
+    int stkMode = 0;
+
     LinearLayout list, tabs;
     TextView head;
     String mode = "最强";
@@ -286,6 +289,7 @@ public class ThemeActivity extends Activity {
      * 数据全部本地表（board.json 成分 + stockflow 盘后净额 + lhb 上榜），不联网、不推测。
      */
     void addThemeStocks(BoardHot.T th) {
+        final String[] SNm = {"全部", "净流入 ≥0.5亿", "净流出 ≥0.5亿", "只看名单"};
         try { StockFlow.load(this); } catch (Throwable ignore) { }
         try { Lhb.load(this); } catch (Throwable ignore) { }
         final java.util.HashMap<String, String[]> M = new java.util.HashMap<String, String[]>();
@@ -331,12 +335,65 @@ public class ThemeActivity extends Activity {
             }
         });
 
+        // 12-10：按口径先裁一遍，再排「流入前 12」与「流出前三」
+        if (stkMode != 0) {
+            java.util.Iterator<String> it0 = codes.iterator();
+            while (it0.hasNext()) {
+                String cd = it0.next();
+                double v = NV.containsKey(cd) ? (NV.get(cd) == null ? Double.NaN : NV.get(cd)) : Double.NaN;
+                if (stkMode == 3) { if (!pk.contains(cd)) it0.remove(); continue; }
+                if (Double.isNaN(v)) { it0.remove(); continue; }
+                if (stkMode == 1 && v < 0.5) it0.remove();
+                if (stkMode == 2 && v > -0.5) it0.remove();
+            }
+            if (codes.isEmpty()) {
+                LinearLayout boxE = new LinearLayout(this);
+                boxE.setOrientation(LinearLayout.VERTICAL);
+                boxE.setPadding(dp(10), dp(2), dp(10), dp(6));
+                TextView e = new TextView(this);
+                e.setText("这个主题下没有满足「" + SNm[stkMode] + "」的票（产线盘后口径，阈值 0.5 亿）");
+                e.setTextSize(11);
+                e.setTextColor(Palette.TXT5);
+                e.setPadding(dp(2), dp(6), dp(2), dp(6));
+                boxE.addView(e);
+                list.addView(boxE);
+                return;
+            }
+        }
+
         LinearLayout box = new LinearLayout(this);
         box.setOrientation(LinearLayout.VERTICAL);
         box.setPadding(dp(10), dp(2), dp(10), dp(6));
 
+        // 12-10：口径胶囊。钱多钱少要能筛，「0.5 亿」是按票均量取的档位：
+        // 一只票当日主力净额过 0.5 亿，才算有方向；不到的都是噪音，混在 222 只里没法看。
+        LinearLayout chips = new LinearLayout(this);
+        chips.setOrientation(LinearLayout.HORIZONTAL);
+        chips.setPadding(0, 0, 0, dp(3));
+        for (int i = 0; i < SNm.length; i++) {
+            final int si = i;
+            boolean on = stkMode == i;
+            TextView ch = new TextView(this);
+            ch.setText(SNm[i]);
+            ch.setTextSize(10.5f);
+            ch.setTextColor(on ? Palette.KEY : Palette.TXT4);
+            ch.setPadding(dp(8), dp(3), dp(8), dp(3));
+            ch.setBackground(Ui.bg(on ? Palette.TINT_KEY : Palette.ROW,
+                    on ? Palette.KEY_40 : Palette.FLAT_LINE, Ui.R_CHIP, this));
+            LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+            clp.rightMargin = dp(5);
+            ch.setLayoutParams(clp);
+            ch.setOnClickListener(new View.OnClickListener() {
+                @Override public void onClick(View v) { stkMode = si; render(); }
+            });
+            chips.addView(ch);
+        }
+        box.addView(chips);
+
         TextView hd = new TextView(this);
-        hd.setText("本主题个股 · 先名单后资金 ｜ 共 " + M.size() + " 只"
+        hd.setText("本主题个股 · 先名单后资金" + (stkMode == 0 ? "" : " · " + SNm[stkMode]) + " ｜ 共 "
+                + (stkMode == 0 ? M.size() : codes.size()) + " 只"
                 + (StockFlow.ok() ? " ｜ 净流入 " + inN + " · 净流出 " + outN
                    + " · 合计 " + Num.amtSigned(sum) + "（" + StockFlow.date() + " 盘后）"
                    : " ｜ 资金表未落地，只按名单/代码排"));
@@ -346,6 +403,7 @@ public class ThemeActivity extends Activity {
         hd.setLineSpacing(dp(2), 1f);
         box.addView(hd);
 
+
         // 12-10：只给「流入前 12」会把净流出最大的那几只挡住（圣邦今天 -3.55 亿，在前 12 里根本看不到）。
         // 补一行「净流出前三」——量化资金的操作是双向的，只报流入等于只讲一半。
         java.util.List<String> outs = new java.util.ArrayList<String>();
@@ -354,7 +412,7 @@ public class ThemeActivity extends Activity {
         java.util.Collections.sort(outs, new java.util.Comparator<String>() {
             @Override public int compare(String a, String b) { return Double.compare(NV.get(a), NV.get(b)); }
         });
-        if (!outs.isEmpty()) {
+        if (!outs.isEmpty() && stkMode != 1) {
             StringBuilder ob = new StringBuilder("净流出前三：");
             int lim = Math.min(3, outs.size());
             for (int i = 0; i < lim; i++) {
