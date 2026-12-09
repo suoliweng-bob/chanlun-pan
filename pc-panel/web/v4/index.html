@@ -349,6 +349,23 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 .emo-b .r i{font-style:normal;color:var(--t1);font-family:var(--mono,monospace)}
 .emo-b .r .dg{color:var(--t3)}
 .shint{font-size:10.5px;color:#5F6E7E;line-height:1.6;margin-top:6px}
+/* 4.7.1 参数表格：名称 / 当前 / 默认 / 范围 / 影响，超范围整行泛红并锁保存 */
+.ptab{width:100%;border-collapse:collapse;font-size:11.5px;table-layout:fixed}
+.ptab .phead th{font-weight:400;color:var(--t3);text-align:left;padding:0 6px 5px 0;
+  border-bottom:1px solid var(--line);font-size:10.5px}
+.ptab .prow td{padding:4px 6px 4px 0;border-bottom:1px solid rgba(255,255,255,.04)}
+.ptab .phead th:nth-child(1){width:118px}
+.ptab .phead th:nth-child(2){width:92px}
+.ptab .phead th:nth-child(3){width:54px}
+.ptab .phead th:nth-child(4){width:82px}
+.ptab .pn{color:var(--t2);width:118px}
+.ptab .rng{color:var(--t3);width:82px;font-variant-numeric:tabular-nums}
+.ptab .pdesc{color:#5F6E7E;font-size:10.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ptab .pin{width:84px}
+.ptab td.bad{background:rgba(255,107,107,.10)}
+.ptab td.bad .pin{border-color:#FF6B6B}
+#p-dry{color:#7E8B99}
+.sbtn:disabled{opacity:.45;cursor:not-allowed}
 /* T-51：数据维护的两行读数 */
 .jrow{display:flex;align-items:center;gap:10px;height:24px;font-size:11.5px;color:var(--t2)}
 .jrow span{width:56px;color:var(--t3);flex:0 0 auto}
@@ -1380,6 +1397,7 @@ html[data-theme="light"] .mbx{background:#F1F5FB}
         <div class="setsec">
           <h4>选股参数<span class="dim2">T-44</span><span class="stg next">下一轮</span></h4>
           <div id="s-params"><div class="dim">读取中…</div></div>
+          <div class="shint" id="p-dry" style="min-height:17px"></div>
           <div class="srowb">
             <button class="sbtn" id="p-save">保存并重跑一轮</button>
             <button class="sbtn" id="p-only">只保存（下一轮生效）</button>
@@ -4259,21 +4277,29 @@ function loadParams(){
   return get("/api/params").then(function(d){
     PARAMS = d;
     PBASE = {};
-    var h = "", ps = d.params || [];
+    var h = '<table class="ptab"><tr class="phead"><th>参数</th><th>当前</th><th>默认</th>'
+          + '<th>范围</th><th>影响哪一步</th></tr>', ps = d.params || [];
     for (var i=0;i<ps.length;i++){
       var p = ps[i];
       PBASE[p.k] = Number(p.v);
-      h += '<div class="srow"><span>' + esc(p.name) + '</span>'
-         + '<input class="pin" type="number" step="0.1" min="0" max="1000" data-k="' + esc(p.k)
-         + '" value="' + p.v + '">'
-         + '<span class="dim" style="font-size:10.5px">默认 ' + p.def + (p.set ? "" : "（在用默认）") + '</span></div>';
+      var rng = (p.lo == null) ? "—" : (p.lo + "–" + p.hi + (p.unit || ""));
+      h += '<tr class="prow"><td class="pn">' + esc(p.name) + '</td>'
+         + '<td><input class="pin" type="number" step="0.1" data-k="' + esc(p.k)
+         + '" data-lo="' + (p.lo == null ? "" : p.lo) + '" data-hi="' + (p.hi == null ? "" : p.hi)
+         + '" value="' + p.v + '"></td>'
+         + '<td class="dim2">' + p.def + '</td>'
+         + '<td class="rng">' + esc(rng) + '</td>'
+         + '<td class="pdesc" title="' + esc(p.desc || "") + '">' + esc(p.desc || "") + '</td></tr>';
     }
-    h += '<div class="shint">当前口径指纹 <code>' + esc(d.fp || "—")
-       + '</code>　历史存档 ' + (d.n_ver || 0) + ' 版</div>';
+    h += '</table><div class="shint">当前口径指纹 <code>' + esc(d.fp || "—")
+       + '</code>　历史存档 ' + (d.n_ver || 0) + ' 版'
+       + (ps.length && !ps[0].set ? "　·　六项都在用默认值" : "") + '</div>';
     box.innerHTML = h;
     var ins = box.querySelectorAll("input[data-k]");
-    for (var j=0;j<ins.length;j++) ins[j].oninput = updateDirty;
+    for (var j=0;j<ins.length;j++) ins[j].oninput = onParamInput;
     updateDirty();
+    checkRange();
+    applyDry();
   }).catch(function(e){
     box.innerHTML = '<div class="dim">参数读取失败：' + esc(e.message) + '</div>';
   });
@@ -4300,6 +4326,65 @@ function updateDirty(){
   }
   P_DIRTY = n;
   return n;
+}
+
+/* 4.7.1：参数输入统一入口 —— 先算脏标记，再看越界，最后排一次预览 */
+function onParamInput(){
+  updateDirty();
+  checkRange();
+  scheduleDry();
+}
+
+/* 越界就整行泛红、保存按钮置灰：与其点到后端被告知"要在 0~10 之间"，不如当场看见 */
+function checkRange(){
+  var box = $("s-params"), note = $("p-dry");
+  if (!box) return 0;
+  var ins = box.querySelectorAll("input[data-k]"), bad = 0, first = "";
+  for (var i=0;i<ins.length;i++){
+    var lo = ins[i].getAttribute("data-lo"), hi = ins[i].getAttribute("data-hi");
+    var v = Number(ins[i].value);
+    var out = !isFinite(v) || (lo !== "" && v < Number(lo)) || (hi !== "" && v > Number(hi));
+    var td = ins[i].parentNode;
+    if (out){
+      if (td.className.indexOf("bad") < 0) td.className += " bad";
+      bad++;
+      if (!first) first = (lo !== "" ? ("要在 " + lo + "–" + hi) : "不是数字");
+    } else if (td.className.indexOf("bad") >= 0){
+      td.className = td.className.replace(" bad", "");
+    }
+  }
+  var sv = $("p-save"), on = $("p-only");
+  if (sv) sv.disabled = bad > 0;
+  if (on) on.disabled = bad > 0;
+  if (bad > 0 && note) note.textContent = "有 " + bad + " 项超出范围（" + first + "），改回去才能保存";
+  return bad;
+}
+
+/* 影响预估：用手指头数得出来的那种"改完会发生什么"。450ms 防抖，手快连改只认最后一次 */
+function scheduleDry(){
+  clearTimeout(scheduleDry._t);
+  scheduleDry._t = setTimeout(applyDry, 450);
+}
+function applyDry(){
+  var t = $("p-dry"), box = $("s-params");
+  if (!t || !box) return;
+  if (checkRange() > 0) return;
+  var ins = box.querySelectorAll("input[data-k]"), q = [];
+  for (var i=0;i<ins.length;i++)
+    q.push(ins[i].getAttribute("data-k") + "=" + encodeURIComponent(ins[i].value));
+  var seq = (applyDry._n = (applyDry._n || 0) + 1);
+  t.textContent = "正在用这一轮行情试算…";
+  get("/api/params/dry?" + q.join("&")).then(function(d){
+    if (seq !== applyDry._n) return;
+    var s = "按这套口径，这一轮 " + d.neu.n + " 只里还有 " + d.neu.pass + " 只符合";
+    var dr = d.drop || [], ad = d.add || [];
+    if (dr.length) s += "；会被挡掉 " + dr.length + " 只（" + dr[0].name + " " + dr[0].why + (dr.length > 1 ? " 等" : "") + "）";
+    if (ad.length) s += "；另有 " + ad.length + " 只会因此重新进得来";
+    if (!dr.length && !ad.length) s += "，和现在一样";
+    t.textContent = s + "｜只算名单内这几只";
+  }).catch(function(e){
+    if (seq === applyDry._n) t.textContent = "预览取不到：" + e.message;
+  });
 }
 
 /* 只保存不重跑（4.7.0）：盘中先记下新口径、收盘再让它生效，不用怕点一下就打断当前名单 */
@@ -4344,6 +4429,7 @@ function resetParams(){
     var k = ins[i].getAttribute("data-k");
     for (var j=0;j<ps.length;j++) if (ps[j].k === k) ins[i].value = ps[j].def;
   }
+  onParamInput();
   toast("已填回默认值，点「保存并重跑一轮」才生效");
 }
 

@@ -689,6 +689,26 @@ eq "GET /api/params 用 GET 不改状态" "$(curl -s -X GET -H "Content-Type: ap
 BADP=$(curl -s -X POST -H "Content-Type: application/json" "$B/api/params?opt_chg_min=9&opt_chg_max=3")
 echo "$BADP" | grep -q '"ok":false' && ok "涨幅下限≥上限被拒" || bad "非法组合居然过了：$BADP"
 
+# ---- 参数元数据与影响预估（4.7.1）----
+echo "$PJ" | python3 -c 'import sys,json;ps=json.load(sys.stdin)["params"];assert all(("lo" in p and "hi" in p and "unit" in p and "desc" in p) for p in ps)' \
+  && ok "每个参数带 lo/hi/unit/desc" || bad "参数元数据缺字段"
+BIGV=$(curl -s -X POST -H "Content-Type: application/json" "$B/api/params?opt_chg_min=12")
+echo "$BIGV" | grep -q '"ok":false' && ok "保存拦超范围（涨幅下限>10）" || bad "12 被存进去了：$BIGV"
+DRY=$(curl -s "$B/api/params/dry?opt_amt=0.8")
+echo "$DRY" | python3 -c 'import sys,json;d=json.load(sys.stdin);assert d["ok"] and d["schema"]==1 and 0<=d["neu"]["pass"]<=d["neu"]["n"]' \
+  && ok "dry 给 n/pass 计数" || bad "dry 不对：$DRY"
+echo "$DRY" | grep -q '"note"' && ok "dry 交代覆盖范围" || bad "dry 没有 note"
+DRYX=$(curl -s "$B/api/params/dry?opt_chg_min=12")
+echo "$DRYX" | grep -q '"ok":false' && ok "dry 同样拦超范围" || bad "dry 放过 12：$DRYX"
+V0=$(curl -s "$B/api/version" | python3 -c 'import sys,json;print(json.load(sys.stdin)["v"])')
+curl -s "$B/api/params/dry?opt_amt=3" >/dev/null
+V1=$(curl -s "$B/api/version" | python3 -c 'import sys,json;print(json.load(sys.stdin)["v"])')
+eq "dry 不产生新数据版本" "$V0" "$V1"
+NV0=$(curl -s "$B/api/params" | python3 -c 'import sys,json;print(json.load(sys.stdin)["n_ver"])')
+curl -s "$B/api/params/dry?opt_amt=3" >/dev/null
+NV1=$(curl -s "$B/api/params" | python3 -c 'import sys,json;print(json.load(sys.stdin)["n_ver"])')
+eq "dry 不追加参数存档" "$NV0" "$NV1"
+
 # ---- journal 体积与归档（T-51 / E8）----
 JJ=$(curl -s "$B/api/journal/stat")
 echo "$JJ" | grep -q '"schema":1' && ok "GET /api/journal/stat 给统计" || bad "journal 统计不对：$JJ"

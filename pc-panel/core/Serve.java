@@ -27,7 +27,7 @@ public class Serve {
        两边的功能集合、发布节奏都不一样，硬合并只会让"这是哪个端的问题"更难问清。
        前端顶栏那个 "ver v12" 是**数据版本号**（每跑一轮 +1），跟这个不是一回事，
        容易看错，所以顶栏改叫"参数"，产品版本挪到设置页「关于」。 */
-    static final String APP = "4.7.0";
+    static final String APP = "4.7.1";
     static final String BUILD = "20261209";
     static volatile int V = 0;          // 数据版本号，前端靠它判断要不要重拉
     static volatile int CYCLE = 0;      // 已成功跑过几轮
@@ -622,6 +622,18 @@ public class Serve {
     static final String[] P_KEYS = {"opt_chg_min", "opt_chg_max", "opt_turn_min", "opt_turn_max", "opt_amt", "opt_bonus_min"};
     static final String[] P_NAMES = {"涨幅下限%", "涨幅上限%", "换手下限%", "换手上限%", "成交额下限(亿)", "加分门槛"};
     static final double[] P_DEF = {2.0, 7.5, 2.0, 18.0, 0.8, 2.0};
+    /* 4.7.1：给界面用的范围与解释（只影响显示和保存校验，判定仍读 Store 里的值） */
+    static final double[] P_LO   = {0.0, 3.0, 0.5, 5.0, 0.1, 0.0};
+    static final double[] P_HI   = {10.0, 20.0, 10.0, 50.0, 5.0, 6.0};
+    static final String[] P_UNIT = {"%", "%", "%", "%", "亿", ""};
+    static final String[] P_DESC = {
+        "候选入池的第一道，低于它直接不进",
+        "高于它按「已透支」剔除",
+        "过滤没人接盘的票",
+        "过滤换手过热",
+        "流动性门槛（成交额，单位亿）",
+        "加分门槛，达到才在候选表标「加分」"
+    };
 
     static android.content.Context octx() {
         return new android.content.Context(root.toFile());
@@ -644,6 +656,10 @@ public class Serve {
             x.put("v", pRound(Store.dbl(c, P_KEYS[i], P_DEF[i])));
             x.put("def", P_DEF[i]);
             x.put("set", Store.prefs(c).contains(P_KEYS[i]));
+            x.put("lo", P_LO[i]);
+            x.put("hi", P_HI[i]);
+            x.put("unit", P_UNIT[i]);
+            x.put("desc", P_DESC[i]);
             a.put(x);
         }
         o.put("params", a);
@@ -697,7 +713,8 @@ public class Serve {
             } catch (Throwable t) {
                 return poolErr(P_NAMES[i] + " 不是数字：" + v);
             }
-            if (d < 0 || d > 1000) return poolErr(P_NAMES[i] + " 超出 0~1000");
+            if (d < P_LO[i] || d > P_HI[i])
+                return poolErr(P_NAMES[i] + " 要在 " + n1(P_LO[i]) + "~" + n1(P_HI[i]) + " 之间");
             nv[i] = d;
             n++;
         }
@@ -723,6 +740,109 @@ public class Serve {
             Store.setDbl(c, P_KEYS[i], p.optDouble(P_KEYS[i], P_DEF[i]));
         return "{\"schema\":1,\"ok\":true,\"from\":\"" + last.optString("t", "") + "\","
                 + "\"need\":\"回滚后要重跑一轮才生效\"}";
+    }
+
+    static String n1(double v) {
+        return (Math.abs(v - Math.rint(v)) < 1e-9) ? String.valueOf((long) Math.rint(v))
+                : String.valueOf(Math.round(v * 100.0) / 100.0);
+    }
+
+    /** 与 ScanEngine.pass1 同一套硬条件（不含加分与结构判定），只给"改参数前先看一眼"用。
+        返回 null 表示这套口径下这张票进得来；否则是挡它的那句话。 */
+    static String dryWhy(double[] op, String code, String name, double price, double chg, double turn, double amt) {
+        if (code == null || code.length() != 6) return "代码不合法";
+        if (code.startsWith("688") || code.startsWith("8") || code.startsWith("4")) return "科创/北交/退市板不在池内";
+        if (name == null || name.isEmpty()) return "没有名称";
+        if (name.contains("ST") || name.contains("退")) return "ST/退市";
+        if (name.startsWith("N") || name.startsWith("C")) return "新股次新";
+        if (price < 3 || price > 150) return "现价 " + Fmt.fmt(price, 2) + " 超出 3~150";
+        if (chg < op[0]) return "涨幅 " + Fmt.fmt(chg, 2) + "% 低于下限 " + n1(op[0]) + "%";
+        if (chg > op[1]) return "涨幅 " + Fmt.fmt(chg, 2) + "% 高于上限 " + n1(op[1]) + "%";
+        if (turn < op[2]) return "换手 " + Fmt.fmt(turn, 1) + "% 低于下限 " + n1(op[2]) + "%";
+        if (turn > op[3]) return "换手 " + Fmt.fmt(turn, 1) + "% 高于上限 " + n1(op[3]) + "%";
+        if (amt < op[4]) return "成交额 " + Fmt.fmt(amt, 2) + "亿 低于门槛 " + n1(op[4]) + "亿";
+        return null;
+    }
+
+    /** 影响预估（4.7.1）：拿这一轮已落地的名单行重算，不拉行情、不写 journal、不加数据版本。
+        不做全市场重扫是刻意的——那要重新取 5000 多行行情，既慢又会留下临时数据，
+        与"改之前先看一眼"不匹配。所以回包里明写覆盖范围，别让人误以为是全市场计数。 */
+    static String paramsDryJson(String qs) {
+        org.json.JSONObject view = viewOrJournal();
+        if (view == null) return poolErr("还没有跑过一轮，没有可重算的名单");
+        double[] cur = new double[P_KEYS.length];
+        System.arraycopy(Opt.cur(octx()), 0, cur, 0, P_KEYS.length);
+        double[] op = new double[P_KEYS.length];
+        System.arraycopy(cur, 0, op, 0, P_KEYS.length);
+        for (int i = 0; i < P_KEYS.length; i++) {
+            String v = qp(qs, P_KEYS[i]);
+            if (v == null || v.trim().isEmpty()) continue;
+            double d;
+            try { d = Double.parseDouble(v.trim()); } catch (Throwable t) {
+                return poolErr(P_NAMES[i] + " 不是数字：" + v);
+            }
+            if (d < P_LO[i] || d > P_HI[i])
+                return poolErr(P_NAMES[i] + " 要在 " + n1(P_LO[i]) + "~" + n1(P_HI[i]) + " 之间");
+            op[i] = d;
+        }
+        if (op[0] >= op[1]) return poolErr("涨幅下限要小于上限");
+        if (op[2] >= op[3]) return poolErr("换手下限要小于上限");
+
+        org.json.JSONArray rows = view.optJSONArray("rows");
+        int n = rows == null ? 0 : rows.length();
+        int curPass = 0, neuPass = 0, curBonus = 0, neuBonus = 0;
+        org.json.JSONArray drop = new org.json.JSONArray();
+        org.json.JSONArray add = new org.json.JSONArray();
+        for (int i = 0; i < n; i++) {
+            org.json.JSONObject r = rows.optJSONObject(i);
+            if (r == null) continue;
+            String code = r.optString("code");
+            String name = r.optString("name");
+            double price = r.optDouble("price", 0);
+            double chg = r.optDouble("chgp", 0);
+            double turn = r.optDouble("turn", 0);
+            double amt = r.optDouble("amt", 0);
+            String w0 = dryWhy(cur, code, name, price, chg, turn, amt);
+            String w1 = dryWhy(op, code, name, price, chg, turn, amt);
+            if (w0 == null) curPass++;
+            if (w1 == null) neuPass++;
+            int bn = r.optInt("bonus", 0);
+            if (bn >= Math.round(cur[5])) curBonus++;
+            if (bn >= Math.round(op[5])) neuBonus++;
+            if (w0 == null && w1 != null) {
+                org.json.JSONObject x = new org.json.JSONObject();
+                x.put("code", code); x.put("name", name); x.put("why", w1);
+                drop.put(x);
+            }
+            if (w0 != null && w1 == null) {
+                org.json.JSONObject x = new org.json.JSONObject();
+                x.put("code", code); x.put("name", name);
+                add.put(x);
+            }
+        }
+        String date = view.optString("date", "");
+        String qt = view.optString("quote_time", "");
+        if (qt.length() >= 12)   // 20261208161427 → 2026-12-08 16:14
+            qt = qt.substring(0, 4) + "-" + qt.substring(4, 6) + "-" + qt.substring(6, 8)
+                    + " " + qt.substring(8, 10) + ":" + qt.substring(10, 12);
+        org.json.JSONObject o = new org.json.JSONObject();
+        try {
+            o.put("schema", 1);
+            o.put("ok", true);
+            o.put("src", (qt.isEmpty() ? (date.isEmpty() ? "这一轮" : date) : qt) + " 这一轮 " + n + " 只");
+            org.json.JSONObject a = new org.json.JSONObject();
+            a.put("n", n); a.put("pass", curPass); a.put("bonus", curBonus);
+            o.put("cur", a);
+            org.json.JSONObject b = new org.json.JSONObject();
+            b.put("n", n); b.put("pass", neuPass); b.put("bonus", neuBonus);
+            o.put("neu", b);
+            o.put("drop", drop);
+            o.put("add", add);
+            o.put("note", "只覆盖这一轮名单里的票，不是全市场重扫；也不写盘、不加版本");
+        } catch (Throwable t) {
+            return poolErr("拼预览失败：" + t.getMessage());
+        }
+        return o.toString();
     }
 
     /* ---------------- /api/ui/state（T-110：跨浏览器/跨机器记上次操作） ----------------
@@ -1360,6 +1480,12 @@ public class Serve {
                 String body = journalPruneJson(qs);
                 send(s, body.contains("\"ok\":true") ? "200 OK" : "400 Bad Request",
                         "application/json; charset=utf-8", body.getBytes(StandardCharsets.UTF_8));
+                return;
+            }
+            if ("/api/params/dry".equals(path)) {
+                String body = paramsDryJson(qs);
+                send(s, "200 OK", "application/json; charset=utf-8",
+                        body.getBytes(StandardCharsets.UTF_8));
                 return;
             }
             if ("/api/params".equals(path)) {
