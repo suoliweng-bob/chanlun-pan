@@ -231,7 +231,7 @@ LAYERS = [
     # 为什么产物直接写 assets/ 而不走 tools/ → assets/：它们本来就是「随包快照」，
     # 页面用 WrSync.assetTxt 直接读包内文件，不经过分发清单，也不上 CDN。
     # L5 的发布校验会核对这些表的 date 与 snapshot_date 是否一致，对不上就不许发。
-    L("L6", "资金面（龙虎榜 / 多日资金 / 板块热度 / 席位画像）", ["L4"], "fact",
+    L("L6", "资金面（龙虎榜 / 多日资金 / 板块热度 / 席位画像）", ["L0"], "fact",
       [["gen_lhb.py"],
        ["gen_lhb5.py", "--days", "10"],
        ["gen_boardhot.py"],
@@ -246,6 +246,9 @@ LAYERS = [
       ["../assets/lhb.json", "../assets/lhb5.json", "../assets/boardhot.json",
        "../assets/boardflow.json", "../assets/seats.json", "ann_cov.json", "ann_cov_all.json"],
       note="东财榜单 18:00 后才齐；本层只算不发，日期一致性由 L5 的发布校验把关。"
+           "12-09 起依赖从 L4 改为 L0：本层六支脚本只读 tools/cache/_kl、静态 board.json（12-04 后无每日更新）"
+           "与 theme_map，没有任何一处读 L1~L4 产物（pick.py/sample.py/retag_params.py/gen_winrate_bi/"
+           "gen_tac_bi/gen_wr_bi/gen_stock_net 也都确认不读 lhb*/board* 系列），挂 L4 后面只是白等 632 秒。"
            "11.15.4 起席位画像也进来——它原来只在发版时手跑，页面上的「次日中位」会静默过期。"
            "12-07 起 gen_flow.py（板块主力净额 boardflow.json）也并进来：它此前不在任何层，"
            "表停在旧日期，靠 L5 的日期校验才暴露，只能人工补跑。代价约 +110 秒。"
@@ -704,6 +707,38 @@ def cmd_adopt(a):
     return 0
 
 
+def cmd_run_until(a):
+    """12-09：把「跑到收敛」并进来。
+
+    一轮只会推进到第一个卡点（上游未就绪的层全被挡住），整链实测要 8 轮才收敛；
+    原来靠外部脚本循环，脚本放在 /tmp，一重启就没了，定时任务只 run 一次就会停在一层。
+    这里循环到「过期 0 层」为止，轮次上限兜底，避免无限重算。
+    """
+    maxr = max(1, int(getattr(a, "max_rounds", 10) or 10))
+    for i in range(1, maxr + 1):
+        print("\n=== 第 %d/%d 轮 ===" % (i, maxr))
+        rc = cmd_run(a)
+        if a.dry:
+            return rc
+        if rc == 2:
+            print("参数指纹待人工确认，停止循环（不改任何参数档）")
+            return 2
+        dv, pf = data_ver(), params_fp()
+        stale = [l["id"] for l, why in status_rows(dv, pf) if why]
+        if not stale:
+            print("收敛：过期 0 层（共 %d 轮，data_ver=%s）" % (i, dv))
+            return 0
+        print("第 %d 轮后仍有 %d 层过期：%s" % (i, len(stale), ",".join(stale)))
+        if rc != 0:
+            # 1 = 上游未就绪 / 重层未授权（缺 --heavy）；再循环也不会自己好
+            print("本轮无法继续（见上），停止循环")
+            return rc
+        if a.force:
+            a.force = False      # 强制只对第一轮生效，否则每轮都在全量重算
+    print("达到轮次上限 %d 仍未收敛，请用 status 查看" % maxr)
+    return 1
+
+
 def cmd_log(a):
     if not os.path.exists(LOG):
         print("还没有编排记录")
@@ -725,6 +760,9 @@ def main():
     r.add_argument("--heavy", dest="heavy", action="store_true", help="允许跑 L0 采集与 L2 样本重建")
     r.add_argument("--force-heavy", dest="force_heavy", action="store_true")
     r.add_argument("--accept-params", dest="accept_params", action="store_true")
+    r.add_argument("--until-fresh", dest="until_fresh", action="store_true",
+                   help="连跑到「过期 0 层」为止（一轮只推进到第一个卡点，全链通常要 4~8 轮）")
+    r.add_argument("--max-rounds", dest="max_rounds", type=int, default=10)
     sub.add_parser("boot")
     sub.add_parser("adopt")
     g = sub.add_parser("log")
@@ -733,7 +771,7 @@ def main():
     if a.cmd == "status":
         return cmd_status(a)
     if a.cmd == "run":
-        return cmd_run(a)
+        return cmd_run_until(a) if a.until_fresh else cmd_run(a)
     if a.cmd == "boot":
         return cmd_boot(a)
     if a.cmd == "adopt":
