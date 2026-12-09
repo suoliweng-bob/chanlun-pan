@@ -256,9 +256,35 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 .prow.psel .pdv{color:var(--gold)}
 /* ---------- 设置 ---------- */
 #view-set{flex-direction:column;overflow-y:auto}
-.setwrap{padding:14px 20px 40px;max-width:760px}
-.setsec{margin-bottom:16px}
-.setsec h4{margin:0 0 6px;font-size:10.5px;color:var(--t3);letter-spacing:.5px;font-weight:500}
+.setwrap{padding:14px 20px 40px;max-width:880px}
+/* 设置页 4.6.0 重排：四组 + 顶部胶囊跳转。
+   原来的问题是 12 个块平铺，块与块之间只有 16px 空白，标题又是 10.5px 灰字，
+   扫一眼分不出「哪几块会改结果」「哪几块只是看」。分组后组头用亮色 + 下边框，
+   块本身做成卡片，边界才立得住。 */
+.ssnav{
+  position:sticky;top:0;z-index:6;display:flex;gap:6px;flex-wrap:wrap;
+  padding:6px 0 10px;margin:0 0 6px;
+  background:linear-gradient(var(--bg) 74%,transparent);
+}
+.ssb{
+  font:inherit;font-size:10.5px;line-height:1;padding:6px 11px;border-radius:999px;cursor:pointer;
+  background:var(--panel2);border:1px solid var(--line);color:var(--t2);
+}
+.ssb:hover{color:var(--t1);border-color:var(--line2)}
+.ssb.on{color:var(--t1);border-color:var(--blue);background:var(--panel3)}
+.sgroup{margin-bottom:18px;scroll-margin-top:44px}
+.sgh{
+  font-size:11.5px;color:var(--t1);font-weight:600;letter-spacing:.3px;
+  padding-bottom:6px;margin-bottom:10px;border-bottom:1px solid var(--line2);
+}
+.sgh .dim2{font-weight:400;margin-left:8px;letter-spacing:0}
+.setsec{
+  padding:11px 12px 12px;margin-bottom:9px;border:1px solid var(--line);
+  border-radius:10px;background:var(--panel);
+}
+.setsec h4{margin:0 0 8px;font-size:11.5px;color:var(--t1);letter-spacing:.2px;font-weight:600}
+.srowb{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.ssub{font-size:10.5px;color:var(--t3);margin:-2px 0 8px;line-height:1.6}
 .srow{display:flex;align-items:center;gap:10px;height:28px;font-size:11.5px;color:var(--t2)}
 .srow>span{width:120px}
 .setsec select{
@@ -1316,13 +1342,23 @@ html[data-theme="light"] .mbx{background:#F1F5FB}
     </aside>
     </div>
 
-    <!-- 设置 + 布局记忆（T-21） -->
+    <!-- 设置（T-21）：按「会不会改结果」分四组，顶部胶囊直接跳，12 个块不必一路滚到底 -->
     <div class="view" id="view-set" hidden>
       <div class="setwrap">
+        <div class="ssnav">
+          <button class="ssb" data-go="sg-data">数据与选股</button>
+          <button class="ssb" data-go="sg-ui">外观与操作</button>
+          <button class="ssb" data-go="sg-exp">导出与截图</button>
+          <button class="ssb" data-go="sg-about">关于</button>
+        </div>
+
+        <div class="sgroup" id="sg-data">
+          <div class="sgh">数据与选股<span class="dim2">改这里会影响下一轮结果，动之前先看清楚</span></div>
+
         <div class="setsec">
-          <h4>选股参数（T-44 · 改完要重跑一轮才生效）</h4>
+          <h4>选股参数<span class="dim2">T-44 · 改完要重跑一轮才生效</span></h4>
           <div id="s-params"><div class="dim">读取中…</div></div>
-          <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap">
+          <div class="srowb">
             <button class="sbtn" id="p-save">保存并重跑一轮</button>
             <button class="sbtn" id="p-reset">填回默认值</button>
             <button class="sbtn" id="p-rollback">回滚上一版</button>
@@ -1332,6 +1368,57 @@ html[data-theme="light"] .mbx{background:#F1F5FB}
             每次保存前会把旧值追加到 <code>data/params/versions.jsonl</code>，回滚取最后一版——所以能来回退，不会把口径改丢。
           </div>
         </div>
+
+        <div class="setsec">
+          <h4>数据自动更新<span class="dim2">产线表、盘后编排、局域网</span></h4>
+          <div class="shint" id="s-au" style="line-height:1.9">—</div>
+          <div class="srowb">
+            <button class="sbtn" id="s-ptr">检查产线表更新</button>
+            <button class="sbtn" id="s-eod">补跑一次盘后编排</button>
+            <span class="shint" id="s-au-msg" style="margin:0;line-height:24px"></span>
+          </div>
+          <div class="srowb" style="margin-top:8px">
+            <button class="sbtn" id="s-lan">打开局域网（手机才连得进来）</button>
+            <span class="shint" id="s-lan-msg" style="margin:0;line-height:24px"></span>
+          </div>
+          <div class="shint">
+            手机端和这台电脑本该共用一份表。服务默认只听本机（<code>127.0.0.1</code>），手机取不到；
+            打开以后，同一 Wi-Fi 下手机填 <code>http://&lt;内网 IP&gt;:8898/api/ptr/latest</code> 就能取表。
+            <b>要重启一次软件才生效</b>。这台电脑关着或不在同一网络时，手机自动退回自带表，不会读错数。
+          </div>
+        </div>
+
+        <div class="setsec">
+          <h4>名单<span class="dim2">T-53 · 新股搜不到看这里</span></h4>
+          <div id="s-nm"><div class="dim">读取中…</div></div>
+          <div class="srowb">
+            <button class="sbtn" id="nm-reload">重读名单（不用重启）</button>
+          </div>
+          <div class="shint">
+            搜索认的是 <code>assets/names.json</code>（代码→名称）与 <code>pinyin.json</code>（首字母），
+            由 <code>tools/merge_bj_names.py</code> / <code>gen_pinyin.py</code> 生成。
+            <strong>新股上市或改名后要重跑一次</strong>，再点「重读名单」就地生效，不用重启。<br>
+            快照超过 7 天这里会变琥珀色，意思是“这段时间上市的新票搜不到”。
+          </div>
+        </div>
+
+        <div class="setsec">
+          <h4>数据维护<span class="dim2">journal · T-51 · 只搬不删</span></h4>
+          <div id="s-jr"><div class="dim">读取中…</div></div>
+          <div class="srowb">
+            <button class="sbtn" id="jr-prune">归档早于 180 天的</button>
+            <button class="sbtn" id="jr-reload">重新统计</button>
+          </div>
+          <div class="shint">
+            台账、复盘、缓存重建都读 <code>data/journal/*.jsonl</code>，所以这里只搬不删：
+            过期文件整份移到 <code>data/journal_archive/</code>，读不到就当没有，要翻旧账还能人工打开。<br>
+            一天一个文件，正常十几 KB；真到几百 MB 再点。
+          </div>
+        </div>
+        </div>
+
+        <div class="sgroup" id="sg-ui">
+          <div class="sgh">外观与操作<span class="dim2">只改你看到的样子，不改算法口径</span></div>
 
         <div class="setsec">
           <h4>外观</h4>
@@ -1374,147 +1461,96 @@ html[data-theme="light"] .mbx{background:#F1F5FB}
         </div>
 
         <div class="setsec">
-          <h4>上次操作记忆（T-110）</h4>
+          <h4>上次操作记忆<span class="dim2">T-110 · 只记现场，不记行情</span></h4>
           <div class="srow"><span>打开时回到上次</span>
             <select id="s-mem">
               <option value="1">记住：页签 / 选中票 / 排序 / 过滤 / 返回栈</option>
               <option value="0">不记：每次从默认开始</option>
             </select>
           </div>
-          <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap;align-items:center">
+          <div class="srowb" style="margin-top:8px">
             <button class="sbtn" id="s-memclr">清除记忆</button>
             <span class="shint" id="s-memnow" style="margin:0;line-height:24px"></span>
           </div>
           <div class="shint">
-            本地一份、后端 <code>data/*.prefs</code> 一份，所以换浏览器、换机器、清缓存都还能回上次的位置。<br>
-            只记「现场」：停在哪页、看哪只票、按哪列排、可做度过滤到哪档；<b>不记行情</b>——
-            行情永远以当轮数据为准，拿旧快照回放等于骗人。搜索框里的词也不记，那多半是一次性查询。<br>
-            同一份开关还管「返回上一层」：换页时把来路压栈（最近 6 层，最后 2 层一起存进记忆），
-            顶栏 <b>← 返回</b> / <code>Alt+←</code> / <code>Backspace</code> 都能退回去，退的时候连当时那只票一起还原；
-            没历史就退到盯盘台。关掉这个开关，返回栈也一起停用。
+            本地一份、后端 <code>data/*.prefs</code> 一份，换浏览器、换机器、清缓存都还能回上次的位置。
+            <b>不记行情</b>——行情永远以当轮数据为准，拿旧快照回放等于骗人；搜索词也不记。<br>
+            同一开关还管「返回上一层」：最多 6 层，顶栏 <b>← 返回</b> / <code>Alt+←</code> / <code>Backspace</code>
+            都能退回去，连当时那只票一起还原；关掉就不压栈。
           </div>
         </div>
 
         <div class="setsec">
-          <h4>数据自动更新</h4>
-          <div class="shint" id="s-au" style="line-height:1.9">—</div>
-          <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap">
-            <button class="sbtn" id="s-ptr">检查产线表更新</button>
-            <button class="sbtn" id="s-eod">补跑一次盘后编排</button>
-            <span class="shint" id="s-au-msg" style="margin:0;line-height:24px"></span>
-          </div>
-          <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap;align-items:center">
-            <button class="sbtn" id="s-lan">打开局域网（手机才连得进来）</button>
-            <span class="shint" id="s-lan-msg" style="margin:0;line-height:24px"></span>
-          </div>
-          <div class="shint" style="margin-top:6px">
-            手机端和这台电脑本该共用一份表。电脑上的服务默认只听本机（<code>127.0.0.1</code>），
-            手机就取不到；这里打开以后，同一 Wi-Fi 下手机填
-            <code>http://&lt;这台电脑的内网 IP&gt;:8898/api/ptr/latest</code> 就能取表。
-            <b>要重启一次软件才生效</b>——改的是启动时的绑定地址，不是运行中的连接。
-            这台电脑关着或不在同一网络时，手机自动退回自带表，不会因此读错数。
-          </div>
-        </div>
-
-        <div class="setsec">
-          <h4>表格列（宽度可直接在表头右边缘拖动）</h4>
-          <div style="display:flex;gap:8px;margin-bottom:8px;flex-wrap:wrap">
+          <h4>表格列<span class="dim2">宽度可直接在表头右边缘拖</span></h4>
+          <div class="srowb" style="margin-bottom:8px">
             <button class="sbtn" id="s-compact">1280 紧凑列</button>
             <button class="sbtn" id="s-allcol">显示全部 18 列</button>
             <span class="shint" id="s-colnow" style="margin:0;line-height:24px"></span>
           </div>
           <div id="s-cols"></div>
-          <div style="display:flex;gap:8px;margin-top:10px">
+          <div class="srowb" style="margin-top:10px">
             <button class="sbtn" id="s-reset">恢复默认列宽与顺序</button>
             <button class="sbtn" id="s-copy">复制布局链接</button>
           </div>
           <div class="shint">
-            布局存在浏览器 localStorage，换浏览器/换机器不会带过去。要带走就用「复制布局链接」，
+            布局存在浏览器 localStorage，换浏览器/换机器不会带过去；要带走就用「复制布局链接」，
             打开带 <code>?lay=</code> 的地址会把这份布局写进当前浏览器。<br>
-            窗口位置/大小这一条做不到：页面跑在浏览器里，拿不到也改不了窗口几何，那是启动器（T-14）的事。
+            窗口位置/大小做不到：页面跑在浏览器里，拿不到也改不了窗口几何，那是启动器的事。
           </div>
         </div>
-        <div class="setsec">
-          <h4>导出（T-41）</h4>
-          <div style="display:flex;gap:8px;flex-wrap:wrap">
-            <button class="sbtn" id="ex-watch">导出盯盘池 CSV</button>
-            <button class="sbtn" id="ex-pick">导出选股结果 CSV</button>
-            <button class="sbtn" id="ex-cand">导出候选表 CSV</button>
-          </div>
-          <div class="shint">
-            UTF-8 带 BOM，Excel 双击不乱码；列是代码/名称/现价/涨幅/板块/成交额/换手/量比/白线/评分/买点/中枢/止损/目标/四档胜率等。<br>
-            多选若干行后 <code>Ctrl+C</code> 复制的是 TSV，可直接贴进 Excel。
-          </div>
         </div>
 
+        <div class="sgroup" id="sg-exp">
+          <div class="sgh">导出与截图<span class="dim2">把这一屏带走：文件、图</span></div>
+
         <div class="setsec">
-          <h4>数据维护（journal，T-51）</h4>
-          <div id="s-jr"><div class="dim">读取中…</div></div>
-          <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap">
-            <button class="sbtn" id="jr-prune">归档早于 180 天的</button>
-            <button class="sbtn" id="jr-reload">重新统计</button>
-          </div>
-          <div class="shint">
-            台账、复盘、缓存重建都读 <code>data/journal/*.jsonl</code>，所以这里<strong>只搬不删</strong>：
-            过期文件整份移到 <code>data/journal_archive/</code>，读不到就当没有，要翻旧账还能人工打开。<br>
-            一天一个文件，正常十几 KB；真到了几百 MB 再来点这个按钮。
-          </div>
-        </div>
-        <div class="setsec">
-          <h4>名单（T-53 / 新股搜不到看这里）</h4>
-          <div id="s-nm"><div class="dim">读取中…</div></div>
-          <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap">
-            <button class="sbtn" id="nm-reload">重读名单（不用重启）</button>
-          </div>
-          <div class="shint">
-            搜索认的是 <code>assets/names.json</code>（代码→名称）与 <code>pinyin.json</code>（首字母）。
-            名单由 <code>tools/merge_bj_names.py</code> / <code>gen_pinyin.py</code> 生成，
-            <strong>新股上市或改名后要重跑一次</strong>，再点上面的「重读名单」——服务会就地重读，不用重启。<br>
-            提示：快照日期超过 7 天这里会变琥珀色，意思是"这段时间上市的新票，这里搜不到"。
-          </div>
-        </div>
-        <div class="setsec">
-          <h4>导出 CSV（FR-126 / FR-165）</h4>
-          <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap">
-            <button class="sbtn" data-exp="pick">选股结果</button>
+          <h4>导出 CSV<span class="dim2">FR-126 / FR-165 · 白名单列，UTF-8 带 BOM</span></h4>
+          <div class="ssub">按对象点一下就下载，文件名带数据日期（如 <code>chanlun-bt-20261127.csv</code>）</div>
+          <div class="srowb">
+            <button class="sbtn" id="ex-watch">盯盘池</button>
+            <button class="sbtn" id="ex-pick">选股结果</button>
+            <button class="sbtn" id="ex-cand">候选表</button>
             <button class="sbtn" data-exp="snap">行情快照</button>
             <button class="sbtn" data-exp="bt">回测逐日</button>
             <button class="sbtn" data-exp="ledger">逐笔台账</button>
           </div>
           <div class="shint">
-            点一下就开始下载，文件名带数据日期（如 <code>chanlun-bt-20261127.csv</code>），
-            直接双击进 Excel。<br>
-            <strong>列是先定好的白名单</strong>——一行里上百个字段全导出去没法看，只留要跟人对的那几个。
-            文件带 BOM，中文 Windows 的 Excel 打开不会是乱码。<br>
-            只想复制表里几行：盯盘台 Ctrl/Shift 选行后 <kbd>Ctrl</kbd>+<kbd>C</kbd>，粘出来是 TSV。
+            列是先定好的白名单——一行上百个字段全导出去没法看，只留要跟人对的那几个；Excel 双击不乱码。<br>
+            只想复制表里几行：盯盘台 <kbd>Ctrl</kbd>/<kbd>Shift</kbd> 选行后 <kbd>Ctrl</kbd>+<kbd>C</kbd>，粘出来是 TSV。
           </div>
         </div>
+
         <div class="setsec">
-          <h4>关于</h4>
-          <div id="s-about" style="margin-top:10px"><div class="dim">读取中…</div></div>
-          <div style="display:flex;gap:8px;margin-top:10px;align-items:center;flex-wrap:wrap">
-            <button class="sbtn" id="btn-upd">检查更新</button>
-            <span class="dim" id="s-upd">未检查 · 只查程序版本，重拉行情按 F5</span>
-          </div>
-          <div class="shint">
-            <strong>两条版本线</strong>：PC 端走 <code>4.x</code>（本页），手机 App 走 <code>11.x</code>，
-            编号不共用——两边的功能集合和发版节奏不一样，合成一个号只会让"这是哪个端的问题"更难问清。<br>
-            顶栏那个 <strong>参数 vN</strong> 是数据版本号，每成功跑完一轮扫描 +1，跟产品版本无关。<br>
-            报问题时把这三行抄下来（产品版本 / 数据版本 / 数据日期）就能定位到具体是哪一版。
-          </div>
-        </div>
-        <div class="setsec">
-          <h4>截图当前视图（FR-310）</h4>
-          <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap">
+          <h4>截图当前视图<span class="dim2">FR-310</span></h4>
+          <div class="srowb">
             <button class="sbtn" id="shot-view">保存当前视图 PNG</button>
           </div>
           <div class="shint">
             截的是<strong>屏幕上正显示的这一屏</strong>（1280×672 就是 1280×672），不重排、不补全，
             右下角带时间戳与「不构成投资建议」，发给别人时不会看着像实盘承诺。<br>
-            和系统截屏的区别：不用切窗口、不用手动加水印，文件名带日期时分
-            （<code>chanlun-shot-20261207-1530.png</code>），一次点击直接落地。<br>
-            K 线是 <code>&lt;canvas&gt;</code> 画的，导出时会先把画布内容转成图再拼——所以图上的 K 线跟你看到的一致。
+            和系统截屏的区别：不用切窗口、不用手动加水印，文件名带日期时分，一次点击直接落地。
+            K 线是 <code>&lt;canvas&gt;</code> 画的，导出时先把画布转图再拼，所以图上的 K 线跟看到的一致。
           </div>
+        </div>
+        </div>
+
+        <div class="sgroup" id="sg-about">
+          <div class="sgh">关于<span class="dim2">版本、更新、两条版本线</span></div>
+
+        <div class="setsec">
+          <h4>关于<span class="dim2">报问题抄这三行就够定位</span></h4>
+          <div id="s-about"><div class="dim">读取中…</div></div>
+          <div class="srowb" style="margin-top:10px">
+            <button class="sbtn" id="btn-upd">检查更新</button>
+            <span class="dim" id="s-upd">未检查 · 只查程序版本，重拉行情按 F5</span>
+          </div>
+          <div class="shint">
+            <strong>两条版本线</strong>：PC 端走 <code>4.x</code>（本页），手机 App 走 <code>11.x</code>，
+            编号不共用——两边功能集合与发版节奏不同，合成一个号只会让“这是哪个端的问题”更难问清。<br>
+            顶栏那个 <strong>参数 vN</strong> 是数据版本号，每成功跑完一轮扫描 +1，跟产品版本无关。<br>
+            报问题时把这三行抄下来（产品版本 / 数据版本 / 数据日期）就能定位到具体是哪一版。
+          </div>
+        </div>
         </div>
       </div>
     </div>
@@ -4359,6 +4395,19 @@ function bindAdd(){
   })();
   if ($("shot-view")) $("shot-view").onclick = shotPage;
   if ($("btn-upd")) $("btn-upd").onclick = checkUpdate;
+  // 设置页分组胶囊（4.6.0）：点了就滚到那一组，并把当前组标亮，省得一路滚着找。
+  (function(){
+    var bs = document.querySelectorAll(".ssb");
+    if (!bs.length) return;
+    for (var i = 0; i < bs.length; i++){
+      bs[i].onclick = function(){
+        var g = this.getAttribute("data-go");
+        var el = g ? document.getElementById(g) : null;
+        if (el && el.scrollIntoView) el.scrollIntoView({ block: "start" });
+        for (var j = 0; j < bs.length; j++) bs[j].className = "ssb" + (bs[j] === this ? " on" : "");
+      };
+    }
+  })();
   if ($("shot-top")) $("shot-top").onclick = shotPage;
   if ($("theme")) $("theme").onclick = toggleTheme;
   // ---- 多股同列（T-47） ----
