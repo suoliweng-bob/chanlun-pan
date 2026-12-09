@@ -74,6 +74,9 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
   height:20px;padding:0 6px;border:1px solid var(--line2);border-radius:3px;
   display:inline-flex;align-items:center;gap:4px;font-size:10.5px;color:var(--t2);
   position:relative;   /* 4.12.1：落后角标要绝对定位 */
+  /* 4.12.2：顶栏胶囊变多以后，窄屏会把"行情 12-09"压成竖排单字；
+     胶囊本身不该被压缩，放不下就让顶栏自己换行/滚动 */
+  white-space:nowrap;flex:0 0 auto;
 }
 /* 4.12.1：产线表比本机行情旧时，行情日期胶囊右上角一颗点 */
 .chip.ptrstale{border-color:#7a4a22}
@@ -337,6 +340,23 @@ html[data-theme="light"] .stip .md{color:#5A6A7A}
 .stip .bar i{display:block;height:3px;background:#3E7BB6}
 html[data-theme="light"] .stip .bar{background:rgba(0,0,0,.10)}
 .stip .pos{font-size:10.5px;color:#7C8B9B}
+
+/* 4.12.2 运行日志面板 */
+.logbox{max-height:300px;overflow:auto;background:rgba(0,0,0,.22);border:1px solid var(--line2);
+  border-radius:6px;padding:6px 8px;font-size:11px;line-height:1.55;
+  font-family:ui-monospace,Consolas,"Courier New",monospace}
+.logbox .ln{display:flex;gap:8px;padding:1px 0;white-space:pre-wrap;word-break:break-all;color:var(--t2)}
+.logbox .ln i{flex:0 0 58px;color:var(--t3);font-style:normal}
+.logbox .ln b{flex:0 0 36px;font-weight:400;color:#7FA8CF}
+.logbox .ln span{flex:1}
+.logbox .ln.w b,.logbox .ln.w span{color:#D79A5B}
+.logbox .ln.e b,.logbox .ln.e span{color:#D06A6A}
+html[data-theme="light"] .logbox{background:rgba(0,0,0,.05)}
+html[data-theme="light"] .logbox .ln{color:#3C4A5A}
+.chip.lchip{cursor:pointer}
+.chip[hidden]{display:none}
+.chip.lchip b{color:#D79A5B}
+.chip.lchip.warn{border-color:rgba(215,154,91,.55)}
 
 /* 4.10.0 快捷键表（设置页） */
 .ktab{width:100%;border-collapse:collapse;font-size:12px}
@@ -1066,6 +1086,16 @@ html[data-theme="light"] .mbx{background:#F1F5FB}
 @media (max-width:1480px){ :root{--rightw:360px} }
 @media (max-width:1360px){ :root{--rightw:320px} }
 @media (max-width:1180px){ :root{--rightw:300px} }
+/* 4.12.2：1360 及以下（含 125% 缩放的 1920 屏，实际 CSS 宽约 1088-1360），
+   顶栏胶囊再加一枚就挤成竖排单字。这里让顶栏与状态栏整体换行，胶囊保持整颗。 */
+@media (max-width:1360px){
+  .topbar{height:auto;flex:0 0 auto;min-height:40px;flex-wrap:wrap;padding:4px 10px;row-gap:4px}
+  .statusbar{height:auto;flex:0 0 auto;min-height:24px;flex-wrap:wrap;row-gap:2px}
+  .statusbar > *{flex:0 0 auto}
+  /* 工具栏的七个页签同样会被压成竖排单字，改成横滚 */
+  .toolbar{overflow-x:auto;overflow-y:hidden}
+  .toolbar .tab{white-space:nowrap;flex:0 0 auto}
+}
 @media (max-width:1040px){
   /* 200% 缩放时一块 1920 屏的可用 CSS 宽只剩 960，右栏在这里收起来。
      但收完右栏还不够：顶栏、市场条、状态栏原来都是单行不换行，
@@ -1359,6 +1389,8 @@ html[data-theme="light"] .mbx{background:#F1F5FB}
     <div class="chip" id="qchip" title="行情：最后一根 bar 的日期。价格 3 秒一跳，判定按轮更新">行情 <b id="qdate">—</b></div>
     <div class="chip" id="fchip" title="资金：资金流扫描与当日龙虎榜的日期（本机盘后自己算，不等产线）">资金 <b id="fdate">—</b></div>
     <div class="chip" id="achip" title="资产：产线表（板块热度/5日榜/席位/名单/闸门）的最新日期">资产 <b id="adate">—</b></div>
+    <!-- 4.12.2：有告警才变色。以前这些只在黑框里，关了窗口就当没发生过 -->
+    <div class="chip lchip" id="lchip" title="运行日志：最近这几轮取数" hidden>日志 <b id="lbadge"></b></div>
     <div class="spacer"></div>
     <div class="meta" id="envmini"></div>
     <button class="btn" id="back" title="返回上一层：回到上一个视点（Alt+← 或 Backspace）。返回栈也进记忆，重开浏览器还能退一次">← 返回</button>
@@ -1553,6 +1585,27 @@ html[data-theme="light"] .mbx{background:#F1F5FB}
             手机端和这台电脑本该共用一份表。服务默认只听本机（<code>127.0.0.1</code>），手机取不到；
             打开以后，同一 Wi-Fi 下手机填 <code>http://&lt;内网 IP&gt;:8898/api/ptr/latest</code> 就能取表。
             <b>要重启一次软件才生效</b>。这台电脑关着或不在同一网络时，手机自动退回自带表，不会读错数。
+          </div>
+        </div>
+
+        <div class="setsec" id="sec-log">
+          <h4>运行日志<span class="dim2">每轮取数干了什么、花多久、哪条失败</span><span class="stg mix">只影响这台电脑</span></h4>
+          <div class="srowb">
+            <button class="sbtn on" id="log-f-all">全部</button>
+            <button class="sbtn" id="log-f-warn">只看告警</button>
+            <button class="sbtn" id="log-refresh">刷新</button>
+            <span class="shint" id="log-note" style="margin:0;line-height:24px">读取中…</span>
+          </div>
+          <div class="logbox" id="s-log"><div class="dim">读取中…</div></div>
+          <div class="srowb" style="margin-top:8px">
+            <button class="sbtn" id="log-copy">复制当前视图</button>
+            <span class="shint" id="log-dir" style="margin:0;line-height:24px"></span>
+          </div>
+          <div class="shint">
+            这些以前只刷在启动那个黑框里（中文还是乱码），关了窗口就什么都不剩。现在两边都有：
+            这里给最近 <b>600 行</b>（存在内存里，刷新页面不丢），同时按天写一份
+            <code>data/logs/serve-YYYYMMDD.log</code>，留 7 天，方便事后查「那天某一班到底跑没跑」。<br>
+            日志只记取数过程，不含账号或凭证；手机端看不到，它是这台电脑上进程的输出。
           </div>
         </div>
 
@@ -4559,6 +4612,91 @@ function ptrRun(cb){
 }
 
 /** 一次把四类部位的 title 换成卡片口径，避免原生提示与卡片先后弹两次。 */
+/* 4.12.2 运行日志：日志不再只活在那个黑框里
+   服务端两处落点：内存环形缓冲 600 行（这里读）+ data/logs/serve-YYYYMMDD.log（事后查）。
+   只读不改判定，也不碰行情与名单。 */
+var LOGP = { tail:200, lvl:"all", rows:[], warn:0, err:0, dir:"", at:0, timer:null, follow:true };
+function logBadge(){
+  var c = $("lchip");
+  if (!c) return;
+  var n = (LOGP.warn || 0) + (LOGP.err || 0);
+  c.hidden = false;
+  c.className = "chip lchip" + (n ? " warn" : "");
+  var b = $("lbadge");
+  if (b) b.textContent = n ? String(n) : "";
+  c.title = n ? ("运行日志：有 " + n + " 条告警或错误，点开看") : "运行日志：最近这几轮";
+}
+function logPaint(){
+  var box = $("s-log");
+  if (!box || box.offsetParent === null) return;
+  var rs = LOGP.rows || [];
+  if (!rs.length){ box.innerHTML = '<div class="dim">还没有日志。等这一轮跑完就有。</div>'; return; }
+  var h = [];
+  for (var i=0;i<rs.length;i++){
+    var r = rs[i];
+    var cls = r.lvl === "ERR" ? " e" : (r.lvl === "WARN" ? " w" : "");
+    h.push('<div class="ln' + cls + '"><i>' + esc(r.t || "—") + '</i><b>' + esc(r.lvl || "INFO")
+         + '</b><span>' + esc(r.msg || "") + '</span></div>');
+  }
+  box.innerHTML = h.join("");
+  if (LOGP.follow) box.scrollTop = box.scrollHeight;
+  var note = $("log-note");
+  if (note) note.textContent = "共 " + rs.length + " 行 · 告警 " + LOGP.warn + " · 错误 " + LOGP.err
+      + (LOGP.at ? " · " + new Date(LOGP.at).toTimeString().slice(0, 8) : "");
+  var d = $("log-dir");
+  if (d && LOGP.dir) d.textContent = "日志文件：" + LOGP.dir;
+}
+function logLoad(){
+  fetch("/api/log?tail=" + LOGP.tail + "&lvl=" + LOGP.lvl).then(function(r){ return r.json(); }).then(function(d){
+    if (!d || !d.ok) return;
+    LOGP.rows = d.rows || [];
+    LOGP.warn = d.warn || 0; LOGP.err = d.err || 0;
+    LOGP.dir = d.dir || ""; LOGP.at = Date.now();
+    logPaint(); logBadge();
+  }).catch(function(){});
+}
+/** 顶栏那枚只关心计数，别为了一个红点拉 200 行。 */
+function logPoll(){
+  var box = $("s-log");
+  if (box && box.offsetParent !== null){ logLoad(); return; }
+  fetch("/api/log?tail=1&lvl=all").then(function(r){ return r.json(); }).then(function(d){
+    if (!d || !d.ok) return;
+    LOGP.warn = d.warn || 0; LOGP.err = d.err || 0;
+    logBadge();
+  }).catch(function(){});
+}
+function logGo(){
+  try { switchView("set"); } catch(e){}
+  setTimeout(function(){
+    var s = $("sec-log");
+    if (s && s.scrollIntoView) s.scrollIntoView({ block: "center" });
+    logLoad();
+  }, 90);
+}
+function renderLog(){
+  var fa = $("log-f-all"), fw = $("log-f-warn"), rf = $("log-refresh"), cp = $("log-copy"), lc = $("lchip");
+  var paintBtn = function(){
+    if (fa) fa.className = "sbtn" + (LOGP.lvl === "all" ? " on" : "");
+    if (fw) fw.className = "sbtn" + (LOGP.lvl === "warn" ? " on" : "");
+  };
+  if (fa) fa.onclick = function(){ LOGP.lvl = "all"; paintBtn(); logLoad(); };
+  if (fw) fw.onclick = function(){ LOGP.lvl = "warn"; paintBtn(); logLoad(); };
+  if (rf) rf.onclick = function(){ logLoad(); };
+  if (cp) cp.onclick = function(){
+    var txt = (LOGP.rows || []).map(function(r){ return (r.t || "") + " " + (r.lvl || "") + " " + (r.msg || ""); }).join("\n");
+    if (!txt){ toast("当前视图是空的，没东西可复制", true); return; }
+    try { navigator.clipboard.writeText(txt); toast("已复制 " + LOGP.rows.length + " 行"); }
+    catch(e){ toast("复制失败，手动选中再复制", true); }
+  };
+  if (lc) lc.onclick = function(){ logGo(); };
+  var box = $("s-log");
+  if (box) box.onscroll = function(){
+    LOGP.follow = (box.scrollHeight - box.scrollTop - box.clientHeight) < 24;
+  };
+  paintBtn();
+  logLoad();
+}
+
 function stipPrep(){
   var cs = document.querySelectorAll(".topbar .chip[title]");
   for (var i=0;i<cs.length;i++){
@@ -11028,6 +11166,7 @@ function renderAuto(){
 
 function renderSet(){
   renderAuto();
+  try { renderLog(); } catch(e){}
   $("s-fs").value = String(LAY.fs || 11.5);
   $("s-rh").value = String(LAY.rh || 25);
   $("s-start").value = LAY.start || "watch";
@@ -11352,6 +11491,10 @@ function memInfo() {
 
 /* ---------------- 启动 ---------------- */
 function boot(){
+  // 4.12.2：日志徽标跟设置页无关，开机就轮询——否则"从没进过设置页"的人
+  // 永远看不到那条告警红点，等于白做。
+  try { logBadge(); logPoll(); } catch(e){}
+  if (!LOGP.timer) LOGP.timer = setInterval(logPoll, 6000);
   var sbx = $("sbx");
   if (sbx) sbx.onclick = function(){ closeSeat(); };
   loadLayout();

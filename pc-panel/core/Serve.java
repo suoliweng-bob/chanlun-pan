@@ -27,7 +27,7 @@ public class Serve {
        两边的功能集合、发布节奏都不一样，硬合并只会让"这是哪个端的问题"更难问清。
        前端顶栏那个 "ver v12" 是**数据版本号**（每跑一轮 +1），跟这个不是一回事，
        容易看错，所以顶栏改叫"参数"，产品版本挪到设置页「关于」。 */
-    static final String APP = "4.12.1";
+    static final String APP = "4.12.2";
     static final String BUILD = "20261209";
     static volatile int V = 0;          // 数据版本号，前端靠它判断要不要重拉
     static volatile int CYCLE = 0;      // 已成功跑过几轮
@@ -73,6 +73,7 @@ public class Serve {
         boolean autoRun = !(args.length > 3 && "norun".equalsIgnoreCase(args[3]));
 
         dataDir = root.resolve("data");
+        Logs.setDir(dataDir.toFile());
         webDir = root.resolve("web");
         assets = root.resolve("assets");
         if (!Files.isDirectory(assets)) {
@@ -1263,7 +1264,7 @@ public class Serve {
                         new InputStreamReader(p.getInputStream(), StandardCharsets.UTF_8));
                 String ln;
                 while ((ln = r.readLine()) != null) {
-                    if (ln.startsWith("ANNPREWARM")) System.out.println("  | " + ln);
+                    if (ln.startsWith("ANNPREWARM")) Logs.feed(ln);
                 }
                 r.close();
                 p.waitFor(180, TimeUnit.SECONDS);
@@ -1375,8 +1376,17 @@ public class Serve {
             BufferedReader r = new BufferedReader(
                     new InputStreamReader(p.getInputStream(), StandardCharsets.UTF_8));
             String ln;
+            String timing = null;
+            int warnN = 0;
+            long rt0 = System.currentTimeMillis();
+            Logs.nextRound();
             while ((ln = r.readLine()) != null) {
-                System.out.println("  | " + ln);
+                // 4.12.2：不再逐行甩控制台（乱码 + 刷屏 + 关窗即失）。
+                // 全文进环形缓冲与 data/logs/serve-YYYYMMDD.log，控制台只留异常。
+                Logs.feed(ln);
+                if (ln.startsWith("TIMING")) timing = ln;
+                else if (ln.startsWith("ANNPREWARM") && ln.contains("fail=")
+                        && !ln.contains("fail=0")) warnN++;
                 if (ln.startsWith("OK ")) okLine = ln;
                 else if (ln.startsWith("STAGE ")) {
                     // STAGE i n 名称
@@ -1393,6 +1403,7 @@ public class Serve {
             r.close();
             boolean done = p.waitFor(900, TimeUnit.SECONDS);
             CUR = null;
+            Logs.round(System.currentTimeMillis() - rt0, okLine, timing, warnN);
             if (SCAN_CANCEL) {
                 if (!done) p.destroy();
                 ERR = "已取消（本轮没落账，下一轮照常）";
@@ -2101,6 +2112,19 @@ public class Serve {
                 } else {
                     send(s, r[0], "application/json; charset=utf-8", r[1].getBytes(StandardCharsets.UTF_8));
                 }
+                return;
+            }
+            if (path.startsWith("/api/log")) {
+                // 4.12.2：界面读运行日志。tail=行数，lvl=all|warn|err，只读不写。
+                int tail = 200;
+                String lvl = "all";
+                for (String kv : qs.split("&")) {
+                    if (kv.startsWith("tail=")) {
+                        try { tail = Integer.parseInt(kv.substring(5)); } catch (NumberFormatException ignore) { }
+                    } else if (kv.startsWith("lvl=")) lvl = kv.substring(4);
+                }
+                send(s, "200 OK", "application/json; charset=utf-8",
+                        Logs.json(Math.max(1, Math.min(tail, 600)), lvl).getBytes(StandardCharsets.UTF_8));
                 return;
             }
             if (path.startsWith("/api/journal")) {

@@ -1,9 +1,9 @@
 {
- "version": "REGIME-20261207",
- "date": "20261207",
- "breadth": 0.2142,
+ "version": "REGIME-20261208",
+ "date": "20261208",
+ "breadth": 0.4275,
  "threshold": 0.4,
- "weak": 1,
+ "weak": 0,
  "stocks": 5223,
- "ts": "2026-12-07 20:07:17"
+ "ts": "2026-12-08 19:29:13"
 }
