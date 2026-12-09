@@ -27,7 +27,7 @@ public class Serve {
        两边的功能集合、发布节奏都不一样，硬合并只会让"这是哪个端的问题"更难问清。
        前端顶栏那个 "ver v12" 是**数据版本号**（每跑一轮 +1），跟这个不是一回事，
        容易看错，所以顶栏改叫"参数"，产品版本挪到设置页「关于」。 */
-    static final String APP = "4.10.0";
+    static final String APP = "4.11.0";
     static final String BUILD = "20261209";
     static volatile int V = 0;          // 数据版本号，前端靠它判断要不要重拉
     static volatile int CYCLE = 0;      // 已成功跑过几轮
@@ -2139,6 +2139,13 @@ public class Serve {
             if ("/api/cand".equals(path)) {
                 String[] r = candJson();
                 send(s, r[0], "application/json; charset=utf-8", r[1].getBytes(StandardCharsets.UTF_8));
+                return;
+            }
+            /* 4.11.1 悬停兜底刷新：单只现价。只在鼠标停住 800ms 才被调，
+             * 服务端再兜 3 秒——防的是"同一行反复进出"和"多窗口一起刷"这两种打法。 */
+            if ("/api/q1".equals(path)) {
+                send(s, "200 OK", "application/json; charset=utf-8",
+                        q1Json(qp(qs, "code")).getBytes(StandardCharsets.UTF_8));
                 return;
             }
             if (path.startsWith("/api/kline/")) {
@@ -5785,6 +5792,70 @@ public class Serve {
         o.put("in", in);
         o.put("out", out);
         return new String[]{"200 OK", o.toString()};
+    }
+
+    /* ---------------- /api/q1（4.11.1） ----------------
+     * 卡里的价是"本轮快照"，最多差一分钟。鼠标停住 800ms 时补一次单只最新价，
+     * 语义是"确认这个价现在还成立吗"，不是把表格里的数字再抄一遍。
+     * 前端 3 秒不重复 + 这里 3 秒缓存，两层挡：一层挡同一行反复进出，一层挡多窗口一起刷。
+     */
+    static final java.util.Map<String, Object[]> Q1C = new java.util.HashMap<String, Object[]>();
+    static final long Q1_TTL = 3000L;
+
+    static String q1Json(String code) {
+        code = code == null ? "" : code.trim().toLowerCase();
+        if (code.length() > 8) return poolErr("代码太长");
+        if (code.startsWith("sh") || code.startsWith("sz") || code.startsWith("bj")) code = code.substring(2);
+        if (!code.matches("[0-9]{6}")) return poolErr("代码不对：" + code);
+        long now = System.currentTimeMillis();
+        Object[] hit;
+        synchronized (Q1C) { hit = Q1C.get(code); }
+        if (hit != null && now - ((Long) hit[1]) < Q1_TTL) return (String) hit[0];
+        String qt;
+        try {
+            qt = Data.qtGet(java.util.Collections.singletonList(Data.mkt(code) + code));
+        } catch (Throwable t) {
+            return poolErr("取价失败：" + t.getClass().getSimpleName());
+        }
+        if (qt == null || qt.length() < 10) return poolErr("行情口没回话");
+        String[] f = null;
+        for (String line : qt.split(";")) {
+            line = line.trim();
+            if (!line.startsWith("v_")) continue;
+            int eq = line.indexOf('=');
+            if (eq < 0) continue;
+            String[] p = line.substring(eq + 1).replace("\"", "").split("~");
+            if (p.length > 40) { f = p; break; }
+        }
+        if (f == null) return poolErr("没解析出行情");
+        double px = Fmt.s2d(f[3]), prev = Fmt.s2d(f[4]);
+        if (px <= 0) return poolErr("这只票现在没有有效价（停牌或代码不对）");
+        String tr = f[30];
+        String t = (tr != null && tr.length() >= 14)
+                ? tr.substring(0, 4) + "-" + tr.substring(4, 6) + "-" + tr.substring(6, 8)
+                  + " " + tr.substring(8, 10) + ":" + tr.substring(10, 12) + ":" + tr.substring(12, 14)
+                : (tr == null ? "" : tr);
+        org.json.JSONObject o = new org.json.JSONObject();
+        o.put("schema", 1);
+        o.put("ok", true);
+        o.put("code", code);
+        o.put("name", f[1]);
+        o.put("price", px);
+        o.put("prev", prev);
+        o.put("chg", Fmt.s2d(f[31]));
+        o.put("chgp", Fmt.s2d(f[32]));
+        o.put("time", t);
+        o.put("hi", Fmt.s2d(f[33]));
+        o.put("lo", Fmt.s2d(f[34]));
+        o.put("amt", Fmt.s2d(f[37]) / 10000.0);   // 接口给"万"，统一成亿
+        o.put("turn", Fmt.s2d(f[38]));
+        o.put("src", "tencent");
+        String js = o.toString();
+        synchronized (Q1C) {
+            if (Q1C.size() > 512) Q1C.clear();
+            Q1C.put(code, new Object[]{js, (Long) now});
+        }
+        return js;
     }
 
     static String[] klineJson(String code, String qs, String inm) {

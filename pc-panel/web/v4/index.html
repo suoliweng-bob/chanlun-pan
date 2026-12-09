@@ -293,6 +293,30 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 .pset{display:flex;gap:8px;align-items:center;margin:6px 0 0;font-size:11px;color:var(--t3);flex-wrap:wrap}
 .pset .sbtn{height:22px;padding:0 9px;font-size:10.5px}
 .pset .sbtn.on{border-color:#3E7FA8;color:#BFE0F5}
+/* 4.11.1 悬停速览卡 */
+.stip{position:fixed;z-index:62;left:0;top:0;width:max-content;min-width:200px;max-width:320px;
+  padding:9px 11px 8px;background:#141B24;border:1px solid rgba(255,255,255,.10);border-radius:9px;
+  box-shadow:0 10px 28px rgba(0,0,0,.55);font-size:11.5px;line-height:1.55;color:#B9C6D4;
+  pointer-events:auto;user-select:text}
+html[data-theme="gray"] .stip{background:#20262D}
+html[data-theme="light"] .stip{background:#FFFFFF;border-color:rgba(0,0,0,.12);color:#3C4A5A;
+  box-shadow:0 10px 28px rgba(20,40,70,.18)}
+.stip .sh{display:flex;align-items:baseline;gap:6px;margin-bottom:4px}
+.stip .sh b{font-size:12.5px;color:#E8EEF5;font-weight:600}
+html[data-theme="light"] .stip .sh b{color:#16212E}
+.stip .cd,.stip .sd{font-size:10px;color:#7C8B9B}
+.stip .sd{margin-left:auto}
+.stip .pr{display:flex;align-items:baseline;gap:7px;margin-bottom:5px}
+.stip .pr b{font-size:15px;font-weight:600}
+.stip .pr .tm{font-size:9.5px;color:#6E7D8D;margin-left:auto}
+.stip .kv{font-size:11px;color:#97A6B6;margin-top:2px}
+.stip .kv em{font-style:normal;color:#6E7D8D}
+.stip .q1{margin-top:6px;padding-top:6px;border-top:1px dashed rgba(255,255,255,.10);font-size:10.5px;color:#8FA0B2}
+.stip .q1 b{font-size:11.5px;color:#E8EEF5}
+html[data-theme="light"] .stip .q1{border-top-color:rgba(0,0,0,.10)}
+html[data-theme="light"] .stip .q1 b{color:#16212E}
+.stip .q1.bad{color:#C07A46}
+
 /* 4.10.0 快捷键表（设置页） */
 .ktab{width:100%;border-collapse:collapse;font-size:12px}
 .ktab th{text-align:left;font-weight:400;color:var(--t3);font-size:10.5px;padding:2px 10px 6px 0}
@@ -1370,6 +1394,7 @@ html[data-theme="light"] .mbx{background:#F1F5FB}
           <canvas id="kcanvas"></canvas>
           <canvas id="kcursor"></canvas>
           <div class="ktip" id="ktip" hidden></div>
+          <div class="stip" id="stip" hidden></div>
         </div>
         <div class="klabel">
           <span><i class="dot" style="background:#F04A4F"></i>涨</span>
@@ -1612,6 +1637,7 @@ html[data-theme="light"] .mbx{background:#F1F5FB}
           <div id="s-cols"></div>
           <div class="srowb" style="margin-top:10px">
             <button class="sbtn" id="s-reset">恢复默认列宽与顺序</button>
+            <label class="chk" style="margin-left:14px"><input type="checkbox" id="s-stip" checked> 悬停速览卡</label>
             <button class="sbtn" id="s-copy">复制布局链接</button>
           </div>
           <div class="shint">
@@ -4160,6 +4186,147 @@ function expPick(){
   expRows(ps, "选股_" + today8() + ".csv");
 }
 
+/* ---------------- 悬停速览卡（4.11.1） ----------------
+   语义先定死：表格里的价是"本轮快照"（最多差一分钟），卡片第一屏也只抄这一份，
+   真正加值是停住 800ms 后补一次单只最新价——"确认这个价现在还成立吗"。
+   代价是请求，所以三层挡：停住才发、同一只 3 秒不重复、全局队列只有 1 个在飞。 */
+var STIP = { on:true, code:"", timer:0, busy:false, at:0, cached:{} };
+var LSK_STIP = "v4.stip.v1";
+
+function stipLoad(){
+  try { var v = localStorage.getItem(LSK_STIP); if (v === "0") STIP.on = false; } catch(e){}
+}
+function stipSet(on){
+  STIP.on = !!on;
+  try { localStorage.setItem(LSK_STIP, on ? "1" : "0"); } catch(e){}
+  if (!on) stipHide();
+  var b = $("s-stip");
+  if (b) b.checked = !!on;
+}
+function stipRowOf(code){
+  for (var i=0;i<ROWS0.length;i++) if (ROWS0[i].code === code) return ROWS0[i];
+  return null;
+}
+function stipPct(v){ return (v==null || v==="") ? "—" : (v>0?"+":"") + Number(v).toFixed(2) + "%"; }
+function stipNum(v, d){ return (v==null || v==="") ? "—" : Number(v).toFixed(d==null?2:d); }
+function stipBody(r){
+  var h = '<div class="sh"><b>' + esc(r.name || "") + '</b><i class="cd">' + esc(r.code) + '</i>';
+  if (SH && SH.date) h += '<i class="sd">数据 ' + esc(SH.date) + (SH.quote_time ? " " + esc(SH.quote_time) : "") + '</i>';
+  h += '</div>';
+  h += '<div class="pr"><b class="' + cls(r.chgp) + '">' + fmt2(r.price) + '</b>'
+     + '<span class="' + cls(r.chgp) + '">' + stipPct(r.chgp) + '</span>'
+     + '<i class="tm">本轮快照</i></div>';
+  h += '<div class="kv"><em>量比</em> ' + stipNum(r.vr) + '　<em>换手</em> ' + stipNum(r.turn) + '%　<em>成交额</em> ' + stipNum(r.amt) + ' 亿</div>';
+  // 行数据里没有 sp/ma20（那是详情页才取的），这里不硬凑一个"—%"占位，
+  // 换成这一行确实有的行业归属。
+  h += '<div class="kv"><em>振幅</em> ' + stipNum(r.ampv, 1) + '%　<em>距高</em> ' + stipNum(r.dhv, 1)
+     + '%　<em>行业</em> ' + esc(r.ind || r.con || "—") + '</div>';
+  var x = [];
+  if (r.tier) x.push(esc(TIER[r.tier] ? TIER[r.tier][0] : r.tier));
+  if (r.score != null) x.push('评分 ' + r.score);
+  if (r.bonus) x.push('加分 ' + r.bonus + '/5');
+  if (r.lb) x.push('连板 ' + r.lb);
+  if (r.bk) x.push(esc(r.bk)); else if (r.ind) x.push(esc(r.ind));
+  if (x.length) h += '<div class="kv">' + x.join('　') + '</div>';
+  h += '<div class="q1" id="stip-q">停住一会儿，补一次最新价…</div>';
+  return h;
+}
+function stipShow(code, x, y, rr){
+  if (!STIP.on || !code) return;
+  var r = stipRowOf(code);
+  if (!r) return;
+  var el = $("stip");
+  if (!el) return;
+  STIP.code = code;
+  el.innerHTML = stipBody(r);
+  el.hidden = false;
+  el.style.left = "-900px"; el.style.top = y + "px";   // 先挪走再量宽，否则宽度按上次内容算
+  stipPlace(x, y, rr);
+  clearTimeout(STIP.timer);
+  STIP.timer = setTimeout(function(){ stipQ1(code); }, 800);
+}
+function stipPlace(x, y, rr){
+  var el = $("stip");
+  if (!el || el.hidden) return;
+  var w = el.offsetWidth, hh = el.offsetHeight;
+  var vw = window.innerWidth, vh = window.innerHeight;
+  // 优先放行右侧的空白区：跟随鼠标必然压住下面五六行，等于把要看的东西挡了。
+  // 右侧放得下就贴行右、与行顶对齐；放不下才退回跟随鼠标。
+  var left, top;
+  if (rr && rr.right + 12 + w < vw - 8){
+    left = rr.right + 12;
+    top = rr.top;
+  } else {
+    left = x + 14; top = y + 14;
+    if (left + w > vw - 8) left = x - w - 14;
+    if (left < 8) left = 8;
+  }
+  if (top + hh > vh - 8) top = Math.max(8, vh - hh - 8);
+  if (top < 8) top = 8;
+  el.style.left = left + "px";
+  el.style.top = top + "px";
+}
+function stipQ1(code){
+  if (STIP.busy) return;
+  var c = STIP.cached[code];
+  if (c && Date.now() - c[0] < 3000) return;
+  STIP.busy = true;
+  get("/api/q1?code=" + encodeURIComponent(code)).then(function(d){
+    STIP.busy = false;
+    STIP.cached[code] = [Date.now(), d];
+    if (!d || !d.ok){
+      var bad = (d && d.err) ? d.err : "接口没回话";
+      stipPaintQ('<span class="bad">补价失败：' + esc(bad) + '（上面是本轮快照）</span>');
+      return;
+    }
+    if (STIP.code !== code) return;
+    stipPaintQ('刚刚 <b class="' + cls(d.chgp) + '">' + fmt2(d.price) + '</b> '
+      + '<span class="' + cls(d.chgp) + '">' + stipPct(d.chgp) + '</span>'
+      + '　<em>' + esc(d.time) + '</em>');
+  }).catch(function(){
+    STIP.busy = false;
+    STIP.cached[code] = [Date.now(), null];
+    stipPaintQ('<span class="bad">补价请求失败（上面是本轮快照）</span>');
+  });
+}
+function stipPaintQ(html){
+  var q = $("stip-q");
+  if (!q) return;
+  q.innerHTML = html;
+  q.classList.remove("bad");
+}
+function stipHide(){
+  clearTimeout(STIP.timer);
+  STIP.code = "";
+  var el = $("stip");
+  if (el){ el.hidden = true; el.innerHTML = ""; }
+}
+function stipBind(){
+  var tb = $("tbody");
+  if (!tb) return;
+  tb.addEventListener("mouseover", function(ev){
+    if (!STIP.on) return;
+    var el = ev.target;
+    while (el && el !== tb && !(el.classList && el.classList.contains("row"))) el = el.parentNode;
+    if (!el || el === tb) return;
+    var code = el.getAttribute("data-code");
+    if (!code) return;
+    var rr = el.getBoundingClientRect();
+    if (code === STIP.code && !$("stip").hidden){ stipPlace(ev.clientX, ev.clientY, rr); return; }
+    stipShow(code, ev.clientX, ev.clientY, rr);
+  }, true);
+  document.addEventListener("mouseout", function(ev){
+    if (!STIP.code) return;
+    var rt = ev.relatedTarget;
+    var box = $("stip");
+    if (box && rt && box.contains && box.contains(rt)) return;
+    if (rt && rt.closest && rt.closest(".row")) return;
+    stipHide();
+  }, true);
+  tb.addEventListener("scroll", stipHide);
+  window.addEventListener("resize", stipHide);
+}
+
 /* ---------------- 快捷键面板（T-42） ----------------
    4.10.0：表里五个动作（帮助/命令面板/截图/切主题/切网格）改成可改键位，
    其余仍是硬编码——位置语义（Ctrl+1~6、1~5）和系统习惯（Esc/Ctrl+A/Ctrl+C）不该让人改，
@@ -4406,6 +4573,7 @@ function shotCssText(){
   return out.join("\n").replace(/html\[data-theme/g, "[data-theme");
 }
 function shotPage(){
+  if (typeof stipHide === "function") stipHide();   // 4.11.1：浮层别进截图
   var de = document.documentElement;
   var W = de.clientWidth, H = de.clientHeight;
   var sy = window.scrollY || 0;
@@ -5111,7 +5279,10 @@ function bindAdd(){
   if ($("helpx")) $("helpx").onclick = closeHelp;
   var hmask = $("helpmask");
   if (hmask) hmask.onmousedown = function(ev){ if (ev.target === hmask) closeHelp(); };
-  loadKeys();   // 4.10.0：启动就按服务端的键位走，不等用户进设置页
+  loadKeys();
+  // 4.11.1：悬停卡跟着盯盘表走，绑一次就够（表格重渲染不重建监听）
+  stipLoad(); stipBind();
+  if ($("s-stip")) $("s-stip").onchange = function(){ stipSet(this.checked); };   // 4.10.0：启动就按服务端的键位走，不等用户进设置页
   document.addEventListener("keydown", function(ev){
     // 4.10.0：这五个动作走可改键位表。顺序未变——都带 Ctrl 类修饰，打字时也放行
     var ka = keyAct(ev);
@@ -7007,6 +7178,7 @@ function bindMoney(){
 }
 
 function switchView(v){
+  if (typeof stipHide === "function") stipHide();   // 4.11.1
   var prev = VIEWCUR;                 // 4.7.0：先把"上一页"留住，后面判断是否离开设置页要用
   if (v !== VIEWCUR) memBackPush();   // T-112：换页前先把"从哪儿来"记下
   VIEWCUR = v;

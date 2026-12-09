@@ -1070,6 +1070,20 @@ curl -s -X POST -o /dev/null -w '%{http_code}' "$B/api/keys?pal=f9" | grep -q '4
   && ok "改键接口缺 JSON 头一律拒" || bad "改键接口对无头请求放行"
 curl -s -X POST -H "Content-Type: application/json" -d '{}' "$B/api/keys?theme=ctrl%2Bshift%2Bl" > /dev/null
 
+# ---------- §6p 悬停兜底刷新（4.11.0） ----------
+Q1=$(curl -s "$B/api/q1?code=600519")
+echo "$Q1" | python3 -c "import json,sys;d=json.load(sys.stdin);sys.exit(0 if d.get('ok') and d.get('price',0)>0 and len(str(d.get('time','')))==19 else 1)" \
+  && ok "单只补价接口给出价格和时间戳（19 位到秒）" || bad "补价接口没有价或没时间戳，等于给了一个不能核对的数"
+echo "$Q1" | python3 -c "import json,sys;d=json.load(sys.stdin);sys.exit(0 if d.get('name') and d.get('src')=='tencent' else 1)" \
+  && ok "补价带名称与来源（界面能说清这价从哪来）" || bad "补价没标来源"
+curl -s "$B/api/q1?code=abc" | grep -q '"ok":false' && ok "乱填代码被拒" || bad "乱填代码没被拒"
+T1=$(curl -s -o /dev/null -w '%{time_total}' "$B/api/q1?code=600519")
+T2=$(curl -s -o /dev/null -w '%{time_total}' "$B/api/q1?code=600519")
+python3 -c "import sys;sys.exit(0 if float('$T2') < 0.05 else 1)" \
+  && ok "3 秒内重复请求走缓存（不重复打行情口）" || bad "缓存没生效，鼠标划一行就打一次行情口"
+curl -s "$B/api/q1?code=000001" | python3 -c "import json,sys;d=json.load(sys.stdin);sys.exit(0 if d.get('ok') and str(d.get('code'))=='000001' else 1)" \
+  && ok "深圳票也能取到（市场前缀自己判断）" || bad "深市取不到价"
+
 rm -f /tmp/_pool_bak.$$
 
 echo "===== $PASS 通过 / $FAIL 失败 ====="
