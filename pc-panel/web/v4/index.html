@@ -1494,7 +1494,7 @@ html[data-theme="light"] .mbx{background:#F1F5FB}
           <div id="s-about" style="margin-top:10px"><div class="dim">读取中…</div></div>
           <div style="display:flex;gap:8px;margin-top:10px;align-items:center;flex-wrap:wrap">
             <button class="sbtn" id="btn-upd">检查更新</button>
-            <span class="dim" id="s-upd">未检查</span>
+            <span class="dim" id="s-upd">未检查 · 只查程序版本，重拉行情按 F5</span>
           </div>
           <div class="shint">
             <strong>两条版本线</strong>：PC 端走 <code>4.x</code>（本页），手机 App 走 <code>11.x</code>，
@@ -2431,7 +2431,8 @@ function checkUpdate(){
       el.innerHTML = '发现新版 <b>' + esc(d.latest) + '</b>（当前 ' + esc(d.cur) + '）'
         + (d.url ? ' · <a href="' + esc(d.url) + '" target="_blank" rel="noreferrer">下载</a>'
                  : ' · 暂无下载地址')
-        + (d.notes ? '<br><span class="dim">' + esc(d.notes) + '</span>' : '');
+        + (d.notes ? '<br><span class="dim">' + esc(d.notes) + '</span>' : '')
+        + '<br><span class="dim">换完包要关掉窗口重开：F5 只重拉行情，不会换页面代码</span>';
     } else {
       el.textContent = "已是最新（" + d.cur + "）" + (d.at ? " · 线上记录 " + d.at : "");
     }
@@ -10290,7 +10291,7 @@ else boot();
         <tr><td><kbd>Ctrl</kbd>+<kbd>1</kbd>…<kbd>6</kbd></td><td>切到 盯盘 / 选股 / 板块 / 复盘 / 设置 / 详情</td></tr>
         <tr><td><kbd>↑</kbd> <kbd>↓</kbd></td><td>上下移动选中行</td></tr>
         <tr><td><kbd>Enter</kbd></td><td>打开选中行详情</td></tr>
-        <tr><td><kbd>F5</kbd></td><td>重载页面</td></tr>
+        <tr><td><kbd>F5</kbd></td><td>刷新全部行情（重拉数据，不重载页面；查程序新版请到设置页「关于」）</td></tr>
         <tr><td><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>L</kbd></td><td>切主题（深 → 灰 → 浅）</td></tr>
         <tr><td><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>S</kbd></td><td>把当前这一屏存成 PNG（同顶栏「截图」）</td></tr>
         <tr><td><kbd>Esc</kbd></td><td>关弹层 / 清多选</td></tr>
