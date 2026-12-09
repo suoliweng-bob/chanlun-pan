@@ -272,6 +272,24 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 }
 .ssb:hover{color:var(--t1);border-color:var(--line2)}
 .ssb.on{color:var(--t1);border-color:var(--blue);background:var(--panel3)}
+/* 设置项搜索（4.7.0）：11 块还能靠记位置，等做到 16 块就得靠搜，先把入口放上 */
+.ssfind{display:flex;gap:8px;align-items:center;margin:0 0 10px}
+.ssfind input{
+  flex:0 1 320px;height:26px;background:var(--panel2);border:1px solid var(--line2);
+  color:var(--t1);border-radius:6px;font-size:11.5px;padding:0 9px;font:inherit;font-size:11.5px;
+}
+.ssfind input::placeholder{color:var(--t3)}
+/* 生效时机标签：立即 / 下一轮 / 下次启动，写在块标题后面，替代藏在说明里的括号 */
+.stg{font-size:9.5px;font-weight:400;padding:2px 6px;border-radius:999px;margin-left:8px;letter-spacing:0;vertical-align:1px}
+.stg.now{color:#2FB98C;border:1px solid rgba(31,191,135,.45);background:rgba(31,191,135,.10)}
+.stg.next{color:#D9A441;border:1px solid rgba(217,164,65,.45);background:rgba(217,164,65,.10)}
+.stg.boot{color:#5BA3F0;border:1px solid rgba(62,143,224,.45);background:rgba(62,143,224,.10)}
+.stg.mix{color:#C08BD6;border:1px solid rgba(154,123,208,.45);background:rgba(154,123,208,.10)}
+/* 表单三列对齐：标签固定 120px，控件固定 140px，右边留白不再参差 */
+.srow>span{flex:0 0 120px}
+.setsec .pin,.setsec select{width:140px}
+/* 脏标记：改过没存的那一行，标签后亮一个琥珀点 */
+.srow.dty>span::after{content:"●";color:var(--gold);margin-left:6px;font-size:9px}
 .sgroup{margin-bottom:18px;scroll-margin-top:44px}
 .sgh{
   font-size:11.5px;color:var(--t1);font-weight:600;letter-spacing:.3px;
@@ -1351,17 +1369,24 @@ html[data-theme="light"] .mbx{background:#F1F5FB}
           <button class="ssb" data-go="sg-exp">导出与截图</button>
           <button class="ssb" data-go="sg-about">关于</button>
         </div>
+        <div class="ssfind">
+          <input id="set-q" type="search" autocomplete="off" placeholder="搜设置项：字号 / 导出 / 参数 / 局域网">
+          <span class="dim" id="set-qn"></span>
+        </div>
 
         <div class="sgroup" id="sg-data">
           <div class="sgh">数据与选股<span class="dim2">改这里会影响下一轮结果，动之前先看清楚</span></div>
 
         <div class="setsec">
-          <h4>选股参数<span class="dim2">T-44 · 改完要重跑一轮才生效</span></h4>
+          <h4>选股参数<span class="dim2">T-44</span><span class="stg next">下一轮</span></h4>
           <div id="s-params"><div class="dim">读取中…</div></div>
           <div class="srowb">
             <button class="sbtn" id="p-save">保存并重跑一轮</button>
-            <button class="sbtn" id="p-reset">填回默认值</button>
+            <button class="sbtn" id="p-only">只保存（下一轮生效）</button>
+            <button class="sbtn" id="p-reset">填入默认值</button>
             <button class="sbtn" id="p-rollback">回滚上一版</button>
+            <button class="sbtn" id="p-discard">放弃改动</button>
+            <span class="shint" id="p-dirty" style="margin:0;line-height:24px"></span>
           </div>
           <div class="shint">
             这六项就是候选过滤的硬条件，Opt.cur 每轮读一次；存本机 <code>data/*.prefs</code>。<br>
@@ -1370,7 +1395,7 @@ html[data-theme="light"] .mbx{background:#F1F5FB}
         </div>
 
         <div class="setsec">
-          <h4>数据自动更新<span class="dim2">产线表、盘后编排、局域网</span></h4>
+          <h4>数据自动更新<span class="dim2">产线表、盘后编排、局域网</span><span class="stg mix">下一轮 / 重启</span></h4>
           <div class="shint" id="s-au" style="line-height:1.9">—</div>
           <div class="srowb">
             <button class="sbtn" id="s-ptr">检查产线表更新</button>
@@ -1389,7 +1414,7 @@ html[data-theme="light"] .mbx{background:#F1F5FB}
         </div>
 
         <div class="setsec">
-          <h4>名单<span class="dim2">T-53 · 新股搜不到看这里</span></h4>
+          <h4>名单<span class="dim2">T-53 · 新股搜不到看这里</span><span class="stg now">立即</span></h4>
           <div id="s-nm"><div class="dim">读取中…</div></div>
           <div class="srowb">
             <button class="sbtn" id="nm-reload">重读名单（不用重启）</button>
@@ -1403,7 +1428,7 @@ html[data-theme="light"] .mbx{background:#F1F5FB}
         </div>
 
         <div class="setsec">
-          <h4>数据维护<span class="dim2">journal · T-51 · 只搬不删</span></h4>
+          <h4>数据维护<span class="dim2">journal · T-51 · 只搬不删</span><span class="stg now">立即</span></h4>
           <div id="s-jr"><div class="dim">读取中…</div></div>
           <div class="srowb">
             <button class="sbtn" id="jr-prune">归档早于 180 天的</button>
@@ -1421,7 +1446,7 @@ html[data-theme="light"] .mbx{background:#F1F5FB}
           <div class="sgh">外观与操作<span class="dim2">只改你看到的样子，不改算法口径</span></div>
 
         <div class="setsec">
-          <h4>外观</h4>
+          <h4>外观<span class="stg now">立即</span></h4>
           <div class="srow"><span>表格字号</span>
             <select id="s-fs">
               <option value="11">小 11</option>
@@ -1439,7 +1464,7 @@ html[data-theme="light"] .mbx{background:#F1F5FB}
         </div>
 
         <div class="setsec">
-          <h4>启动</h4>
+          <h4>启动<span class="stg boot">下次启动</span></h4>
           <div class="srow"><span>打开时进入</span>
             <select id="s-start">
               <option value="watch">盯盘台</option>
@@ -1461,7 +1486,7 @@ html[data-theme="light"] .mbx{background:#F1F5FB}
         </div>
 
         <div class="setsec">
-          <h4>上次操作记忆<span class="dim2">T-110 · 只记现场，不记行情</span></h4>
+          <h4>上次操作记忆<span class="dim2">T-110 · 只记现场，不记行情</span><span class="stg now">立即</span></h4>
           <div class="srow"><span>打开时回到上次</span>
             <select id="s-mem">
               <option value="1">记住：页签 / 选中票 / 排序 / 过滤 / 返回栈</option>
@@ -1481,7 +1506,7 @@ html[data-theme="light"] .mbx{background:#F1F5FB}
         </div>
 
         <div class="setsec">
-          <h4>表格列<span class="dim2">宽度可直接在表头右边缘拖</span></h4>
+          <h4>表格列<span class="dim2">宽度可直接在表头右边缘拖</span><span class="stg now">立即</span></h4>
           <div class="srowb" style="margin-bottom:8px">
             <button class="sbtn" id="s-compact">1280 紧凑列</button>
             <button class="sbtn" id="s-allcol">显示全部 18 列</button>
@@ -1543,6 +1568,10 @@ html[data-theme="light"] .mbx{background:#F1F5FB}
           <div class="srowb" style="margin-top:10px">
             <button class="sbtn" id="btn-upd">检查更新</button>
             <span class="dim" id="s-upd">未检查 · 只查程序版本，重拉行情按 F5</span>
+          </div>
+          <div class="srowb" style="margin-top:8px">
+            <button class="sbtn" id="btn-diag">复制诊断信息</button>
+            <span class="dim" id="s-diag">报问题前点这里，省得手抄版本与接口状态</span>
           </div>
           <div class="shint">
             <strong>两条版本线</strong>：PC 端走 <code>4.x</code>（本页），手机 App 走 <code>11.x</code>，
@@ -2451,6 +2480,47 @@ function renderEmo(){
   el.hidden = false;
   var btn = $("emobtn");
   if (btn) btn.onclick = function(){ EMO_OPEN = !EMO_OPEN; renderEmo(); };
+}
+
+/* 设置项搜索（4.7.0）：命中块标题/说明/按钮文案的都留下，组内全空就连组头一起收起来。
+   搜的时候把组头也藏掉——这时候人是按关键词找块，不是按分组浏览。 */
+function applySetQuery(){
+  var q = $("set-q") ? $("set-q").value.trim().toLowerCase() : "";
+  var secs = document.querySelectorAll(".setsec"), shown = 0;
+  for (var i=0;i<secs.length;i++){
+    var hit = !q || (secs[i].textContent || "").toLowerCase().indexOf(q) >= 0;
+    secs[i].style.display = hit ? "" : "none";
+    if (hit) shown++;
+  }
+  var grps = document.querySelectorAll(".sgroup");
+  for (var g=0;g<grps.length;g++){
+    var body = grps[g].querySelectorAll(".setsec"), vis = 0;
+    for (var b=0;b<body.length;b++) if (body[b].style.display !== "none") vis++;
+    grps[g].style.display = (vis || !body.length) ? "" : "none";
+    var gh = grps[g].querySelector(".sgh");
+    if (gh) gh.style.display = (q && vis) ? "none" : "";
+  }
+  var n = $("set-qn");
+  if (n) n.textContent = q ? (shown + " 项匹配") : "";
+  return shown;
+}
+
+/* 诊断信息（4.7.0）：报问题不用手抄三行版本，点一下粘出四行 */
+function copyDiag(){
+  var s = SH || {}, q = s.quote || {}, ptr = (s.ptr || {}), feed = (s.feed || {});
+  var raw = String(q.time || s.date || "");
+  var d8 = raw.replace(/^(\d{4})(\d{2})(\d{2}).*$/, "$1-$2-$3");
+  var hm = raw.length >= 12 ? (raw.substr(8,2) + ":" + raw.substr(10,2)) : "—";
+  var th = document.documentElement.getAttribute("data-theme") || "dark";
+  var thn = th === "light" ? "浅" : (th === "gray" ? "灰" : "深");
+  var txt = "PC 端 " + (s.app || "?") + " · 数据版本 v" + (s.v == null ? "?" : s.v)
+    + " · 数据日期 " + (d8 || "—") + "\n"
+    + "行情 " + hm + " · 数据过期 " + (s.stale === true ? "是" : "否")
+    + " · 指针 " + (ptr.mode || "—") + " · 数据源 " + (feed.level || "—")
+    + (feed.msg ? "（" + feed.msg + "）" : "") + "\n"
+    + "主题 " + thn + " · 字号 " + (LAY.fs || 11.5) + " · 行高 " + (LAY.rh || 25);
+  copyText(txt, "诊断信息已复制");
+  var el = $("s-diag"); if (el) el.textContent = "已复制，直接粘给别人就行";
 }
 
 /* FR-178（4.5.29）：检查更新。只比对 pc/version.json，不自动下载——
@@ -3835,7 +3905,10 @@ function actMenu(a){
 
 function copyText(t, msg){
   msg = msg || ("已复制 " + t);
+  var done = false;                    // 4.7.0：一次复制只回一句话，别成功失败都弹
+  function ok(){ if (done) return; done = true; toast(msg); }
   function fb(){
+    if (done) return;
     try {
       var ta = document.createElement("textarea");
       ta.value = t;
@@ -3843,11 +3916,14 @@ function copyText(t, msg){
       document.body.appendChild(ta); ta.select();
       document.execCommand("copy");
       document.body.removeChild(ta);
-      toast(msg);
-    } catch(e){ toast("复制失败：" + e.message, true); }
+      ok();
+    } catch(e){ if (!done){ done = true; toast("复制失败：" + e.message, true); } }
   }
   if (navigator.clipboard && navigator.clipboard.writeText){
-    navigator.clipboard.writeText(t).then(function(){ toast(msg); }, fb);
+    try { navigator.clipboard.writeText(t).then(ok, fb); } catch(e){ fb(); return; }
+    // 窗口没焦点、权限没给、无头浏览器里 writeText 可能既不成功也不报错；
+    // 按钮点了没反应最难受，1.2 秒没回音就退回 execCommand 再试一次
+    setTimeout(function(){ if (!done) fb(); }, 1200);
   } else fb();
 }
 
@@ -4003,6 +4079,7 @@ function loadJournal(){
   });
 }
 function pruneJournal(){  var btn = $("jr-prune");
+  if (!confirm("把早于 180 天的 journal 文件整份移到 data/journal_archive：\n移动后复盘/台账在这些日期读不到，文件本身还在，可人工打开。\n继续？")) return;
   if (btn) btn.disabled = true;
   post("/api/journal/prune?keep=180").then(function(d){
     toast("归档 " + d.moved + " 天（" + humanBytes(d.moved_bytes) + "）到 journal_archive");
@@ -4175,14 +4252,17 @@ function reloadNames(){
   }).then(function(){ if (btn) btn.disabled = false; });
 }
 
+var PBASE = {};
 function loadParams(){
   var box = $("s-params");
   if (!box) return Promise.resolve();
   return get("/api/params").then(function(d){
     PARAMS = d;
+    PBASE = {};
     var h = "", ps = d.params || [];
     for (var i=0;i<ps.length;i++){
       var p = ps[i];
+      PBASE[p.k] = Number(p.v);
       h += '<div class="srow"><span>' + esc(p.name) + '</span>'
          + '<input class="pin" type="number" step="0.1" min="0" max="1000" data-k="' + esc(p.k)
          + '" value="' + p.v + '">'
@@ -4191,10 +4271,55 @@ function loadParams(){
     h += '<div class="shint">当前口径指纹 <code>' + esc(d.fp || "—")
        + '</code>　历史存档 ' + (d.n_ver || 0) + ' 版</div>';
     box.innerHTML = h;
+    var ins = box.querySelectorAll("input[data-k]");
+    for (var j=0;j<ins.length;j++) ins[j].oninput = updateDirty;
+    updateDirty();
   }).catch(function(e){
     box.innerHTML = '<div class="dim">参数读取失败：' + esc(e.message) + '</div>';
   });
 }
+
+/* 脏标记（4.7.0）：改了没存的那一行点一个琥珀点，标题旁说清"有几项未保存"。
+   不做关窗拦截——盯盘时被弹窗拦住比"忘存"更烦，改成离开设置页时给一次 toast。 */
+function updateDirty(){
+  var box = $("s-params"); if (!box) return 0;
+  var ins = box.querySelectorAll("input[data-k]");
+  var n = 0;
+  for (var i=0;i<ins.length;i++){
+    var k = ins[i].getAttribute("data-k");
+    var same = Number(ins[i].value) === Number(PBASE[k]);
+    var row = ins[i].parentNode;
+    if (!same && row && row.className.indexOf("dty") < 0) row.className += " dty";
+    if (same && row && row.className.indexOf("dty") >= 0) row.className = row.className.replace(" dty", "");
+    if (!same) n++;
+  }
+  var t = $("p-dirty");
+  if (t){
+    t.textContent = n ? ("有 " + n + " 项未保存") : "";
+    t.style.color = n ? "var(--gold)" : "";
+  }
+  P_DIRTY = n;
+  return n;
+}
+
+/* 只保存不重跑（4.7.0）：盘中先记下新口径、收盘再让它生效，不用怕点一下就打断当前名单 */
+function saveParamsOnly(){
+  var ins = $("s-params") ? $("s-params").querySelectorAll("input[data-k]") : [];
+  if (!ins.length) return;
+  var q = [];
+  for (var i=0;i<ins.length;i++)
+    q.push(ins[i].getAttribute("data-k") + "=" + encodeURIComponent(ins[i].value));
+  post("/api/params?" + q.join("&")).then(function(d){
+    toast("已保存 " + d.n + " 项；这一屏不改，下一轮扫描才用新口径");
+    loadParams();
+  }).catch(function(e){ toast(e.message, true); });
+}
+
+function discardParams(){
+  if (!P_DIRTY) { toast("没有未保存的改动"); return; }
+  loadParams().then(function(){ toast("已放弃改动，回到已保存的口径"); });
+}
+var P_DIRTY = 0;
 
 function saveParams(){
   var ins = $("s-params") ? $("s-params").querySelectorAll("input[data-k]") : [];
@@ -4223,6 +4348,7 @@ function resetParams(){
 }
 
 function rollbackParams(){
+  if (!confirm("回滚到上一版参数会立刻重跑一轮扫描，当前这一屏名单将被替换。继续？")) return;
   post("/api/params?rollback=1").then(function(d){
     toast("已回滚到 " + (d.from || "上一版") + "，正在重跑一轮…");
     loadParams();
@@ -4395,6 +4521,15 @@ function bindAdd(){
   })();
   if ($("shot-view")) $("shot-view").onclick = shotPage;
   if ($("btn-upd")) $("btn-upd").onclick = checkUpdate;
+  if ($("btn-diag")) $("btn-diag").onclick = copyDiag;
+  if ($("p-only")) $("p-only").onclick = saveParamsOnly;
+  if ($("p-discard")) $("p-discard").onclick = discardParams;
+  if ($("set-q")){
+    $("set-q").oninput = applySetQuery;
+    $("set-q").onkeydown = function(e){
+      if (e.key === "Escape"){ this.value = ""; applySetQuery(); }
+    };
+  }
   // 设置页分组胶囊（4.6.0）：点了就滚到那一组，并把当前组标亮，省得一路滚着找。
   (function(){
     var bs = document.querySelectorAll(".ssb");
@@ -6362,6 +6497,7 @@ function bindMoney(){
 }
 
 function switchView(v){
+  var prev = VIEWCUR;                 // 4.7.0：先把"上一页"留住，后面判断是否离开设置页要用
   if (v !== VIEWCUR) memBackPush();   // T-112：换页前先把"从哪儿来"记下
   VIEWCUR = v;
   var tabs = document.querySelectorAll(".tab[data-v]");
@@ -6374,6 +6510,10 @@ function switchView(v){
   $("view-review").hidden = (v !== "review");
   $("view-board").hidden = (v !== "board");
   $("view-money").hidden = (v !== "money");
+  if (prev === "set" && v !== "set" && typeof P_DIRTY !== "undefined" && P_DIRTY > 0){
+    // 切走时这个页面会重建参数表，没保存的改动就没了 —— 与其静默丢掉，不如说一句
+    toast("参数有 " + P_DIRTY + " 项未保存，切走后这些改动会丢失", true);
+  }
   $("view-set").hidden = (v !== "set");
   $("view-grid").hidden = (v !== "grid");
   if (v === "board") loadBoard();
@@ -9961,6 +10101,7 @@ function bindSet(){
       if ($("s-memnow")) $("s-memnow").textContent = memInfo();
     };
     if ($("s-memclr")) $("s-memclr").onclick = function(){
+      if (!confirm("清除会同时删掉本机与后端的「上次看到哪一页 / 哪只票 / 怎么排」记录；\n清完下次打开从默认页开始，返回栈也一起没了。\n继续？")) return;
       memReset();
       if ($("s-memnow")) $("s-memnow").textContent = "已清除";
     };
