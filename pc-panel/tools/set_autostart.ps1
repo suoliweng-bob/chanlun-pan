@@ -29,20 +29,25 @@ if ($Remove) {
     exit 0
 }
 
-$target = Join-Path $Root 'shell\启动.vbs'
+# Target is shell\open.ps1, not the .vbs launcher: the launcher file name is
+# Chinese, and a .ps1 must stay pure ASCII or Windows decodes it as ANSI and
+# reports bogus syntax errors. open.ps1 does the same job (start service + window).
+$target = Join-Path $Root 'shell\open.ps1'
 if (-not (Test-Path -LiteralPath $target)) {
     Write-Output ('missing ' + $target)
     exit 2
 }
 $sh = New-Object -ComObject WScript.Shell
 $s = $sh.CreateShortcut($lnk)
-$s.TargetPath = $target
+$s.TargetPath = 'powershell.exe'
+$s.Arguments = '-NoProfile -ExecutionPolicy Bypass -File "' + $target + '"'
 $s.WorkingDirectory = $Root
 $s.WindowStyle = 7          # minimized
 $s.Description = 'Chanlun PC panel (local service)'
 $s.Save()
 if (Test-Path -LiteralPath $lnk) {
-    Write-Output ('created ' + $lnk + ' -> ' + $target)
+    Write-Output ('created ' + $lnk)
+    Write-Output ('  -> powershell -File ' + $target)
     Write-Output 'next boot will start the service automatically'
 } else {
     Write-Output 'failed to create shortcut'
