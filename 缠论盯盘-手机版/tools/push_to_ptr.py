@@ -71,11 +71,14 @@ def raw_url(repo, branch, rel):
     if 'gitee.com' in b:
         return '%s/raw/%s/%s' % (b, branch, rel)
     if 'github.com' in b:
-        # NOT raw.githubusercontent.com: measured on the panel's machine it
-        # times out (000 after 15s), while github.com/<u>/<r>/raw/<branch>/...
-        # answers 200 in under a second. Same bytes, different host.
+        # raw.githubusercontent.com, NOT github.com/<u>/<r>/raw/<branch>/<path>.
+        # The github.com form 302s to raw, and the JVM follows it with a fresh
+        # connection that then stalls: measured 2026-12-09, every pull died with
+        # "SocketTimeoutException: Read timed out" while the same file served
+        # directly from raw answered in 0.26s. curl hides this because it
+        # follows the redirect silently.
         path = b[len('https://github.com/'):]
-        return 'https://github.com/%s/raw/%s/%s' % (path, branch, rel)
+        return 'https://raw.githubusercontent.com/%s/%s/%s' % (path, branch, rel)
     if 'gitlab.com' in b:
         return '%s/-/raw/%s/%s' % (b, branch, rel)
     return '%s/raw/%s/%s' % (b, branch, rel)

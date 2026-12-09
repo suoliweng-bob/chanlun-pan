@@ -162,7 +162,9 @@ public class PtrPull {
             } catch (Throwable t) {
                 FAILN++;
                 LAST = "指针拉取失败（第 " + FAILN + " 次）";
-                writeDetail(data, url, null, LAST, 0, 0, 0);
+                // 4.5.28：把异常原文留在回执里。之前这里只写一句话，detail 是空的，
+                // 换个网络环境就完全看不出是 DNS、证书、还是被站点挡了 UA。
+                writeDetail(data, url, null, LAST, 0, 0, 0, brief(t));
                 return LAST;
             }
             if (txt == null || txt.trim().length() < 10) {
@@ -273,8 +275,19 @@ public class PtrPull {
     }
 
     /** 落一份明细：data/ptr/last.json（覆盖）+ data/journal/ptr-<日期>.json（按天追加） */
+    /** 异常压成一句话，够定位就行，不把整条栈塞进回执 */
+    static String brief(Throwable t) {
+        String m = t.getClass().getSimpleName() + ": " + String.valueOf(t.getMessage());
+        return m.length() > 140 ? m.substring(0, 140) + "..." : m;
+    }
+
     static void writeDetail(File data, String url, JSONArray items, String msg,
                             int upd, int skip, int fail) {
+        writeDetail(data, url, items, msg, upd, skip, fail, "");
+    }
+
+    static void writeDetail(File data, String url, JSONArray items, String msg,
+                            int upd, int skip, int fail, String err) {
         try {
             JSONObject o = new JSONObject();
             o.put("at", AT);
@@ -283,6 +296,7 @@ public class PtrPull {
             o.put("upd", upd);
             o.put("same", skip);
             o.put("fail", fail);
+            if (err != null && !err.isEmpty()) o.put("err", err);
             if (items != null) o.put("items", items);
             File dir = new File(data, "ptr");
             if (!dir.exists()) dir.mkdirs();
