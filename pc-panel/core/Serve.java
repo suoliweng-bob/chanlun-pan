@@ -1464,16 +1464,38 @@ public class Serve {
                 o.put("cur", APP);
                 o.put("ok", false);
                 try {
-                    String u = "https://raw.githubusercontent.com/suoliweng-bob/chanlun-ptr/main/pc/version.json";
+                    // 地址按「镜像→镜像→直连」依次试。真机实测：本机直连 raw 要 13 秒，
+                    // 必然超过读超时；加个镜像前缀只要 1 秒。跟手机端取数同一套思路。
+                    String raw = "https://raw.githubusercontent.com/suoliweng-bob/chanlun-ptr/main/pc/version.json";
+                    String[] cand = new String[]{
+                        "https://ghfast.top/" + raw,
+                        "https://gh-proxy.com/" + raw,
+                        raw
+                    };
+                    // 本机想自己指定地址就写 data/update_url.txt，写了就只听它的
                     java.nio.file.Path du = assets.getParent().resolve("data").resolve("update_url.txt");
                     if (Files.isRegularFile(du)) {
                         for (String ln : new String(Files.readAllBytes(du), StandardCharsets.UTF_8).split("\n")) {
                             String t = ln.trim();
-                            if (t.startsWith("http")) { u = t; break; }
+                            if (t.startsWith("http")) { cand = new String[]{t}; break; }
                         }
                     }
-                    String body = PtrPull.readLoc(u);
-                    org.json.JSONObject j = new org.json.JSONObject(body);
+                    org.json.JSONObject j = null;
+                    Throwable last = null;
+                    String used = "";
+                    for (String u : cand) {
+                        try {
+                            j = new org.json.JSONObject(PtrPull.readLoc(u));
+                            used = u;
+                            break;
+                        } catch (Throwable t) {
+                            last = t;
+                        }
+                    }
+                    if (j == null) throw last;
+                    o.put("via", used.contains("ghfast.top") ? "ghfast"
+                            : used.contains("gh-proxy.com") ? "gh-proxy"
+                            : used.equals(raw) ? "raw" : "custom");
                     String latest = j.optString("ver", "");
                     o.put("latest", latest);
                     o.put("notes", j.optString("notes", ""));
