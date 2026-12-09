@@ -342,6 +342,12 @@ html[data-theme="light"] .stip .bar{background:rgba(0,0,0,.10)}
 .stip .pos{font-size:10.5px;color:#7C8B9B}
 
 /* 4.12.2 运行日志面板 */
+.logsparkbar{margin:6px 0 0;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.logspark{display:flex;align-items:flex-end;gap:4px;height:40px;padding:0 2px;flex:0 0 auto}
+.logspark i{flex:0 0 14px;width:14px;height:8px;background:linear-gradient(180deg,#2f8f63,#1b5f43);border-radius:2px;cursor:pointer;transition:outline .1s}
+.logspark i.w{background:linear-gradient(180deg,#cfa04a,#8a6520)}
+.logspark i:hover{outline:1px solid var(--gold)}
+.logbox .ln.hit{background:rgba(201,154,60,.18);outline:1px solid rgba(201,154,60,.6)}
 .logbox{max-height:300px;overflow:auto;background:rgba(0,0,0,.22);border:1px solid var(--line2);
   border-radius:6px;padding:6px 8px;font-size:11px;line-height:1.55;
   font-family:ui-monospace,Consolas,"Courier New",monospace}
@@ -1596,9 +1602,14 @@ html[data-theme="light"] .mbx{background:#F1F5FB}
             <button class="sbtn" id="log-refresh">刷新</button>
             <span class="shint" id="log-note" style="margin:0;line-height:24px">读取中…</span>
           </div>
+          <div class="logsparkbar">
+            <span class="dim2">最近 12 轮耗时（点柱子跳到那一轮）</span>
+            <span class="logspark" id="log-spark"></span>
+          </div>
           <div class="logbox" id="s-log"><div class="dim">读取中…</div></div>
           <div class="srowb" style="margin-top:8px">
             <button class="sbtn" id="log-copy">复制当前视图</button>
+            <button class="sbtn" id="log-export">导出最近 7 天</button>
             <span class="shint" id="log-dir" style="margin:0;line-height:24px"></span>
           </div>
           <div class="shint">
@@ -4615,7 +4626,7 @@ function ptrRun(cb){
 /* 4.12.2 运行日志：日志不再只活在那个黑框里
    服务端两处落点：内存环形缓冲 600 行（这里读）+ data/logs/serve-YYYYMMDD.log（事后查）。
    只读不改判定，也不碰行情与名单。 */
-var LOGP = { tail:200, lvl:"all", rows:[], warn:0, err:0, dir:"", at:0, timer:null, follow:true };
+var LOGP = { tail:200, lvl:"all", rows:[], rounds:[], warn:0, err:0, dir:"", at:0, timer:null, follow:true, jump:0 };
 function logBadge(){
   var c = $("lchip");
   if (!c) return;
@@ -4635,7 +4646,7 @@ function logPaint(){
   for (var i=0;i<rs.length;i++){
     var r = rs[i];
     var cls = r.lvl === "ERR" ? " e" : (r.lvl === "WARN" ? " w" : "");
-    h.push('<div class="ln' + cls + '"><i>' + esc(r.t || "—") + '</i><b>' + esc(r.lvl || "INFO")
+    h.push('<div class="ln' + cls + '" data-i="' + (r.i || 0) + '"><i>' + esc(r.t || "—") + '</i><b>' + esc(r.lvl || "INFO")
          + '</b><span>' + esc(r.msg || "") + '</span></div>');
   }
   box.innerHTML = h.join("");
@@ -4645,6 +4656,57 @@ function logPaint(){
       + (LOGP.at ? " · " + new Date(LOGP.at).toTimeString().slice(0, 8) : "");
   var d = $("log-dir");
   if (d && LOGP.dir) d.textContent = "日志文件：" + LOGP.dir;
+  if (LOGP.jump){ var j = LOGP.jump; LOGP.jump = 0; setTimeout(function(){ logJumpRow(j); }, 60); }
+}
+
+/** 最近 12 轮耗时柱：一眼看出哪一轮突然变慢、哪一轮带告警。 */
+function logSpark(){
+  var sp = $("log-spark");
+  if (!sp) return;
+  var rs = (LOGP.rounds || []).slice(-12);
+  if (!rs.length){ sp.innerHTML = '<span class="dim2">这一轮还没跑完，跑完就出柱</span>'; return; }
+  var mx = 1, h = [], i;
+  for (i = 0; i < rs.length; i++) mx = Math.max(mx, rs[i].ms || 0);
+  for (i = 0; i < rs.length; i++){
+    var r = rs[i];
+    var pct = Math.max(12, Math.round((r.ms || 0) * 100 / mx));
+    var t = "第 " + r.n + " 轮 " + ((r.ms || 0) / 1000).toFixed(2) + "s"
+      + (r.rows > 0 ? " · rows=" + r.rows : "")
+      + (r.cand > 0 ? " · cand=" + r.cand : "")
+      + (r.refresh > 0 ? " · 行情 " + (r.refresh / 1000).toFixed(2) + "s" : "")
+      + (r.warn ? " · 告警 " + r.warn : "");
+    h.push('<i class="' + (r.warn ? "w" : "") + '" style="height:' + pct + '%"'
+      + ' title="' + esc(t) + '" data-i0="' + (r.i0 || 0) + '" data-n="' + r.n + '"></i>');
+  }
+  sp.innerHTML = h.join("");
+  var ns = sp.querySelectorAll("i");
+  for (var k = 0; k < ns.length; k++){
+    ns[k].onclick = function(){ logJump(Number(this.getAttribute("data-i0"))); };
+  }
+}
+function logJumpRow(i){
+  var box = $("s-log"), ns, hit = null;
+  if (!box || !i) return false;
+  ns = box.querySelectorAll(".ln");
+  for (var k = 0; k < ns.length; k++){
+    if (Number(ns[k].getAttribute("data-i")) === i){ hit = ns[k]; break; }
+  }
+  if (!hit) return false;
+  LOGP.follow = false;
+  try { hit.scrollIntoView({ block: "center" }); } catch(e){ box.scrollTop = hit.offsetTop - 80; }
+  if (hit.className.indexOf("hit") < 0) hit.className += " hit";
+  setTimeout(function(){ hit.className = hit.className.replace(" hit", ""); }, 1800);
+  return true;
+}
+/** 点柱子：行已取到就直接定位，没取到就放宽到 600 行全部再定位。 */
+function logJump(i){
+  if (!i){ toast("这一轮的行号没记到（服务端可能是旧版）", true); return; }
+  if (logJumpRow(i)) return;
+  LOGP.lvl = "all"; LOGP.tail = 600; LOGP.jump = i;
+  var fa = $("log-f-all"), fw = $("log-f-warn");
+  if (fa) fa.className = "sbtn on";
+  if (fw) fw.className = "sbtn";
+  logLoad();
 }
 function logLoad(){
   fetch("/api/log?tail=" + LOGP.tail + "&lvl=" + LOGP.lvl).then(function(r){ return r.json(); }).then(function(d){
@@ -4652,7 +4714,8 @@ function logLoad(){
     LOGP.rows = d.rows || [];
     LOGP.warn = d.warn || 0; LOGP.err = d.err || 0;
     LOGP.dir = d.dir || ""; LOGP.at = Date.now();
-    logPaint(); logBadge();
+    LOGP.rounds = d.rounds || [];
+    logPaint(); logSpark(); logBadge();
   }).catch(function(){});
 }
 /** 顶栏那枚只关心计数，别为了一个红点拉 200 行。 */
@@ -4689,6 +4752,25 @@ function renderLog(){
     catch(e){ toast("复制失败，手动选中再复制", true); }
   };
   if (lc) lc.onclick = function(){ logGo(); };
+  var ex = $("log-export");
+  if (ex) ex.onclick = function(){
+    var self = ex, t0 = self.textContent;
+    self.disabled = true; self.textContent = "打包中…";
+    var back = function(){ self.disabled = false; self.textContent = t0; };
+    fetch("/api/log/export?days=7").then(function(r){ return r.text(); }).then(function(txt){
+      if (!txt || txt.indexOf("# 缠论盯盘") !== 0){ toast("服务端没返回内容（这版后端可能还没加导出）", true); back(); return; }
+      var d = new Date(), pad = function(n){ return (n < 10 ? "0" : "") + n; };
+      var name = "运行日志-" + d.getFullYear() + pad(d.getMonth() + 1) + pad(d.getDate()) + ".txt";
+      var blob = new Blob([txt], { type: "text/plain;charset=utf-8" });
+      var a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = name;
+      document.body.appendChild(a); a.click();
+      setTimeout(function(){ URL.revokeObjectURL(a.href); a.remove(); }, 600);
+      toast("已导出 " + name + "（" + Math.max(1, Math.round(txt.length / 1024)) + " KB）");
+      back();
+    }).catch(function(e){ toast("导出失败：" + (e && e.message ? e.message : "网络"), true); back(); });
+  };
   var box = $("s-log");
   if (box) box.onscroll = function(){
     LOGP.follow = (box.scrollHeight - box.scrollTop - box.clientHeight) < 24;

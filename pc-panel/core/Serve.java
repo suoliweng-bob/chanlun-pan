@@ -27,7 +27,7 @@ public class Serve {
        两边的功能集合、发布节奏都不一样，硬合并只会让"这是哪个端的问题"更难问清。
        前端顶栏那个 "ver v12" 是**数据版本号**（每跑一轮 +1），跟这个不是一回事，
        容易看错，所以顶栏改叫"参数"，产品版本挪到设置页「关于」。 */
-    static final String APP = "4.12.2";
+    static final String APP = "4.13.0";
     static final String BUILD = "20261209";
     static volatile int V = 0;          // 数据版本号，前端靠它判断要不要重拉
     static volatile int CYCLE = 0;      // 已成功跑过几轮
@@ -2112,6 +2112,18 @@ public class Serve {
                 } else {
                     send(s, r[0], "application/json; charset=utf-8", r[1].getBytes(StandardCharsets.UTF_8));
                 }
+                return;
+            }
+            if (path.startsWith("/api/log/export")) {
+                // 4.13.0：把最近 days 天的落盘日志拼成一份文本让界面下载。
+                int days = 7;
+                for (String kv : qs.split("&")) {
+                    if (kv.startsWith("days=")) {
+                        try { days = Integer.parseInt(kv.substring(5)); } catch (NumberFormatException ignore) { }
+                    }
+                }
+                send(s, "200 OK", "text/plain; charset=utf-8",
+                        Logs.export(days).getBytes(StandardCharsets.UTF_8));
                 return;
             }
             if (path.startsWith("/api/log")) {
