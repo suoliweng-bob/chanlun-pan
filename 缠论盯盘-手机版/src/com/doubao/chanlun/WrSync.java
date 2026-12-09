@@ -47,7 +47,8 @@ public class WrSync {
      * 9.2.5：内置的指针地址。配好一个「地址永久不变」的托管点（latest.json）后填这里，
      * 以后换表只覆盖那份文件，不必再重打包 APK。pref 里有值则优先用 pref（便于临时改）。
      */
-    static final String PTR_URL_DEFAULT = "";
+    static final String PTR_URL_DEFAULT =
+            "https://raw.githubusercontent.com/suoliweng-bob/chanlun-ptr/main/ptr/latest.json";
     /** 9.2.5：同一进程内只允许一轮在跑，避免切页时并发起多个线程把 CDN 打满 */
     static volatile boolean RUNNING = false;
     /** 9.2.5：本轮起始时间。线程异常退出没来得及复位时，3 分钟后自动解除，不会永久卡死刷新 */
@@ -93,7 +94,8 @@ public class WrSync {
         boolean big = size >= 1024L * 1024L;
         byte[] b;
         try {
-            b = Data.httpRaw(url.trim(), big ? 6000 : 4000, big ? 25000 : 8000);
+            // 11.16.5：同指针那处，弱网下 4 秒连不上就等于这张表没有
+            b = Data.httpRaw(url.trim(), big ? 8000 : 6000, big ? 25000 : 12000);
         } catch (Throwable t) {
             why[0] = "http";
             return null;
@@ -213,7 +215,8 @@ public class WrSync {
         if (pu == null || pu.trim().isEmpty()) pu = PTR_URL_DEFAULT;
         if (pu == null || pu.trim().isEmpty()) return false;
         try {
-            String t = Data.http(pu.trim(), null, "UTF-8", 4000, 6000);
+            // 11.16.5：手机走移动网络，4 秒连接超时会把「能拿到」变成「拿不到」
+            String t = Data.http(pu.trim(), null, "UTF-8", 8000, 12000);
             if (t == null || t.trim().length() < 20) return false;
             org.json.JSONObject j = new org.json.JSONObject(t.trim());
             org.json.JSONObject map = j.optJSONObject("tables");
@@ -227,7 +230,18 @@ public class WrSync {
                 String k = it.next();
                 org.json.JSONObject v = map.optJSONObject(k);
                 String u = v == null ? map.optString(k, "") : v.optString("url", "");
-                if (u != null && !u.trim().isEmpty()) flat.put(k, u.trim());
+                u = (u == null) ? "" : u.trim();
+                // 11.16.5：指针里的表名是相对名（仓库布局 ptr/<表名>.json）。以前原样存进映射，
+                // cdnUrl() 回 "board.json"，httpRaw 只会抛异常，而 fetch 把异常 catch 掉记 why=http，
+                // 表现成「指针配了、状态显示已配置、页面还是旧表」——最难查的那种。
+                // 口径与 PC 端 PtrPull.resolve() 的 http 分支一致：按指针自身目录拼绝对地址。
+                if (!u.isEmpty() && u.indexOf("://") < 0) {
+                    String base = pu.trim();
+                    int sl = base.lastIndexOf('/');
+                    base = (sl > 8) ? base.substring(0, sl + 1) : base + "/";
+                    u = base + u;
+                }
+                if (!u.isEmpty()) flat.put(k, u);
                 if (v != null && !v.optString("md5", "").trim().isEmpty()) {
                     org.json.JSONObject one = new org.json.JSONObject();
                     one.put("md5", v.optString("md5", "").trim());

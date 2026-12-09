@@ -134,7 +134,7 @@ def check_digest():
 
 
 def main(argv):
-    asof, only, quiet, map_only = None, None, False, False
+    asof, only, quiet, map_only, no_remote = None, None, False, False, False
     i = 0
     while i < len(argv):
         a = argv[i]
@@ -146,6 +146,8 @@ def main(argv):
             quiet = True
         elif a == "--map-only":
             map_only = True
+        elif a == "--no-remote":
+            no_remote = True
         else:
             print("未知参数：%s" % a); return 2
         i += 1
@@ -168,6 +170,13 @@ def main(argv):
         print(("✓ " if ok_dg else "✗ ") + "指纹清单：" + msg_dg)
         if not ok_dg:
             return 3
+
+    if no_remote:
+        # 11.16.5：指针已内置固定地址，手机默认走 GitHub raw，内置 cdn_map 降级为兜底。
+        # 「内置表必须与 CDN 上那份逐字节相同」这条前提不再成立（CDN 是每天换随机短链的旧链路，已停更），
+        # 只保留「指纹 vs 磁盘」自洽这一半，避免用一条失效的护栏把每次发版都拦下来。
+        print("· 已跳过「本地表 vs CDN」比对（指针已内置，内置表仅作兜底，只要求自洽）")
+        return 0
 
     items = collect()
     if only:

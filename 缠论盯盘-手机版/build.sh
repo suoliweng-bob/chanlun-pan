@@ -31,7 +31,7 @@ $BT/aapt2 link -o $OUT/apk/base.apk -I $PLAT/android.jar \
   --java $OUT/gen \
   -A $P/assets \
   --min-sdk-version 26 --target-sdk-version 33 \
-  --version-code 1230 --version-name "11.16.4" \
+  --version-code 1231 --version-name "11.16.7" \
   -R $OUT/res/res.zip --auto-add-overlay
 
 echo "[3/5] javac"
@@ -73,7 +73,15 @@ ls -lh $P/缠论盯盘.apk
 # 临时跳过：SKIP_CDN=1 bash build.sh
 if [ -f "$P/tools/verify_cdn.py" ] && [ "$SKIP_CDN" != "1" ]; then
   echo "[6/7] 服务器一致性校验"
-  python3 "$P/tools/verify_cdn.py" --quiet || { echo "‼ 服务器上的表与本地不一致（或已过期），本轮构建作废；先重传并回写 url_map"; exit 1; }
+  # 11.16.5：指针（固定地址）内置后，手机默认走 GitHub raw，内置 cdn_map 只是兜底。
+  # 「内置表必须与 CDN 上那份逐字节相同」这条前提已经失效（CDN 是每天换随机短链的旧链路，早已停更），
+  # 此时只校验内置表自洽（指纹 vs 磁盘），不再比远程，否则每次发版都会被一条过期的护栏拦住。
+  if grep -q 'chanlun-ptr/main/ptr/latest.json' "$P/src/com/doubao/chanlun/WrSync.java"; then
+    echo "  · 指针已内置，跳过 CDN 比对，只校验内置表自洽"
+    python3 "$P/tools/verify_cdn.py" --quiet --no-remote || { echo "‼ 内置表与指纹不自洽，本轮构建作废"; exit 1; }
+  else
+    python3 "$P/tools/verify_cdn.py" --quiet || { echo "‼ 服务器上的表与本地不一致（或已过期），本轮构建作废；先重传并回写 url_map"; exit 1; }
+  fi
 fi
 # ===== 功能表驱动校验（失败则不交付）=====
 if [ -f "$P/tests/verify_tbl.py" ]; then
