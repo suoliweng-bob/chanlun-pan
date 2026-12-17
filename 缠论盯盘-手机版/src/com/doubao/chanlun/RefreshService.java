@@ -223,7 +223,7 @@ public class RefreshService extends Service {
     }
 
     Notification buildNotification(String title, String text) {
-        Intent mi = new Intent(this, MainActivity.class);
+        Intent mi = Router.launchFor(this);
         PendingIntent mp = PendingIntent.getActivity(this, 3, mi, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
         Notification.Builder b = Build.VERSION.SDK_INT >= 26
                 ? new Notification.Builder(this, CH) : new Notification.Builder(this);

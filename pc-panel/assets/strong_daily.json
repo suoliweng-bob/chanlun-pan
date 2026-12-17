@@ -1,0 +1,1733 @@
+{
+ "ver": "1.1",
+ "gen": "2026-12-17 00:30:02",
+ "asof": "20261216",
+ "note": "强榜逐日观察对比：只做形态陈列，不进首选、不出买卖点、不承诺收益；走妖标记仅 T+4 到期后给出，未到期留空；分组 n<40 标 small 不下结论；历史表现非预测。",
+ "days": [
+  {
+   "d": "20261215",
+   "n": 18,
+   "pb": 10,
+   "sy": 8,
+   "rows": [
+    {
+     "c": "000721",
+     "nm": "西安饮食",
+     "pool": "pb",
+     "lu": 6,
+     "ch": -0.8,
+     "f5": 10.289,
+     "tier": 1,
+     "streak": 1,
+     "board": "餐饮",
+     "role": [
+      "龙头高标",
+      "承接掉队"
+     ],
+     "tier_role": "",
+     "act_role": [
+      "龙头",
+      "掉队"
+     ],
+     "ovt": "broken",
+     "nx1": -10.03,
+     "nx4": null,
+     "demon": null
+    },
+    {
+     "c": "600797",
+     "nm": "浙大网新",
+     "pool": "pb",
+     "lu": 3,
+     "ch": 2.24,
+     "f5": 26.437,
+     "tier": 2,
+     "streak": 1,
+     "board": "IT服务Ⅲ",
+     "role": [
+      "高标回踩"
+     ],
+     "tier_role": "高标回踩",
+     "act_role": [],
+     "ovt": "hold",
+     "nx1": 1.31,
+     "nx4": null,
+     "demon": null
+    },
+    {
+     "c": "603191",
+     "nm": "望变电气",
+     "pool": "pb",
+     "lu": 3,
+     "ch": 4.51,
+     "f5": 6.763,
+     "tier": 2,
+     "streak": 1,
+     "board": "电网设备",
+     "role": [
+      "高标回踩",
+      "承接掉队"
+     ],
+     "tier_role": "高标回踩",
+     "act_role": [
+      "掉队"
+     ],
+     "ovt": "broken",
+     "nx1": -9.96,
+     "nx4": null,
+     "demon": null
+    },
+    {
+     "c": "603667",
+     "nm": "五洲新春",
+     "pool": "pb",
+     "lu": 1,
+     "ch": 0.88,
+     "f5": 23.918,
+     "tier": 4,
+     "streak": 1,
+     "board": "通用设备",
+     "role": [
+      "温和观察",
+      "新面孔"
+     ],
+     "tier_role": "温和观察",
+     "act_role": [
+      "新面孔"
+     ],
+     "ovt": "strong",
+     "nx1": 4.9,
+     "nx4": null,
+     "demon": null
+    },
+    {
+     "c": "002086",
+     "nm": "东方海洋",
+     "pool": "pb",
+     "lu": 1,
+     "ch": 1.52,
+     "f5": 16.607,
+     "tier": 4,
+     "streak": 1,
+     "board": "农林牧渔",
+     "role": [
+      "温和观察",
+      "新面孔"
+     ],
+     "tier_role": "温和观察",
+     "act_role": [
+      "新面孔"
+     ],
+     "ovt": "strong",
+     "nx1": 4.49,
+     "nx4": null,
+     "demon": null
+    },
+    {
+     "c": "601633",
+     "nm": "长城汽车",
+     "pool": "pb",
+     "lu": 1,
+     "ch": -1.02,
+     "f5": 3.777,
+     "tier": 4,
+     "streak": 1,
+     "board": "综合乘用车",
+     "role": [
+      "温和观察",
+      "新面孔"
+     ],
+     "tier_role": "温和观察",
+     "act_role": [
+      "新面孔"
+     ],
+     "ovt": "flat",
+     "nx1": -2.21,
+     "nx4": null,
+     "demon": null
+    },
+    {
+     "c": "002010",
+     "nm": "传化智联",
+     "pool": "pb",
+     "lu": 1,
+     "ch": -0.63,
+     "f5": 3.195,
+     "tier": 4,
+     "streak": 1,
+     "board": "物流",
+     "role": [
+      "温和观察",
+      "新面孔"
+     ],
+     "tier_role": "温和观察",
+     "act_role": [
+      "新面孔"
+     ],
+     "ovt": "flat",
+     "nx1": -1.28,
+     "nx4": null,
+     "demon": null
+    },
+    {
+     "c": "301120",
+     "nm": "新特电气",
+     "pool": "pb",
+     "lu": 1,
+     "ch": -1.5,
+     "f5": 3.176,
+     "tier": 4,
+     "streak": 1,
+     "board": "输变电设备",
+     "role": [
+      "温和观察",
+      "新面孔",
+      "承接掉队"
+     ],
+     "tier_role": "温和观察",
+     "act_role": [
+      "新面孔",
+      "掉队"
+     ],
+     "ovt": "down",
+     "nx1": -3.48,
+     "nx4": null,
+     "demon": null
+    },
+    {
+     "c": "000993",
+     "nm": "闽东电力",
+     "pool": "pb",
+     "lu": 1,
+     "ch": -0.23,
+     "f5": 2.882,
+     "tier": 4,
+     "streak": 1,
+     "board": "公用事业",
+     "role": [
+      "温和观察",
+      "新面孔",
+      "承接掉队"
+     ],
+     "tier_role": "温和观察",
+     "act_role": [
+      "新面孔",
+      "掉队"
+     ],
+     "ovt": "down",
+     "nx1": -5.04,
+     "nx4": null,
+     "demon": null
+    },
+    {
+     "c": "600173",
+     "nm": "卧龙新能",
+     "pool": "pb",
+     "lu": 1,
+     "ch": -0.18,
+     "f5": 2.532,
+     "tier": 4,
+     "streak": 1,
+     "board": "房地产开发",
+     "role": [
+      "温和观察",
+      "新面孔",
+      "承接掉队"
+     ],
+     "tier_role": "温和观察",
+     "act_role": [
+      "新面孔",
+      "掉队"
+     ],
+     "ovt": "broken",
+     "nx1": -9.98,
+     "nx4": null,
+     "demon": null
+    },
+    {
+     "c": "002432",
+     "nm": "九安医疗",
+     "pool": "sy",
+     "lu": 2,
+     "ch": -6.99,
+     "f5": 11.235,
+     "tier": 3,
+     "streak": 1,
+     "board": "医疗器械",
+     "role": [
+      "中等承接"
+     ],
+     "tier_role": "中等承接",
+     "act_role": [],
+     "ovt": "hold",
+     "nx1": 1.12,
+     "nx4": null,
+     "demon": null
+    },
+    {
+     "c": "600126",
+     "nm": "杭钢股份",
+     "pool": "sy",
+     "lu": 2,
+     "ch": -8.29,
+     "f5": 3.894,
+     "tier": 3,
+     "streak": 1,
+     "board": "钢铁",
+     "role": [
+      "中等承接"
+     ],
+     "tier_role": "中等承接",
+     "act_role": [],
+     "ovt": "strong",
+     "nx1": 5.03,
+     "nx4": null,
+     "demon": null
+    },
+    {
+     "c": "301287",
+     "nm": "康力源",
+     "pool": "sy",
+     "lu": 2,
+     "ch": -4.68,
+     "f5": 3.023,
+     "tier": 3,
+     "streak": 1,
+     "board": "娱乐用品",
+     "role": [
+      "中等承接"
+     ],
+     "tier_role": "中等承接",
+     "act_role": [],
+     "ovt": "strong",
+     "nx1": 8.08,
+     "nx4": null,
+     "demon": null
+    },
+    {
+     "c": "003039",
+     "nm": "顺控发展",
+     "pool": "sy",
+     "lu": 2,
+     "ch": -4.47,
+     "f5": 1.649,
+     "tier": 3,
+     "streak": 1,
+     "board": "水务及水治理",
+     "role": [
+      "中等承接"
+     ],
+     "tier_role": "中等承接",
+     "act_role": [],
+     "ovt": "flat",
+     "nx1": -0.56,
+     "nx4": null,
+     "demon": null
+    },
+    {
+     "c": "605179",
+     "nm": "一鸣食品",
+     "pool": "sy",
+     "lu": 3,
+     "ch": -10.01,
+     "f5": 5.837,
+     "tier": 2,
+     "streak": 1,
+     "board": "乳品",
+     "role": [
+      "高标回踩",
+      "承接掉队"
+     ],
+     "tier_role": "高标回踩",
+     "act_role": [
+      "掉队"
+     ],
+     "ovt": "weak",
+     "nx1": -6.65,
+     "nx4": null,
+     "demon": null
+    },
+    {
+     "c": "000409",
+     "nm": "云鼎科技",
+     "pool": "sy",
+     "lu": 2,
+     "ch": -9.97,
+     "f5": 7.137,
+     "tier": 3,
+     "streak": 1,
+     "board": "IT服务Ⅲ",
+     "role": [
+      "中等承接",
+      "板块补涨",
+      "承接掉队"
+     ],
+     "tier_role": "中等承接",
+     "act_role": [
+      "补涨",
+      "掉队"
+     ],
+     "ovt": "weak",
+     "nx1": -1.9,
+     "nx4": null,
+     "demon": null
+    },
+    {
+     "c": "000818",
+     "nm": "航锦科技",
+     "pool": "sy",
+     "lu": 2,
+     "ch": -9.25,
+     "f5": 2.776,
+     "tier": 3,
+     "streak": 1,
+     "board": "化学原料",
+     "role": [
+      "中等承接"
+     ],
+     "tier_role": "中等承接",
+     "act_role": [],
+     "ovt": "strong",
+     "nx1": 10.0,
+     "nx4": null,
+     "demon": null
+    },
+    {
+     "c": "001230",
+     "nm": "劲旅环境",
+     "pool": "sy",
+     "lu": 2,
+     "ch": -9.99,
+     "f5": 0.727,
+     "tier": 3,
+     "streak": 1,
+     "board": "环保",
+     "role": [
+      "中等承接"
+     ],
+     "tier_role": "中等承接",
+     "act_role": [],
+     "ovt": "hold",
+     "nx1": 0.75,
+     "nx4": null,
+     "demon": null
+    }
+   ]
+  },
+  {
+   "d": "20261216",
+   "n": 11,
+   "pb": 10,
+   "sy": 2,
+   "rows": [
+    {
+     "c": "603370",
+     "nm": "华新精科",
+     "pool": "pb+sy",
+     "lu": 5,
+     "ch": -4.43,
+     "f5": 5.065,
+     "tier": 1,
+     "streak": 1,
+     "board": "电机Ⅲ",
+     "role": [
+      "龙头高标"
+     ],
+     "tier_role": "",
+     "act_role": [
+      "龙头"
+     ],
+     "ovt": "",
+     "nx1": null,
+     "nx4": null,
+     "demon": null,
+     "vr": 2.35,
+     "ma5d": 7.57,
+     "dd": -4.4,
+     "hf": false
+    },
+    {
+     "c": "600719",
+     "nm": "大连热电",
+     "pool": "pb",
+     "lu": 3,
+     "ch": 3.75,
+     "f5": 3.237,
+     "tier": 2,
+     "streak": 1,
+     "board": "热力服务",
+     "role": [
+      "高标回踩"
+     ],
+     "tier_role": "高标回踩",
+     "act_role": [],
+     "ovt": "",
+     "nx1": null,
+     "nx4": null,
+     "demon": null,
+     "vr": 16.48,
+     "ma5d": 14.7,
+     "dd": -5.7,
+     "hf": false
+    },
+    {
+     "c": "600641",
+     "nm": "先导基电",
+     "pool": "pb",
+     "lu": 1,
+     "ch": -1.93,
+     "f5": 14.155,
+     "tier": 4,
+     "streak": 1,
+     "board": "半导体材料",
+     "role": [
+      "温和观察",
+      "新面孔"
+     ],
+     "tier_role": "温和观察",
+     "act_role": [
+      "新面孔"
+     ],
+     "ovt": "",
+     "nx1": null,
+     "nx4": null,
+     "demon": null,
+     "vr": 1.35,
+     "ma5d": 2.5,
+     "dd": -13.5,
+     "hf": true
+    },
+    {
+     "c": "002031",
+     "nm": "巨轮智能",
+     "pool": "pb",
+     "lu": 1,
+     "ch": 1.76,
+     "f5": 12.209,
+     "tier": 4,
+     "streak": 1,
+     "board": "专用设备",
+     "role": [
+      "温和观察",
+      "新面孔"
+     ],
+     "tier_role": "温和观察",
+     "act_role": [
+      "新面孔"
+     ],
+     "ovt": "",
+     "nx1": null,
+     "nx4": null,
+     "demon": null,
+     "vr": 4.69,
+     "ma5d": 7.63,
+     "dd": -7.3,
+     "hf": true
+    },
+    {
+     "c": "600171",
+     "nm": "上海贝岭",
+     "pool": "pb",
+     "lu": 1,
+     "ch": -1.14,
+     "f5": 10.224,
+     "tier": 4,
+     "streak": 1,
+     "board": "半导体",
+     "role": [
+      "温和观察",
+      "新面孔"
+     ],
+     "tier_role": "温和观察",
+     "act_role": [
+      "新面孔"
+     ],
+     "ovt": "",
+     "nx1": null,
+     "nx4": null,
+     "demon": null,
+     "vr": 2.36,
+     "ma5d": 5.79,
+     "dd": -9.5,
+     "hf": true
+    },
+    {
+     "c": "000559",
+     "nm": "万向钱潮",
+     "pool": "pb",
+     "lu": 1,
+     "ch": -1.24,
+     "f5": 7.827,
+     "tier": 4,
+     "streak": 1,
+     "board": "汽车零部件",
+     "role": [
+      "温和观察",
+      "新面孔"
+     ],
+     "tier_role": "温和观察",
+     "act_role": [
+      "新面孔"
+     ],
+     "ovt": "",
+     "nx1": null,
+     "nx4": null,
+     "demon": null,
+     "vr": 2.2,
+     "ma5d": 6.47,
+     "dd": -4.2,
+     "hf": true
+    },
+    {
+     "c": "603200",
+     "nm": "上海洗霸",
+     "pool": "pb",
+     "lu": 1,
+     "ch": -1.93,
+     "f5": 4.555,
+     "tier": 4,
+     "streak": 1,
+     "board": "水务及水治理",
+     "role": [
+      "温和观察",
+      "新面孔"
+     ],
+     "tier_role": "温和观察",
+     "act_role": [
+      "新面孔"
+     ],
+     "ovt": "",
+     "nx1": null,
+     "nx4": null,
+     "demon": null,
+     "vr": 2.23,
+     "ma5d": 5.28,
+     "dd": -5.4,
+     "hf": false
+    },
+    {
+     "c": "002058",
+     "nm": "紫竹高科",
+     "pool": "pb",
+     "lu": 1,
+     "ch": 2.46,
+     "f5": 3.669,
+     "tier": 4,
+     "streak": 1,
+     "board": "电池化学品",
+     "role": [
+      "温和观察",
+      "新面孔"
+     ],
+     "tier_role": "温和观察",
+     "act_role": [
+      "新面孔"
+     ],
+     "ovt": "",
+     "nx1": null,
+     "nx4": null,
+     "demon": null,
+     "vr": 2.65,
+     "ma5d": 8.17,
+     "dd": -6.8,
+     "hf": false
+    },
+    {
+     "c": "603203",
+     "nm": "快克智能",
+     "pool": "pb",
+     "lu": 1,
+     "ch": -0.89,
+     "f5": 3.082,
+     "tier": 4,
+     "streak": 1,
+     "board": "机械设备",
+     "role": [
+      "温和观察",
+      "新面孔"
+     ],
+     "tier_role": "温和观察",
+     "act_role": [
+      "新面孔"
+     ],
+     "ovt": "",
+     "nx1": null,
+     "nx4": null,
+     "demon": null,
+     "vr": 1.44,
+     "ma5d": 1.93,
+     "dd": -3.6,
+     "hf": false
+    },
+    {
+     "c": "600903",
+     "nm": "贵州燃气",
+     "pool": "pb",
+     "lu": 1,
+     "ch": 1.63,
+     "f5": 3.044,
+     "tier": 4,
+     "streak": 1,
+     "board": "燃气Ⅲ",
+     "role": [
+      "温和观察",
+      "新面孔"
+     ],
+     "tier_role": "温和观察",
+     "act_role": [
+      "新面孔"
+     ],
+     "ovt": "",
+     "nx1": null,
+     "nx4": null,
+     "demon": null,
+     "vr": 5.47,
+     "ma5d": 8.77,
+     "dd": -7.7,
+     "hf": false
+    },
+    {
+     "c": "000572",
+     "nm": "海马汽车",
+     "pool": "sy",
+     "lu": 2,
+     "ch": -5.57,
+     "f5": 6.344,
+     "tier": 3,
+     "streak": 1,
+     "board": "综合乘用车",
+     "role": [
+      "中等承接"
+     ],
+     "tier_role": "中等承接",
+     "act_role": [],
+     "ovt": "",
+     "nx1": null,
+     "nx4": null,
+     "demon": null,
+     "vr": 3.07,
+     "ma5d": 4.82,
+     "dd": -5.6,
+     "hf": true
+    }
+   ]
+  }
+ ],
+ "links": [
+  {
+   "dp": "20261215",
+   "dc": "20261216",
+   "n_prev": 18,
+   "n_cur": 11,
+   "repeat": [],
+   "relay": [
+    {
+     "board": "水务及水治理",
+     "prev": [
+      "003039"
+     ],
+     "cur": [
+      "603200"
+     ]
+    },
+    {
+     "board": "综合乘用车",
+     "prev": [
+      "601633"
+     ],
+     "cur": [
+      "000572"
+     ]
+    }
+   ],
+   "repeat_rate": 0.0,
+   "relay_rate": 0.1818,
+   "h_prev": {
+    "1": 7,
+    "2": 7,
+    "3": 3,
+    ">=4": 1
+   },
+   "h_cur": {
+    "1": 8,
+    "2": 1,
+    "3": 1,
+    ">=4": 1
+   },
+   "ovt_stat": {
+    "broken": {
+     "n": 3,
+     "small": true,
+     "avg1": -9.99,
+     "win": 0.0
+    },
+    "hold": {
+     "n": 3,
+     "small": true,
+     "avg1": 1.06,
+     "win": 100.0
+    },
+    "strong": {
+     "n": 5,
+     "small": true,
+     "avg1": 6.5,
+     "win": 100.0
+    },
+    "flat": {
+     "n": 3,
+     "small": true,
+     "avg1": -1.35,
+     "win": 0.0
+    },
+    "down": {
+     "n": 2,
+     "small": true,
+     "avg1": -4.26,
+     "win": 0.0
+    },
+    "weak": {
+     "n": 2,
+     "small": true,
+     "avg1": -4.28,
+     "win": 0.0
+    }
+   }
+  }
+ ],
+ "chains": [
+  {
+   "chain_id": "餐饮",
+   "board": "餐饮",
+   "nodes": [
+    {
+     "d": "20261215",
+     "c": "000721",
+     "nm": "西安饮食",
+     "pool": "pb",
+     "lu": 6,
+     "tier": 1,
+     "streak": 1,
+     "board": "餐饮",
+     "tier_role": "",
+     "act_role": [
+      "龙头",
+      "掉队"
+     ],
+     "ovt": "broken",
+     "ch": -0.8,
+     "f5": 10.289,
+     "vr": null,
+     "ma5d": null,
+     "dd": null,
+     "nx1": -10.03,
+     "nx4": null,
+     "demon": null,
+     "prev_node": "",
+     "edge": ""
+    }
+   ],
+   "edges": [],
+   "state": "ebb"
+  },
+  {
+   "chain_id": "IT服务Ⅲ",
+   "board": "IT服务Ⅲ",
+   "nodes": [
+    {
+     "d": "20261215",
+     "c": "600797",
+     "nm": "浙大网新",
+     "pool": "pb",
+     "lu": 3,
+     "tier": 2,
+     "streak": 1,
+     "board": "IT服务Ⅲ",
+     "tier_role": "高标回踩",
+     "act_role": [],
+     "ovt": "hold",
+     "ch": 2.24,
+     "f5": 26.437,
+     "vr": null,
+     "ma5d": null,
+     "dd": null,
+     "nx1": 1.31,
+     "nx4": null,
+     "demon": null,
+     "prev_node": "",
+     "edge": ""
+    },
+    {
+     "d": "20261215",
+     "c": "000409",
+     "nm": "云鼎科技",
+     "pool": "sy",
+     "lu": 2,
+     "tier": 3,
+     "streak": 1,
+     "board": "IT服务Ⅲ",
+     "tier_role": "中等承接",
+     "act_role": [
+      "补涨",
+      "掉队"
+     ],
+     "ovt": "weak",
+     "ch": -9.97,
+     "f5": 7.137,
+     "vr": null,
+     "ma5d": null,
+     "dd": null,
+     "nx1": -1.9,
+     "nx4": null,
+     "demon": null,
+     "prev_node": "",
+     "edge": ""
+    }
+   ],
+   "edges": [],
+   "state": ""
+  },
+  {
+   "chain_id": "电网设备",
+   "board": "电网设备",
+   "nodes": [
+    {
+     "d": "20261215",
+     "c": "603191",
+     "nm": "望变电气",
+     "pool": "pb",
+     "lu": 3,
+     "tier": 2,
+     "streak": 1,
+     "board": "电网设备",
+     "tier_role": "高标回踩",
+     "act_role": [
+      "掉队"
+     ],
+     "ovt": "broken",
+     "ch": 4.51,
+     "f5": 6.763,
+     "vr": null,
+     "ma5d": null,
+     "dd": null,
+     "nx1": -9.96,
+     "nx4": null,
+     "demon": null,
+     "prev_node": "",
+     "edge": ""
+    }
+   ],
+   "edges": [],
+   "state": "ebb"
+  },
+  {
+   "chain_id": "通用设备",
+   "board": "通用设备",
+   "nodes": [
+    {
+     "d": "20261215",
+     "c": "603667",
+     "nm": "五洲新春",
+     "pool": "pb",
+     "lu": 1,
+     "tier": 4,
+     "streak": 1,
+     "board": "通用设备",
+     "tier_role": "温和观察",
+     "act_role": [
+      "新面孔"
+     ],
+     "ovt": "strong",
+     "ch": 0.88,
+     "f5": 23.918,
+     "vr": null,
+     "ma5d": null,
+     "dd": null,
+     "nx1": 4.9,
+     "nx4": null,
+     "demon": null,
+     "prev_node": "",
+     "edge": ""
+    }
+   ],
+   "edges": [],
+   "state": "continue"
+  },
+  {
+   "chain_id": "农林牧渔",
+   "board": "农林牧渔",
+   "nodes": [
+    {
+     "d": "20261215",
+     "c": "002086",
+     "nm": "东方海洋",
+     "pool": "pb",
+     "lu": 1,
+     "tier": 4,
+     "streak": 1,
+     "board": "农林牧渔",
+     "tier_role": "温和观察",
+     "act_role": [
+      "新面孔"
+     ],
+     "ovt": "strong",
+     "ch": 1.52,
+     "f5": 16.607,
+     "vr": null,
+     "ma5d": null,
+     "dd": null,
+     "nx1": 4.49,
+     "nx4": null,
+     "demon": null,
+     "prev_node": "",
+     "edge": ""
+    }
+   ],
+   "edges": [],
+   "state": "continue"
+  },
+  {
+   "chain_id": "综合乘用车",
+   "board": "综合乘用车",
+   "nodes": [
+    {
+     "d": "20261215",
+     "c": "601633",
+     "nm": "长城汽车",
+     "pool": "pb",
+     "lu": 1,
+     "tier": 4,
+     "streak": 1,
+     "board": "综合乘用车",
+     "tier_role": "温和观察",
+     "act_role": [
+      "新面孔"
+     ],
+     "ovt": "flat",
+     "ch": -1.02,
+     "f5": 3.777,
+     "vr": null,
+     "ma5d": null,
+     "dd": null,
+     "nx1": -2.21,
+     "nx4": null,
+     "demon": null,
+     "prev_node": "",
+     "edge": ""
+    },
+    {
+     "d": "20261216",
+     "c": "000572",
+     "nm": "海马汽车",
+     "pool": "sy",
+     "lu": 2,
+     "tier": 3,
+     "streak": 1,
+     "board": "综合乘用车",
+     "tier_role": "中等承接",
+     "act_role": [],
+     "ovt": "",
+     "ch": -5.57,
+     "f5": 6.344,
+     "vr": 3.07,
+     "ma5d": 4.82,
+     "dd": -5.6,
+     "nx1": null,
+     "nx4": null,
+     "demon": null,
+     "prev_node": "601633",
+     "edge": "L2"
+    }
+   ],
+   "edges": [
+    {
+     "type": "L2",
+     "from": "601633",
+     "to": "000572",
+     "board": "综合乘用车"
+    }
+   ],
+   "state": ""
+  },
+  {
+   "chain_id": "物流",
+   "board": "物流",
+   "nodes": [
+    {
+     "d": "20261215",
+     "c": "002010",
+     "nm": "传化智联",
+     "pool": "pb",
+     "lu": 1,
+     "tier": 4,
+     "streak": 1,
+     "board": "物流",
+     "tier_role": "温和观察",
+     "act_role": [
+      "新面孔"
+     ],
+     "ovt": "flat",
+     "ch": -0.63,
+     "f5": 3.195,
+     "vr": null,
+     "ma5d": null,
+     "dd": null,
+     "nx1": -1.28,
+     "nx4": null,
+     "demon": null,
+     "prev_node": "",
+     "edge": ""
+    }
+   ],
+   "edges": [],
+   "state": "diverge"
+  },
+  {
+   "chain_id": "输变电设备",
+   "board": "输变电设备",
+   "nodes": [
+    {
+     "d": "20261215",
+     "c": "301120",
+     "nm": "新特电气",
+     "pool": "pb",
+     "lu": 1,
+     "tier": 4,
+     "streak": 1,
+     "board": "输变电设备",
+     "tier_role": "温和观察",
+     "act_role": [
+      "新面孔",
+      "掉队"
+     ],
+     "ovt": "down",
+     "ch": -1.5,
+     "f5": 3.176,
+     "vr": null,
+     "ma5d": null,
+     "dd": null,
+     "nx1": -3.48,
+     "nx4": null,
+     "demon": null,
+     "prev_node": "",
+     "edge": ""
+    }
+   ],
+   "edges": [],
+   "state": "diverge"
+  },
+  {
+   "chain_id": "公用事业",
+   "board": "公用事业",
+   "nodes": [
+    {
+     "d": "20261215",
+     "c": "000993",
+     "nm": "闽东电力",
+     "pool": "pb",
+     "lu": 1,
+     "tier": 4,
+     "streak": 1,
+     "board": "公用事业",
+     "tier_role": "温和观察",
+     "act_role": [
+      "新面孔",
+      "掉队"
+     ],
+     "ovt": "down",
+     "ch": -0.23,
+     "f5": 2.882,
+     "vr": null,
+     "ma5d": null,
+     "dd": null,
+     "nx1": -5.04,
+     "nx4": null,
+     "demon": null,
+     "prev_node": "",
+     "edge": ""
+    }
+   ],
+   "edges": [],
+   "state": "diverge"
+  },
+  {
+   "chain_id": "房地产开发",
+   "board": "房地产开发",
+   "nodes": [
+    {
+     "d": "20261215",
+     "c": "600173",
+     "nm": "卧龙新能",
+     "pool": "pb",
+     "lu": 1,
+     "tier": 4,
+     "streak": 1,
+     "board": "房地产开发",
+     "tier_role": "温和观察",
+     "act_role": [
+      "新面孔",
+      "掉队"
+     ],
+     "ovt": "broken",
+     "ch": -0.18,
+     "f5": 2.532,
+     "vr": null,
+     "ma5d": null,
+     "dd": null,
+     "nx1": -9.98,
+     "nx4": null,
+     "demon": null,
+     "prev_node": "",
+     "edge": ""
+    }
+   ],
+   "edges": [],
+   "state": ""
+  },
+  {
+   "chain_id": "医疗器械",
+   "board": "医疗器械",
+   "nodes": [
+    {
+     "d": "20261215",
+     "c": "002432",
+     "nm": "九安医疗",
+     "pool": "sy",
+     "lu": 2,
+     "tier": 3,
+     "streak": 1,
+     "board": "医疗器械",
+     "tier_role": "中等承接",
+     "act_role": [],
+     "ovt": "hold",
+     "ch": -6.99,
+     "f5": 11.235,
+     "vr": null,
+     "ma5d": null,
+     "dd": null,
+     "nx1": 1.12,
+     "nx4": null,
+     "demon": null,
+     "prev_node": "",
+     "edge": ""
+    }
+   ],
+   "edges": [],
+   "state": "continue"
+  },
+  {
+   "chain_id": "钢铁",
+   "board": "钢铁",
+   "nodes": [
+    {
+     "d": "20261215",
+     "c": "600126",
+     "nm": "杭钢股份",
+     "pool": "sy",
+     "lu": 2,
+     "tier": 3,
+     "streak": 1,
+     "board": "钢铁",
+     "tier_role": "中等承接",
+     "act_role": [],
+     "ovt": "strong",
+     "ch": -8.29,
+     "f5": 3.894,
+     "vr": null,
+     "ma5d": null,
+     "dd": null,
+     "nx1": 5.03,
+     "nx4": null,
+     "demon": null,
+     "prev_node": "",
+     "edge": ""
+    }
+   ],
+   "edges": [],
+   "state": "continue"
+  },
+  {
+   "chain_id": "娱乐用品",
+   "board": "娱乐用品",
+   "nodes": [
+    {
+     "d": "20261215",
+     "c": "301287",
+     "nm": "康力源",
+     "pool": "sy",
+     "lu": 2,
+     "tier": 3,
+     "streak": 1,
+     "board": "娱乐用品",
+     "tier_role": "中等承接",
+     "act_role": [],
+     "ovt": "strong",
+     "ch": -4.68,
+     "f5": 3.023,
+     "vr": null,
+     "ma5d": null,
+     "dd": null,
+     "nx1": 8.08,
+     "nx4": null,
+     "demon": null,
+     "prev_node": "",
+     "edge": ""
+    }
+   ],
+   "edges": [],
+   "state": "continue"
+  },
+  {
+   "chain_id": "水务及水治理",
+   "board": "水务及水治理",
+   "nodes": [
+    {
+     "d": "20261215",
+     "c": "003039",
+     "nm": "顺控发展",
+     "pool": "sy",
+     "lu": 2,
+     "tier": 3,
+     "streak": 1,
+     "board": "水务及水治理",
+     "tier_role": "中等承接",
+     "act_role": [],
+     "ovt": "flat",
+     "ch": -4.47,
+     "f5": 1.649,
+     "vr": null,
+     "ma5d": null,
+     "dd": null,
+     "nx1": -0.56,
+     "nx4": null,
+     "demon": null,
+     "prev_node": "",
+     "edge": ""
+    },
+    {
+     "d": "20261216",
+     "c": "603200",
+     "nm": "上海洗霸",
+     "pool": "pb",
+     "lu": 1,
+     "tier": 4,
+     "streak": 1,
+     "board": "水务及水治理",
+     "tier_role": "温和观察",
+     "act_role": [
+      "新面孔"
+     ],
+     "ovt": "",
+     "ch": -1.93,
+     "f5": 4.555,
+     "vr": 2.23,
+     "ma5d": 5.28,
+     "dd": -5.4,
+     "nx1": null,
+     "nx4": null,
+     "demon": null,
+     "prev_node": "003039",
+     "edge": "L2"
+    }
+   ],
+   "edges": [
+    {
+     "type": "L2",
+     "from": "003039",
+     "to": "603200",
+     "board": "水务及水治理"
+    }
+   ],
+   "state": "relay"
+  },
+  {
+   "chain_id": "乳品",
+   "board": "乳品",
+   "nodes": [
+    {
+     "d": "20261215",
+     "c": "605179",
+     "nm": "一鸣食品",
+     "pool": "sy",
+     "lu": 3,
+     "tier": 2,
+     "streak": 1,
+     "board": "乳品",
+     "tier_role": "高标回踩",
+     "act_role": [
+      "掉队"
+     ],
+     "ovt": "weak",
+     "ch": -10.01,
+     "f5": 5.837,
+     "vr": null,
+     "ma5d": null,
+     "dd": null,
+     "nx1": -6.65,
+     "nx4": null,
+     "demon": null,
+     "prev_node": "",
+     "edge": ""
+    }
+   ],
+   "edges": [],
+   "state": "ebb"
+  },
+  {
+   "chain_id": "化学原料",
+   "board": "化学原料",
+   "nodes": [
+    {
+     "d": "20261215",
+     "c": "000818",
+     "nm": "航锦科技",
+     "pool": "sy",
+     "lu": 2,
+     "tier": 3,
+     "streak": 1,
+     "board": "化学原料",
+     "tier_role": "中等承接",
+     "act_role": [],
+     "ovt": "strong",
+     "ch": -9.25,
+     "f5": 2.776,
+     "vr": null,
+     "ma5d": null,
+     "dd": null,
+     "nx1": 10.0,
+     "nx4": null,
+     "demon": null,
+     "prev_node": "",
+     "edge": ""
+    }
+   ],
+   "edges": [],
+   "state": "continue"
+  },
+  {
+   "chain_id": "环保",
+   "board": "环保",
+   "nodes": [
+    {
+     "d": "20261215",
+     "c": "001230",
+     "nm": "劲旅环境",
+     "pool": "sy",
+     "lu": 2,
+     "tier": 3,
+     "streak": 1,
+     "board": "环保",
+     "tier_role": "中等承接",
+     "act_role": [],
+     "ovt": "hold",
+     "ch": -9.99,
+     "f5": 0.727,
+     "vr": null,
+     "ma5d": null,
+     "dd": null,
+     "nx1": 0.75,
+     "nx4": null,
+     "demon": null,
+     "prev_node": "",
+     "edge": ""
+    }
+   ],
+   "edges": [],
+   "state": "continue"
+  },
+  {
+   "chain_id": "电机Ⅲ",
+   "board": "电机Ⅲ",
+   "nodes": [
+    {
+     "d": "20261216",
+     "c": "603370",
+     "nm": "华新精科",
+     "pool": "pb+sy",
+     "lu": 5,
+     "tier": 1,
+     "streak": 1,
+     "board": "电机Ⅲ",
+     "tier_role": "",
+     "act_role": [
+      "龙头"
+     ],
+     "ovt": "",
+     "ch": -4.43,
+     "f5": 5.065,
+     "vr": 2.35,
+     "ma5d": 7.57,
+     "dd": -4.4,
+     "nx1": null,
+     "nx4": null,
+     "demon": null,
+     "prev_node": "",
+     "edge": ""
+    }
+   ],
+   "edges": [],
+   "state": ""
+  },
+  {
+   "chain_id": "热力服务",
+   "board": "热力服务",
+   "nodes": [
+    {
+     "d": "20261216",
+     "c": "600719",
+     "nm": "大连热电",
+     "pool": "pb",
+     "lu": 3,
+     "tier": 2,
+     "streak": 1,
+     "board": "热力服务",
+     "tier_role": "高标回踩",
+     "act_role": [],
+     "ovt": "",
+     "ch": 3.75,
+     "f5": 3.237,
+     "vr": 16.48,
+     "ma5d": 14.7,
+     "dd": -5.7,
+     "nx1": null,
+     "nx4": null,
+     "demon": null,
+     "prev_node": "",
+     "edge": ""
+    }
+   ],
+   "edges": [],
+   "state": ""
+  },
+  {
+   "chain_id": "半导体材料",
+   "board": "半导体材料",
+   "nodes": [
+    {
+     "d": "20261216",
+     "c": "600641",
+     "nm": "先导基电",
+     "pool": "pb",
+     "lu": 1,
+     "tier": 4,
+     "streak": 1,
+     "board": "半导体材料",
+     "tier_role": "温和观察",
+     "act_role": [
+      "新面孔"
+     ],
+     "ovt": "",
+     "ch": -1.93,
+     "f5": 14.155,
+     "vr": 1.35,
+     "ma5d": 2.5,
+     "dd": -13.5,
+     "nx1": null,
+     "nx4": null,
+     "demon": null,
+     "prev_node": "",
+     "edge": ""
+    }
+   ],
+   "edges": [],
+   "state": ""
+  },
+  {
+   "chain_id": "专用设备",
+   "board": "专用设备",
+   "nodes": [
+    {
+     "d": "20261216",
+     "c": "002031",
+     "nm": "巨轮智能",
+     "pool": "pb",
+     "lu": 1,
+     "tier": 4,
+     "streak": 1,
+     "board": "专用设备",
+     "tier_role": "温和观察",
+     "act_role": [
+      "新面孔"
+     ],
+     "ovt": "",
+     "ch": 1.76,
+     "f5": 12.209,
+     "vr": 4.69,
+     "ma5d": 7.63,
+     "dd": -7.3,
+     "nx1": null,
+     "nx4": null,
+     "demon": null,
+     "prev_node": "",
+     "edge": ""
+    }
+   ],
+   "edges": [],
+   "state": ""
+  },
+  {
+   "chain_id": "半导体",
+   "board": "半导体",
+   "nodes": [
+    {
+     "d": "20261216",
+     "c": "600171",
+     "nm": "上海贝岭",
+     "pool": "pb",
+     "lu": 1,
+     "tier": 4,
+     "streak": 1,
+     "board": "半导体",
+     "tier_role": "温和观察",
+     "act_role": [
+      "新面孔"
+     ],
+     "ovt": "",
+     "ch": -1.14,
+     "f5": 10.224,
+     "vr": 2.36,
+     "ma5d": 5.79,
+     "dd": -9.5,
+     "nx1": null,
+     "nx4": null,
+     "demon": null,
+     "prev_node": "",
+     "edge": ""
+    }
+   ],
+   "edges": [],
+   "state": ""
+  },
+  {
+   "chain_id": "汽车零部件",
+   "board": "汽车零部件",
+   "nodes": [
+    {
+     "d": "20261216",
+     "c": "000559",
+     "nm": "万向钱潮",
+     "pool": "pb",
+     "lu": 1,
+     "tier": 4,
+     "streak": 1,
+     "board": "汽车零部件",
+     "tier_role": "温和观察",
+     "act_role": [
+      "新面孔"
+     ],
+     "ovt": "",
+     "ch": -1.24,
+     "f5": 7.827,
+     "vr": 2.2,
+     "ma5d": 6.47,
+     "dd": -4.2,
+     "nx1": null,
+     "nx4": null,
+     "demon": null,
+     "prev_node": "",
+     "edge": ""
+    }
+   ],
+   "edges": [],
+   "state": ""
+  },
+  {
+   "chain_id": "电池化学品",
+   "board": "电池化学品",
+   "nodes": [
+    {
+     "d": "20261216",
+     "c": "002058",
+     "nm": "紫竹高科",
+     "pool": "pb",
+     "lu": 1,
+     "tier": 4,
+     "streak": 1,
+     "board": "电池化学品",
+     "tier_role": "温和观察",
+     "act_role": [
+      "新面孔"
+     ],
+     "ovt": "",
+     "ch": 2.46,
+     "f5": 3.669,
+     "vr": 2.65,
+     "ma5d": 8.17,
+     "dd": -6.8,
+     "nx1": null,
+     "nx4": null,
+     "demon": null,
+     "prev_node": "",
+     "edge": ""
+    }
+   ],
+   "edges": [],
+   "state": ""
+  },
+  {
+   "chain_id": "机械设备",
+   "board": "机械设备",
+   "nodes": [
+    {
+     "d": "20261216",
+     "c": "603203",
+     "nm": "快克智能",
+     "pool": "pb",
+     "lu": 1,
+     "tier": 4,
+     "streak": 1,
+     "board": "机械设备",
+     "tier_role": "温和观察",
+     "act_role": [
+      "新面孔"
+     ],
+     "ovt": "",
+     "ch": -0.89,
+     "f5": 3.082,
+     "vr": 1.44,
+     "ma5d": 1.93,
+     "dd": -3.6,
+     "nx1": null,
+     "nx4": null,
+     "demon": null,
+     "prev_node": "",
+     "edge": ""
+    }
+   ],
+   "edges": [],
+   "state": ""
+  },
+  {
+   "chain_id": "燃气Ⅲ",
+   "board": "燃气Ⅲ",
+   "nodes": [
+    {
+     "d": "20261216",
+     "c": "600903",
+     "nm": "贵州燃气",
+     "pool": "pb",
+     "lu": 1,
+     "tier": 4,
+     "streak": 1,
+     "board": "燃气Ⅲ",
+     "tier_role": "温和观察",
+     "act_role": [
+      "新面孔"
+     ],
+     "ovt": "",
+     "ch": 1.63,
+     "f5": 3.044,
+     "vr": 5.47,
+     "ma5d": 8.77,
+     "dd": -7.7,
+     "nx1": null,
+     "nx4": null,
+     "demon": null,
+     "prev_node": "",
+     "edge": ""
+    }
+   ],
+   "edges": [],
+   "state": ""
+  }
+ ]
+}

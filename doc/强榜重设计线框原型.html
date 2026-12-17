@@ -1,0 +1,340 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>强榜双端重设计 · 线框原型（方案评审）</title>
+<style>
+  :root{
+    --bg:#0F141B; --panel:#161D26; --panel2:#1A2632; --panel3:#1E2732;
+    --line:#2A3542; --line2:#33414F;
+    --t1:#FFFFFF; --t2:#CBD7E2; --t3:#BCC9D6; --t4:#95A3B1; --t5:#7E8B99; --code:#9AA9B8;
+    --up:#FF6B6B; --down:#35D98A; --gold:#FFC24B; --purple:#B48CE8; --blue:#4EA6FF; --stop:#FF8A65;
+    --card:#161D26; --cell:#141C25;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{background:#0B0F14;color:var(--t2);font-family:-apple-system,"Noto Sans SC","PingFang SC","Microsoft YaHei",sans-serif;font-size:13px;line-height:1.5;padding:18px}
+  .wrap{max-width:1280px;margin:0 auto}
+  .note-bar{background:#12202E;border:1px solid var(--line2);border-radius:8px;padding:10px 14px;margin-bottom:14px;color:var(--t3);font-size:12px}
+  .note-bar b{color:var(--t1)}
+  .note-bar .warn{color:var(--gold)}
+  h1{font-size:17px;color:var(--t1);margin-bottom:6px}
+  .legend{display:flex;flex-wrap:wrap;gap:14px;margin:10px 0 18px;font-size:11.5px;color:var(--t4)}
+  .legend span{display:inline-flex;align-items:center;gap:5px}
+  .chip{display:inline-flex;align-items:center;height:16px;padding:0 6px;border-radius:3px;font-size:10px;white-space:nowrap}
+  .c-head{color:var(--gold);border:1px solid var(--gold)}
+  .c-follow{color:var(--purple);border:1px solid var(--purple)}
+  .c-rev{color:var(--up);border:1px solid var(--up)}
+  .c-new{color:var(--blue);border:1px solid var(--blue)}
+  .c-fall{color:#fff;background:var(--up);border:1px solid var(--up)}
+  .c-tier{color:var(--t4);border:1px solid var(--line2)}
+  .c-tier.soft{border-style:dashed}
+  .c-fund{color:var(--blue);background:var(--cell);border:1px solid var(--line2)}
+  .c-dm{color:var(--t4);border:1px solid var(--line2)}
+  .c-dm.g1{color:var(--up);border-color:var(--up)}
+  .c-dm.g2{color:var(--blue);border-color:var(--blue)}
+
+  .device{margin-bottom:26px}
+  .device-label{font-size:12px;color:var(--t4);margin-bottom:8px;display:flex;align-items:center;gap:10px}
+  .device-label b{color:var(--t2)}
+  .frame{background:var(--bg);border:1px solid var(--line2);border-radius:12px;overflow:hidden}
+  .frame.pc{max-width:1200px;margin:0 auto}
+  .frame.phone{max-width:390px;margin:0 auto;border-radius:20px}
+
+  /* 标题栏 */
+  .bar{display:flex;align-items:center;gap:10px;padding:10px 14px;background:var(--panel2);border-bottom:1px solid var(--line)}
+  .bar .back{color:var(--blue);font-size:12px}
+  .bar .title{font-size:15px;font-weight:700;color:var(--t1);flex:1}
+  .bar .dim{font-size:11px;color:var(--t4)}
+
+  /* 分段栏 */
+  .tabs{display:flex;gap:6px;padding:10px 14px 0;flex-wrap:wrap}
+  .frame.phone .tabs{overflow-x:auto;flex-wrap:nowrap}
+  .tab{padding:6px 12px;border-radius:8px;background:var(--panel3);border:1px solid var(--line2);color:var(--t2);font-size:12px;cursor:pointer;white-space:nowrap}
+  .tab.on{background:var(--blue);border-color:var(--blue);color:#fff}
+  .tab .cnt{opacity:.75;margin-left:3px;font-size:10px}
+
+  .pane{padding:12px 14px}
+  .pane[hidden]{display:none}
+  .sec-t{font-size:12.5px;font-weight:700;color:var(--t1);margin:8px 0 8px}
+  .sec-t .cnt{color:var(--t4);font-weight:400;font-size:11px;margin-left:6px}
+
+  /* PC 精简宽表 */
+  table{width:100%;border-collapse:collapse;font-size:12px}
+  thead th{font-size:10.5px;color:var(--t4);font-weight:600;text-align:right;padding:6px 8px;border-bottom:1px solid var(--line2);white-space:nowrap}
+  thead th.l,tbody td.l{text-align:left}
+  tbody td{padding:0 8px;border-bottom:1px solid #12181F;white-space:nowrap}
+  tbody td.l{text-align:left}
+  .row-main td{padding-top:7px}
+  .row-sub td{padding-bottom:7px;border-bottom:1px solid #12181F}
+  .sub{font-size:10px;color:var(--t4)}
+  .sub .chip{margin-right:4px}
+  .nm{color:var(--t1)}
+  .code{color:var(--code);font-size:10.5px;margin-left:5px}
+  .up{color:var(--up)} .down{color:var(--down)} .flat{color:var(--t4)}
+  .ovt{display:inline-flex;align-items:center;height:15px;padding:0 5px;border-radius:3px;font-size:9px}
+  .ovt.strong{color:var(--gold);border:1px solid var(--gold)}
+  .ovt.hold{color:var(--blue);border:1px solid var(--blue)}
+  .ovt.flat{color:var(--t2);border:1px solid var(--line2)}
+  .ovt.down{color:var(--down);border:1px solid var(--line2)}
+  .ovt.weak{color:var(--up);border:1px solid var(--up)}
+  .ovt.broken{color:var(--up);background:var(--panel3);border:1px solid var(--up)}
+
+  /* 链卡 / 对照卡 */
+  .chain{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:10px 12px;margin-bottom:10px}
+  .chain-h{font-size:12px;font-weight:700;color:var(--t1);display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+  .chain-h .st{font-weight:400;font-size:10.5px;color:var(--t3)}
+  .chain-h .meta{margin-left:auto;font-weight:400;font-size:10px;color:var(--t4)}
+  .node{display:flex;align-items:center;gap:8px;padding:7px 0;border-top:1px dashed var(--line);flex-wrap:wrap}
+  .node:first-of-type{border-top:none}
+  .node .nm{flex:1;min-width:0}
+  .meta-line{font-size:10px;color:var(--t4);padding-top:3px;flex-basis:100%}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:10px 12px;margin-bottom:10px}
+  .card-line{font-size:11px;color:var(--t3);line-height:1.6}
+  .card-line b{color:var(--t1)}
+  .card-sub{font-size:10px;color:var(--t4);line-height:1.6;margin-top:3px}
+  .empty{font-size:11px;color:var(--t5);padding:16px 8px;text-align:center}
+
+  /* 手机卡片 */
+  .m-card{background:var(--card);border-radius:8px;padding:10px 12px;margin-bottom:10px}
+  .m-l1{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+  .m-l1 .nm{flex:1;min-width:0}
+  .m-l2{display:flex;flex-wrap:wrap;gap:5px;margin-top:6px}
+  .m-l3{font-size:10px;color:var(--t4);margin-top:6px;line-height:1.6}
+  .m-l3 .seg{margin-right:8px}
+
+  .note-foot{font-size:10.5px;color:var(--t5);margin-top:14px;line-height:1.6}
+  .anno{font-size:10px;color:var(--t5);margin-top:4px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="note-bar">
+    <b>强榜双端重设计 · 线框原型（方案评审 P1）</b>　｜　分段 Tab：今日观察 / 题材链 / 跨批对照 / 台账跟踪　｜　卡片三段式：身份 → 结构 → 量化　｜　<span class="warn">示例数据仅用于排版演示，非真实行情，不构成投资建议；仅形态观察，不进首选、不出买卖点、不承诺收益。</span>
+  </div>
+
+  <div class="legend">
+    <span><i class="chip c-head">龙头</i></span>
+    <span><i class="chip c-follow">补涨</i></span>
+    <span><i class="chip c-rev">反包</i></span>
+    <span><i class="chip c-new">新面孔</i></span>
+    <span><i class="chip c-fall">掉队</i></span>
+    <span><i class="chip c-tier">梯队背景</i></span>
+    <span><i class="chip c-tier soft">温和观察</i></span>
+    <span><i class="chip c-fund">资金确认</i></span>
+    <span><i class="chip c-dm g1">走妖 ≥15%</i></span>
+  </div>
+
+  <!-- ============ PC 宽屏 ============ -->
+  <div class="device">
+    <div class="device-label"><b>PC 端</b>（v4 · 精简宽表 + 行内次行）　点击上方分段切换</div>
+    <div class="frame pc" id="frame-pc">
+      <div class="bar">
+        <span class="dim">‹ 返回</span>
+        <span class="title">强势观察</span>
+        <span class="dim">数据 12-16</span>
+        <span class="dim">对照 12-16 · 收盘 ready</span>
+      </div>
+      <div class="tabs" data-dev="pc"></div>
+      <div class="pane" data-dev="pc" data-pane="today"></div>
+      <div class="pane" data-dev="pc" data-pane="chain" hidden></div>
+      <div class="pane" data-dev="pc" data-pane="link" hidden></div>
+      <div class="pane" data-dev="pc" data-pane="track" hidden></div>
+    </div>
+  </div>
+
+  <!-- ============ 手机窄屏 ============ -->
+  <div class="device">
+    <div class="device-label"><b>手机端</b>（分段 chipRow + 三段式卡片）</div>
+    <div class="frame phone" id="frame-phone">
+      <div class="bar">
+        <span class="back">‹ 返回</span>
+        <span class="title">强势观察</span>
+        <span class="dim">刷新</span>
+      </div>
+      <div class="tabs" data-dev="phone"></div>
+      <div class="pane" data-dev="phone" data-pane="today"></div>
+      <div class="pane" data-dev="phone" data-pane="chain" hidden></div>
+      <div class="pane" data-dev="phone" data-pane="link" hidden></div>
+      <div class="pane" data-dev="phone" data-pane="track" hidden></div>
+    </div>
+  </div>
+
+  <div class="note-foot">
+    设计要点：① 今日榜只放当日票，链卡与逐日平铺各自归位到独立分段，消除三处重复；② 每行/卡分三段——主行身份（名称·代码·角色·梯队·涨幅），次行结构（板块·昨板·承接·走妖·资金），指标行量化（主力·量比·偏离·T+1/T+4）；③ PC 主表由 16 列精简到 10 列，次要指标收成行内次行；④ 手机台账分段本期占位（track 解析待补），不造数。
+  </div>
+</div>
+
+<script>
+/* ===== 示例数据（排版演示，非真实行情） ===== */
+var ROLE={head:'龙头',follow:'补涨',rev:'反包',new:'新面孔',fall:'掉队'};
+var DEMO={
+  pb:[
+    {code:'603370',nm:'华新精科',board:'电机Ⅲ',price:'34.96',ch:-4.43,tier:'高标回踩',roles:['head','fall'],ovt:'broken',prevLu:5,fund:true,
+     f5:'1.79',vr:'2.40',amt:'1.79亿',ma5d:'+7.57',dd:'-4.40',tags:['高标断板'],dm:'',
+     ov:{m:'-1.20',n:'-0.85',c:'-4.43',cOvt:'broken',vr:'2.6',turn:'8.1',brk:1,low:0}},
+    {code:'600719',nm:'大连热电',board:'热力服务',price:'7.74',ch:3.75,tier:'中等承接',roles:['new'],ovt:'hold',prevLu:3,fund:true,
+     f5:'0.92',vr:'16.5',amt:'0.92亿',ma5d:'+14.70',dd:'-5.70',tags:['3板断板'],dm:'',
+     ov:{m:'+0.60',n:'+1.90',c:'+3.75',cOvt:'hold',vr:'16.5',turn:'12.4',brk:0,low:0}},
+    {code:'002031',nm:'巨轮智能',board:'专用设备',price:'5.19',ch:1.76,tier:'温和观察',roles:['new'],ovt:'',prevLu:1,fund:true,
+     f5:'4.42',vr:'4.70',amt:'4.42亿',ma5d:'+7.63',dd:'-7.30',tags:['1板承接'],dm:'',
+     ov:{m:'—',n:'—',c:'+1.76',cOvt:'',vr:'4.7',turn:'6.2',brk:0,low:0}}
+  ],
+  sy:[
+    {code:'000572',nm:'海马汽车',board:'综合乘用车',price:'3.22',ch:-5.57,tier:'中等承接',roles:['fall'],ovt:'weak',prevLu:2,fund:false,
+     f5:'1.67',vr:'3.10',amt:'1.67亿',ma5d:'+4.82',dd:'-5.60',tags:['2板首阴'],dm:'',
+     ov:{m:'—',n:'—',c:'-5.57',cOvt:'weak',vr:'3.1',turn:'5.8',brk:1,low:1}}
+  ],
+  chains:[
+    {board:'餐饮旅游',state:'ebb',nodes:[
+      {d:'12-15',code:'000721',nm:'西安饮食',roles:['head','fall'],tier:'高标龙头',ch:-0.80,ovt:'broken',dm:'',prev:'',edge:'',
+       f5:'10.29',vr:'',ma5d:'',dd:'',nx1:'-10.03',nx4:null},
+      {d:'12-16',code:'000721',nm:'西安饮食',roles:['fall'],tier:'高标回踩',ch:-10.03,ovt:'broken',dm:'',prev:'接自 12-15 西安饮食',edge:'L1',
+       f5:'—',vr:'2.1',ma5d:'-8.4',dd:'-16.2',nx1:null,nx4:null}
+    ]},
+    {board:'电机Ⅲ',state:'diverge',nodes:[
+      {d:'12-15',code:'603370',nm:'华新精科',roles:['head'],tier:'高标龙头',ch:2.10,ovt:'hold',dm:'',prev:'',edge:'',
+       f5:'2.10',vr:'',ma5d:'',dd:'',nx1:'-4.43',nx4:null},
+      {d:'12-16',code:'603370',nm:'华新精科',roles:['fall'],tier:'高标回踩',ch:-4.43,ovt:'broken',dm:'',prev:'接自 12-15 华新精科',edge:'L1',
+       f5:'1.79',vr:'2.4',ma5d:'+7.57',dd:'-4.40',nx1:null,nx4:null}
+    ]}
+  ],
+  links:[
+    {dp:'12-15',dc:'12-16',nPrev:12,nCur:11,repeat:['000721 西安饮食','603370 华新精科'],repeatRate:0.17,
+     relay:[{board:'餐饮旅游',prev:['000721 西安饮食'],cur:[]}],
+     ovt:[{k:'走坏',n:1,avg:'-10.03',win:'0',small:1}]}
+  ],
+  days:[
+    {d:'12-16',n:11,pb:9,sy:2,rows:[
+      {code:'603370',nm:'华新精科',roles:['head','fall'],tier:'高标回踩',board:'电机Ⅲ',ch:-4.43,lu:5,f5:'1.79',vr:'2.40',ma5d:'+7.57',dd:'-4.40',ovt:'broken',dm:'',nx1:null,nx4:null},
+      {code:'600719',nm:'大连热电',roles:['new'],tier:'中等承接',board:'热力服务',ch:3.75,lu:3,f5:'0.92',vr:'16.5',ma5d:'+14.70',dd:'-5.70',ovt:'hold',dm:'',nx1:null,nx4:null},
+      {code:'000572',nm:'海马汽车',roles:['fall'],tier:'中等承接',board:'综合乘用车',ch:-5.57,lu:2,f5:'1.67',vr:'3.10',ma5d:'+4.82',dd:'-5.60',ovt:'weak',dm:'',nx1:null,nx4:null}
+    ]}
+  ],
+  track:{booked:11,settled:18,pending:11,
+    settled:[
+      {d:'12-15',code:'000721',nm:'西安饮食',pool:'pb',tier:'高标龙头',nx1:'-10.03',ok4:false},
+      {d:'12-15',code:'600797',nm:'浙大网新',pool:'pb',tier:'高标回踩',nx1:'+2.24',ok4:false}
+    ],
+    stat:{overall:'18 只 · 均幅 -0.86% · 胜率 33%（样本 n<40，small，不下结论）'}}
+};
+
+var TABS=[{k:'today',t:'今日观察',c:11},{k:'chain',t:'题材链',c:2},{k:'link',t:'跨批对照',c:1},{k:'track',t:'台账跟踪',c:11}];
+
+function esc(s){return String(s==null?'':s)}
+function chCls(v){return v>0?'up':(v<0?'down':'flat')}
+function roleChips(roles){return (roles||[]).map(function(r){return '<i class="chip c-'+r+'">'+ROLE[r]+'</i>'}).join('')}
+function tierChip(t){if(!t)return'';return '<i class="chip c-tier">'+esc(t)+'</i>'}
+function ovtChip(k){if(!k)return'—';var m={strong:['走强','strong'],hold:['稳住','hold'],flat:['小阴','flat'],down:['偏弱','down'],weak:['破位','weak'],broken:['走坏','broken']};var x=m[k];return x?'<span class="ovt '+x[1]+'">'+x[0]+'</span>':'—'}
+
+/* ---------- PC 视图 ---------- */
+function pcRow(r){
+  var o=r.ov||{};
+  var sub='<span class="seg">5日主力 '+r.f5+'亿</span><span class="seg">量比 '+r.vr+'</span><span class="seg">均额 '+r.amt+'</span><span class="seg">距MA5 '+r.ma5d+'%</span><span class="seg">距20高 '+r.dd+'%</span>'
+    +(r.tags||[]).map(function(t){return '<i class="chip c-tier">'+esc(t)+'</i>'}).join('')
+    +(r.fund?'<i class="chip c-fund">资金确认</i>':'');
+  var ovCell='<div class="sub">收 <span class="'+chCls(parseFloat(o.c))+'">'+o.c+'%</span> '+(o.cOvt?ovtChip(o.cOvt):'')+'</div>'
+    +'<div class="sub">早 '+o.m+' · 午 '+o.n+'</div>';
+  return '<tr class="row-main">'
+    +'<td class="l">'+(r.idx+1)+'</td><td class="l"><span class="code">'+r.code+'</span></td>'
+    +'<td class="l"><span class="nm">'+esc(r.nm)+'</span></td><td class="l">'+esc(r.board)+'</td>'
+    +'<td class="r">'+r.price+'</td><td class="r '+chCls(r.ch)+'">'+(r.ch>0?'+':'')+r.ch+'%</td>'
+    +'<td class="l">'+tierChip(r.tier)+'</td><td class="l">'+roleChips(r.roles)+'</td>'
+    +'<td class="l">'+ovtChip(r.ovt)+'</td><td class="l">'+ovCell+'</td></tr>'
+    +'<tr class="row-sub"><td></td><td colspan="9" class="l"><div class="sub">'+sub+'</div></td></tr>';
+}
+function pcTable(rows,title){
+  var h='<div class="sec-t">'+title+'<span class="cnt">'+rows.length+' 只</span></div><table><thead><tr>'
+    +'<th class="l">#</th><th class="l">代码</th><th class="l">名称</th><th class="l">板块</th><th>现价</th><th>涨幅</th><th class="l">梯队</th><th class="l">角色</th><th class="l">承接</th><th class="l">对照</th>'
+    +'</tr></thead><tbody>';
+  rows.forEach(function(r,i){r.idx=i;h+=pcRow(r)});
+  return h+'</tbody></table>';
+}
+function pcToday(){return pcTable(DEMO.pb,'回踩承接 / 高标回踩')+pcTable(DEMO.sy,'首阴回调')}
+function pcChain(){
+  return DEMO.chains.map(function(c){
+    var st={continue:'延续',diverge:'分歧',reversal:'反包',relay:'接力',ebb:'退潮'}[c.state]||'';
+    var nodes=c.nodes.map(function(n){
+      var meta=[];if(n.tier)meta.push(esc(n.tier));if(n.ovt)meta.push('承接 '+ovtChip(n.ovt));
+      if(n.prev)meta.push('接自 '+esc(n.prev)+(n.edge==='L1'?'（同票回归）':'（同板接力）'));
+      if(n.nx1!=null)meta.push('T+1 '+n.nx1+'%');
+      return '<div class="node"><span class="nm">'+n.d+' <span class="nm">'+esc(n.nm)+'</span><span class="code">'+n.code+'</span></span>'
+        +roleChips(n.roles)+'<span class="'+chCls(n.ch)+'" style="font-weight:700">'+(n.ch>0?'+':'')+n.ch+'%</span>'
+        +'<div class="meta-line">'+meta.join(' · ')+'</div></div>';
+    }).join('');
+    return '<div class="chain"><div class="chain-h">'+esc(c.board)+'<span class="st">'+st+'</span><span class="meta">'+c.nodes.length+' 节点 / 2 天 · 弱 edge 不进选型</span></div>'+nodes+'</div>';
+  }).join('');
+}
+function pcLink(){
+  var h=DEMO.links.map(function(l){
+    var rep=l.repeat.map(function(x){return '<i class="chip c-tier">'+esc(x)+'</i>'}).join('');
+    var rel=l.relay.map(function(r){return '<div class="card-sub">接力 · '+esc(r.board)+'：'+esc(r.prev.join('、'))+' → '+(r.cur.length?esc(r.cur.join('、')):'—')+'</div>'}).join('');
+    var os=l.ovt.map(function(o){return o.k+' '+o.n+' 只 均 '+o.avg+'% 胜率 '+o.win+'%'+(o.small?'*':'')}).join(' · ');
+    return '<div class="card"><div class="card-line"><b>'+l.dp+' → '+l.dc+'</b>：昨 <b>'+l.nPrev+'</b> 只 · 今 <b>'+l.nCur+'</b>；同票复现 <b>'+l.repeat.length+'</b>（'+Math.round(l.repeatRate*100)+'%），同板接力 <b>'+l.relay.length+'</b> 组</div>'
+      +'<div class="card-sub">复现：'+rep+'</div>'+rel+'<div class="card-sub">昨日票 T+1 去向：'+os+'</div></div>';
+  }).join('');
+  DEMO.days.forEach(function(d){
+    h+='<div class="sec-t">'+d.d+' · '+d.n+' 只<span class="cnt">回踩 '+d.pb+' / 首阴 '+d.sy+'</span></div>';
+    h+=d.rows.map(function(r){
+      var meta=[tierChip(r.tier),esc(r.board),'昨'+r.lu+'板','主力 '+r.f5+'亿','量比 '+r.vr,'距MA5 '+r.ma5d+'%','距20高 '+r.dd+'%'].join(' · ');
+      return '<div class="card"><div class="m-l1"><span class="nm">'+esc(r.nm)+'<span class="code">'+r.code+'</span></span>'+roleChips(r.roles)+'<span class="'+chCls(r.ch)+'" style="font-weight:700">'+(r.ch>0?'+':'')+r.ch+'%</span></div>'
+        +'<div class="meta-line">'+meta+'</div></div>';
+    }).join('');
+  });
+  return h;
+}
+function pcTrack(){
+  var t=DEMO.track;
+  var rows=t.settled.map(function(s){return '<tr><td class="l"><span class="code">'+s.code+'</span></td><td class="l"><span class="nm">'+esc(s.nm)+'</span></td><td class="l">'+s.pool+'</td><td class="l">'+tierChip(s.tier)+'</td><td class="r '+(parseFloat(s.nx1)>=0?'up':'down')+'">'+s.nx1+'%</td><td class="l">'+(s.ok4?'达标':'未达标')+'</td></tr>'}).join('');
+  return '<div class="card-line" style="margin-bottom:10px">在榜 <b>'+t.booked+'</b> · 已了结 <b>'+t.settled.length+'</b> · 待跟踪 <b>'+t.pending+'</b></div>'
+    +'<table><thead><tr><th class="l">代码</th><th class="l">名称</th><th class="l">池</th><th class="l">梯队</th><th>T+1</th><th class="l">T+4</th></tr></thead><tbody>'+rows+'</tbody></table>'
+    +'<div class="card-sub" style="margin-top:10px">stat：'+esc(t.stat.overall)+'</div>';
+}
+
+/* ---------- 手机视图 ---------- */
+function mCard(r,showOv){
+  var l2=[tierChip(r.tier),'<i class="chip c-tier">'+esc(r.board)+'</i>'];
+  if(r.prevLu)l2.push('<i class="chip c-tier">昨'+r.prevLu+'板</i>');
+  if(r.ovt)l2.push(ovtChip(r.ovt));
+  if(r.fund)l2.push('<i class="chip c-fund">资金确认</i>');
+  var l3='<span class="seg">主力 '+r.f5+'亿</span>';
+  if(r.vr)l3+='<span class="seg">量比 '+r.vr+'</span><span class="seg">距MA5 '+r.ma5d+'%</span><span class="seg">距20高 '+r.dd+'%</span>';
+  if(r.nx1!=null)l3+='<span class="seg">T+1 '+r.nx1+'%</span>';
+  return '<div class="m-card"><div class="m-l1"><span class="nm">'+esc(r.nm)+'<span class="code">'+r.code+'</span></span>'+roleChips(r.roles)+'<span class="'+chCls(r.ch)+'" style="font-weight:700">'+(r.ch>0?'+':'')+r.ch+'%</span></div>'
+    +'<div class="m-l2">'+l2.join('')+'</div><div class="m-l3">'+l3+'</div></div>';
+}
+function mToday(){return '<div class="sec-t">回踩承接<span class="cnt">'+DEMO.pb.length+'</span></div>'+DEMO.pb.map(mCard).join('')
+  +'<div class="sec-t">首阴回调<span class="cnt">'+DEMO.sy.length+'</span></div>'+DEMO.sy.map(mCard).join('')}
+function mChain(){return DEMO.chains.map(function(c){
+  var st={continue:'延续',diverge:'分歧',reversal:'反包',relay:'接力',ebb:'退潮'}[c.state]||'';
+  var nodes=c.nodes.map(function(n){
+    var l3='<span class="seg">主力 '+(n.f5||'—')+'</span>';if(n.vr)l3+='<span class="seg">量比 '+n.vr+'</span><span class="seg">距MA5 '+n.ma5d+'%</span><span class="seg">距20高 '+n.dd+'%</span>';
+    if(n.nx1!=null)l3+='<span class="seg">T+1 '+n.nx1+'%</span>';
+    return '<div class="m-card"><div class="m-l1"><span class="nm">'+n.d+' '+esc(n.nm)+'<span class="code">'+n.code+'</span></span>'+roleChips(n.roles)+'<span class="'+chCls(n.ch)+'">'+(n.ch>0?'+':'')+n.ch+'%</span></div>'
+      +'<div class="m-l2">'+tierChip(n.tier)+(n.ovt?ovtChip(n.ovt):'')+'</div><div class="m-l3">'+(n.prev?esc(n.prev)+' · ':'')+l3+'</div></div>';
+  }).join('');
+  return '<div class="chain"><div class="chain-h">'+esc(c.board)+'<span class="st">'+st+'</span><span class="meta">'+c.nodes.length+' 节点 / 2 天</span></div>'+nodes+'</div>';
+}).join('')}
+function mLink(){
+  var h=DEMO.links.map(function(l){return '<div class="card"><div class="card-line"><b>'+l.dp+' → '+l.dc+'</b> 昨'+l.nPrev+' · 今'+l.nCur+'；复现 '+l.repeat.length+' · 接力 '+l.relay.length+' 组</div><div class="card-sub">去向：'+l.ovt.map(function(o){return o.k+' '+o.n+' 只 均 '+o.avg+'%'}).join(' · ')+'</div></div>'}).join('');
+  DEMO.days.forEach(function(d){h+='<div class="sec-t">'+d.d+' · '+d.n+' 只</div>'+d.rows.map(function(r){return mCard(r)}).join('')});
+  return h;
+}
+function mTrack(){return '<div class="empty">台账跟踪待接入（手机端 track 解析后续补）<br>缺表留空，不造数</div>'}
+
+var RENDER={pc:{today:pcToday,chain:pcChain,link:pcLink,track:pcTrack},
+            phone:{today:mToday,chain:mChain,link:mLink,track:mTrack}};
+
+function buildTabs(dev){
+  var box=document.querySelector('.tabs[data-dev="'+dev+'"]');
+  box.innerHTML=TABS.map(function(t,i){return '<div class="tab'+(i===0?' on':'')+'" data-dev="'+dev+'" data-k="'+t.k+'">'+t.t+'<span class="cnt">'+t.c+'</span></div>'}).join('');
+  box.querySelectorAll('.tab').forEach(function(el){el.onclick=function(){
+    box.querySelectorAll('.tab').forEach(function(x){x.classList.remove('on')});el.classList.add('on');
+    var k=el.getAttribute('data-k');
+    document.querySelectorAll('.pane[data-dev="'+dev+'"]').forEach(function(p){p.hidden=(p.getAttribute('data-pane')!==k)});
+  }});
+}
+['pc','phone'].forEach(function(dev){buildTabs(dev);document.querySelector('.pane[data-dev="'+dev+'"][data-pane="today"]').innerHTML=RENDER[dev].today()});
+</script>
+</body>
+</html>

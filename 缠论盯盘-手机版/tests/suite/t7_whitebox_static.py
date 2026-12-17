@@ -81,7 +81,8 @@ def main():
         # 重启自己（Intent(this, 本页.class)）是允许的；跳别的页面必须走 Router
         me = f[:-5]
         return [t for t in re.findall(r"new Intent\([^;]*,\s*(" + PAGE + r")\.class", rd(f)) if t != me]
-    newint = [f for f in files if bad_intent(f)]
+    # Router.java 是路由中枢，本就要持有 new Intent(ctx, Xxx.class)，属实现位置，不算页面硬编码
+    newint = [f for f in files if f != "Router.java" and bad_intent(f)]
     ok("页面里没有硬编码 new Intent(ZzXxx.class)（必须走 Router）", not newint, newint[:3])
     # 9.0.2：样本窗口是全局判定口径，三条不变量必须静态成立，否则一次改动就能把默认口径换掉而没人发现
     _d = rd("Data.java")
@@ -623,7 +624,7 @@ def main():
     # ---------------- 11.8.1 分区卡片（区分度） ----------------
     ok("W29-1 头部按卡片分区", "LinearLayout secCard(String tag)" in bk_ and bk_.count("secCard(") >= 5)
     ok("W29-2 卡内标签与值分列", "void kv(LinearLayout box" in bk_ and "new LinearLayout.LayoutParams(dp(60)" in bk_)
-    ok("W29-3 主数字放大加粗", "void big(LinearLayout box" in bk_ and "setTextSize(15f)" in bk_
+    ok("W29-3 主数字放大加粗", "void big(LinearLayout box" in bk_ and "Ui.TS_TITLE" in bk_
        and "Typeface.DEFAULT_BOLD" in bk_)
     ok("W29-4 不再用一行行 addLine 堆头部", "addLine(" not in bk_)
 
@@ -670,7 +671,7 @@ def main():
     ok("W34-2 市值独立成列（不再缩在名字下）", "cpv.setText(capShort(code))" in bk_
        and "String capShort(String code)" in bk_ and "流通 —" in bk_)
     ok("W34-3 热度零新增请求（额÷流通市值）", "void fillHeat()" in bk_
-       and "turns.add(amt / mc * 100)" in bk_ and 'secCard("板块热度")' in bk_)
+       and "turns.add(amt / mc * 100)" in bk_ and 'secCard("成交热度")' in bk_)
     ok("W34-4 热度分档规则写在页面上", "热＝换手中位≥5% 且 涨占≥60%" in bk_)
     ok("W34-5 缺市值的票不进换手统计", "只缺市值未计" in bk_)
 
@@ -825,7 +826,7 @@ def main():
     ok("W45-5 首页 5 格取自主题表且不超过 5 个",
        "Math.min(5, l.size())" in sm_ and "openHot(t.id)" in sm_)
     ok("W45-6 热表单行下发、日期与口径随产物走",
-       bh["date"] == "20261204" and bh["ver"].startswith("BOARDHOT-")
+       re.match(r"^\d{8}$", str(bh["date"])) is not None and bh["ver"].startswith("BOARDHOT-")
        and "assets/boardhot.json" in rd("BoardHot.java"))
 
     # ---------------- 11.9.1 产业链传导 + 板块内结构分排序 ----------------
@@ -932,13 +933,20 @@ def main():
         return re.sub(r"//[^\n]*", "", t)
 
     banned_hit = []
+    # 澄清语境豁免：点名「与某指标不是同一指标/别混读」的行是反向免责，不是误用
+    CLARIFY = ("不是同一指标", "别混读")
+    def banned_lines(f, w):
+        for line in code_only(f).splitlines():
+            if w in line and not any(c in line for c in CLARIFY):
+                return True
+        return False
     for w in ["热榜", "热度分", "人气值", "评分榜", "主力资金", "大单净额", "资金净流入额",
               "推荐排序", "优选排序", "中上游", "上下游关系图", "产业链传导",
               "有效板块", "样本股"]:
         for f in files:
             if f == "Words.java":
                 continue
-            if w in code_only(f):
+            if banned_lines(f, w):
                 banned_hit.append(w + "@" + f)
     ok("W52-1 禁用变体在代码里不出现（注释不算，Words.java 的禁用表不算）", not banned_hit)
     ok("W52-2 Words 里九个概念各有常量，禁用表同时存在",
@@ -1118,7 +1126,7 @@ def main():
        "%d 只，-1 有 %d 只" % (len(_ls), sum(1 for v in _ls.values() if v["lb"] == -1)))
     _la2 = rd("LhbActivity.java")
     ok("W61-3 连板数走 KEY 金色，不用涨跌红绿（R5：连板是量不是涨跌）",
-       'lbt.setTextColor(Palette.KEY);' in _la2 and 'lbt.setTextColor(Num.c(' not in _la2)
+       'Ui.t(this, Ui.TS_TINY, Palette.KEY' in _la2 and 'lbt.setTextColor(Num.c(' not in _la2)
     ok("W61-4 板块聚合走本地 board.json，且不出现联网的 Data.boardOf",
        "Data.bkName(this, code)" in _la2 and "Data.bkName(this, c)" in _la2
        and "Data.boardOf(" not in _la2)
@@ -1194,7 +1202,7 @@ def main():
        'f.lb + "板"' in _sd and "Palette.KEY" in _sd and "f.m20 >= 0 ? Palette.ACCENT" in _sd)
     ok("W64-6 卡尾近5日：只上榜一次时明说，且给跳转资金观察页",
        'Money.win(mf, 5)' in _sd and "5 日只上榜这 1 次" in _sd
-       and "LhbActivity.class" in _sd)
+       and "Router.lhb(" in _sd)
 
 
     # ===== 11.15.2：详情页跳转行（页内锚点）+ 池行显示开关 =====

@@ -41,7 +41,7 @@ import java.util.List;
 public class StMainActivity extends Activity {
 
     TextView status;
-    TextView spotT, slotT, quotaT;   // 10.7.33 时点条 / 槽位进度；10.7.34 名额构成
+    TextView stateT;     // 11.22.0：时点/槽位/名额三行合成一行，明细点开看
     TextView dateTag;      // 8.9.46：首屏右上角的「日期 · 时段」
     TextView todayBar;     // 8.9.47：今天先卖几笔 / 出了几只票，点进战法页
     LinearLayout expBox;   // 8.46.12：四天不赚率小卡（左数值右说明），点开看三个数怎么来的
@@ -52,15 +52,29 @@ public class StMainActivity extends Activity {
     LinearLayout biCap;    // 8.19.7：口径胶囊（标题行右侧，两段式）
     TextView cap0, cap1;   // 0=6% 阈值，1=严格笔；实心那段就是当前口径
     LinearLayout poolBox;
+    // 11.21.2：设置页「仍在首页的三项」跳回首页时，需要知道滚到哪儿
+    LinearLayout ttlRow;
+    android.view.View winBar;   // WinBar.build 返回 View（可能是线性也可能是其它容器）
     TextView mkv;
     View mkBar;           // 9.10.25：温度条左侧冷热竖条
     String freshBadge = ""; // 数据新鲜度一句话，并入闸门次行
     String expRate = "";    // 四天不赚率，并入今日条右侧
     TextView verdictT;
     TextView freshT;       // 8.38.3：数据是否同版到最新，一句话给结论
+    // 11.19.0：首屏分层。sticky 是滚动不走的结论条（答案永远在视野里），
+    // gateNote 是闸门卡第二行注脚（新鲜度/心跳/点此拉取），不再和依据抢同一行。
+    ScrollView scMain;
+    LinearLayout shell, stickyBar;
+    TextView stickyTxt, stickyTag;
+    View stickyDot;
+    TextView gateNote;
+    // 11.20.0：吸底导航 + 标题收起。五个 tab 常驻，滚到哪儿都能切页；
+    // 页面中部那排「选票/观察区/对比/追踪/战法」收进「更多」，首屏不再被按钮腰斩。
+    TextView tabMore, ttlTitle, ttlVer;
+    boolean titleSmall;
     LinearLayout idxRow;
     // 11.9.0：板块热度（5 个榜单 / 18 个大主题 / 点进去看三级细分）
-    LinearLayout hotBox, hotTabs, hotRow;
+    LinearLayout hotBox, hotRow;    // 11.22.0：hotTabs（榜单切换）随首页压行一起移除，改到主题页切
     TextView hotSub;
     String hotMode = "最强";
     EditText addInput;
@@ -68,7 +82,6 @@ public class StMainActivity extends Activity {
     Spinner sp;
     static final int[] INTS = {60, 180, 300, 900};
     // 8.40.0：设置折叠标题（内容变多：刷新 / 简报 / 间隔 / 胜率表 / 模型线 / 卡片 / 后台权限）
-    static final String SET_TITLE = "设置：刷新 · 盘前简报 · 胜率表 · 卡片 · 后台权限";
 
     @Override
     protected void onCreate(Bundle b) {
@@ -91,31 +104,47 @@ public class StMainActivity extends Activity {
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
         root.setBackgroundColor(Palette.BG);
-        root.setPadding(dp(16), dp(14), dp(16), dp(14));
-        ScrollView sc = new ScrollView(this);
+        root.setPadding(dp(16), dp(10), dp(16), dp(14));
+        // 11.19.1：换成自带的 PullScroll（无 androidx 依赖），顶部下拉 72dp 抬手即拉表
+        PullScroll sc = new PullScroll(this);
         sc.addView(root);
+        sc.setOnPull(new PullScroll.OnPull() {
+            @Override public void onPull() { forcePull("下拉刷新"); }
+        });
+        // 11.19.0：ScrollView 外面再套一层竖排外壳，把「结论条」钉在顶部。
+        // 原来 18 个区块一起滚，滚过闸门卡就再也看不到「今天做不做」——首屏最该常驻的答案反而最先消失。
+        scMain = sc;
+        shell = new LinearLayout(this);
+        shell.setOrientation(LinearLayout.VERTICAL);
+        shell.setBackgroundColor(Palette.BG);
+        shell.addView(buildSticky());
+        shell.addView(sc, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f));
+        shell.addView(bottomBar());
 
         // 8.9.46：首屏第一眼要给「现在是什么时候」，不是「装的是哪个版本」
         LinearLayout ttl = new LinearLayout(this);
         ttl.setOrientation(LinearLayout.HORIZONTAL);
         ttl.setGravity(Gravity.CENTER_VERTICAL);
-        TextView t = new TextView(this);
+        final TextView t = new TextView(this);
         String ver = "";
         try { ver = "v" + getPackageManager().getPackageInfo(getPackageName(), 0).versionName; } catch (Exception ignore) { }
         t.setText("缠论盯盘");
         t.setTextColor(Palette.TXT0);
-        t.setTextSize(17);
+        t.setTextSize(Ui.TS_H1);
         t.setTypeface(null, Typeface.BOLD);
         ttl.addView(t);
-        TextView vt = new TextView(this);
+        final TextView vt = new TextView(this);
         vt.setText("  " + ver);
         vt.setTextColor(Palette.TXT5);
-        vt.setTextSize(10);
-        ttl.addView(vt);
+        vt.setTextSize(Ui.TS_MICRO);
+        // 11.22.0：版本号不再常驻标题行——它是「我装的是哪版」的排查信息，不是每天的读数。
+        // 设置页页脚与帮助页都有一份，标题行省下这一格给「表日期 + 口径胶囊」。
+        // ttlVer 仍保留对象，滚动收起回调不判空（不挂到树上＝不可见）。
         // 11.16.4：标题行再给一格「表是哪天的」。这套信息以前只在帮助页一行版本号里，
         // 19:00 窗口没到、和 19:00 那轮没发成，首页长得一模一样——旧表当今天用，看不出来。
         tblDayT = new TextView(this);
-        tblDayT.setTextSize(10);
+        tblDayT.setTextSize(Ui.TS_MICRO);
         tblDayT.setPadding(dp(8), 0, 0, 0);
         paintTblDay();
         tblDayT.setOnClickListener(new View.OnClickListener() {
@@ -125,7 +154,7 @@ public class StMainActivity extends Activity {
                                 + "· 白天看到昨天的日期，正常：今天的还没算完。\n"
                                 + "· 过了 19:30 这里还是旧日期，说明那轮没发成（或没传上去），"
                                 + "不是你手机上没拉到。\n\n"
-                                + "点「检查更新」可以强制重拉一次。")
+                                + "点「检查更新」可以强制拉表一次。")
                         .setPositiveButton("知道了", null).show();
             }
         });
@@ -153,89 +182,71 @@ public class StMainActivity extends Activity {
             @Override public boolean onLongClick(View v) { askBi(); return true; }
         });
         ttl.addView(biCap);
+        ttlTitle = t; ttlVer = vt;
+        ttlRow = ttl;
         root.addView(ttl);
+        // 11.20.0：滚过 40dp 大标题收成 13sp 并隐掉版本号——省下的高度全给内容，回滚立即复原
+        sc.setOnMove(new PullScroll.OnMove() {
+            @Override public void onMove(int y) {
+                boolean nowSmall = y > dp(40);
+                if (nowSmall == titleSmall) return;
+                titleSmall = nowSmall;
+                ttlTitle.setTextSize(nowSmall ? Ui.TS_TITLE2 : Ui.TS_H1);
+                ttlVer.setVisibility(nowSmall ? View.GONE : View.VISIBLE);
+            }
+        });
 
         status = new TextView(this);
         status.setTextColor(Palette.TXT2);
-        status.setTextSize(12);
+        status.setTextSize(Ui.TS_BODY);
         status.setPadding(0, dp(6), 0, dp(6));
         // 9.0.1：首页也给样本窗入口——和口径胶囊同一片区域，切完整页重建
-        root.addView(WinBar.build(this));
+        winBar = WinBar.build(this);
+        root.addView(winBar);
 
         // 今日状态卡：交易日、数据时间、缓存与后台状态集中展示，刷新仍沿用原入口。
-        LinearLayout todayCard = new LinearLayout(this);
-        todayCard.setOrientation(LinearLayout.VERTICAL);
-        todayCard.setPadding(dp(10), dp(6), dp(10), dp(7));
-        todayCard.setBackground(Ui.bg(Palette.CARD, Palette.EDGE, Ui.R_CARD, this));
-        TextView stateTitle = new TextView(this);
-        stateTitle.setText("今日状态 · 数据与后台");
-        stateTitle.setTextSize(Ui.TS_BODY); stateTitle.setTextColor(Palette.TXT0);
-        stateTitle.setTypeface(null, Typeface.BOLD);
-        todayCard.addView(stateTitle);
-        // 10.7.33：时点条——这一版是几点的、多久以前、下次什么时候重算；跨日直接变橙
-        spotT = new TextView(this);
-        spotT.setTextSize(10.5f);
-        spotT.setTextColor(Palette.TXT4);
-        spotT.setPadding(0, dp(3), 0, 0);
-        todayCard.addView(spotT);
-        // 第二行：战法槽位进度 +（没出候选时）原因，静默不再无声
-        slotT = new TextView(this);
-        slotT.setTextSize(10.5f);
-        slotT.setTextColor(Palette.CODE);
-        slotT.setLineSpacing(dp(1), 1f);
-        slotT.setPadding(0, dp(1), 0, dp(2));
-        todayCard.addView(slotT);
-        // 10.7.34：名额构成——可做/相对最优/观察各几只、名额卡在哪、与战法候选重合几只
-        quotaT = new TextView(this);
-        quotaT.setTextSize(10.5f);
-        quotaT.setTextColor(Palette.TXT4);
-        quotaT.setLineSpacing(dp(1), 1f);
-        quotaT.setPadding(0, 0, 0, dp(2));
-        todayCard.addView(quotaT);
-
-        // 11.6.4：名单入口不再放「今日状态 · 数据与后台」卡里——那张卡讲的是后台状态，
-        // 名单是结论。入口改到下面的闸门卡内（见 gbox），本卡只留名额构成一行。
-        final List<JSONObject> pkRows = pickRows();
-        LinearLayout stRow = new LinearLayout(this);
-        stRow.setOrientation(LinearLayout.HORIZONTAL);
-        stRow.setGravity(Gravity.CENTER_VERTICAL);
-        stRow.addView(status, new LinearLayout.LayoutParams(
-                0, LinearLayout.LayoutParams.WRAP_CONTENT, 1));
-        final TextView rfb = new TextView(this);
-        rfb.setText("刷新");
-        rfb.setTextSize(12);
-        rfb.setTextColor(Palette.CODE);
-        rfb.setGravity(Gravity.CENTER);
-        rfb.setPadding(dp(9), dp(3), dp(9), dp(3));
-        rfb.setBackground(Ui.bg(Palette.ROW, Palette.ACCENT_20, Ui.R_BTN, this));
-        LinearLayout.LayoutParams rflp = new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-        rflp.leftMargin = dp(6);
-        rfb.setLayoutParams(rflp);
-        rfb.setOnClickListener(new View.OnClickListener() {
+        // 11.19.0：卡片骨架改走 Dz.card / Dz.head（内边距与描边只有一处定义）
+        LinearLayout todayCard = Dz.card(this);
+        todayCard.addView(Dz.head(this, "今日状态 · 数据与后台", ""));
+        // 11.22.0：时点条 / 槽位进度 / 名额构成三行合一。原来三行 10.5sp 灰字约 56dp，
+        // 是"后台在干活"的安心感，不是每天要读的内容；明细一个不删，点这一行进弹层看全文。
+        stateT = new TextView(this);
+        stateT.setTextSize(Ui.TS_MICRO);
+        stateT.setTextColor(Palette.TXT4);
+        stateT.setPadding(0, dp(3), 0, dp(2));
+        stateT.setSingleLine(true);
+        stateT.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        stateT.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) {
-                RefreshService.startOnce(StMainActivity.this, false);
-                toast("快刷：只更新价格（1-2 秒）");
-                refreshStatus();
+                String ln = Spot.line();
+                String d = "";
+                String q = "";
+                try { d = Spot.detail(StMainActivity.this); } catch (Throwable ignore) { }
+                try { q = Spot.quota(StMainActivity.this); } catch (Throwable ignore) { }
+                StringBuilder b = new StringBuilder(ln);
+                if (d != null && !d.isEmpty()) b.append("\n\n槽位进度：\n").append(d);
+                if (q != null && !q.isEmpty()) b.append("\n\n名额构成：\n").append(q);
+                new AlertDialog.Builder(StMainActivity.this)
+                        .setTitle("今日状态 · 数据与后台")
+                        .setMessage(b.toString())
+                        .setPositiveButton("知道了", null).show();
             }
         });
-        rfb.setOnLongClickListener(new View.OnLongClickListener() {
-            @Override public boolean onLongClick(View v) {
-                RefreshService.startOnce(StMainActivity.this, true);
-                toast("深刷：重算中枢/买卖点/评分（约20秒，长按触发）");
-                return true;
-            }
-        });
-        stRow.addView(rfb);
-        todayCard.addView(stRow);
+        todayCard.addView(stateT);
+
+        // 11.6.4：名单入口挂在下面闸门卡里（见 gbox），本卡只讲后台状态。
+        // 11.22.0：「刷新」小药丸也撤掉——手动刷新已统一到设置页，本页还留下拉与点结论条两条手势。
+        final List<JSONObject> pkRows = pickRows();
+        todayCard.addView(status);
         LinearLayout.LayoutParams todayLp = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
         todayLp.bottomMargin = dp(8); todayCard.setLayoutParams(todayLp);
         root.addView(todayCard);
+        Dz.fadeIn(todayCard, 0);
 
         // —— 9.10.25：闸门提到最上，是首屏唯一的大块（今天做不做）；温度降为无底色读数条 ——
         verdictT = new TextView(this);
-        verdictT.setTextSize(15);
+        verdictT.setTextSize(Ui.TS_H2);
         verdictT.setVisibility(View.GONE);
         String vtext = Data.regimeHead();
         boolean go = false;
@@ -250,7 +261,7 @@ public class StMainActivity extends Activity {
         boolean vph = vtext.isEmpty();
         if (vph) vtext = "今天还没有判定结论 · 点这里拉一轮表";
         gateSub = new TextView(this);
-        gateSub.setTextSize(10.5f);
+        gateSub.setTextSize(Ui.TS_MICRO);
         gateSub.setLineSpacing(dp(2), 1f);
         gateSub.setPadding(0, dp(4), 0, 0);
         LinearLayout gbox = new LinearLayout(this);
@@ -263,6 +274,19 @@ public class StMainActivity extends Activity {
         gateHead.setOrientation(LinearLayout.VERTICAL);
         gateHead.addView(verdictT);
         gateHead.addView(gateSub);
+        // 11.19.0：第三行只放注脚（上游时间戳 / 上次拉表 / 同版徽标），11.5sp 灰、可点拉表。
+        // 依据归依据、状态归状态——原来三样挤在一行，读一遍要断三次句。
+        gateNote = new TextView(this);
+        gateNote.setTextSize(Ui.TS_MICRO);
+        gateNote.setLineSpacing(dp(1), 1f);
+        gateNote.setPadding(0, dp(2), 0, 0);
+        gateNote.setTextColor(Palette.TXT5);
+        gateNote.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { forcePull("拉表完成"); }
+        });
+        gateHead.addView(gateNote);
+        // 11.19.0：结论区整块 ≥44dp，手小也能点中（原来靠字号撑高度，实测只有 30 出头）
+        gateHead.setMinimumHeight(dp(44));   // LinearLayout 只有 setMinimumHeight
         gbox.addView(gateHead);
         gateBox = gbox;
         gatePh = vph;
@@ -286,24 +310,23 @@ public class StMainActivity extends Activity {
         // 11.6.4：拉表热区从「整卡」收窄到「结论区」（verdictT + gateSub 那两行），
         // 与下方名单行彻底分开——这是 11.6.1「点名单变成拉表」的结构性解法。
         gateHead.setOnClickListener(new View.OnClickListener() {
-            @Override public void onClick(View v) {
-                toast("正在拉表…");
-                WrSync.refresh(StMainActivity.this, true, new Runnable() {
-                    @Override public void run() { pullDone("拉表完成"); }
-                });
-            }
+            @Override public void onClick(View v) { forcePull("拉表完成"); }
+        });
+        // 11.18.3：次行（「✓ 数据已最新 / ⚠ 未同版…」）也单独绑一次。
+        // 它是 gateHead 的子视图，理论上点击会冒泡到父；单独绑定是为了「点未同版这行」时
+        // 不受任何子视图拦截影响——用户反馈这一行看着像提示语，其实就该能点着拉表。
+        gateSub.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { forcePull("拉表完成"); }
         });
         // 11.6.4：名单入口挂进闸门卡（用户反馈：名单是结论，应该跟「今天做不做」放一起）。
         // 弱市时闸门说「只观察不下手」，而名单里仍可能有好几只打分靠前的票——所以文案点明
         // 这是「打分卡」排序结果，避免被读成「闸门放开了」。整行宽 40dp，独立热区。
         if (!pkRows.isEmpty()) {
-            TextView pgo = new TextView(this);
+            TextView pgo = Ui.t(this, Ui.TS_NOTE, Palette.ACCENT);
             pgo.setText("名单 " + pkRows.size() + " 只（打分卡）· 看逐只明细 ›");
-            pgo.setTextSize(11.5f);
-            pgo.setTextColor(Palette.ACCENT);
             pgo.setGravity(Gravity.CENTER_VERTICAL);
             pgo.setPadding(dp(10), dp(0), dp(10), dp(0));
-            pgo.setMinHeight(dp(40));
+            pgo.setMinHeight(dp(44));
             pgo.setBackground(Ui.bg(Palette.ROW, Palette.ACCENT_20, Ui.R_BTN, this));
             LinearLayout.LayoutParams plp = new LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
@@ -321,7 +344,7 @@ public class StMainActivity extends Activity {
         // —— 温度读数条：不铺卡片底，左侧 3dp 竖条表示冷热（金/灰/琥珀红）——
         mkv = new TextView(this);
         Data.Mk mm = Data.marketFromCache(this);
-        mkv.setTextSize(12);
+        mkv.setTextSize(Ui.TS_BODY);
         mkv.setPadding(0, dp(2), 0, dp(2));
         mkShow(mm);
         LinearLayout mkWrap = new LinearLayout(this);
@@ -359,6 +382,8 @@ public class StMainActivity extends Activity {
 
         // —— 指数横评：上证 / 深成 / 创业板 / 沪深300 / 中证2000，点位与涨跌幅带正负号、按涨跌着色 ——
         // 8.39.9：清单改由 Data.IDX 驱动，格数不再写死；本容器是「竖排的行」，每行最多放 3 格
+        // 11.22.1：指数必须全部看得见，不做横滑。改回「每行 4 格」的网格，但每格压成两行
+        // （名称一行；点位 + 涨跌一行），8 个内置指数刚好两行，最多 12 个也只三行。
         idxRow = new LinearLayout(this);
         idxRow.setOrientation(LinearLayout.VERTICAL);
         LinearLayout.LayoutParams ilp = new LinearLayout.LayoutParams(
@@ -370,28 +395,22 @@ public class StMainActivity extends Activity {
         // —— 11.9.0 板块热度：5 个榜单 × 前 5 个大主题，点格子进主题页 ——
         // 11.9.3：这里原来没 load，renderHot 一进来就判 ok()==false，首页永远写「热表未取到」
         try { BoardHot.load(this); } catch (Throwable ignore) { }
-        hotBox = new LinearLayout(this);
-        hotBox.setOrientation(LinearLayout.VERTICAL);
-        hotBox.setPadding(dp(10), dp(9), dp(10), dp(10));
-        hotBox.setBackground(Ui.bg(Palette.CARD, Palette.LINE, Ui.R_CARD, this));
+        hotBox = Dz.card(this);
         LinearLayout.LayoutParams hlp = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
         hlp.bottomMargin = dp(8);
         hotBox.setLayoutParams(hlp);
         root.addView(hotBox);
+        Dz.fadeIn(hotBox, 80);
         LinearLayout hh = new LinearLayout(this);
         hh.setOrientation(LinearLayout.HORIZONTAL);
         hh.setGravity(Gravity.CENTER_VERTICAL);
-        TextView ht = new TextView(this);
+        TextView ht = Ui.t(this, Ui.TS_TITLE2, Palette.TXT1);
         ht.setText("板块热度");
-        ht.setTextSize(13);
-        ht.setTextColor(Palette.TXT1);
         ht.setTypeface(null, Typeface.BOLD);
         hh.addView(ht);
-        TextView hs = new TextView(this);
+        TextView hs = Ui.t(this, Ui.TS_MICRO, Palette.TXT5);
         hs.setText("  " + (BoardHot.ok() ? BoardHot.head() : "热表未取到"));
-        hs.setTextSize(10);
-        hs.setTextColor(Palette.TXT5);
         hotSub = hs;
         hs.setMaxLines(1);
         hs.setEllipsize(android.text.TextUtils.TruncateAt.END);
@@ -401,125 +420,41 @@ public class StMainActivity extends Activity {
             hs.setLayoutParams(lp);
         }
         hh.addView(hs);
-        TextView hall = new TextView(this);
+        TextView hall = Ui.t(this, Ui.TS_TINY, Palette.ACCENT);
         hall.setText("全部主题 ›");
-        hall.setTextSize(11);
-        hall.setTextColor(Palette.ACCENT);
         hall.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) { openHot(""); }
         });
         hh.addView(hall);
         hotBox.addView(hh);
 
-        hotTabs = new LinearLayout(this);
-        hotTabs.setOrientation(LinearLayout.HORIZONTAL);
-        LinearLayout.LayoutParams htlp = new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-        htlp.topMargin = dp(7);
-        hotTabs.setLayoutParams(htlp);
-        hotBox.addView(hotTabs);
-
+        // 11.22.0：首屏只留一行主题条。原来「5 个榜单切换 + 5 个格子 × 3 行」占约 200dp，
+        // 与底部「板块」tab 目的一致；榜单口径切到主题页里切（ThemeActivity 有同一排 chips）。
         hotRow = new LinearLayout(this);
         hotRow.setOrientation(LinearLayout.HORIZONTAL);
+        hotRow.setGravity(Gravity.CENTER_VERTICAL);
         LinearLayout.LayoutParams rlp = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-        rlp.topMargin = dp(7);
+        rlp.topMargin = dp(6);
         hotRow.setLayoutParams(rlp);
         hotBox.addView(hotRow);
         renderHot();
 
-        LinearLayout row1 = new LinearLayout(this);
-        row1.setOrientation(LinearLayout.HORIZONTAL);
-        row1.setGravity(Gravity.CENTER_VERTICAL);
-        TextView rf = mkBtn("立即刷新");
-        rf.setOnClickListener(new View.OnClickListener() {
-            @Override public void onClick(View v) {
-                RefreshService.startOnce(StMainActivity.this, false);
-                toast("快刷：只更新价格（1-2 秒）");
-                refreshStatus();
-            }
-        });
-        TextView save = mkBtn("重算结构");
-        save.setOnClickListener(new View.OnClickListener() {
-            @Override public void onClick(View v) {
-                RefreshService.startOnce(StMainActivity.this, true);
-                toast("深刷：重算中枢/买卖点/评分（约20秒）");
-            }
-        });
-        row1.addView(rf);
-        row1.addView(save);
+        // 11.22.0：手动刷新（立即刷新 / 重算结构）搬进设置页「手动刷新」卡。
+        // 首页保留三条既能刷新又顺手的手势：下拉、点常驻结论条、拉表回执后重建。
+        // 一行按钮在首屏只值 44dp 视觉重量，却和设置页同一个动作两个门——顺手清掉。
 
-        // —— 主入口（一行三个，去掉冗余按钮行）——
-        LinearLayout rowNav = new LinearLayout(this);
-        rowNav.setOrientation(LinearLayout.HORIZONTAL);
-        LinearLayout.LayoutParams navlp = new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-        navlp.topMargin = dp(8);
-        rowNav.setLayoutParams(navlp);
-        TextView scanB = mkBtn("选票");
-        scanB.setTypeface(null, Typeface.BOLD);
-        scanB.setTextColor(Palette.KEY);
-        scanB.setBackground(Ui.bg(Palette.TINT_KEY, Palette.KEY_40, Ui.R_BTN, this));
-        {   // 10.7.16：类型不对就跳过设权重，不让布局阶段崩
-            android.view.ViewGroup.LayoutParams _p = scanB.getLayoutParams();
-            if (_p instanceof LinearLayout.LayoutParams) ((LinearLayout.LayoutParams) _p).weight = 2;
-        }
-        scanB.setOnClickListener(new View.OnClickListener() {
-            @Override public void onClick(View v) {
-                startActivity(Router.scan(StMainActivity.this));
-            }
-        });
-        TextView poolB = mkBtn("观察区");
-        poolB.setOnClickListener(new View.OnClickListener() {
-            @Override public void onClick(View v) {
-                startActivity(Router.scanPool(StMainActivity.this));
-            }
-        });
-        TextView cmp = mkBtn("对比");
-        cmp.setOnClickListener(new View.OnClickListener() {
-            @Override public void onClick(View v) {
-                startActivity(Router.list(StMainActivity.this));
-            }
-        });
-        TextView trkB = mkBtn("追踪");
-        trkB.setTextColor(Palette.KEY);                                   // 盘中最常切：持仓/追踪，单独用琥珀强调
-        trkB.setBackground(Ui.bg(Palette.TINT_KEY, Palette.KEY_40, Ui.R_BTN, this));
-        trkB.setOnClickListener(new View.OnClickListener() {
-            @Override public void onClick(View v) {
-                startActivity(Router.track(StMainActivity.this));
-            }
-        });
-        TextView tacB = mkBtn("战法");
-        tacB.setTextColor(Palette.ACCENT);                                   // 每天都要进：单独用蓝描边
-        tacB.setBackground(Ui.bg(Palette.ROW, Palette.ACCENT_40, Ui.R_BTN, this));
-        tacB.setOnClickListener(new View.OnClickListener() {
-            @Override public void onClick(View v) {
-                startActivity(Router.tac(StMainActivity.this));
-            }
-        });
-        tacB.setOnLongClickListener(new View.OnLongClickListener() {
-            @Override public boolean onLongClick(View v) {
-                if (PickLocal.isRunning()) { toast("本机重算中：" + PickLocal.stage()); return true; }
-                PickLocal.run(StMainActivity.this, "man");
-                toast("已开始本机重算（约 1~2 分钟，完成后回到此页看）");
-                return true;
-            }
-        });
-        rowNav.addView(scanB);
-        rowNav.addView(poolB);
-        rowNav.addView(cmp);
-        rowNav.addView(trkB);
-        rowNav.addView(tacB);
-        // 8.40.0：末位不再留 8dp 右外边距，五个按钮与卡片两边对齐
-        {
-            android.view.ViewGroup.LayoutParams _p = tacB.getLayoutParams();
-            if (_p instanceof LinearLayout.LayoutParams) ((LinearLayout.LayoutParams) _p).rightMargin = 0;
-        }
-        root.addView(rowNav);
+        // 11.21.5：中部五按钮（选票/观察区/对比/追踪/战法）彻底删除。
+        // 11.20.0 起只是「不挂到 root」，构建代码一直留着当回退入口——这就成了一颗雷：
+        // 谁把 addView 取消注释，重复入口立刻回来。入口唯一性靠规则，不靠自制力。
+        // 这五个页面现在只有两处可达：底部 tab（盯盘/名单/板块/资金）与「更多 → 工作台」。
 
-        // 8.9.47：把战法页「今天该做什么」压成一行放在首屏——每天第一个动作是卖昨天的，不是看指数
+        // 8.9.47：把「今天该做什么」压成一行放在首屏——每天第一个动作是卖昨天的，不是看指数
+        // 今日条两个数字（先卖 N 笔读 GapLocal.K_TRACK、出票 N 只读 GapLocal.K_CAND）同源 GapLocal，
+        // 落点必须是同源的「战法」页（StTacActivity：待卖块 + 今日候选块同屏）。追踪台账读的是另一套
+        // PickTrack 定稿 T+N 记录，不在这一行；它另留工作台「追踪」入口，避免点进来看到空台账。
         todayBar = new TextView(this);
-        todayBar.setTextSize(13);
+        todayBar.setTextSize(Ui.TS_TITLE2);
         todayBar.setTextColor(Palette.TXT2);
         todayBar.setPadding(dp(10), dp(7), dp(10), dp(7));
         todayBar.setBackground(Ui.bg(Palette.BAR, Palette.BAR_LINE, Ui.R_BTN, this));
@@ -551,157 +486,17 @@ public class StMainActivity extends Activity {
         // 第一次装：没有选过口径，进软件先把两条路摆出来
         if (bm < 0) root.post(new Runnable() { @Override public void run() { askBi(); } });
 
-        LinearLayout setBox = new LinearLayout(this);
-        setBox.setOrientation(LinearLayout.VERTICAL);
-        setBox.setVisibility(View.GONE);   // 默认收起：首屏直接看到股票池
-        // 8.9.46：刷新/重算从首屏主位挪进来——盘中偶尔点，不该占掉一整行视觉重量
-        setBox.addView(sec("刷新"));
-        TextView mh = new TextView(this);
-        mh.setText("手动刷新");
-        mh.setTextColor(Palette.CODE);
-        mh.setTextSize(12);
-        mh.setPadding(0, dp(4), 0, dp(4));
-        setBox.addView(mh);
-        setBox.addView(row1);
-        LinearLayout row2 = new LinearLayout(this);
-        row2.setOrientation(LinearLayout.HORIZONTAL);
-        row2.setGravity(Gravity.CENTER_VERTICAL);
-        TextView lb = new TextView(this);
-        lb.setText("自动刷新（后台）");
-        lb.setTextColor(Palette.TXT0);
-        lb.setTextSize(13);
-        lb.setLayoutParams(new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1));
-        auto = new Switch(this);
-        auto.setChecked(Store.auto(this));
-        auto.setOnCheckedChangeListener(new CompoundButton.OnCheckedChangeListener() {
-            @Override public void onCheckedChanged(CompoundButton v, boolean checked) {
-                Store.setAuto(StMainActivity.this, checked);
-                if (checked) {
-                    RefreshService.startAuto(StMainActivity.this);
-                    AlarmReceiver.schedule(StMainActivity.this);
-                } else {
-                    RefreshService.stopAuto(StMainActivity.this);
-                    AlarmReceiver.cancel(StMainActivity.this);
-                }
-                refreshStatus();
-            }
-        });
-        row2.addView(lb);
-        row2.addView(auto);
-        setBox.addView(row2);
-
-        setBox.addView(sec("推送"));
-        LinearLayout rowB = new LinearLayout(this);
-        rowB.setOrientation(LinearLayout.HORIZONTAL);
-        rowB.setGravity(Gravity.CENTER_VERTICAL);
-        TextView lbB = new TextView(this);
-        lbB.setText("盘前简报（9:20 推关键位）");
-        lbB.setTextColor(Palette.TXT0);
-        lbB.setTextSize(13);
-        lbB.setLayoutParams(new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1));
-        final TextView stB = new TextView(this);
-        stB.setText(Store.briefOn(this) ? "开 ›" : "关 ›");
-        stB.setTextSize(13);
-        stB.setTextColor(Store.briefOn(this) ? Palette.DOWN : Palette.CODE);
-        stB.setPadding(dp(6), dp(6), dp(4), dp(6));
-        stB.setOnClickListener(new View.OnClickListener() {
-            @Override public void onClick(View v) {
-                boolean now = !Store.briefOn(StMainActivity.this);
-                Store.setBriefOn(StMainActivity.this, now);
-                stB.setText(now ? "开 ›" : "关 ›");
-                stB.setTextColor(now ? Palette.DOWN : Palette.CODE);
-            }
-        });
-        rowB.addView(lbB);
-        rowB.addView(stB);
-        setBox.addView(rowB);
-
-        // 9.10.14：通知权限状态。诊断变化提醒走系统通知，权限没给就是静默失败，
-        // 用户只会觉得「这功能没做」——这里把状态摆出来，没开点一下直接去开。
-        LinearLayout rowN = new LinearLayout(this);
-        rowN.setOrientation(LinearLayout.HORIZONTAL);
-        rowN.setGravity(Gravity.CENTER_VERTICAL);
-        TextView lbN = new TextView(this);
-        lbN.setText("通知权限");
-        lbN.setTextColor(Palette.TXT0);
-        lbN.setTextSize(13);
-        lbN.setLayoutParams(new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1));
-        boolean notiOn = true;
-        try {
-            android.app.NotificationManager _nm =
-                    (android.app.NotificationManager) getSystemService(NOTIFICATION_SERVICE);
-            if (Build.VERSION.SDK_INT >= 24 && _nm != null) notiOn = _nm.areNotificationsEnabled();
-        } catch (Throwable ignore) { }
-        TextView stN = new TextView(this);
-        stN.setText(notiOn ? "已开" : "未开 · 点这里去开 ›");
-        stN.setTextSize(13);
-        stN.setTextColor(notiOn ? Palette.DOWN : Palette.WARN);
-        stN.setPadding(dp(6), dp(6), dp(4), dp(6));
-        stN.setOnClickListener(new View.OnClickListener() {
-            @Override public void onClick(View v) {
-                try {
-                    Intent si = new Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS);
-                    si.putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, getPackageName());
-                    startActivity(si);
-                } catch (Throwable e) {
-                    toast("到「设置 → 应用 → 缠论盯盘 → 通知」里打开");
-                }
-            }
-        });
-        rowN.addView(lbN);
-        rowN.addView(stN);
-        setBox.addView(rowN);
-
-        LinearLayout row3 = new LinearLayout(this);
-        row3.setOrientation(LinearLayout.HORIZONTAL);
-        row3.setGravity(Gravity.CENTER_VERTICAL);
-        TextView lb2 = new TextView(this);
-        lb2.setText("刷新间隔");
-        lb2.setTextColor(Palette.TXT0);
-        lb2.setTextSize(13);
-        lb2.setLayoutParams(new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1));
-        sp = new Spinner(this);
-        String[] opts = {"60 秒", "3 分钟", "5 分钟", "15 分钟"};
-        sp.setAdapter(new ArrayAdapter<String>(this, android.R.layout.simple_spinner_dropdown_item, opts));
-        int cur = Store.interval(this);
-        for (int i = 0; i < INTS.length; i++) if (INTS[i] == cur) sp.setSelection(i);
-        sp.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
-            @Override public void onItemSelected(AdapterView<?> p, View v, int pos, long id) {
-                Store.setInterval(StMainActivity.this, INTS[pos]);
-                if (Store.auto(StMainActivity.this)) {
-                    RefreshService.stopAuto(StMainActivity.this);
-                    RefreshService.startAuto(StMainActivity.this);
-                    AlarmReceiver.schedule(StMainActivity.this);
-                }
-                refreshStatus();
-            }
-            @Override public void onNothingSelected(AdapterView<?> p) { }
-        });
-        row3.addView(lb2);
-        row3.addView(sp);
-        setBox.addView(row3);
-
-        // —— 设置折叠：自动刷新 / 盘前简报 / 刷新间隔 三行原来横在股票池前面，首次进页要多滚一屏 ——
-        final LinearLayout setBoxRef = setBox;
-        final TextView setT = new TextView(this);
-        setT.setText(SET_TITLE + "  ▸");
-        setT.setTextSize(Ui.TS_NOTE);
-        setT.setTextColor(Palette.TXT5);
-        setT.setPadding(0, dp(6), 0, dp(2));
-        setT.setOnClickListener(new View.OnClickListener() {
-            @Override public void onClick(View v) {
-                boolean hide = setBoxRef.getVisibility() == View.GONE;
-                setBoxRef.setVisibility(hide ? View.VISIBLE : View.GONE);
-                setT.setText(SET_TITLE + (hide ? "  ▴" : "  ▸"));
-            }
-        });
+        // 11.22.0：首页设置折叠整块移除（原来默认收起、展开两屏：刷新 / 推送 / 权限 / 数据源 / 清单）。
+        // 这些项在设置页已经有一份，「更多 → 设置」是唯一正门；本页再挂一行折叠标题，
+        // 只是让同一件事出现两扇门。刷新按钮已搬进设置页「手动刷新」卡。
 
         // 8.40.0：操作说明从常驻一行长字改成点「?」看（原来这一行比池子标题还长）
         // 9.1.1：同屏几只票都是 0.00% 时最容易被误读成「没生效」，这里常驻四个字把口径钉住。
-        TextView hint = new TextView(this);
-        hint.setText("股票池  ?   净期望＝本股实测");
-        hint.setTextColor(Palette.TXT5);
-        hint.setTextSize(11);
+        // 11.22.0：标题行只留「股票池  ?」。口径解释（净期望＝本股实测）不再常驻，
+        // 挪进 ? 弹层与无障碍描述；净期望那半句仍是解释的核心，不能丢。
+        TextView hint = Ui.t(this, Ui.TS_TINY, Palette.TXT5);
+        hint.setText("股票池  ?");
+        hint.setContentDescription("净期望＝本股实测");
         hint.setPadding(0, dp(10), 0, dp(4));
         hint.setLayoutParams(new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1));
         hint.setOnClickListener(new View.OnClickListener() {
@@ -724,21 +519,19 @@ public class StMainActivity extends Activity {
         hdRow.setOrientation(LinearLayout.HORIZONTAL);
         hdRow.setGravity(Gravity.CENTER_VERTICAL);
         hdRow.addView(hint);
-        TextView allDiag = new TextView(this);
+        TextView allDiag = Ui.t(this, Ui.TS_MICRO, Palette.ACCENT);
         allDiag.setText("全部诊断 ›");
-        allDiag.setTextSize(10.5f);
-        allDiag.setTextColor(Palette.ACCENT);
         allDiag.setPadding(dp(8), dp(10), 0, dp(4));
         allDiag.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) {
-                startActivity(new android.content.Intent(StMainActivity.this, DiagListActivity.class));
+                startActivity(Router.diag(StMainActivity.this));
             }
         });
         // 11.15.2：原来这里还有一个独立的「T+4·开」键，和「显示 N/6」里的 T+4 重复。
         // 一个开关管一件事，T+4 只留在「显示」里，标题行不再摆第二个键。
         // 11.15.1：逐项显示。一个入口 + 「N/6」，关掉几项一眼可见，不会出现"以为没有其实被藏了"
         dTg = new TextView(this);
-        dTg.setTextSize(10.5f);
+        dTg.setTextSize(Ui.TS_MICRO);
         dTg.setPadding(dp(8), dp(10), 0, dp(4));
         dTg.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) { showMenu(); }
@@ -748,9 +541,12 @@ public class StMainActivity extends Activity {
         hdRow.addView(allDiag);
         root.addView(hdRow);
 
+        // 11.21.0：池子仍是裸容器——它的行自带格线与描边，外面再套一层卡底会变成「卡中卡」。
+        // 骨架统一只做「该有卡底的地方」，不为了统一而统一。
         poolBox = new LinearLayout(this);
         poolBox.setOrientation(LinearLayout.VERTICAL);
         root.addView(poolBox);
+        Dz.fadeIn(poolBox, 160);
 
         LinearLayout addRow = new LinearLayout(this);
         addRow.setOrientation(LinearLayout.HORIZONTAL);
@@ -760,7 +556,7 @@ public class StMainActivity extends Activity {
         addInput.setHint("输入代码或名称，如 300613 / 富瀚微");
         addInput.setHintTextColor(Palette.TXT5);
         addInput.setTextColor(Palette.TXT0);
-        addInput.setTextSize(13);
+        addInput.setTextSize(Ui.TS_TITLE2);
         addInput.setSingleLine(true);
         addInput.setInputType(InputType.TYPE_CLASS_TEXT);
         addInput.setLayoutParams(new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1));
@@ -773,240 +569,13 @@ public class StMainActivity extends Activity {
         addRow.addView(add);
         root.addView(addRow);
 
-        // —— 工具入口（小字链接，不再占按钮行）——
-        LinearLayout rowTools = new LinearLayout(this);
-        rowTools.setOrientation(LinearLayout.HORIZONTAL);
-        rowTools.setPadding(0, dp(12), 0, dp(2));
-        rowTools.addView(mkLink("资金观察", new View.OnClickListener() {
-            @Override public void onClick(View v) { startActivity(new Intent(StMainActivity.this, LhbActivity.class)); }
-        }));
-        rowTools.addView(mkLink("复盘", new View.OnClickListener() {
-            @Override public void onClick(View v) { startActivity(new Intent(StMainActivity.this, HistoryActivity.class)); }
-        }));
-        rowTools.addView(mkLink("说明", new View.OnClickListener() {
-            @Override public void onClick(View v) { startActivity(new Intent(StMainActivity.this, HelpActivity.class)); }
-        }));
-        rowTools.addView(mkLink("备份/恢复", new View.OnClickListener() {
-            @Override public void onClick(View v) { backupDialog(); }
-        }));
-        root.addView(rowTools);
-        // 8.40.0：设置整组下沉到池子之后——首屏先给「今天该做什么 + 池子」，配置类不再插在中间
-        root.addView(setT);
-        root.addView(setBoxRef);
-        // —— 胜率表地址：填电脑面板那个「http://<电脑局域网IP>:8899/wr.json」就能每天自动换表 ——
-        setBox.addView(sec("数据源"));
-        // 10.7.40：标题行回到老版本的长度——只放一句短状态（✓ 数据已最新 · 20261203 / ⚠ 未同版…），
-        // 完整那张表（版本/口径/通道/快照日）挪到展开区第一行小字。之前把 WrSync.status() 整个塞进标题，
-        // 十几个分段挤成一大坨，读不出「表到底新不新」，也把「地址与映射 ▸」挤到换行看不见。
-        TextView wrh = new TextView(this);
-        wrh.setText("胜率表（" + Fresh.head(this) + "）  ▸ 地址与映射");
-        wrh.setTextSize(11);
-        wrh.setTextColor(Palette.TXT5);
-        wrh.setPadding(0, dp(12), 0, dp(2));
-        setBox.addView(wrh);
+        // 11.22.0：首页工具行整行删除。前三个（资金观察/复盘/说明）是纯重复入口；
+        // 后两个（备份恢复/加卡片）属低频工具，已搬进设置页「工具」卡。
+        // 入口唯一性靠结构：本页不再有任何"可去别页"的文字链。
+        // 11.22.0：设置折叠行与展开区已整体移除，「更多 → 设置」是本页唯一设置入口。
+        // 下面这段旧注释保留作为历史说明：数据源/清单/开关都已在 SettingsActivity。
 
-        // 9.2.5：地址设置整组（备用地址 + 映射指针）一起折叠，点标题一次开合
-        final LinearLayout wrBox = new LinearLayout(this);
-        wrBox.setOrientation(LinearLayout.VERTICAL);
-        // 10.7.40：展开区第一行给完整状态（版本/口径/通道/包内快照日/股性表），标题行不再兼这一职
-        TextView wrFull = new TextView(this);
-        // 10.7.41：完整性只追加一段，不新增行——「拉了几张、按哪批指纹、哪张不符」都在这里
-        String chk = "";
-        try { chk = WrSync.chkLine(this); } catch (Throwable ignore) { }
-        wrFull.setText(chk.isEmpty() ? WrSync.status(this) : WrSync.status(this) + "\n" + chk);
-        wrFull.setTextSize(10.5f);
-        wrFull.setTextColor(Palette.TXT5);
-        wrFull.setLineSpacing(dp(2), 1f);
-        wrFull.setPadding(0, dp(2), 0, dp(2));
-        wrBox.addView(wrFull);
-
-        final LinearLayout wrRow = new LinearLayout(this);
-        wrRow.setOrientation(LinearLayout.HORIZONTAL);
-        wrRow.setGravity(Gravity.CENTER_VERTICAL);
-        final EditText wrInput = new EditText(this);
-        wrInput.setHint("留空也能用（用内置表）；要远程换表就点右边「自动找」");
-        wrInput.setHintTextColor(Palette.TXT5);
-        wrInput.setTextColor(Palette.TXT0);
-        wrInput.setTextSize(12);
-        wrInput.setSingleLine(true);
-        wrInput.setText(WrSync.url(this));
-        wrInput.setInputType(InputType.TYPE_CLASS_TEXT);
-        wrInput.setLayoutParams(new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1));
-        TextView wrGo = mkBtn("拉表");
-        wrGo.setLayoutParams(new LinearLayout.LayoutParams(dp(84), dp(42)));
-        wrGo.setOnClickListener(new View.OnClickListener() {
-            @Override public void onClick(View v) {
-                WrSync.setUrl(StMainActivity.this, wrInput.getText().toString());
-                toast("正在拉表…");
-                WrSync.refresh(StMainActivity.this, true, new Runnable() {
-                    @Override public void run() { pullDone("拉表完成"); }
-                });
-            }
-        });
-        wrRow.addView(wrInput);
-        TextView wrAuto = mkBtn("自动找");        wrAuto.setTextSize(11);
-        wrAuto.setLayoutParams(new LinearLayout.LayoutParams(dp(62), dp(42)));
-        wrAuto.setOnClickListener(new View.OnClickListener() {
-            @Override public void onClick(final View v) {
-                v.setEnabled(false);
-                toast("正在同一 WiFi 里找电脑面板…约 3 秒");
-                LanFind.find(StMainActivity.this, new LanFind.Cb() {
-                    @Override public void on(String base, String dbg) {
-                        v.setEnabled(true);
-                        if (base == null) {
-                            Toast.makeText(StMainActivity.this, dbg, Toast.LENGTH_SHORT).show();
-                            new AlertDialog.Builder(StMainActivity.this)
-                                    .setTitle("没找到电脑面板")
-                                    .setMessage(dbg + "\n\n逐条确认：\n"
-                                            + "1. 电脑开着、面板服务在跑\n"
-                                            + "2. 手机和电脑连同一个 WiFi（不是移动数据）\n"
-                                            + "3. 电脑防火墙放行 8899 入站\n"
-                                            + "4. 路由器若开了「设备隔离 / AP 隔离」，两台机器互相看不见，要关掉\n\n"
-                                            + "也可以在上面手填一次地址，填过就一直记住。")
-                                    .setPositiveButton("知道了", null)
-                                    .show();
-                            return;
-                        }
-                        String u = base + "/wr.json";
-                        wrInput.setText(u);
-                        WrSync.setUrl(StMainActivity.this, u);
-                        toast("找到 " + base);
-                        WrSync.refresh(StMainActivity.this, true, new Runnable() {
-                            @Override public void run() { pullDone("已按找到的地址拉表"); }
-                        });
-                    }
-                });
-            }
-        });
-        wrRow.addView(wrAuto);
-        wrRow.addView(wrGo);
-        wrBox.addView(wrRow);
-        // 9.2.5：映射指针——填一次「地址永不变」的 latest.json，以后换表只覆盖那份文件，
-        // 不用再重打包 APK。留空就完全按老路子走（内置 cdn_map），不影响任何现有逻辑。
-        TextView ptrH = new TextView(this);
-        ptrH.setText("映射指针（换表不发版）：填一份 latest.json 的固定地址，留空＝用内置表");
-        ptrH.setTextSize(11);
-        ptrH.setTextColor(Palette.TXT5);
-        ptrH.setPadding(0, dp(10), 0, dp(2));
-        wrBox.addView(ptrH);
-        LinearLayout ptrRow = new LinearLayout(this);
-        ptrRow.setOrientation(LinearLayout.HORIZONTAL);
-        ptrRow.setGravity(Gravity.CENTER_VERTICAL);
-        final EditText ptrInput = new EditText(this);
-        ptrInput.setHint("https://…/latest.json");
-        ptrInput.setHintTextColor(Palette.TXT5);
-        ptrInput.setTextColor(Palette.TXT0);
-        ptrInput.setTextSize(12);
-        ptrInput.setSingleLine(true);
-        ptrInput.setInputType(InputType.TYPE_CLASS_TEXT);
-        ptrInput.setText(Store.prefs(this).getString(WrSync.K_PTRURL, ""));
-        ptrInput.setLayoutParams(new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1));
-        TextView ptrGo = mkBtn("保存并拉");
-        ptrGo.setTextSize(11);
-        ptrGo.setLayoutParams(new LinearLayout.LayoutParams(dp(84), dp(42)));
-        ptrGo.setOnClickListener(new View.OnClickListener() {
-            @Override public void onClick(View v) {
-                Store.prefs(StMainActivity.this).edit()
-                        .putString(WrSync.K_PTRURL, ptrInput.getText().toString().trim()).apply();
-                toast("已保存，正在按新映射拉表…");
-                WrSync.refresh(StMainActivity.this, true, new Runnable() {
-                    @Override public void run() { pullDone("已按新映射拉表"); }
-                });
-            }
-        });
-        ptrRow.addView(ptrInput);
-        ptrRow.addView(ptrGo);
-        wrBox.addView(ptrRow);
-
-        // 9.3.2：指数清单也能改——加一个指数不必重打包，改这份就够（首页/指数页/小组件同源）
-        TextView idxH = new TextView(this);
-        idxH.setText("每行 [代码, 名称, 源 tx|em, 东财 secid]，最多 12 条。改完即刻生效，加指数不用重打包。");
-        idxH.setTextSize(10.5f);
-        idxH.setTextColor(Palette.TXT5);
-        idxH.setPadding(0, dp(4), 0, 0);
-        idxH.setLineSpacing(0, 1.25f);
-        LinearLayout idxRow = new LinearLayout(this);
-        idxRow.setOrientation(LinearLayout.HORIZONTAL);
-        idxRow.setGravity(Gravity.CENTER_VERTICAL);
-        final TextView idxInfo = new TextView(this);
-        idxInfo.setText(idxBrief());
-        idxInfo.setTextSize(11);
-        idxInfo.setTextColor(Palette.TXT3);
-        idxInfo.setLayoutParams(new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1));
-        TextView idxGo = mkBtn("编辑清单");
-        idxGo.setTextSize(11);
-        idxGo.setLayoutParams(new LinearLayout.LayoutParams(dp(84), dp(42)));
-        idxGo.setOnClickListener(new View.OnClickListener() {
-            @Override public void onClick(View v) { editIdxDialog(idxInfo); }
-        });
-        idxRow.addView(idxInfo);
-        idxRow.addView(idxGo);
-        setBox.addView(wrBox);
-        wrBox.setVisibility(android.view.View.GONE);   // 默认收起：主屏只答「今天做哪只」
-        // 9.3.3：清单单独一节，不再埋在「地址设置」折叠里——加指数是常做的事，不该藏在两层之下
-        // 10.7.37：9.3.3 那一版把「清单」插在了「胜率表 ▸ 地址与映射」标题和它的内容之间，
-        // 点标题展开后，「备用地址 / 拉表 / 自动找 / 映射指针」整组跑到「清单」块下面去，
-        // 看起来就是「拉表按钮没了」。顺序改回：标题 → 折叠内容 → 清单。
-        setBox.addView(sec("清单"));
-        setBox.addView(idxRow);
-        setBox.addView(idxH);
-
-        // 8.19.0：模型线证据开关（默认开）。关掉只是不显示，判定与名单一律不受影响
-        setBox.addView(sec("开关与工具"));
-        final TextView modelTgl = new TextView(this);
-        modelTgl.setTextSize(11);
-        modelTgl.setTextColor(Palette.TXT5);
-        modelTgl.setPadding(0, dp(10), 0, dp(2));
-        modelTgl.setText(ModelPick.toggleText(this));
-        modelTgl.setOnClickListener(new View.OnClickListener() {
-            @Override public void onClick(View v) {
-                boolean nv = !ModelPick.on(StMainActivity.this);
-                ModelPick.setOn(StMainActivity.this, nv);
-                modelTgl.setText(ModelPick.toggleText(StMainActivity.this));
-                toast(nv ? "模型线证据已打开" : "模型线证据已关闭");
-            }
-        });
-        setBox.addView(modelTgl);
-        wrh.setOnClickListener(new View.OnClickListener() {
-            @Override public void onClick(View v) {
-                boolean hide = wrBox.getVisibility() == android.view.View.GONE;
-                wrBox.setVisibility(hide ? android.view.View.VISIBLE : android.view.View.GONE);
-            }
-        });
-
-        LinearLayout rowTools2 = new LinearLayout(this);
-        rowTools2.setOrientation(LinearLayout.HORIZONTAL);
-        rowTools2.setPadding(0, dp(2), 0, dp(2));
-        rowTools2.addView(mkLink("电池白名单", new View.OnClickListener() {
-            @Override public void onClick(View v) {
-                Intent i = new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS);
-                i.setData(Uri.parse("package:" + getPackageName()));
-                try { startActivity(i); } catch (Exception e) { toast("请到设置-电池-应用耗电管理里允许后台"); }
-            }
-        }));
-        rowTools2.addView(mkLink("自启动", new View.OnClickListener() {
-            @Override public void onClick(View v) {
-                try {
-                    Intent i = new Intent();
-                    i.setClassName("com.huawei.systemmanager", "com.huawei.systemmanager.startupmgr.ui.StartupNormalAppListActivity");
-                    startActivity(i);
-                } catch (Exception e) {
-                    try {
-                        Intent i = new Intent();
-                        i.setClassName("com.huawei.systemmanager", "com.huawei.systemmanager.optimize.process.ProtectActivity");
-                        startActivity(i);
-                    } catch (Exception e2) {
-                        toast("请在手机管家-应用启动管理中允许“缠论盯盘”自启动");
-                    }
-                }
-            }
-        }));
-        rowTools2.addView(mkLink("加卡片", new View.OnClickListener() {
-            @Override public void onClick(View v) { pinGuide(); }
-        }));
-        setBox.addView(rowTools2);
-
-        setContentView(sc);
+        setContentView(shell);
         if (Build.VERSION.SDK_INT >= 33) requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"}, 7);
 
         if (Store.auto(this)) {
@@ -1015,6 +584,31 @@ public class StMainActivity extends Activity {
         }
         rebuildPool();
         refreshStatus();
+    }
+
+    /** 11.21.2：从设置页点「口径 / 样本窗 / 池显示项」回来时带着 scrollTo，落到对应控件上。
+     *  这三项没有搬进设置页——它们读写首页自己的字段（biCap / Data.BID / 显示位），
+     *  硬搬会出现「设置改了首页不刷新」。设置页给的是入口，不是另一份开关。 */
+    @Override protected void onNewIntent(android.content.Intent it) {
+        super.onNewIntent(it);
+        setIntent(it);
+        if (it == null) return;
+        jump(it.getStringExtra("scrollTo"));
+    }
+
+    void jump(String key) {
+        if (key == null || scMain == null) return;
+        View a = null;
+        if ("cap".equals(key)) a = ttlRow;
+        else if ("win".equals(key)) a = winBar;
+        else if ("pool".equals(key)) a = poolBox;
+        if (a == null) return;
+        final View target = a;
+        scMain.post(new Runnable() {
+            @Override public void run() {
+                try { scMain.smoothScrollTo(0, Math.max(0, target.getTop() - dp(8))); } catch (Throwable ignore) { }
+            }
+        });
     }
 
     // ================= 8.11.0 全局口径：进去选一次，之后首页顶部随时能改 =================
@@ -1036,7 +630,7 @@ public class StMainActivity extends Activity {
     /** 胶囊的一段：实心＝当前口径，透明＝另一套（数字是各自当日候选只数） */
     TextView capSeg() {
         TextView v = new TextView(this);
-        v.setTextSize(10.5f);
+        v.setTextSize(Ui.TS_MICRO);
         v.setTypeface(null, Typeface.BOLD);
         v.setPadding(dp(9), dp(4), dp(9), dp(4));
         v.setGravity(Gravity.CENTER);
@@ -1061,28 +655,22 @@ public class StMainActivity extends Activity {
         box.setOrientation(LinearLayout.VERTICAL);
         box.setPadding(dp(18), dp(16), dp(18), dp(14));
         box.setBackground(Ui.bg(Palette.CARD2, Palette.LINE, Ui.R_CARD, this));
-        TextView vtitle = new TextView(this);
+        TextView vtitle = Ui.t(this, Ui.TS_H1, Palette.TXT0);
         vtitle.setText(chosen ? "换一套口径" : "进软件先选一套口径");
-        vtitle.setTextSize(18);
         vtitle.setTypeface(null, Typeface.BOLD);
-        vtitle.setTextColor(Palette.TXT0);
         box.addView(vtitle);
-        TextView vmsg = new TextView(this);
+        TextView vmsg = Ui.t(this, Ui.TS_BODY, Palette.CODE);
         // 8.40.0：说明从三句压成一句（标题右侧胶囊就是开关，长按可再打开本说明）
         vmsg.setText("两套各算各的：池子、中枢宽窄、判定表都不同，票和胜率不混算。"
                 + "右上胶囊＝开关，实心那段是当前口径。");
-        vmsg.setTextSize(Ui.TS_BODY);
-        vmsg.setTextColor(Palette.CODE);
         vmsg.setLineSpacing(dp(2), 1f);
         vmsg.setPadding(0, dp(8), 0, dp(12));
         box.addView(vmsg);
         biOptRow(box, "6% 阈值（zigzag）", z + "　候选多、中枢窄、进出快", Palette.ACCENT, 0, dlg);
         biOptRow(box, "标准缠论笔（严格笔）", st + "　候选少、中枢宽、只认成形笔", Palette.DOWN, 1, dlg);
         if (chosen) {
-            TextView vcancel = new TextView(this);
+            TextView vcancel = Ui.t(this, Ui.TS_TITLE2, Palette.CODE);
             vcancel.setText("取消");
-            vcancel.setTextSize(13);
-            vcancel.setTextColor(Palette.CODE);
             vcancel.setGravity(Gravity.CENTER);
             vcancel.setPadding(0, dp(10), 0, 0);
             vcancel.setOnClickListener(new View.OnClickListener() {
@@ -1110,12 +698,10 @@ public class StMainActivity extends Activity {
     }
 
     TextView pcell(String t, int color, boolean bold) {
-        TextView v = new TextView(this);
+        TextView v = Ui.t(this, Ui.TS_MICRO, color);
         v.setText(t);
-        v.setTextSize(10f);
         v.setSingleLine(true);
         v.setIncludeFontPadding(false);
-        v.setTextColor(color);
         if (bold) v.setTypeface(null, android.graphics.Typeface.BOLD);
         tnum(v);
         // 10.7.9：显式给布局参数。父容器可能是 Flow，也可能是 LinearLayout，两边都吃得下这型
@@ -1143,10 +729,8 @@ public class StMainActivity extends Activity {
     }
 
     void biOptRow(LinearLayout box, String head, String sub, int color, final int which, final android.app.Dialog dlg) {
-        TextView opt = new TextView(this);
+        TextView opt = Ui.t(this, Ui.TS_TITLE2, color);
         opt.setText(head + "\n" + sub);
-        opt.setTextSize(13.5f);
-        opt.setTextColor(color);
         opt.setPadding(dp(12), dp(10), dp(12), dp(10));
         opt.setBackground(Ui.bg(Palette.BTN, Palette.EDGE_HARD, Ui.R_BTN, this));
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
@@ -1206,7 +790,8 @@ public class StMainActivity extends Activity {
             // 8.39.9：指数也在这条线上走一遍——原来指数只在全量刷新时更新，
             // 两次全量之间横排一直是旧点位，看起来就是「没刷新」
             final boolean idxOk = Data.tickIdx(StMainActivity.this);
-            if (m.isEmpty() && !idxOk) return;
+            // 11.32.0：报价这一轮空也不能把轮询停掉——原来空回执直接 return，下一轮 10 秒 tick 不再续跑，
+            // 池行就一直钉在快照价。空表照样回主线程走一遍 applyLivePx 并续上 tick。
             runOnUiThread(new Runnable() { @Override public void run() {
                 livePx.putAll(m);
                 applyLivePx();
@@ -1436,10 +1021,8 @@ public class StMainActivity extends Activity {
 
             // 8.24.9：名字独占一行，行内不再有任何其他控件——五次被裁（8.24.1~8.24.8）的根因都是
             // 「134dp 里塞一个可变宽名字 + 一个可变宽数字」，现在数字搬到代码行，这一行只剩名字。
-            TextView nmv = new TextView(this);
+            TextView nmv = Ui.t(this, Ui.TS_H2, Palette.TXT0);
             nmv.setText(pinV ? "\u2191 " + name : name);
-            nmv.setTextSize(15);
-            nmv.setTextColor(Palette.TXT0);
             nmv.setTypeface(null, Typeface.BOLD);
             nmv.setSingleLine(true);
             nmv.setEllipsize(android.text.TextUtils.TruncateAt.END);
@@ -1454,10 +1037,8 @@ public class StMainActivity extends Activity {
             double _cost = Store.holdCost(this, code);
             int _pos = Store.holdPos(this, code);
             if (!_hs0.isEmpty() && _pos > 0 && _pos < 100) {
-                TextView ptag = new TextView(this);
+                TextView ptag = Ui.t(this, Ui.TS_PILL, Palette.TXT3);
                 ptag.setText(_pos == 25 ? "底" : _pos == 50 ? "半" : "重");
-                ptag.setTextSize(9f);
-                ptag.setTextColor(Palette.TXT3);
                 ptag.setSingleLine(true);
                 ptag.setPadding(dp(3), 0, 0, 0);
                 nmRow.addView(ptag);
@@ -1466,10 +1047,8 @@ public class StMainActivity extends Activity {
             if (!_hs0.isEmpty() && _cost > 0 && _pq != null && _pq[0] > 0) {
                 double _gain = (_pq[0] / _cost - 1) * 100;
                 boolean _up = _gain >= 0;
-                TextView gpill = new TextView(this);
+                TextView gpill = Ui.t(this, Ui.TS_PILL, _up ? Palette.UP : Palette.DOWN);
                 gpill.setText("浮" + Num.pct(_gain, 1));
-                gpill.setTextSize(9f);
-                gpill.setTextColor(_up ? Palette.UP : Palette.DOWN);
                 gpill.setSingleLine(true);
                 gpill.setGravity(Gravity.CENTER);
                 gpill.setBackground(Ui.bg(Palette.BTN, _up ? Palette.TINT_UP : Palette.TINT_DOWN, Ui.R_BTN, this));
@@ -1487,10 +1066,8 @@ public class StMainActivity extends Activity {
             LinearLayout hrow = new LinearLayout(this);
             hrow.setOrientation(LinearLayout.HORIZONTAL);
             hrow.setGravity(Gravity.CENTER_VERTICAL);
-            TextView cdv = new TextView(this);
+            TextView cdv = Ui.t(this, Ui.TS_TINY, Palette.TXT5);
             cdv.setText(hasName ? code : "名称待取 " + code);
-            cdv.setTextSize(11);
-            cdv.setTextColor(Palette.TXT5);
             hrow.addView(cdv);
             // 10.7.18：诊断对象在这里先建好，整行所有陈列都从它取数。
             // 原来成交额、较昨、高低、均价各自去 JSON 里 optDouble，同一只票要摸十几次 map，
@@ -1516,11 +1093,9 @@ public class StMainActivity extends Activity {
                 if (_dg0 != null) { _aT = _dg0.amt; _aP = _dg0.amtP; }
             } catch (Throwable ignore) { }   // 10.7.3：新增的陈列字段一律不许把首页拖死
             if (pAmt && (_aT > 0 || _aP > 0)) {
-                TextView atv = new TextView(this);
+                TextView atv = Ui.t(this, Ui.TS_MICRO, Palette.TXT5);
                 atv.setText(amtPair(_aT, _aP, _dg0 != null && _dg0.offDay()));
-                atv.setTextSize(10f);
                 atv.setSingleLine(true);
-                atv.setTextColor(Palette.TXT5);
                 atv.setPadding(dp(6), 0, 0, 0);
                 tnum(atv);
                 hrow.addView(atv);
@@ -1533,11 +1108,9 @@ public class StMainActivity extends Activity {
             } catch (Throwable ignore) { }
             if (nt != null) {
                 boolean pos = "1".equals(nt[1]);
-                TextView npill = new TextView(this);
+                TextView npill = Ui.t(this, Ui.TS_PILL, pos ? Palette.UP : Palette.DOWN);
                 // 「≈」保留：它是「本机估算 vs 名单真值」的分界；窗口 T+N 与「净」字在池标题行说明一次。
                 npill.setText(("1".equals(nt[2]) ? "" : "≈") + nt[0]);
-                npill.setTextColor(pos ? Palette.UP : Palette.DOWN);
-                npill.setTextSize(9f);
                 npill.setSingleLine(true);
                 npill.setGravity(Gravity.CENTER);
                 npill.setBackground(Ui.bg(Palette.BTN, pos ? Palette.TINT_UP : Palette.TINT_DOWN, Ui.R_BTN, this));
@@ -1559,7 +1132,7 @@ public class StMainActivity extends Activity {
                 drow.setPadding(0, dp(2), 0, 0);
                 TextView dtv = new TextView(this);
                 dtv.setText(_dg0.sub);
-                dtv.setTextSize(10.5f);
+                dtv.setTextSize(Ui.TS_MICRO);
                 dtv.setTextColor(!_dj.optString("err", "").isEmpty() || _dj.optDouble("price", 0) <= 0
                         ? Palette.WARN : Palette.TXT5);
                 // 9.9.0：不再单行省略——摘要被截成「上沿区 · 缩量…」等于没写，宁可换行占两行
@@ -1617,12 +1190,13 @@ public class StMainActivity extends Activity {
                         if (_amt > 0) vb.append(" · ").append(Diagnose.amtTxt(_amt));
                     }
                     TextView vtv = new TextView(this);
+                    vtv.setTextSize(Ui.TS_MICRO);
                     vtv.setText(vb.toString());
-                    vtv.setTextSize(10f);
                     vtv.setSingleLine(true);
                     // 11.6.7：宁可显「…」也别硬裁半个字——量格是最后一个被压的元素，兜底交给它
                     vtv.setEllipsize(android.text.TextUtils.TruncateAt.END);
                     double _rv = _off ? _vrd : (_vr > 0 ? _vr : _dj.optDouble("volr1", 0));
+                    // 这一格的颜色依赖上面刚算出的 _rv，顺序不能提前，故保留二段式
                     vtv.setTextColor(_rv >= 1.30 ? Palette.KEY : Palette.TXT5);
                     vtv.setPadding(dp(6), 0, 0, 0);
                     tnum(vtv);
@@ -1638,7 +1212,7 @@ public class StMainActivity extends Activity {
                     changedN[0]++;
                     TextView chg = new TextView(this);
                     chg.setText("变");
-                    chg.setTextSize(9f);
+                    chg.setTextSize(Ui.TS_PILL);
                     chg.setTextColor(Palette.WARN);   // 橙＝需注意，不是金＝动手
                     chg.setGravity(Gravity.CENTER);
                     chg.setBackground(Ui.bg(Palette.TINT_WARN, Palette.WARN_53, Ui.R_BTN, this));
@@ -1651,10 +1225,8 @@ public class StMainActivity extends Activity {
                     _anyD = true;
                 }
                 // 9.8.2：诊断入口。点它只开弹层，不进详情页——这是「扫」和「读」两条路
-                TextView dbtn = new TextView(this);
+                TextView dbtn = Ui.t(this, Ui.TS_MICRO, Palette.ACCENT);
                 dbtn.setText("诊断 ›");
-                dbtn.setTextSize(10.5f);
-                dbtn.setTextColor(Palette.ACCENT);
                 dbtn.setPadding(dp(8), dp(1), dp(2), dp(1));
                 dbtn.setOnClickListener(new View.OnClickListener() {
                     @Override public void onClick(View v) {
@@ -1819,35 +1391,30 @@ public class StMainActivity extends Activity {
             });
             row.addView(left);
 
-            // 11.4.1：先挂一份兜底引用（没有快照价时金额/均价照样能刷新），有价格再覆盖成完整的
-            poolPx.put(code, new TextView[]{null, null, _amtTv, _vwapTv, _volTv});
+            // 11.32.0：现价格先建出来（占位 --），实时报价回来再覆盖；没快照价的行也能被实时价填到，
+            // 不再因为快照 price=0 就把价格格整条省略，导致实时报价写不进去。
             double[] pq = pxq.get(code);
-            if (pq != null && pq[0] > 0) {
-                boolean up = pq[1] >= 0;
-                LinearLayout pxCol = new LinearLayout(this);
-                pxCol.setOrientation(LinearLayout.VERTICAL);
-                pxCol.setGravity(Gravity.CENTER);
-                LinearLayout.LayoutParams pxp = new LinearLayout.LayoutParams(dp(68), LinearLayout.LayoutParams.WRAP_CONTENT);
-                pxp.rightMargin = dp(6);
-                pxCol.setLayoutParams(pxp);
-                TextView pv = new TextView(this);
-                pv.setText(Fmt.fmt(pq[0], 2));
-                pv.setTextSize(15);
-                pv.setTextColor(up ? Palette.UP : Palette.DOWN);
-                pv.setTypeface(null, Typeface.BOLD);
-                pv.setGravity(Gravity.CENTER);
-                tnum(pv);
-                pxCol.addView(pv);
-                TextView pcv = new TextView(this);
-                pcv.setText(Num.pct(pq[1]));
-                pcv.setTextSize(10.5f);
-                pcv.setTextColor(up ? Palette.UP : Palette.DOWN);
-                pcv.setGravity(Gravity.CENTER);
-                tnum(pcv);
-                pxCol.addView(pcv);
-                poolPx.put(code, new TextView[]{pv, pcv, _amtTv, _vwapTv, _volTv});
-                row.addView(pxCol);
-            }
+            boolean hasSnap = pq != null && pq[0] > 0;
+            boolean up = hasSnap && pq[1] >= 0;
+            LinearLayout pxCol = new LinearLayout(this);
+            pxCol.setOrientation(LinearLayout.VERTICAL);
+            pxCol.setGravity(Gravity.CENTER);
+            LinearLayout.LayoutParams pxp = new LinearLayout.LayoutParams(dp(68), LinearLayout.LayoutParams.WRAP_CONTENT);
+            pxp.rightMargin = dp(6);
+            pxCol.setLayoutParams(pxp);
+            TextView pv = Ui.t(this, Ui.TS_H2, up ? Palette.UP : (hasSnap ? Palette.DOWN : Palette.TXT1));
+            pv.setText(hasSnap ? Fmt.fmt(pq[0], 2) : "--");
+            pv.setTypeface(null, Typeface.BOLD);
+            pv.setGravity(Gravity.CENTER);
+            tnum(pv);
+            pxCol.addView(pv);
+            TextView pcv = Ui.t(this, Ui.TS_MICRO, up ? Palette.UP : (hasSnap ? Palette.DOWN : Palette.TXT1));
+            pcv.setText(hasSnap ? Num.pct(pq[1]) : "--");
+            pcv.setGravity(Gravity.CENTER);
+            tnum(pcv);
+            pxCol.addView(pcv);
+            poolPx.put(code, new TextView[]{pv, pcv, _amtTv, _vwapTv, _volTv});
+            row.addView(pxCol);
 
             // 9.10.4：行内三个常驻控件（60dp 持仓块 + 40dp ★ + 40dp ✕）收成一条竖色条。
             // 名字行让出约 140dp；置顶/删除移进长按菜单，✕ 贴着持仓块的误触没了。
@@ -1855,10 +1422,8 @@ public class StMainActivity extends Activity {
             final String hs = Store.holdSince(StMainActivity.this, code);
             final int hdn = hs.isEmpty() ? -1 : Store.daysSince(StMainActivity.this, hs);
             final boolean hExp = hdn >= 4;
-            TextView barTv = new TextView(this);
+            TextView barTv = Ui.t(this, Ui.TS_XS, Palette.TXT1);
             barTv.setGravity(Gravity.CENTER);
-            barTv.setTextSize(8.5f);
-            barTv.setTextColor(Palette.TXT1);
             // 9.10.6：到期之外再补一种红——已跌破止损，别等到第 4 天才提示
             JSONObject _r0 = rowq.get(code);
             double _stop0 = _r0 == null ? 0 : _r0.optDouble("stop", 0);
@@ -1907,10 +1472,8 @@ public class StMainActivity extends Activity {
                     _sb.append(" · 不赚 ").append(Fmt.fmt(_mx[1] / 100.0, 1)).append("%");
                     _sb.append(" · 上限 ").append(Num.pct(_mx[2] / 100.0));
                     if (Data.maxFew(_gi, _bi)) _sb.append(" · 样本少");
-                    TextView mxl = new TextView(this);
+                    TextView mxl = Ui.t(this, Ui.TS_MICRO, Palette.TXT5);
                     mxl.setText(_sb.toString());
-                    mxl.setTextSize(10);
-                    mxl.setTextColor(Palette.TXT5);
                     mxl.setSingleLine(true);
                     mxl.setPadding(0, dp(4), 0, 0);
                     if (poolX) card.addView(mxl);
@@ -1920,20 +1483,16 @@ public class StMainActivity extends Activity {
             poolBox.addView(card);
         }
         ensureNames(rows, nm);
-        TextView cnt = new TextView(this);
+        TextView cnt = Ui.t(this, Ui.TS_MICRO, Palette.TXT5);
         // 9.10.15：变了多少只写在计数行——省得为了看有没有变专门进全池页
         cnt.setText("共 " + rows.size() + " 只" + (changedN[0] > 0 ? " · " + changedN[0] + " 只诊断有变" : "")
                 + (rows.size() > poolLimit ? " · 已显示 " + Math.min(poolLimit, rows.size()) : ""));
-        cnt.setTextColor(Palette.TXT5);
-        cnt.setTextSize(10);
         cnt.setPadding(0, dp(4), 0, 0);
         poolBox.addView(cnt);
         // 10.7.19：分屏渲染。一次画 60 行，看完这一段再追加，避免整池一次性布局
         if (rows.size() > poolLimit) {
-            TextView more = new TextView(this);
+            TextView more = Ui.t(this, Ui.TS_TINY, Palette.ACCENT);
             more.setText("再看 " + Math.min(60, rows.size() - poolLimit) + " 只（还有 " + (rows.size() - poolLimit) + "）");
-            more.setTextSize(11);
-            more.setTextColor(Palette.ACCENT);
             more.setGravity(Gravity.CENTER);
             more.setPadding(0, dp(8), 0, dp(8));
             more.setOnClickListener(new View.OnClickListener() {
@@ -2053,19 +1612,27 @@ public class StMainActivity extends Activity {
     }
 
     /** 备份/恢复：池子导出到剪贴板，或从剪贴板导入 */
-    void backupDialog() {
-        new AlertDialog.Builder(this)
+    /** 11.22.0：备份/恢复与加卡片从首页工具行搬进设置页；改为静态、接收 Activity，
+     *  便于设置页直接调用，池子读写仍走同一套 Store/WidgetProvider，不复制逻辑。 */
+    static void backupDialog(final Activity a) {
+        new AlertDialog.Builder(a)
                 .setTitle("池子备份 / 恢复")
                 .setItems(new String[]{"导出池子到剪贴板（含分组）", "从剪贴板导入（覆盖同代码状态）"}, new DialogInterface.OnClickListener() {
                     @Override public void onClick(DialogInterface d, int which) {
                         if (which == 0) {
-                            String txt = Store.pool(StMainActivity.this);
-                            android.content.ClipboardManager cm = (android.content.ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
+                            String txt = Store.pool(a);
+                            android.content.ClipboardManager cm = (android.content.ClipboardManager)
+                                    a.getSystemService(android.content.Context.CLIPBOARD_SERVICE);
                             cm.setPrimaryClip(android.content.ClipData.newPlainText("缠论盯盘池", txt));
-                            toast("已复制 " + txt.split("\n").length + " 行，粘到微信收藏/文件即可");
+                            Toast.makeText(a, "已复制 " + txt.split("\n").length + " 行，粘到微信收藏/文件即可",
+                                    Toast.LENGTH_SHORT).show();
                         } else {
-                            android.content.ClipboardManager cm = (android.content.ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
-                            if (cm.getPrimaryClip() == null || cm.getPrimaryClip().getItemCount() == 0) { toast("剪贴板是空的"); return; }
+                            android.content.ClipboardManager cm = (android.content.ClipboardManager)
+                                    a.getSystemService(android.content.Context.CLIPBOARD_SERVICE);
+                            if (cm.getPrimaryClip() == null || cm.getPrimaryClip().getItemCount() == 0) {
+                                Toast.makeText(a, "剪贴板是空的", Toast.LENGTH_SHORT).show();
+                                return;
+                            }
                             String txt = String.valueOf(cm.getPrimaryClip().getItemAt(0).getText());
                             int ok = 0;
                             for (String ln : txt.split("\n")) {
@@ -2074,12 +1641,12 @@ public class StMainActivity extends Activity {
                                 String st = p.length > 1 && !p[1].isEmpty() ? p[1] : "observe";
                                 String pin = p.length > 2 && "1".equals(p[2]) ? "1" : "0";
                                 String g = p.length > 3 ? p[3] : "";
-                                Store.setLine(StMainActivity.this, p[0], st, pin, g);
+                                Store.setLine(a, p[0], st, pin, g);
                                 ok++;
                             }
-                            rebuildPool();
-                            WidgetProvider.updateAll(StMainActivity.this);
-                            toast(ok > 0 ? "已导入 " + ok + " 只" : "没识别到 6 位代码");
+                            WidgetProvider.updateAll(a);
+                            Toast.makeText(a, ok > 0 ? "已导入 " + ok + " 只" : "没识别到 6 位代码",
+                                    Toast.LENGTH_SHORT).show();
                         }
                     }
                 })
@@ -2087,34 +1654,35 @@ public class StMainActivity extends Activity {
                 .show();
     }
 
-    /** 8.40.0：加卡片说明从主页常驻文本改成点按钮弹一次（原来占两行，天天看得见没人看） */
-    void pinGuide() {
-        new AlertDialog.Builder(this)
+    /** 11.22.0：加卡片说明从主页常驻文本/工具行搬进设置页，逻辑不变 */
+    static void pinGuide(final Activity a) {
+        new AlertDialog.Builder(a)
                 .setTitle("加桌面卡片")
                 .setMessage("长按桌面空白 → 服务卡片/小组件 → 找到“缠论盯盘”拖到桌面。\n\n"
                         + "点卡片右上“刷新”＝手动更新；点某只票＝看完整读数"
                         + "（买点/卖点/失效位/清仓位/评分构成/板块题材/主力）。")
                 .setPositiveButton("去放卡片", new DialogInterface.OnClickListener() {
-                    @Override public void onClick(DialogInterface d, int w) { requestPin(); }
+                    @Override public void onClick(DialogInterface d, int w) { requestPin(a); }
                 })
                 .setNegativeButton("知道了", null)
                 .show();
     }
 
-    void requestPin() {
+    static void requestPin(final Activity a) {
         try {
-            AppWidgetManager awm = AppWidgetManager.getInstance(this);
+            AppWidgetManager awm = AppWidgetManager.getInstance(a);
             if (Build.VERSION.SDK_INT >= 26 && awm.isRequestPinAppWidgetSupported()) {
-                Intent cb = new Intent(this, StMainActivity.class);
-                PendingIntent pi = PendingIntent.getActivity(this, 11, cb,
+                Intent cb = new Intent(a, StMainActivity.class);
+                PendingIntent pi = PendingIntent.getActivity(a, 11, cb,
                         PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
-                awm.requestPinAppWidget(new ComponentName(this, WidgetProvider.class), null, pi);
-                toast("已请求添加，按桌面弹出的提示确认");
+                awm.requestPinAppWidget(new ComponentName(a, WidgetProvider.class), null, pi);
+                Toast.makeText(a, "已请求添加，按桌面弹出的提示确认", Toast.LENGTH_SHORT).show();
             } else {
-                toast("这个桌面不支持一键添加，请长按桌面→窗口小工具→缠论盯盘");
+                Toast.makeText(a, "这个桌面不支持一键添加，请长按桌面→窗口小工具→缠论盯盘",
+                        Toast.LENGTH_SHORT).show();
             }
         } catch (Exception e) {
-            toast("请长按桌面→窗口小工具→缠论盯盘 手动添加");
+            Toast.makeText(a, "请长按桌面→窗口小工具→缠论盯盘 手动添加", Toast.LENGTH_SHORT).show();
         }
     }
 
@@ -2162,10 +1730,8 @@ public class StMainActivity extends Activity {
     }
 
     TextView mkLink(String s, View.OnClickListener l) {
-        TextView t = new TextView(this);
+        TextView t = Ui.t(this, Ui.TS_BODY, Palette.CODE);
         t.setText(s);
-        t.setTextSize(12);
-        t.setTextColor(Palette.CODE);
         t.setPadding(dp(2), dp(6), dp(12), dp(6));
         t.setOnClickListener(l);
         return t;
@@ -2176,13 +1742,13 @@ public class StMainActivity extends Activity {
         LinearLayout box = new LinearLayout(this);
         box.setOrientation(LinearLayout.VERTICAL);
         final TextView head = new TextView(this);
-        head.setTextSize(15.5f);
+        head.setTextSize(Ui.TS_H2);
         head.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
         head.setTextColor(Palette.TXT0);
         int pd = dp(14);
         head.setPadding(pd, pd, pd, dp(2));
         final TextView tv = new TextView(this);
-        tv.setTextSize(13.2f);
+        tv.setTextSize(Ui.TS_TITLE2);
         tv.setTextColor(Palette.TXT0);
         tv.setLineSpacing(dp(4), 1f);
         tv.setPadding(pd, dp(4), pd, dp(6));
@@ -2217,10 +1783,8 @@ public class StMainActivity extends Activity {
         root.setOrientation(LinearLayout.VERTICAL);
         root.setBackgroundColor(Palette.PANEL);
         // 8.5.1 分成两层：第一层只留「今天要不要下手」，其余诊断折叠，点开才看
-        TextView today = new TextView(this);
+        TextView today = Ui.t(this, Ui.TS_BODY, Palette.TXT0);
         today.setText(Tint.of("今天\n\n" + PickLocal.statusTxt(this) + "\n\n" + Data.pickDetail()));
-        today.setTextSize(Ui.TS_BODY);
-        today.setTextColor(Palette.TXT0);
         today.setLineSpacing(dp(3), 1f);
         int pd = dp(14);
         today.setPadding(pd, dp(8), pd, dp(6));
@@ -2236,12 +1800,10 @@ public class StMainActivity extends Activity {
         final LinearLayout below = new LinearLayout(this);
         below.setOrientation(LinearLayout.VERTICAL);
         below.setVisibility(View.GONE);
-        TextView tv = new TextView(this);
+        TextView tv = Ui.t(this, Ui.TS_BODY, Palette.TXT2);
         tv.setText(Tint.of(PickTrack.execTxt(this) + PickLocal.reviewTxt(this)
                 + PickTrack.txt(this) + PickLocal.healthTxt(this)
                 + "\n" + GapLocal.txt(this) + "\n" + DragonLocal.txt(this)));
-        tv.setTextSize(Ui.TS_BODY);
-        tv.setTextColor(Palette.TXT2);
         tv.setLineSpacing(dp(3), 1f);
         tv.setPadding(pd, 0, pd, pd);
         tv.setTextIsSelectable(true);
@@ -2334,12 +1896,10 @@ public class StMainActivity extends Activity {
     }
 
     TextView mkBtn(String s) {
-        TextView b = new TextView(this);
+        TextView b = Ui.t(this, Ui.TS_TITLE2, Ui.TXT2);
         b.setText(s);
-        b.setTextSize(13);
         b.setGravity(Gravity.CENTER);
         b.setSingleLine(true);
-        b.setTextColor(Ui.TXT2);
         b.setBackground(Ui.btnBg(this));
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, dp(44), 1);
         lp.rightMargin = dp(8);
@@ -2362,10 +1922,8 @@ public class StMainActivity extends Activity {
         blp.rightMargin = dp(7);
         bar.setLayoutParams(blp);
         bar.setBackgroundColor(Palette.CODE);
-        TextView v = new TextView(this);
+        TextView v = Ui.t(this, Ui.TS_TINY, Palette.TXT3);
         v.setText(t);
-        v.setTextSize(11);
-        v.setTextColor(Palette.TXT3);
         v.setTypeface(null, android.graphics.Typeface.BOLD);
         v.setLetterSpacing(0.08f);
         row.addView(bar);
@@ -2447,41 +2005,21 @@ public class StMainActivity extends Activity {
         return tm.substring(4, 6) + "-" + tm.substring(6, 8);
     }
 
-    /** 9.10.25：指数五格一行等分（原来 3+2 两行，末行断裂）；每格 名称/点位/涨跌 三行 */
-    /** 11.9.0：5 个榜单切换 + 前 5 个大主题格子（数据来自 assets/boardhot.json，静态、不联网） */
+    /** 11.9.0：5 个榜单 + 前 5 个大主题（数据来自 assets/boardhot.json，静态、不联网）
+     *  11.22.0：从「5 个榜单切换 + 5 个格子 × 3 行（名称/值/5日）」压成一行主题 chip。
+     *  榜单口径不丢：主题页 ThemeActivity 上有同一排 chips，首页只给「今天谁最强」这一眼。 */
     void renderHot() {
-        if (hotRow == null || hotTabs == null) return;
+        if (hotRow == null) return;
         if (hotSub != null) {
             hotSub.setText("  " + (BoardHot.ok()
-                    ? (BoardHot.head() + " ｜ " + hotMode + "：" + BoardHot.modeTip(hotMode))
+                    ? (BoardHot.head() + " ｜ " + hotMode)
                     : "热表未取到（assets/boardhot.json 缺）"));
-        }
-        hotTabs.removeAllViews();
-        for (int i = 0; i < BoardHot.MODES.length; i++) {
-            final String m = BoardHot.MODES[i];
-            boolean on = m.equals(hotMode);
-            TextView c = new TextView(this);
-            c.setText(m);
-            c.setTextSize(11);
-            c.setTextColor(on ? Palette.KEY : Palette.TXT4);
-            c.setPadding(dp(9), dp(3), dp(9), dp(3));
-            c.setBackground(Ui.bg(on ? Palette.TINT_KEY : Palette.ROW,
-                    on ? Palette.KEY_40 : Palette.FLAT_LINE, Ui.R_CHIP, this));
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
-                    LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-            lp.rightMargin = dp(6);
-            c.setLayoutParams(lp);
-            c.setOnClickListener(new View.OnClickListener() {
-                @Override public void onClick(View v) { hotMode = m; renderHot(); }
-            });
-            hotTabs.addView(c);
         }
         hotRow.removeAllViews();
         if (!BoardHot.ok()) {
-            TextView t = new TextView(this);
-            t.setText("板块热表没读到：assets/boardhot.json 缺失，重装当前版本即可");
-            t.setTextSize(11);
-            t.setTextColor(Palette.TXT5);
+            TextView t = Ui.t(this, Ui.TS_MICRO, Palette.TXT5);
+            t.setText("板块热表没读到 · 点顶部结论条可强制拉表");
+            t.setPadding(0, dp(2), 0, dp(2));
             hotRow.addView(t);
             return;
         }
@@ -2490,53 +2028,25 @@ public class StMainActivity extends Activity {
         for (int i = 0; i < n; i++) {
             final BoardHot.T t = l.get(i);
             LinearLayout cell = new LinearLayout(this);
-            cell.setOrientation(LinearLayout.VERTICAL);
-            cell.setPadding(dp(7), dp(7), dp(6), dp(7));
-            cell.setBackground(Ui.bg(Palette.ROW, Palette.LINE, Ui.R_BTN, this));
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0,
-                    LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
+            cell.setOrientation(LinearLayout.HORIZONTAL);
+            cell.setGravity(Gravity.CENTER_VERTICAL);
+            cell.setPadding(dp(8), dp(4), dp(8), dp(4));
+            cell.setBackground(Ui.bg(Palette.ROW, Palette.LINE, Ui.R_CHIP, this));
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
             if (i < n - 1) lp.rightMargin = dp(5);
             cell.setLayoutParams(lp);
 
-            TextView n1 = new TextView(this);
+            TextView n1 = Ui.t(this, Ui.TS_TINY, Palette.TXT3);
             n1.setText(t.shortName());
-            n1.setTextSize(11);
-            n1.setTextColor(Palette.TXT1);
-            n1.setTypeface(null, Typeface.BOLD);
             n1.setSingleLine(true);
             n1.setEllipsize(android.text.TextUtils.TruncateAt.END);
             cell.addView(n1);
 
-            TextView n2 = new TextView(this);
-            n2.setTextSize(13);
+            TextView n2 = Ui.t(this, Ui.TS_TINY, hotColor(t));
+            n2.setText(" " + hotVal(t));
             n2.setSingleLine(true);
-            if (Words.MODE_AMT.equals(hotMode)) {
-                // 11.9.4：额是规模、不是好坏 → 只给亮白，不染涨跌；位数据量级统一给
-                n2.setText(Num.amt(t.amt));
-                n2.setTextColor(Palette.TXT0);
-            } else if ("涨停".equals(hotMode)) {
-                n2.setText(Num.cnt(t.zt, "家"));
-                n2.setTextColor(t.zt > 0 ? Palette.UP : Palette.TXT3);
-            } else if (Words.MODE_ONB.equals(hotMode)) {
-                n2.setText(Num.cnt(t.onb, "天"));
-                n2.setTextColor(t.onb >= 3 ? Palette.KEY : Palette.TXT2);
-            } else if (Words.MODE_SCORE.equals(hotMode)) {
-                n2.setText(Num.cnt(t.score));
-                n2.setTextColor(t.score >= 60 ? Palette.KEY : Palette.TXT2);
-            } else {
-                n2.setText(Num.pct(t.m1));
-                n2.setTextColor(Num.c(t.m1));
-            }
             cell.addView(n2);
-
-            TextView n3 = new TextView(this);
-            // 11.9.4：这里原来写 m5>=0?UP_40:TXT5 —— 下跌被染成一档「无数据灰」，
-            // 5 日跌的格子看着像缺值。改为同一语义色阶的弱化档（绿跌 40%）。
-            n3.setText("5日 " + Num.pct(t.m5));
-            n3.setTextSize(10);
-            n3.setTextColor(Num.cw(t.m5));
-            n3.setSingleLine(true);
-            cell.addView(n3);
 
             cell.setOnClickListener(new View.OnClickListener() {
                 @Override public void onClick(View v) { openHot(t.id); }
@@ -2545,10 +2055,28 @@ public class StMainActivity extends Activity {
         }
     }
 
+    /** 主题 chip 的值：口径不同，单位不同（额=亿、涨停=家、连板=天、热度=分、其余=涨幅） */
+    String hotVal(BoardHot.T t) {
+        if (Words.MODE_AMT.equals(hotMode)) return Num.amt(t.amt);
+        if ("涨停".equals(hotMode)) return Num.cnt(t.zt, "家");
+        if (Words.MODE_ONB.equals(hotMode)) return Num.cnt(t.onb, "天");
+        if (Words.MODE_SCORE.equals(hotMode)) return Num.cnt(t.score);
+        return Num.pct(t.m1);
+    }
+
+    /** 值色：额是规模不染涨跌；涨停/连板/热度走高才是强；涨跌幅按红绿 */
+    int hotColor(BoardHot.T t) {
+        if (Words.MODE_AMT.equals(hotMode)) return Palette.TXT0;
+        if ("涨停".equals(hotMode)) return t.zt > 0 ? Palette.UP : Palette.TXT3;
+        if (Words.MODE_ONB.equals(hotMode)) return t.onb >= 3 ? Palette.KEY : Palette.TXT2;
+        if (Words.MODE_SCORE.equals(hotMode)) return t.score >= 60 ? Palette.KEY : Palette.TXT2;
+        return Num.c(t.m1);
+    }
+
     /** 进主题页；id 为空＝只看全量 18 个主题 */
     void openHot(String id) {
         try {
-            android.content.Intent it = new android.content.Intent(this, ThemeActivity.class);
+            android.content.Intent it = Router.theme(StMainActivity.this);
             if (id != null && id.length() > 0) it.putExtra("theme", id);
             it.putExtra("mode", hotMode);
             startActivity(it);
@@ -2565,12 +2093,14 @@ public class StMainActivity extends Activity {
                 {"深成", mm.sz > 0 ? Fmt.fmt(mm.sz, 2) : "--", Fmt.fmt(mm.szc, 2)},
                 {"创业板", mm.cyb > 0 ? Fmt.fmt(mm.cyb, 2) : "--", Fmt.fmt(mm.cybc, 2)}};
         final int total = Data.IDX.length;
-        // 10.7.26：①上证/深成原来 10sp 名字 + 11sp 点位，在卡里跟注脚一个量级，等于看不出来；
-        //          ②指数从 5 个扩到 7 个（加恒指、韩指），一行挤 7 格每格只有 45dp，价格会被截。
-        // 改法：每行 4 格换行，名字 11sp、点位 14sp 加粗、涨跌幅 12sp 加粗。
+        // 11.22.1：全部指数一次铺开，不横滑、不折行内截断。每格两行：
+        // 上行名称（太旧的点位在名字后标日期），下行「点位 + 涨跌%」，涨跌染色。
+        // 11.22.3：列数跟着条数走——能被 4 整除就 4 列（8 个两行），否则能被 3 整除就 3 列，
+        // 9 个（加了纳斯达克）正好 3×3，不留「末行只剩一格」的断口。
+        final int cols = (total % 4 == 0) ? 4 : (total % 3 == 0 ? 3 : 4);
         LinearLayout line = null;
         for (int i = 0; i < total; i++) {
-            if (i % 4 == 0) {
+            if (i % cols == 0) {
                 line = new LinearLayout(this);
                 line.setOrientation(LinearLayout.HORIZONTAL);
                 LinearLayout.LayoutParams rlp = new LinearLayout.LayoutParams(
@@ -2585,8 +2115,7 @@ public class StMainActivity extends Activity {
             JSONObject o = idx == null ? null : Data.findIdx(idx, Data.IDX[i][0], Data.IDX);
             if (o != null) {
                 double pr = o.optDouble("price");
-                // 11.8.13：实时价缺失时退「最近一次真值」，并在名字旁标出是哪天的点位——
-                // 断网/周末/源被掐时这一格仍然是数字，而不是一片 "--"
+                // 11.8.13：实时价缺失时退「最近一次真值」，并在名字旁标出是哪天的点位
                 if (pr <= 0) {
                     double lp = o.optDouble("last", 0);
                     if (lp > 0) { pr = lp; oldV = true; }
@@ -2600,58 +2129,52 @@ public class StMainActivity extends Activity {
             final String nmTag = nm + (kfall ? " 日" : (oldV ? " " + mmdd(o.optString("lastT", "")) : ""));
             double cv = 0;
             try { cv = Double.parseDouble(chg); } catch (Exception ignore) { }
+            final int idxSel = i;
             LinearLayout box = new LinearLayout(this);
             box.setOrientation(LinearLayout.VERTICAL);
-            box.setGravity(Gravity.CENTER);
-            box.setPadding(dp(2), dp(7), dp(2), dp(7));
+            box.setPadding(dp(3), dp(5), dp(3), dp(5));
             box.setBackground(Ui.bg(cv > 0 ? Palette.TINT_UP : (cv < 0 ? Palette.TINT_DOWN : Palette.CARD),
                     cv > 0 ? Palette.UP_40 : (cv < 0 ? Palette.DOWN_33 : Palette.LINE), Ui.R_CHIP, this));
             LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1);
-            blp.rightMargin = (i % 4 == 3 || i == total - 1) ? 0 : dp(5);
+            blp.rightMargin = (i % cols == cols - 1 || i == total - 1) ? 0 : dp(5);
             box.setLayoutParams(blp);
-            final int idxSel = i;
             box.setOnClickListener(new View.OnClickListener() {
                 @Override public void onClick(View v) {
-                    Intent ii = new Intent(StMainActivity.this, IndexActivity.class);
-                    ii.putExtra("idx", idxSel);
-                    startActivity(ii);
+                    startActivity(Router.index(StMainActivity.this, idxSel));
                 }
             });
 
-            TextView l0 = new TextView(this);
+            TextView l0 = Ui.t(this, Ui.TS_MICRO, kfall ? Palette.TXT5 : Palette.TXT3);
             l0.setText(nmTag);
-            l0.setTextSize(11);
-            l0.setTextColor(kfall ? Palette.TXT5 : Palette.TXT3);
-            l0.setGravity(Gravity.CENTER);
             l0.setSingleLine(true);
+            l0.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            l0.setGravity(Gravity.CENTER);
             box.addView(l0);
 
-            TextView l1 = new TextView(this);
+            LinearLayout val = new LinearLayout(this);
+            val.setOrientation(LinearLayout.HORIZONTAL);
+            val.setGravity(Gravity.CENTER);
+            TextView l1 = Ui.t(this, Ui.TS_NOTE, Palette.TXT1);
             l1.setText(px);
-            l1.setTextSize(14);
             l1.setTypeface(null, Typeface.BOLD);
-            l1.setTextColor(Palette.TXT1);
-            l1.setGravity(Gravity.CENTER);
             l1.setIncludeFontPadding(false);
             l1.setSingleLine(true);
-            box.addView(l1);
-
-            TextView l2 = new TextView(this);
+            val.addView(l1);
+            TextView l2 = Ui.t(this, Ui.TS_MICRO, cv > 0 ? Palette.UP : (cv < 0 ? Palette.DOWN : Palette.TXT4));
             String sign = (!"--".equals(chg) && cv > 0) ? "+" : "";
-            l2.setText(chg.equals("--") ? "--" : sign + chg + "%");
-            l2.setTextSize(12);
+            l2.setText(" " + (chg.equals("--") ? "--" : sign + chg + "%"));
             l2.setTypeface(null, Typeface.BOLD);
-            l2.setTextColor(cv > 0 ? Palette.UP : (cv < 0 ? Palette.DOWN : Palette.TXT4));
-            l2.setGravity(Gravity.CENTER);
             l2.setIncludeFontPadding(false);
             l2.setSingleLine(true);
-            box.addView(l2);
+            val.addView(l2);
+            box.addView(val);
             line.addView(box);
         }
     }
 
     @Override protected void onPause() {
         super.onPause();
+        if (landHk != null) WrSync.unwatchLand(landHk);
         pxH.removeCallbacksAndMessages(null);
     }
 
@@ -2659,6 +2182,127 @@ public class StMainActivity extends Activity {
     /** 10.7.39：拉表回执 + 成功后重建首页。
      *  原来拉完只 toast「当前表 xxx」，界面其它数字不动，用户没法判断是「没拉到」还是「服务端就是这份」。
      *  现在说清三件事：落地几张、名单换没换、名单是哪天的哪一版；有表落地就 recreate() 让整页按新表重算。 */
+    /** 11.18.3：拉表统一入口。三个入口（结论行 / 未同版行 / 设置页按钮）都走它，
+     *  这样「上一轮还在跑」时的静默丢弃只在一个地方处理：给一句实话，而不是点了没反应。 */
+    void forcePull(final String head) {
+        if (WrSync.isRunning()) {
+            toast("上一轮还在拉表，等它跑完（约 3 分钟）再点");
+            return;
+        }
+        toast("正在拉表…");
+        WrSync.refresh(this, true, new Runnable() {
+            @Override public void run() { pullDone(head); }
+        });
+    }
+
+    /** 11.21.4：工作台面板。三组：选股 / 跟踪 / 系统；每行 44dp。 */
+    void showHub() {
+        final android.app.Dialog d = new android.app.Dialog(this);
+        LinearLayout wrap = new LinearLayout(this);
+        wrap.setOrientation(LinearLayout.VERTICAL);
+        wrap.setBackgroundColor(Palette.CLEAR);
+        wrap.setPadding(dp(8), dp(8), dp(8), dp(8));
+
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setBackground(Ui.bg(Palette.CARD2, Palette.LINE, Ui.R_CARD, this));
+        box.setPadding(dp(14), dp(10), dp(14), dp(10));
+
+        // 抓手：4dp 短横条，暗示「这块可以往下收」
+        View grip = new View(this);
+        grip.setBackgroundColor(Palette.LINE);
+        LinearLayout.LayoutParams glp = new LinearLayout.LayoutParams(dp(34), dp(3));
+        glp.bottomMargin = dp(8);
+        grip.setLayoutParams(glp);
+        LinearLayout gw = new LinearLayout(this);
+        gw.setGravity(Gravity.CENTER_HORIZONTAL);
+        gw.addView(grip);
+        box.addView(gw);
+
+        TextView h1 = Ui.t(this, Ui.TS_H1, Palette.TXT0);
+        h1.setText("工作台");
+        h1.setTypeface(null, Typeface.BOLD);
+        box.addView(h1);
+        TextView h2 = Ui.t(this, Ui.TS_MICRO, Palette.TXT4);
+        h2.setText("底部常驻 盯盘 / 名单 / 板块 / 资金；这里放其余页面，不重复列。");
+        h2.setPadding(0, dp(3), 0, dp(6));
+        box.addView(h2);
+
+        box.addView(hubGroup("选股"));
+        box.addView(hubRow("重新扫描", "全市场重新扫描一遍，出新名单（原「选票」）", Router.scan(this), d));
+        box.addView(hubRow("观察区", "扫描结果与自选池，看结构", Router.scanPool(this), d));
+        box.addView(hubRow("自选对比", "同屏比两套口径的票与位次", Router.list(this), d));
+
+        box.addView(hubGroup("跟踪"));
+        box.addView(hubRow("追踪", "T+N 台账：昨天买的今天怎么处理", Router.track(this), d));
+        box.addView(hubRow("战法库", "三段五槽，各战法实测胜率", Router.tac(this), d));
+        box.addView(hubRow("强势观察", "断板承接 · 高标回踩 · 首阴回调（仅观察）", Router.strong(this), d));
+
+        box.addView(hubGroup("系统"));
+        box.addView(hubRow("设置", "刷新 / 推送 / 权限 / 数据源 / 清单",
+                Router.settings(StMainActivity.this), d));
+        box.addView(hubRow("历史", "往期名单与快照，可回看当日",
+                Router.history(StMainActivity.this), d));
+        box.addView(hubRow("帮助", "怎么用、各口径是什么", Router.help(StMainActivity.this), d));
+
+        TextView close = Ui.t(this, Ui.TS_BODY, Palette.CODE);
+        close.setText("收起");
+        close.setGravity(Gravity.CENTER);
+        close.setMinHeight(dp(44));
+        close.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { d.dismiss(); }
+        });
+        box.addView(close);
+
+        wrap.addView(box);
+        d.setContentView(wrap);
+        android.view.Window w = d.getWindow();
+        if (w != null) {
+            w.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(Palette.CLEAR));
+            w.setLayout(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+            w.setGravity(Gravity.BOTTOM);
+        }
+        d.show();
+    }
+
+    TextView hubGroup(String t) {
+        TextView v = Ui.t(this, Ui.TS_MICRO, Palette.TXT5);
+        v.setText(t);
+        v.setPadding(dp(1), dp(10), 0, dp(2));
+        return v;
+    }
+
+    /** 一行：名称 + 副标题 + 「›」。44dp 触区，副标题只说「这页能干什么」，不堆口径 */
+    LinearLayout hubRow(final String name, String sub, final android.content.Intent it, final android.app.Dialog d) {
+        LinearLayout r = new LinearLayout(this);
+        r.setOrientation(LinearLayout.VERTICAL);
+        r.setPadding(dp(1), dp(8), dp(1), dp(8));
+        r.setMinimumHeight(dp(44));
+        LinearLayout n = new LinearLayout(this);
+        n.setOrientation(LinearLayout.HORIZONTAL);
+        n.setGravity(Gravity.CENTER_VERTICAL);
+        TextView t = Ui.t(this, Ui.TS_TITLE2, Palette.TXT1);
+        t.setText(name);
+        t.setTypeface(null, Typeface.BOLD);
+        n.addView(t, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1));
+        TextView g = Ui.t(this, Ui.TS_BODY, Palette.ACCENT);
+        g.setText("›");
+        n.addView(g);
+        r.addView(n);
+        if (sub != null && !sub.isEmpty()) {
+            TextView s2 = Ui.t(this, Ui.TS_MICRO, Palette.TXT4);
+            s2.setText(sub);
+            s2.setPadding(0, dp(2), 0, 0);
+            r.addView(s2);
+        }
+        r.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                try { d.dismiss(); startActivity(it); } catch (Throwable ignore) { }
+            }
+        });
+        return r;
+    }
+
     void pullDone(String head) {
         // 10.7.41：拉表是后台线程回调，页面可能已经退出/重建，这里先确认还活着再动 UI
         if (isFinishing()) return;
@@ -2677,17 +2321,138 @@ public class StMainActivity extends Activity {
     }
 
     /** 9.10.25：新鲜度不再独立成块，结论并进闸门次行；点闸门仍可强制拉表 */
+    /**
+     * 11.20.0：吸底 5 tab。盯盘（本页）/ 名单 / 板块 / 资金 / 更多。
+     * 行情类 App（富途、雪球、TradingView 手机端）都是底部常驻：页面中部放导航，滚过去就找不回来；
+     * 底部常驻随时一按就到，还不占首屏内容位。当前页金色字，其余灰。
+     */
+    LinearLayout bottomBar() {
+        LinearLayout bar = new LinearLayout(this);
+        bar.setOrientation(LinearLayout.HORIZONTAL);
+        bar.setGravity(Gravity.CENTER_VERTICAL);
+        bar.setBackground(Ui.bg(Palette.CARD2, Palette.LINE, 0, this));
+        bar.setPadding(dp(2), dp(2), dp(2), dp(2));   // 11.21.1：吸底栏上下收到 2dp，给内容多 4dp
+        bar.addView(tab("盯盘", true, null));
+        bar.addView(tab("名单", false, new Runnable() {
+            @Override public void run() {
+                try { startActivity(Router.pick(StMainActivity.this)); } catch (Throwable ignore) { }
+            }
+        }));
+        // 11.21.3：板块 tab 原来直接起 BlockActivity 却不带 bk——进去就是「查无此板块」空页
+        // （真机截图里那行写着「没有「」」，名字是空的）。板块页必须有一个具体板块名才成立，
+        // 所以这里先去板块总览（18 个题材 + 397 个细分行业），选一个再进。
+        bar.addView(tab("板块", false, new Runnable() {
+            @Override public void run() {
+                try { startActivity(Router.theme(StMainActivity.this)); }
+                catch (Throwable ignore) { }
+            }
+        }));
+        bar.addView(tab("资金", false, new Runnable() {
+            @Override public void run() { startActivity(Router.lhb(StMainActivity.this)); }
+        }));
+        // 11.21.4：「更多」从 AlertDialog 列表升级为半屏工作台。经典原则照旧——底部只放顶层目的地；
+        // 前卫的部分是把「其余页面」当一张可扫的工作台：分组 + 一行副标题，不用「选票（全市场扫描）」
+        // 这种括号解释。硬约束：这里绝不列底部已有的页面，两处都能进＝入口重复的根源。
+        tabMore = tab("更多", false, new Runnable() {
+            @Override public void run() { showHub(); }
+        });
+        bar.addView(tabMore);
+        return bar;
+    }
+
+    /** 单个 tab：文字 + 44dp 最小高度，等分五份；on=true 为当前页（金色粗体） */
+    TextView tab(String label, boolean on, Runnable r) {
+        TextView v = Ui.t(this, Ui.TS_NOTE, on ? Palette.KEY : Palette.TXT4);
+        v.setText(label);
+        if (on) v.setTypeface(null, Typeface.BOLD);
+        v.setGravity(Gravity.CENTER);
+        v.setMinHeight(dp(44));
+        v.setPadding(0, dp(10), 0, dp(10));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0,
+                LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
+        v.setLayoutParams(lp);
+        if (r != null) v.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View x) { r.run(); }
+        });
+        return v;
+    }
+
+    /**
+     * 11.19.0：首屏结论条（钉在 ScrollView 之上，滚动不走）。
+     * 左：状态点（金=可做 / 琥珀红=只观察 / 灰=没结论）。中：结论短语（超 16 字截断，
+     * 全句仍在下面闸门卡里，这里只保证「一眼看到答案」）。右：表日期徽标（跟标题行同源）。
+     * 点它：表不新就强制拉表；表是新的就滚回闸门卡看依据——不给第三个结果，避免误触无反馈。
+     */
+    LinearLayout buildSticky() {
+        stickyBar = new LinearLayout(this);
+        stickyBar.setOrientation(LinearLayout.HORIZONTAL);
+        stickyBar.setGravity(Gravity.CENTER_VERTICAL);
+        stickyBar.setPadding(dp(14), dp(9), dp(12), dp(9));
+        stickyBar.setBackground(Ui.bg(Palette.CARD2, Palette.LINE, 0, this));
+        stickyDot = new View(this);
+        LinearLayout.LayoutParams dlp = new LinearLayout.LayoutParams(dp(7), dp(7));
+        dlp.rightMargin = dp(8);
+        stickyDot.setLayoutParams(dlp);
+        stickyDot.setBackground(Ui.bg(Palette.TXT5, 0, 4, this));
+        stickyBar.addView(stickyDot);
+        stickyTxt = new TextView(this);
+        stickyTxt.setText("今天还没有判定结论");
+        stickyTxt.setTextSize(Ui.TS_TITLE2);
+        stickyTxt.setTextColor(Palette.TXT3);
+        stickyTxt.setTypeface(null, Typeface.BOLD);
+        stickyTxt.setMaxLines(1);
+        stickyTxt.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        stickyTxt.setLayoutParams(new LinearLayout.LayoutParams(
+                0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+        stickyBar.addView(stickyTxt);
+        stickyTag = new TextView(this);
+        stickyTag.setTextSize(Ui.TS_MICRO);
+        stickyTag.setTextColor(Palette.TXT5);
+        stickyTag.setPadding(dp(7), dp(2), dp(7), dp(2));
+        stickyTag.setBackground(Ui.bg(Palette.ROW, Palette.LINE, Ui.R_CHIP, this));
+        stickyBar.addView(stickyTag);
+        stickyBar.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                if (!freshBadge.startsWith("✓")) { forcePull("拉表完成"); return; }
+                try {
+                    if (scMain != null && gateBox != null) scMain.smoothScrollTo(0, gateBox.getTop());
+                } catch (Throwable ignore) { }
+            }
+        });
+        return stickyBar;
+    }
+
+    /** 结论条与闸门卡同源更新：一处改，两处都对得上 */
+    void syncSticky() {
+        if (stickyTxt == null) return;
+        String v = verdictT == null ? "" : verdictT.getText().toString().trim();
+        boolean ph = gatePh || v.isEmpty() || v.startsWith("今天还没有判定结论");
+        if (ph) v = "今天还没有判定结论";
+        if (v.length() > 16) v = v.substring(0, 16) + "…";
+        stickyTxt.setText(v);
+        int col = ph ? Palette.TXT5 : (gateGo(verdictT.getText().toString()) ? Palette.KEY : Palette.STOP);
+        stickyTxt.setTextColor(ph ? Palette.TXT3 : col);
+        if (stickyDot != null) stickyDot.setBackground(Ui.bg(col, 0, 4, this));
+        if (stickyTag != null) {
+            String tag = tblDayT != null ? tblDayT.getText().toString() : "";
+            stickyTag.setText(tag.isEmpty() ? "表 ·" : tag);
+            stickyTag.setTextColor(tblDayT != null ? tblDayT.getCurrentTextColor() : Palette.TXT5);
+        }
+    }
+
     void renderFresh() {
         try { freshBadge = WrSync.freshBadge(this); } catch (Throwable t) { freshBadge = ""; }
         renderGateSub();
     }
 
-    /** 闸门次行：依据 + 新鲜度（正常绿勾，落后转橙），同屏一行交代完 */
+    /** 闸门次行：依据（gateSub）+ 注脚（gateNote）分行；注脚含新鲜度与心跳 */
     void renderGateSub() {
         if (gateBox == null || gateBox.getVisibility() != View.VISIBLE) return;
         if (gatePh) {   // 10.7.38：占位态没有「依据」可讲，直说怎么补
-            gateSub.setText("名单与结论都还没生成（今天没跑扫描，或缓存换了口径键）　点整块强制拉表");
+            gateSub.setText("名单与结论都还没生成（今天没跑扫描，或缓存换了口径键）");
             gateSub.setTextColor(Palette.TXT5);
+            noteLine(WrSync.hbLine(this), false);
+            syncSticky();
             return;
         }
         // 10.7.41：次行改说事实。原来非弱市是一句常量（一个数字都没有），解除态等于没有依据；
@@ -2696,12 +2461,33 @@ public class StMainActivity extends Activity {
         String basis = Data.regimeGateLine();
         SpannableStringBuilder b = new SpannableStringBuilder(basis);
         b.setSpan(new ForegroundColorSpan(Palette.TXT5), 0, b.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-        if (!freshBadge.isEmpty()) {
-            int s = b.length(); b.append("　").append(freshBadge);
-            b.setSpan(new ForegroundColorSpan(freshBadge.startsWith("✓") ? Palette.DONE : Palette.WARN),
-                    s, b.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-        }
         gateSub.setText(b);
+        // 11.19.0：心跳与同版徽标下移到注脚行，依据行只留「凭什么这么判」
+        noteLine(WrSync.hbLine(this), freshBadge.startsWith("✓"));
+        syncSticky();
+    }
+
+    /** 注脚行：上次拉表（心跳）+ 同版徽标 + 落后时的「点此拉取」。整行 10.5sp，克制不抢戏 */
+    void noteLine(String hb, boolean freshOk) {
+        if (gateNote == null) return;
+        SpannableStringBuilder n = new SpannableStringBuilder();
+        if (hb != null && !hb.isEmpty()) {
+            int s0 = n.length(); n.append(hb);
+            n.setSpan(new ForegroundColorSpan(hb.contains("建议点此拉取") ? Palette.WARN : Palette.TXT5),
+                    s0, n.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        }
+        if (!freshBadge.isEmpty()) {
+            if (n.length() > 0) n.append("　");
+            int s1 = n.length(); n.append(freshBadge);
+            n.setSpan(new ForegroundColorSpan(freshBadge.startsWith("✓") ? Palette.DONE : Palette.WARN),
+                    s1, n.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            if (!freshOk) {
+                int s2 = n.length(); n.append("　· 点此拉取");
+                n.setSpan(new ForegroundColorSpan(Palette.CODE), s2, n.length(),
+                        Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            }
+        }
+        gateNote.setText(n.length() == 0 ? "表未就绪 · 点此拉取" : n);
     }
 
     /** 9.3.2：当前生效的是哪份清单——配置覆盖 / 内置 */
@@ -2721,7 +2507,7 @@ public class StMainActivity extends Activity {
     void editIdxDialog(final TextView info) {
         final EditText et = new EditText(this);
         et.setText(idxJson());
-        et.setTextSize(11);
+        et.setTextSize(Ui.TS_TINY);
         et.setTextColor(Palette.TXT0);
         et.setSingleLine(false);
         et.setMinLines(6);
@@ -2771,8 +2557,34 @@ public class StMainActivity extends Activity {
         return sb.append("]}").toString();
     }
 
+    // 11.18.4：表代数 + 前台重画钩子。板块热度/资金观察这些远端表落地后，
+    // 页面自己不重画就一直显示旧数——这里挂个钩子，落地即重建当前页。
+    long seenStamp = 0;
+    Runnable landHk = null;
+
     protected void onResume() {
         super.onResume();
+        if (landHk == null) landHk = new Runnable() {
+            @Override public void run() {
+                // 已经在关/已重建过的那一份不再重画（拉表回执里自己会 recreate 一次）
+                if (isFinishing()) return;
+                try { recreate(); } catch (Throwable ignore) { }
+            }
+        };
+        WrSync.watchLand(landHk);
+        if (seenStamp != 0 && seenStamp != WrSync.STAMP) {
+            seenStamp = WrSync.STAMP;
+            recreate();
+            return;
+        }
+        seenStamp = WrSync.STAMP;
+        // 11.18.4 补：板块热度卡原来只在 onCreate 里建一次，落地后不重建就一直钉在旧日期。
+        // 每次进页都把这份表重读一遍再重画（57KB，解析几毫秒），不依赖"有没有重建过"。
+        try {
+            BoardHot.ok = false;
+            BoardHot.load(this);
+            renderHot();
+        } catch (Throwable ignore) { }
         // 9.3.1：先把盘上那份日线灌回内存——KCACHE 只在进程内，进程一死就得把全池 K 线重拉一遍
         try { Data.warmKline(this); } catch (Throwable ignore) { }
         if (pxTick == null) pxTick = new Runnable() { @Override public void run() { refreshLivePx(); } };
@@ -2847,20 +2659,29 @@ public class StMainActivity extends Activity {
         if (tblDayT == null) return;
         String v = Data.TBL_VER == null ? "" : Data.TBL_VER.trim();
         int age = Data.tblAgeDays();
-        if (age < 0 || v.length() < 8) { tblDayT.setVisibility(View.GONE); return; }
+        if (age < 0 || v.length() < 8) { tblDayT.setVisibility(View.GONE); syncSticky(); return; }
         tblDayT.setVisibility(View.VISIBLE);
         String md = v.substring(4, 6) + "-" + v.substring(6, 8);
+        // 11.19.1：只说事实「差几天」，橙色只在真的该催的时候出现——
+        // 白天差 1 天是正常的（19:00 那轮才翻牌），19:30 还没翻才算没发成；差 2 天以上一直橙。
+        java.util.Calendar c0 = java.util.Calendar.getInstance();
+        int hm = c0.get(java.util.Calendar.HOUR_OF_DAY) * 60 + c0.get(java.util.Calendar.MINUTE);
         if (age <= 0) {
             tblDayT.setText("数据 今日");
             tblDayT.setTextColor(Palette.DONE);
         } else if (age == 1) {
-            // 昨天：白天属正常（19:00 才换），不吓人；过了 19:30 还是它会变橙（见下一条分支的 age>=2）
-            tblDayT.setText("数据 " + md);
-            tblDayT.setTextColor(Palette.TXT4);
+            if (hm >= 19 * 60 + 30) {
+                tblDayT.setText("数据 " + md + " · 差 1 天");
+                tblDayT.setTextColor(Palette.WARN);
+            } else {
+                tblDayT.setText("数据 " + md);
+                tblDayT.setTextColor(Palette.TXT4);
+            }
         } else {
-            tblDayT.setText("数据 " + md + " · 陈旧");
+            tblDayT.setText("数据 " + md + " · 差 " + age + " 天");
             tblDayT.setTextColor(Palette.WARN);
         }
+        syncSticky();   // 11.19.0：吸顶条右侧的表日期跟标题行同一份，不同步就会两处打架
     }
 
     void refreshStatus() {
@@ -2955,21 +2776,14 @@ public class StMainActivity extends Activity {
             mark(b, r4, Palette.TXT5);
         } catch (Exception ignore) { }
         status.setText(b);
-        if (spotT != null) {
-            spotT.setText(Spot.line());
-            spotT.setTextColor(Spot.stale() ? Palette.WARN : Palette.TXT4);
-        }
-        if (slotT != null) {
-            String d = Spot.detail(this);
-            slotT.setText(d);
-            // 有过点未跑的槽位就用橙色提示，正常状态保持冷灰
-            slotT.setTextColor(d.contains("✕") ? Palette.WARN : Palette.CODE);
-        }
-        if (quotaT != null) {
-            String q = "";
-            try { q = Spot.quota(this); } catch (Throwable ignore) { }
-            quotaT.setText(q);
-            quotaT.setVisibility(q == null || q.isEmpty() ? View.GONE : View.VISIBLE);
+        if (stateT != null) {
+            boolean bad = Spot.stale();
+            String d = "";
+            try { d = Spot.detail(this); } catch (Throwable ignore) { }
+            // 有过点未跑的槽位（✕）也用橙色：一行状态下不能只靠弹层才发现异常
+            if (d != null && d.contains("✕")) bad = true;
+            stateT.setText(Spot.line() + "  ›");
+            stateT.setTextColor(bad ? Palette.WARN : Palette.TXT4);
         }
         renderTodayBar();
         fillExpBar();

@@ -41,6 +41,18 @@ NEED = [
     "stock_net_zigzag.json", "stock_net_strict.json",
     # 11.4.0：全市场板块归属，板块页按板块反查成分用
     "board.json",
+    # 11.18.4：展示类七张（板块热度 / 板块资金 / 席位 / 龙虎榜 / 5日榜 / 产业链 / 个股资金）。
+    # 以前只靠指针下发地址，内置映射里没有——指针一轮拉不到它们就整批 (nourl)，
+    # 页面停在打包那天（用户看到「板块热度截至 12-09」「资金观察没更新」）。
+    # 这七张在 ptr 仓库里都有，缺省按 PTR_BASE 拼址即可。
+    "boardhot.json", "boardflow.json", "seats.json",
+    "lhb.json", "lhb5.json", "chain.json", "stockflow.json",
+    # 2026-12-15：强势观察榜（回踩承接 / 首阴回调），第三套独立口径，随包内置兜底
+    "pullback.json", "shouyin.json",
+    # 2026-12-16：T+1 三档对照快照（早盘/午盘/收盘），随强榜一并下发；缺档留空
+    "strong_overlay.json",
+    # 2026-12-16：强榜逐日走妖观察对比（台账派生，跨批关联与走妖分层，只读陈列）
+    "strong_daily.json",
 ]
 
 
@@ -89,6 +101,10 @@ def write_digest():
     files, missing = {}, []
     for fn in NEED:
         src = os.path.join(HERE, fn)
+        if not os.path.exists(src):
+            # 11.18.4：展示类七张产线直接落进 assets/，不在 tools/ 也不在 manifest，
+            # 指纹按 assets 里的原件算（与打包进 APK、上传到 ptr 的同一份字节）。
+            src = os.path.join(ROOT, "assets", fn)
         row = mf.get(fn)
         if row and row.get("md5") and row.get("size"):
             files[fn] = {"md5": row["md5"], "bytes": int(row["size"])}

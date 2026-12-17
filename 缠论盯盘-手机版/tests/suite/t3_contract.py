@@ -220,19 +220,23 @@ def main():
     if isinstance(mf, dict):
         ok("清单版本格式 YYYYMMDD-HHMM", isinstance(mf.get("ver"), str) and "-" in mf["ver"], mf.get("ver"))
         files = mf.get("files") or []
-        ok("清单文件数 = 28（11.5.13：补齐 wr_*/prof.txt/maxexp 四张，与 cdn_map 并集口径对齐）",
-           len(files) == 28, len(files))
+        # 清单口径以 manifest.DEFAULT 为单一来源，不在脚本里手抄文件名，避免清单调整后契约测试滞后脱节。
+        # （12-09 起 winrate_strict.json / profile/zigzag.json / profile/strict.json 已移出分发清单，
+        #  前者是失效短链且两端不读，后两者被 profiles_*.json 取代、Java 零引用；board.json 为 11.4.0 新增。）
+        try:
+            import importlib.util as _u
+            _sm = _u.spec_from_file_location("manifest", os.path.join(TOOLS, "manifest.py"))
+            _mf = _u.module_from_spec(_sm); _sm.loader.exec_module(_mf)
+            _default = list(_mf.DEFAULT)
+        except Exception as e:
+            _default = None
+            warn("manifest.DEFAULT", str(e)[:60])
+        ok("清单文件数与 manifest.DEFAULT 一致",
+           _default is not None and len(files) == len(_default), len(files))
         names = [f.get("name") for f in files]
-        need = {"pick.json", "pick_strict.json", "track.json", "track_strict.json",
-                "tactics.json", "tactics_strict.json", "model_pick.json", "winrate2_zigzag.json", "winrate2_strict.json",
-                "winrate_zigzag_pool.json", "winrate_strict.json",
-                "bucket_alpha.json", "bucket_alpha_strict.json", "regime.json",
-                "profile/zigzag.json", "profile/strict.json", "profile/schema.json",
-                "sample_check_zigzag.json", "sample_check_strict.json",
-                "profiles_zigzag.json", "profiles_strict.json",
-                "stock_net_zigzag.json", "stock_net_strict.json",
-                "wr_zigzag.json", "wr_strict.json", "prof.txt", "maxexp.json"}
-        ok("清单覆盖 28 个必需文件名", need.issubset(set(names)), sorted(need - set(names)))
+        if _default is not None:
+            ok("清单覆盖 manifest.DEFAULT 全部必需文件",
+               set(_default).issubset(set(names)), sorted(set(_default) - set(names)))
         # 11.5.13：判定表原本只走 App 直连、不进 manifest，导致它没有口径归属也没有 md5 守卫。
         # 进清单不等于双写——写表的还是同一个产线脚本，两个清单只是两个分发渠道。
         ok("判定表进清单且口径归属正确",

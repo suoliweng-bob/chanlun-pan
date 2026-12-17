@@ -93,26 +93,19 @@ public class StTacActivity extends Activity {
         hd.setGravity(Gravity.CENTER_VERTICAL);
         hd.setBackgroundColor(HD);
         hd.setPadding(dp(10), dp(8), dp(10), dp(8));
-        TextView back = new TextView(this);
+        TextView back = Ui.t(this, Ui.TS_TITLE2, BL);
         back.setText("\u2039 \u8fd4\u56de");
-        back.setTextSize(13);
-        back.setTextColor(BL);
         back.setPadding(0, dp(3), dp(10), dp(3));
         back.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) { finish(); }
         });
         hd.addView(back);
-        TextView t = new TextView(this);
+        TextView t = Ui.t(this, Ui.TS_H1, TX, true);
         t.setText("\u6218\u6cd5");
-        t.setTextSize(17);
-        t.setTextColor(TX);
-        t.setTypeface(null, Typeface.BOLD);
         t.setLayoutParams(new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1));
         hd.addView(t);
-        TextView rc = new TextView(this);
+        TextView rc = Ui.t(this, Ui.TS_TITLE2, GY);
         rc.setText("\u91cd\u7b97");
-        rc.setTextSize(13);
-        rc.setTextColor(GY);
         rc.setPadding(dp(8), dp(4), dp(8), dp(4));
         rc.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) { recalc(); }
@@ -124,7 +117,7 @@ public class StTacActivity extends Activity {
 
         // 10.7.33：时点条——战法页最容易被误读成"实时"，先把"这是几点的"写在最上面
         spotT = new TextView(this);
-        spotT.setTextSize(10.5f);
+        spotT.setTextSize(Ui.TS_MICRO);
         spotT.setTextColor(GY);
         spotT.setPadding(dp(11), dp(2), dp(11), 0);
         outer.addView(spotT);
@@ -208,7 +201,7 @@ public class StTacActivity extends Activity {
         boolean wk = Data.todayWeekend();
         PickLocal.run(this, "man");
         if (wk) {
-            Toast.makeText(this, "周末无新行情，重算只是用同一批K线重跑（约 1~2 分钟）",
+            Toast.makeText(this, "周末无新行情，重算只是用同一批K线再算一遍（约 1~2 分钟）",
                     Toast.LENGTH_LONG).show();
         } else {
             Toast.makeText(this, "已开始本机重算，约 1~2 分钟", Toast.LENGTH_SHORT).show();
@@ -318,11 +311,8 @@ public class StTacActivity extends Activity {
             String ts = cand.optString("ts", "");
             if (ts.length() >= 16 && today) tsTxt = " · " + ts.substring(11, 16) + " 更新";
         } catch (Throwable ignore) { }
-        TextView s1 = new TextView(this);
+        TextView s1 = Ui.t(this, Ui.TS_H2, stc, true);
         s1.setText("\u25cf  " + st + tsTxt);
-        s1.setTextSize(14.5f);
-        s1.setTextColor(stc);
-        s1.setTypeface(null, Typeface.BOLD);
         s1.setPadding(0, dp(2), 0, dp(2));
         list.addView(s1);
         int nOkT = 0, nAllT = 0, nGapT = 0; double gapT = 0;
@@ -354,10 +344,8 @@ public class StTacActivity extends Activity {
         if (today && nOkT == 0) {
             String why0 = whyNone(cand, nAllT, nOkT);
             if (!why0.isEmpty()) {
-                TextView wn = new TextView(this);
+                TextView wn = Ui.t(this, Ui.TS_TITLE2, GY);
                 wn.setText(why0);
-                wn.setTextSize(13.5f);
-                wn.setTextColor(GY);
                 wn.setLineSpacing(dp(3), 1.0f);
                 wn.setPadding(0, 0, 0, dp(6));
                 list.addView(wn);
@@ -492,11 +480,9 @@ public class StTacActivity extends Activity {
 
     /** 8.42.0：页脚版本小字——版本号对决策无用，缩到最后一行 */
     void footVer() {
-        TextView t = new TextView(this);
+        TextView t = Ui.t(this, Ui.TS_MICRO, GY2);
         t.setText(PickLocal.tacVer(this) + " · 在库 " + PickLocal.tacCount(this) + " 条 · "
                 + TacLib.countOn(this) + "/15 格有战法");
-        t.setTextSize(10.5f);
-        t.setTextColor(GY2);
         t.setPadding(0, dp(16), 0, dp(8));
         list.addView(t);
     }
@@ -578,11 +564,8 @@ public class StTacActivity extends Activity {
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
         lp.topMargin = dp(8);
         c.setLayoutParams(lp);
-        TextView h1 = new TextView(this);
+        TextView h1 = Ui.t(this, Ui.TS_BODY, OR, true);
         h1.setText("今日先卖 " + rows.size() + " 笔（昨日买入）");
-        h1.setTextSize(Ui.TS_BODY);
-        h1.setTextColor(OR);
-        h1.setTypeface(null, Typeface.BOLD);
         c.addView(h1);
         for (int i = 0; i < rows.size(); i++) {
             final JSONObject o = rows.get(i);
@@ -590,26 +573,20 @@ public class StTacActivity extends Activity {
             r.setOrientation(LinearLayout.HORIZONTAL);
             r.setGravity(Gravity.CENTER_VERTICAL);
             r.setPadding(0, dp(5), 0, 0);
-            TextView a = new TextView(this);
+            TextView a = Ui.t(this, Ui.TS_TITLE2, TX);
             a.setText(o.optString("name") + " " + o.optString("code"));
-            a.setTextSize(13);
-            a.setTextColor(TX);
             a.setLayoutParams(new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1));
             r.addView(a);
-            TextView b = new TextView(this);
+            TextView b = Ui.t(this, Ui.TS_NOTE, GY);
             b.setText("成本 " + Nz.d(o, "px", 2));
-            b.setTextSize(Ui.TS_NOTE);
-            b.setTextColor(GY);
             r.addView(b);
             r.setOnClickListener(new View.OnClickListener() {
                 @Override public void onClick(View v) { openDetail(o.optString("code")); }
             });
             c.addView(r);
         }
-        TextView tip = new TextView(this);
+        TextView tip = Ui.t(this, Ui.TS_TINY, GY2);
         tip.setText("　次日卖出、扣 0.15%，按规则走，不看盘口");
-        tip.setTextSize(11);
-        tip.setTextColor(GY2);
         tip.setPadding(0, dp(4), 0, 0);
         c.addView(tip);
         return c;
@@ -641,10 +618,8 @@ public class StTacActivity extends Activity {
         row.setLayoutParams(lp);
 
         if (!on) {
-            TextView t = new TextView(this);
+            TextView t = Ui.t(this, Ui.TS_NOTE, OR);
             t.setText("模拟跑一遍完整链路 \u25b8");
-            t.setTextSize(Ui.TS_NOTE);
-            t.setTextColor(OR);
             t.setLayoutParams(new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1));
             row.addView(t);
             row.setOnClickListener(new View.OnClickListener() {
@@ -659,14 +634,11 @@ public class StTacActivity extends Activity {
         });
         row.addView(prev);
 
-        TextView mid = new TextView(this);
+        TextView mid = Ui.t(this, Ui.TS_NOTE, Palette.ON_KEY, true);
         boolean end = step >= MOCK_N - 1;
         mid.setText(end ? "\u2713 链路跑完 · 点此清除"
                 : (step + 1) + "/" + MOCK_N + "  " + MOCK_STEP_NAME[step]);
-        mid.setTextSize(Ui.TS_NOTE);
-        mid.setTextColor(Palette.ON_KEY);
         mid.setGravity(Gravity.CENTER);
-        mid.setTypeface(null, Typeface.BOLD);
         mid.setLayoutParams(new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1));
         if (end) {
             mid.setOnClickListener(new View.OnClickListener() {
@@ -683,7 +655,7 @@ public class StTacActivity extends Activity {
         row.addView(next);
 
         TextView clr = mockBtn("\u00d7", Palette.ON_KEY);
-        clr.setTextSize(17);
+        clr.setTextSize(Ui.TS_H1);
         clr.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) { clearMock(); }
         });
@@ -692,13 +664,11 @@ public class StTacActivity extends Activity {
     }
 
     TextView mockBtn(String s, int color) {
-        TextView t = new TextView(this);
+        TextView t = Ui.t(this, Ui.TS_H2, color);
         t.setText(s);
-        t.setTextSize(15);
-        t.setTextColor(color);
         t.setGravity(Gravity.CENTER);
         t.setPadding(dp(12), dp(2), dp(12), dp(2));
-        return t;
+        return Ui.tap(t);   // 11.21.16：翻页 ‹ › × 三个按钮最小 44dp
     }
 
     void goStep(int step) {
@@ -825,38 +795,29 @@ public class StTacActivity extends Activity {
         List<JSONObject> ts = pendingSell();
         if (!ts.isEmpty()) list.addView(sellBlock(ts));
         String[] nx = next(hm);
-        TextView s1 = new TextView(this);
+        TextView s1 = Ui.t(this, Ui.TS_TITLE2, GY);
         tacHeadBase = "\u25cf  \u76d8\u4e2d " + hmTxt(hm) + " \u00b7 " + (nCand > 0 ? nCand + " 只待办" : "暂无票");
         s1.setText(tacHeadBase);
         tacHead = nCand > 0 ? s1 : null;   // 没票就不用追加破位数
-        s1.setTextSize(13);
-        s1.setTextColor(GY);
         list.addView(s1);
 
-        TextView big = new TextView(this);
+        TextView big = Ui.t(this, Ui.TS_H1, TX, true);
         big.setText(nx[0]);
-        big.setTextSize(19);
-        big.setTextColor(TX);
-        big.setTypeface(null, Typeface.BOLD);
         big.setPadding(0, dp(10), 0, dp(2));
         list.addView(big);
 
         if (!nx[1].isEmpty()) {
-            TextView cnt = new TextView(this);
+            TextView cnt = Ui.t(this, Ui.TS_BODY, BL);
             cnt.setText(nx[1]);
-            cnt.setTextSize(Ui.TS_BODY);
-            cnt.setTextColor(BL);
             cnt.setPadding(0, 0, 0, dp(4));
             list.addView(cnt);
         }
 
         if (stopped) {
-            TextView w = new TextView(this);
+            TextView w = Ui.t(this, Ui.TS_BODY, OR);
             // 8.45.1：原来这句只给结论不给依据。这条停用线仍在（缺口战法自带的 20 笔滚动），
             // 但它和战法库的指针不是同一套，写清楚免得被当成「战法库把它关了」。
             w.setText("缺口战法自检：最近 20 笔已结算累计为负 → 今日配额减半（滚动转正自动恢复，与战法库指针无关）。");
-            w.setTextSize(Ui.TS_BODY);
-            w.setTextColor(OR);
             w.setPadding(0, dp(8), 0, 0);
             list.addView(w);
         } else if (today && nCand > 0) {
@@ -897,7 +858,7 @@ public class StTacActivity extends Activity {
                             _st, _nb.length(), android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
                     nm.setText(_nb);
                 }
-                nm.setTextSize(14);
+                nm.setTextSize(Ui.TS_H2);
                 nm.setTextColor(TX);
                 lf.addView(nm);
 
@@ -918,14 +879,12 @@ public class StTacActivity extends Activity {
                 lf.addView(ac);
 
                 // 8.45.0：评分构成摊开——这只票为什么排在这儿，四个扣项各扣了多少，一眼能对上
-                TextView sc = new TextView(this);
+                TextView sc = Ui.t(this, Ui.TS_NOTE, GY);
                 sc.setText("净 " + (o.optDouble("net", 0) >= 0 ? "+" : "") + Fmt.fmt(o.optDouble("net", 0), 2) + "%"
                         + " ｜ 态档 " + pm(o.optInt("gbs", 0))
                         + " ｜ 体检 " + pm(o.optInt("hbs", 0))
                         + " ｜ 环境 " + pm(o.optInt("env", 0))
                         + " ｜ 排位 " + Fmt.fmt(o.optDouble("risk", 0), 2));
-                sc.setTextSize(Ui.TS_NOTE);
-                sc.setTextColor(GY);
                 sc.setPadding(0, dp(2), 0, 0);
                 lf.addView(sc);
                 c.addView(lf);
@@ -939,29 +898,21 @@ public class StTacActivity extends Activity {
                 LinearLayout rt = new LinearLayout(this);
                 rt.setOrientation(LinearLayout.VERTICAL);
                 rt.setGravity(Gravity.RIGHT);
-                TextView px = new TextView(this);
+                TextView px = Ui.t(this, Ui.TS_H1, _cg >= 0 ? UP : DN);
                 px.setText(_px > 0 ? Fmt.fmt(_px, 2) : "--");
-                px.setTextSize(17);
-                px.setTextColor(_cg >= 0 ? UP : DN);
                 px.setGravity(Gravity.RIGHT);
                 rt.addView(px);
-                TextView pv = new TextView(this);
+                TextView pv = Ui.t(this, Ui.TS_TINY, _cg >= 0 ? UP : DN);
                 pv.setText(Num.pct(_cg));
-                pv.setTextSize(11);
-                pv.setTextColor(_cg >= 0 ? UP : DN);
                 pv.setGravity(Gravity.RIGHT);
                 rt.addView(pv);
-                TextView sub = new TextView(this);
+                TextView sub = Ui.t(this, Ui.TS_MICRO, tacSubColor(_lv, _stop));
                 sub.setText(tacSub(_lv, _sig, _stop));
-                sub.setTextSize(9.5f);
-                sub.setTextColor(tacSubColor(_lv, _stop));
                 sub.setGravity(Gravity.RIGHT);
                 sub.setSingleLine(true);
                 rt.addView(sub);
-                TextView vol = new TextView(this);
+                TextView vol = Ui.t(this, Ui.TS_MICRO, tacSubColor(_lv, _stop));
                 vol.setText(tacVolTxt(_lv, o.optString("code", "")));
-                vol.setTextSize(9.5f);
-                vol.setTextColor(tacSubColor(_lv, _stop));
                 vol.setGravity(Gravity.RIGHT);
                 vol.setSingleLine(true);
                 vol.setVisibility(tacVolTxt(_lv, o.optString("code", "")).isEmpty()
@@ -978,28 +929,22 @@ public class StTacActivity extends Activity {
                 list.addView(c);
             }
         } else {
-            TextView w = new TextView(this);
+            TextView w = Ui.t(this, Ui.TS_BODY, GY);
             w.setText(today ? "今天扫过，没有票同时满足四个条件。" : "今天还没跑到出票环节。");
-            w.setTextSize(Ui.TS_BODY);
-            w.setTextColor(GY);
             w.setPadding(0, dp(8), 0, 0);
             list.addView(w);
         }
 
-        TextView more = new TextView(this);
+        TextView more = Ui.t(this, Ui.TS_BODY, BL);
         more.setText("看完整（时点 / 剔除 / 台账） \u25b8");
-        more.setTextSize(12);
-        more.setTextColor(BL);
         more.setPadding(0, dp(14), 0, 0);
         more.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) { full = true; render(); }
         });
         list.addView(more);
 
-        TextView small = new TextView(this);
+        TextView small = Ui.tap(Ui.t(this, Ui.TS_TINY, GY2));
         small.setText("盘中只留下一步，收盘后自动恢复完整视图。");
-        small.setTextSize(11);
-        small.setTextColor(GY2);
         small.setPadding(0, dp(6), 0, 0);
         list.addView(small);
     }
@@ -1029,12 +974,9 @@ public class StTacActivity extends Activity {
             for (int b = 0; b <= 4; b++)
                 if (TacLib.slotKey(pk, rs, mk, b) != null) slots++;
 
-        TextView h = new TextView(this);
+        TextView h = Ui.t(this, Ui.TS_BODY, TX, true);
         h.setText("当前口径 " + (PickLocal.isStrict() ? "严格笔" : "标准笔")
                 + " · 在库 " + rs.size() + " 条 · 15 格中 " + slots + " 格有战法");
-        h.setTextSize(Ui.TS_BODY);
-        h.setTextColor(TX);
-        h.setTypeface(null, Typeface.BOLD);
         h.setPadding(0, dp(2), 0, dp(2));
         list.addView(h);
 
@@ -1099,18 +1041,14 @@ public class StTacActivity extends Activity {
                 lf.setOrientation(LinearLayout.VERTICAL);
                 lf.setLayoutParams(new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1));
 
-                TextView nm = new TextView(this);
-                nm.setTextSize(14f);
-                nm.setTextColor(r == null ? GY2 : TX);
+                TextView nm = Ui.t(this, Ui.TS_H2, r == null ? GY2 : TX);
                 nm.setText("加分 " + b + "　" + (r == null ? "这格不做" : shortName(r)));
                 lf.addView(nm);
                 // 8.43.0：这一格到底出不出手，看的是「该格该持有期的笔均」，不是选了哪条
                 double ga = Double.NaN;
                 if (gg != null && r != null && r.hold >= 1 && r.hold <= 4) ga = gg[mk][b][r.hold - 1];
                 if (!Double.isNaN(ga)) {
-                    TextView gl = new TextView(this);
-                    gl.setTextSize(Ui.TS_NOTE);
-                    gl.setTextColor(ga >= PickLocal.TAC_LINE ? (ga > 0 ? UP : GY2) : OR);
+                    TextView gl = Ui.t(this, Ui.TS_NOTE, ga >= PickLocal.TAC_LINE ? (ga > 0 ? UP : GY2) : OR);
                     gl.setPadding(0, dp(1), 0, 0);
                     gl.setText("该格 " + Fmt.fmt(ga, 2) + "%/笔（线 " + Fmt.fmt(PickLocal.TAC_LINE, 2) + "%）· "
                             + (ga >= PickLocal.TAC_LINE ? "过线，本环境可出手" : "证据不足，本环境不出手"));
@@ -1130,9 +1068,7 @@ public class StTacActivity extends Activity {
                     mt.setText(Fmt.fmt(r.avg, 2) + "%/笔 · 近一年 " + Fmt.fmt(r.avg1y, 2)
                             + "% · " + fmtN(r.n) + " 笔 · t " + Fmt.fmt(r.dt, 2)
                             + (weak ? "（证据偏弱）" : ""));
-                    TextView mt2 = new TextView(this);
-                    mt2.setTextSize(Ui.TS_NOTE);
-                    mt2.setTextColor(GY2);
+                    TextView mt2 = Ui.t(this, Ui.TS_NOTE, GY2);
                     mt2.setPadding(0, dp(1), 0, 0);
                     mt2.setText("综合分 " + Fmt.fmt(sc, 2)
                             + (r.isBest ? " · 默认" : "")
@@ -1332,12 +1268,9 @@ public class StTacActivity extends Activity {
         }
 
         // 顶部汇总
-        TextView s = new TextView(this);
+        TextView s = Ui.t(this, Ui.TS_H2, TX, true);
         s.setText(doneN == 0 ? "还没有已结算记录" : "已结算 " + doneN + " 笔 · 笔均 " + signed(sum / doneN)
                 + "% · 胜率 " + String.format(java.util.Locale.US, "%.1f", win * 100.0 / doneN) + "%");
-        s.setTextSize(14);
-        s.setTextColor(TX);
-        s.setTypeface(null, Typeface.BOLD);
         list.addView(s);
         if (doneN > 0) {
             list.addView(kv("均赢 / 均亏", (winN == 0 ? "--" : signed(winSum / winN) + "%")
@@ -1452,10 +1385,8 @@ public class StTacActivity extends Activity {
                   + (bad > 0 ? "（另有 " + bad + " 笔没成交，不计入）" : "") + vsBase
                   + "\n真实成本 0.40% 口径：笔均 " + signed(real) + "%"
                   + (real > 0 ? "，仍为正" : "，已转负");
-        TextView s = new TextView(this);
+        TextView s = Ui.t(this, Ui.TS_BODY, GY);
         s.setText(one);
-        s.setTextSize(Ui.TS_BODY);
-        s.setTextColor(GY);
         s.setLineSpacing(dp(2), 1f);
         list.addView(s);
 
@@ -1471,24 +1402,20 @@ public class StTacActivity extends Activity {
                     .append(Fmt.fmt(DragonTac.EXP_TOP_NON, 2)).append("%）");
             else sb.append("（不足 3 笔，不给均值）");
             if (boff > 0) sb.append("\n　　　　　另有 ").append(boff).append(" 笔为识别未启用期，未分档");
-            TextView d2 = new TextView(this);
+            TextView d2 = Ui.t(this, Ui.TS_NOTE, GY2);
             d2.setText(sb.toString());
-            d2.setTextSize(Ui.TS_NOTE);
-            d2.setTextColor(GY2);
             d2.setLineSpacing(dp(2), 1f);
             d2.setPadding(0, dp(3), 0, 0);
             list.addView(d2);
         }
 
         int n = tr.length();
-        TextView go = new TextView(this);
+        TextView go = Ui.t(this, Ui.TS_BODY, BL);
         go.setText("看逐笔（" + n + "）›");
-        go.setTextSize(Ui.TS_BODY);
-        go.setTextColor(BL);
         go.setPadding(0, dp(5), 0, dp(10));
         go.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) {
-                try { startActivity(new Intent(StTacActivity.this, StTacTrackActivity.class)); }
+                try { startActivity(Router.tacTrack(StTacActivity.this)); }
                 catch (Throwable e) {
                     Toast.makeText(StTacActivity.this, "打不开逐笔页：" + e.getMessage(), Toast.LENGTH_SHORT).show();
                 }
@@ -1502,16 +1429,11 @@ public class StTacActivity extends Activity {
         r.setOrientation(LinearLayout.HORIZONTAL);
         r.setGravity(Gravity.CENTER_VERTICAL);
         r.setPadding(0, dp(14), 0, dp(3));
-        TextView a = new TextView(this);
+        TextView a = Ui.t(this, Ui.TS_TITLE2, TX, true);
         a.setText(name);
-        a.setTextSize(13.5f);
-        a.setTextColor(TX);
-        a.setTypeface(null, Typeface.BOLD);
         r.addView(a);
-        TextView b = new TextView(this);
+        TextView b = Ui.t(this, Ui.TS_NOTE, GY2);
         b.setText("  " + note);
-        b.setTextSize(Ui.TS_NOTE);
-        b.setTextColor(GY2);
         b.setLayoutParams(new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1));
         r.addView(b);
         return r;
@@ -1529,11 +1451,8 @@ public class StTacActivity extends Activity {
         r.setOrientation(LinearLayout.HORIZONTAL);
         r.setGravity(Gravity.CENTER_VERTICAL);
         r.setPadding(0, dp(13), 0, dp(3));
-        TextView a = new TextView(this);
+        TextView a = Ui.t(this, Ui.TS_TITLE2, TX, true);
         a.setText(dayLabel(day));
-        a.setTextSize(13);
-        a.setTextColor(TX);
-        a.setTypeface(null, Typeface.BOLD);
         a.setLayoutParams(new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1));
         r.addView(a);
         TextView b = new TextView(this);
@@ -1556,10 +1475,8 @@ public class StTacActivity extends Activity {
                 break;
             }
         }
-        TextView t = new TextView(this);
+        TextView t = Ui.t(this, Ui.TS_NOTE, GY2);
         t.setText("　扫 " + scanned + " 只 · 0 命中" + (stopped == 1 ? "（自检为负·配额减半）" : ""));
-        t.setTextSize(Ui.TS_NOTE);
-        t.setTextColor(GY2);
         t.setPadding(0, dp(2), 0, dp(5));
         return t;
     }
@@ -1577,10 +1494,8 @@ public class StTacActivity extends Activity {
         LinearLayout r1 = new LinearLayout(this);
         r1.setOrientation(LinearLayout.HORIZONTAL);
         r1.setGravity(Gravity.CENTER_VERTICAL);
-        TextView nm = new TextView(this);
+        TextView nm = Ui.t(this, Ui.TS_TITLE2, TX);
         nm.setText(o.optString("name") + " " + o.optString("code"));
-        nm.setTextSize(13);
-        nm.setTextColor(TX);
         nm.setLayoutParams(new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1));
         r1.addView(nm);
         TextView ret = new TextView(this);
@@ -1592,35 +1507,29 @@ public class StTacActivity extends Activity {
             ret.setText("待结算");
             ret.setTextColor(GY2);
         }
-        ret.setTextSize(13.5f);
+        ret.setTextSize(Ui.TS_TITLE2);
         ret.setTypeface(null, Typeface.BOLD);
         r1.addView(ret);
         c.addView(r1);
 
         double ex = o.optDouble("exit", 0);
-        TextView r2 = new TextView(this);
+        TextView r2 = Ui.t(this, Ui.TS_NOTE, GY);
         r2.setText("　买入 " + Nz.d(o, "px", 2) + " → " + (ex > 0 ? "卖出 " + Fmt.fmt(ex, 2) : "次日再结算")
                 + " ｜ " + (o.optInt("chan", 0) == 0 ? "双创" : "主板"));
-        r2.setTextSize(Ui.TS_NOTE);
-        r2.setTextColor(GY);
         r2.setPadding(0, dp(3), 0, 0);
         c.addView(r2);
 
-        TextView r3 = new TextView(this);
+        TextView r3 = Ui.t(this, Ui.TS_TINY, GY2);
         r3.setText("　缺口 " + Nz.d(o, "gap", 2) + "% · 当日 "
                 + Nz.pct(o, "chg")
                 + (o.optString("exit_day", "").isEmpty() ? "" : " · " + o.optString("exit_day") + " 结算"));
-        r3.setTextSize(11);
-        r3.setTextColor(GY2);
         r3.setPadding(0, dp(1), 0, 0);
         c.addView(r3);
 
         final boolean sk = GapLocal.skipped(o);
         final String d = o.optString("day", ""), cd = o.optString("code", "");
-        TextView r4 = new TextView(this);
+        TextView r4 = Ui.t(this, Ui.TS_TINY, sk ? OR : GY2);
         r4.setText(sk ? "\u3000已标记没买 \u00b7 点此撤销" : "\u3000没买？标一下");
-        r4.setTextSize(11);
-        r4.setTextColor(sk ? OR : GY2);
         r4.setPadding(0, dp(4), 0, 0);
         r4.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) {
@@ -1647,44 +1556,33 @@ public class StTacActivity extends Activity {
         LinearLayout r1 = new LinearLayout(this);
         r1.setOrientation(LinearLayout.HORIZONTAL);
         r1.setGravity(Gravity.CENTER_VERTICAL);
-        TextView nm = new TextView(this);
+        TextView nm = Ui.t(this, Ui.TS_TITLE2, TX, true);
         nm.setText(o.optString("name") + " " + o.optString("code"));
-        nm.setTextSize(13.5f);
-        nm.setTextColor(TX);
-        nm.setTypeface(null, Typeface.BOLD);
         nm.setLayoutParams(new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1));
         r1.addView(nm);
-        TextView px = new TextView(this);
+        TextView px = Ui.t(this, Ui.TS_TITLE2, o.optDouble("chg", 0) >= 0 ? UP : DN);
         px.setText(Nz.d(o, "px", 2) + "  " + Nz.pct(o, "chg"));
-        px.setTextSize(13.5f);
-        px.setTextColor(o.optDouble("chg", 0) >= 0 ? UP : DN);
         r1.addView(px);
         c.addView(r1);
 
         int ch = o.optInt("chan", 0);
         String act = ch == GapTac.CH_CY ? "15:05 盘后挂单，按收盘价成交" : "14:50 前照价买入";
-        TextView r2 = new TextView(this);
+        TextView r2 = Ui.t(this, Ui.TS_NOTE, GY);
         r2.setText("缺口 " + Nz.d(o, "gap", 2) + "% · 未回补 · "
                 + (ch == 0 ? "双创" : "主板"));
-        r2.setTextSize(Ui.TS_NOTE);
-        r2.setTextColor(GY);
         r2.setPadding(0, dp(3), 0, 0);
         c.addView(r2);
 
         double sp = o.optDouble("stop", 0);
         if (sp > 0) {
-            TextView r4 = new TextView(this);
+            TextView r4 = Ui.t(this, Ui.TS_NOTE, Palette.BAD);
             r4.setText("失效 跌破 " + Fmt.fmt(sp, 2) + "（昨收，补缺即无效）");
-            r4.setTextSize(Ui.TS_NOTE);
-            r4.setTextColor(Palette.BAD);
             r4.setPadding(0, dp(2), 0, 0);
             c.addView(r4);
         }
 
-        TextView r3 = new TextView(this);
+        TextView r3 = Ui.t(this, Ui.TS_BODY, BL);
         r3.setText("\u2192 " + act);
-        r3.setTextSize(12);
-        r3.setTextColor(BL);
         r3.setPadding(0, dp(2), 0, 0);
         c.addView(r3);
 
@@ -1696,11 +1594,9 @@ public class StTacActivity extends Activity {
     }
 
     TextView chip(String s, boolean on) {
-        TextView t = new TextView(this);
+        TextView t = Ui.t(this, Ui.TS_BODY, on ? Palette.ACCENT : GY);
         t.setText(s);
-        t.setTextSize(Ui.TS_BODY);
         t.setPadding(dp(15), dp(5), dp(15), dp(5));
-        t.setTextColor(on ? Palette.ACCENT : GY);
         GradientDrawable g = new GradientDrawable();
         g.setCornerRadius(dp(14));
         g.setColor(on ? Palette.ACCENT_20 : Palette.CLEAR);
@@ -1718,16 +1614,12 @@ public class StTacActivity extends Activity {
         r.setOrientation(LinearLayout.HORIZONTAL);
         r.setGravity(Gravity.CENTER_VERTICAL);
         r.setPadding(0, dp(4), 0, dp(4));
-        TextView a = new TextView(this);
+        TextView a = Ui.t(this, Ui.TS_BODY, TX);
         a.setText(left);
-        a.setTextSize(Ui.TS_BODY);
-        a.setTextColor(TX);
         a.setLayoutParams(new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1));
         r.addView(a);
-        TextView b = new TextView(this);
+        TextView b = Ui.t(this, Ui.TS_BODY, rc);
         b.setText(right);
-        b.setTextSize(12);
-        b.setTextColor(rc);
         r.addView(b);
         return r;
     }
@@ -1737,34 +1629,26 @@ public class StTacActivity extends Activity {
         r.setOrientation(LinearLayout.HORIZONTAL);
         r.setGravity(Gravity.CENTER_VERTICAL);
         r.setPadding(0, dp(4), 0, dp(4));
-        TextView a = new TextView(this);
+        TextView a = Ui.t(this, Ui.TS_BODY, GY2);
         a.setText(k);
-        a.setTextSize(12);
-        a.setTextColor(GY2);
         a.setLayoutParams(new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1));
         r.addView(a);
-        TextView b = new TextView(this);
+        TextView b = Ui.t(this, Ui.TS_BODY, GY);
         b.setText(v);
-        b.setTextSize(12);
-        b.setTextColor(GY);
         r.addView(b);
         return r;
     }
 
     void title(String s, int top) {
-        TextView t = new TextView(this);
+        TextView t = Ui.t(this, Ui.TS_NOTE, GY2);
         t.setText(s);
-        t.setTextSize(Ui.TS_NOTE);
-        t.setTextColor(GY2);
         t.setPadding(0, dp(top), 0, dp(2));
         list.addView(t);
     }
 
     TextView sub(String s) {
-        TextView t = new TextView(this);
+        TextView t = Ui.t(this, Ui.TS_NOTE, GY2);
         t.setText(s);
-        t.setTextSize(Ui.TS_NOTE);
-        t.setTextColor(GY2);
         t.setLineSpacing(dp(2), 1f);
         t.setPadding(0, dp(6), 0, 0);
         return t;

@@ -249,7 +249,14 @@ public class Data {
             // 10.7.28：韩指、日经都统一走东财（与中证2000 同一条通道，secid 第 4 列给），
             // 第 5 列写新浪符号只当兜底：东财全域名取不到时补一格，不至于空着。
             {"emKS11", "韩国综合", "em", "100.KS11", "znb_KOSPI"},
-            {"emN225", "日经225", "em", "100.N225", "int_nikkei"}};
+            {"emN225", "日经225", "em", "100.N225", "int_nikkei"},
+            // 11.22.3：纳斯达克综合走腾讯 usIXIC（实测 2026-12-11 收 23587.96 / +1.09%），
+            // 字段布局与 hkHSI 同族（f3 点位、f4 昨收、f32 涨跌幅），idxObj 的自算裁判照常生效。
+            {"usIXIC", "纳斯达克", "tx"},
+            // 11.23.1：纳指100 usNDX / 道琼斯 usDJI 同路同族（实测 26312.85 / 48993.88），
+            // 标普500 是 usINX（不是 usSPX），本轮已验可用但未纳入。
+            {"usNDX", "纳斯达克100", "tx"},
+            {"usDJI", "道琼斯", "tx"}};
 
     /**
      * 9.3.2：指数清单不再写死。启动时 {@link #loadIdxDefs} 会用 assets/idx.json 或本机覆盖替换；
@@ -410,11 +417,20 @@ public class Data {
     static java.util.HashMap<String, java.util.ArrayList<String>> BK_MEM = null;    // 板块名 -> codes（升序）
     static java.util.HashMap<String, String> UNM = null;                            // code -> 名称（universe.json）
     static boolean BK_TRIED = false;
+    static long BK_AT = 0;              // 上次尝试时刻（失败冷却用）
+    static String BK_ERR = "";          // 上次读表失败的原因：页面空态要写清是「表没读到」还是「没这个板块」
 
-    /** 懒加载：本机缓存（WrSync 拉到的新表）> 包内 assets。读不到就留空表，界面自动回退 ind，不抛错 */
+    /** 懒加载：本机缓存（WrSync 拉到的新表）> 包内 assets。读不到就留空表，界面自动回退 ind，不抛错。
+     *  11.21.0：失败不再「一次就锁死」。原来 BK_TRIED 在 try 之前置 true，首启那一瞬若表还没落盘
+     *  （或只写了一半）就整个进程不再重试，板块页从此永远 0 只、停在「取行情中」。改成成功才收口，
+     *  失败隔 3 秒可再试；失败原因留在 BK_ERR 供页面显示。 */
     static synchronized void ensureBk(Context c) {
-        if (BK_TRIED) return;
+        if (BK_CODE != null && !BK_CODE.isEmpty()) return;
+        long now = System.currentTimeMillis();
+        if (BK_TRIED && now - BK_AT < 3000) return;
         BK_TRIED = true;
+        BK_AT = now;
+        BK_ERR = "";
         java.util.HashMap<String, String> m = new java.util.HashMap<String, String>();
         java.util.HashMap<String, java.util.ArrayList<String>> rev =
                 new java.util.HashMap<String, java.util.ArrayList<String>>();
@@ -433,12 +449,41 @@ public class Data {
                     a.add(k);
                 }
             }
-        } catch (Throwable ignore) { }
+        } catch (Throwable t) {
+            BK_ERR = "board.json 解析失败（" + t.getClass().getSimpleName() + "）";
+        }
         for (java.util.ArrayList<String> a : rev.values()) java.util.Collections.sort(a);
-        if (!m.isEmpty()) { BK_CODE = m; BK_MEM = rev; }
+        if (!m.isEmpty()) { BK_CODE = m; BK_MEM = rev; BK_ERR = ""; }
+        else if (BK_ERR.isEmpty()) BK_ERR = "board.json 读不到（本机表未落盘，包内也缺）";
     }
 
     public static boolean bkReady() { return BK_CODE != null && !BK_CODE.isEmpty(); }
+
+    /** 11.21.0：上次读表失败的原因（空态照这句写，别再让用户猜「是不是网卡了」） */
+    public static String bkErr() { return BK_ERR; }
+
+    /** 板块个数（表里 397 个，页面空态要报得出「397 个里没有你点的那个」） */
+    public static int bkBlockN() { return BK_MEM == null ? 0 : BK_MEM.size(); }
+
+    /** 11.21.0：名字查不到时的「相近候选」，只用于提示与手动跳转，绝不自动换名（换名就是换口径）。
+     *  规则：包含关系，最多 max 个，按长度接近程度排——397 个名字里做包含匹配是够用的。 */
+    public static java.util.List<String> bkNear(String bk, int max) {
+        java.util.ArrayList<String> out = new java.util.ArrayList<String>();
+        if (BK_MEM == null || bk == null) return out;
+        String q = bk.trim();
+        if (q.isEmpty()) return out;
+        String base = q.replaceAll("[ⅠⅡⅢⅣⅤ]+$", "").trim();
+        for (String n : BK_MEM.keySet()) {
+            if (!base.isEmpty() && (n.equals(base) || n.startsWith(base) || base.startsWith(n))) out.add(n);
+        }
+        java.util.Collections.sort(out, new java.util.Comparator<String>() {
+            @Override public int compare(String a, String b) {
+                return Math.abs(a.length() - q.length()) - Math.abs(b.length() - q.length());
+            }
+        });
+        while (out.size() > max) out.remove(out.size() - 1);
+        return out;
+    }
 
     /** 表里一共多少只（全市场口径的覆盖面，页面标题要写出来） */
     public static int bkTotal() { return BK_CODE == null ? 0 : BK_CODE.size(); }
@@ -7189,6 +7234,14 @@ public class Data {
         return d == java.util.Calendar.SATURDAY || d == java.util.Calendar.SUNDAY;
     }
 
+    /** 晚间定稿锚点（20:40）之前：产线当天名单要收盘后翻牌、20:30 班才推到固定地址，
+     *  白天看到上一交易日名单属正常节奏，不是同步卡住；20:40 后仍是旧表才按未更新告警。 */
+    static boolean beforeNightSettle() {
+        java.util.Calendar c = java.util.Calendar.getInstance();
+        int hm = c.get(java.util.Calendar.HOUR_OF_DAY) * 60 + c.get(java.util.Calendar.MINUTE);
+        return hm < 20 * 60 + 40;
+    }
+
     /** 名单日期的人话写法：11-27；今天非交易日则标出「上一交易日」 */
     static String pickDateWord() {
         String dd = PKDAY;
@@ -7228,7 +7281,13 @@ public class Data {
         String dd = PKDAY;
         if (dd.length() == 8) dd = dd.substring(4, 6) + "-" + dd.substring(6, 8);
         b.append("\n");
-        if (stale) b.append(todayWeekend() ? "今天休市，按上一交易日读" : "这份还没更新，先按它读").append(" ｜ ");
+        if (stale) {
+            String staleNote;
+            if (todayWeekend()) staleNote = "今天休市，按上一交易日读";
+            else if (beforeNightSettle()) staleNote = "今日名单待晚间定稿，先按上一交易日读";
+            else staleNote = "这份还没更新，先按它读";
+            b.append(staleNote).append(" ｜ ");
+        }
         b.append("数据 ").append(dd.isEmpty() ? "未同步" : dd).append(" 收盘");
         if (PKNCAND > 0) b.append(" ｜ 候选 ").append(PKNCAND).append(" 只");
         if (PKNNAME > 0 && PKNCAND > 0) b.append(" ｜ 名称 ").append(PKNNAME).append("/").append(PKNCAND);
@@ -7345,7 +7404,7 @@ public class Data {
         b.append("\n\n明日开盘（超跌事件）").append(PKDIP.size()).append(" 只 · ")
          .append(PKPROV == 1 ? "盘中预判，待收盘确认" : "收盘定稿");
         if (PKPROV == 1) {
-            b.append("\n　现在只是预判：下午可能拉回、也可能封死跌停。15:05 重跑定稿后再决定明早买哪只，先别下单。");
+            b.append("\n　现在只是预判：下午可能拉回、也可能封死跌停。15:05 定稿重算后再决定明早买哪只，先别下单。");
         } else {
             b.append("\n　买点：明早开盘照价 · 卖点：T+2 收盘，最晚 T+3 · 单只不超过 5% 仓位");
         }

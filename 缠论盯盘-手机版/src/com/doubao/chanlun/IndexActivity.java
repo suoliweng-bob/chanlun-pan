@@ -118,7 +118,7 @@ public class IndexActivity extends Activity {
         head.setOrientation(LinearLayout.HORIZONTAL);
         head.setGravity(Gravity.CENTER_VERTICAL);
         head.setPadding(dp(12), dp(14), dp(12), dp(6));
-        TextView back = new TextView(this);
+        TextView back = Ui.tap(new TextView(this));
         back.setText("\u2039 返回");
         back.setTextSize(13);
         back.setTextColor(BL);

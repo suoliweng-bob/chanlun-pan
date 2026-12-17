@@ -27,8 +27,8 @@ public class Serve {
        两边的功能集合、发布节奏都不一样，硬合并只会让"这是哪个端的问题"更难问清。
        前端顶栏那个 "ver v12" 是**数据版本号**（每跑一轮 +1），跟这个不是一回事，
        容易看错，所以顶栏改叫"参数"，产品版本挪到设置页「关于」。 */
-    static final String APP = "4.13.0";
-    static final String BUILD = "20261209";
+    static final String APP = "4.14.0";
+    static final String BUILD = "20261217";
     static volatile int V = 0;          // 数据版本号，前端靠它判断要不要重拉
     static volatile int CYCLE = 0;      // 已成功跑过几轮
     static volatile int NEXT = 0;       // 距下一轮还有几秒（-1 = 不自动跑）
@@ -52,7 +52,7 @@ public class Serve {
     static volatile org.json.JSONObject NAMES;
     /** code -> 大写拼音首字母（离线由 tools/gen_pinyin.py 生成）；缺失时首字母搜索自动关闭 */
     static volatile org.json.JSONObject PY;    // 全市场 code->名称，启动载一次（5194 条 / 130KB）
-    static final int POOL_MAX = 20;               // 每只票每轮要拉一遍 K 线，池子太大一轮就跑到下一轮去了
+    static final int POOL_MAX = 30;               // 每只票每轮要拉一遍 K 线；上限由 20 放宽到 30，若一轮跑到下一轮再压回（只调池上限，不改选股口径）
     // 手动"立刻跑一轮"要跨线程交接：主线程抢到、跑轮的线程释放。
     // ReentrantLock 只许持有者自己释放（第一版用它，结果每次都抛
     // IllegalMonitorStateException 把锁永久占死），Semaphore 才允许跨线程 release
@@ -90,6 +90,8 @@ public class Serve {
         FlowScan.start(assets, dataDir);
         // T-77：龙虎榜当日扫描（东财三张表，18:40 后一次）。同 Live/FlowScan，自己转。
         LhbScan.start(assets, dataDir);
+        // 强榜 T+1 三档对照（早盘 10:00 / 午盘 11:35 / 收盘 15:05），只读观察，自己转。
+        StrongOverlay.start(assets, dataDir);
 
         String jh = System.getProperty("java.home");
         boolean win = System.getProperty("os.name", "").toLowerCase().contains("win");
@@ -1274,9 +1276,62 @@ public class Serve {
 
     static volatile long PTR_AT_LAST = 0L;
     static volatile boolean LAN_ON = false;   // 是否已对内网开口（data/lan.txt）
+    /** 5.0：最近一次循环心跳（epoch ms）。页面拿它判断"更新线程还在不在跳" */
+    static volatile long HB_AT = 0L;
 
+    /**
+     * 5.0：循环本身必须活着。
+     * 12-10 19:34 那轮抛了个未捕获异常，整个更新循环就这么死了：HTTP 还活着、页面还能打开，
+     * 但 panel.json 冻在那一刻、15 分钟一拍的拉表也一起停——表现就是"数据不会自动更新"。
+     * 所以这里兜住任何 Throwable，落一份 data/worker.err，30 秒后重进，并把每一拍写成心跳 hb.json。
+     */
     static void worker() {
         while (!STOP) {
+            try {
+                workerLoop();
+            } catch (Throwable t) {
+                System.out.println("  更新循环异常，30 秒后重进: " + t);
+                try {
+                    Files.write(root.resolve("data/worker.err"),
+                            (new java.util.Date() + " " + t + "\n").getBytes(StandardCharsets.UTF_8),
+                            java.nio.file.StandardOpenOption.CREATE,
+                            java.nio.file.StandardOpenOption.APPEND);
+                } catch (Throwable ignore) { }
+                for (int i = 0; i < 30 && !STOP; i++) {
+                    try { Thread.sleep(1000); } catch (InterruptedException e) { return; }
+                }
+            }
+        }
+    }
+
+    /** 心跳：前端/排查都看这一行，超过 3 拍没跳就是"更新线程已停" */
+    static void beat() {
+        try {
+            org.json.JSONObject o = new org.json.JSONObject();
+            o.put("at", System.currentTimeMillis());
+            o.put("cycle", CYCLE);
+            o.put("lastscan", STRUCT_AT);
+            HB_AT = System.currentTimeMillis();
+            o.put("hb", HB_AT);
+            Files.write(root.resolve("data/hb.json"),
+                    o.toString().getBytes(StandardCharsets.UTF_8));
+        } catch (Throwable ignore) { }
+    }
+
+    /**
+     * 5.0：拉表节拍不再固定 15 分钟。
+     *  - 翻牌窗口（20:30 到次日 08:30）压到 5 分钟：产线 20:30 出表，15 分钟一拍太稀，
+     *    一次网络抖动就错过整晚，第二天看到的就是"展示表停在昨天"；
+     *  - 上次是失败的话同样 5 分钟退避重试，别让一次超时拖到下一拍。
+     */
+    static long pullGapMs(String hm) {
+        boolean flip = hm.compareTo("2030") >= 0 || hm.compareTo("0830") < 0;
+        return (flip || PtrPull.FAILN > 0) ? 300000L : 900000L;
+    }
+
+    static void workerLoop() {
+        while (!STOP) {
+            beat();
             long t0 = System.currentTimeMillis();
             long bar = barKey();
             boolean newBar = (bar < 0 || bar != LAST_BAR);
@@ -1297,7 +1352,9 @@ public class Serve {
             }
             // 4.5.26：非交易时段每 15 分钟看一眼投递目录。晚上/周末开机也能拿到新表；
             // md5 同版时这里只是读一个索引文件，几乎零成本。盘后编排那一步已经拉过，不重复。
-            if (!live0 && !eodHit && System.currentTimeMillis() - PTR_AT_LAST >= 900000L) {
+            if (!live0 && !eodHit
+                    && System.currentTimeMillis() - PTR_AT_LAST >= pullGapMs(
+                            new java.text.SimpleDateFormat("HHmm").format(new java.util.Date()))) {
                 PTR_AT_LAST = System.currentTimeMillis();
                 if (RUNLOCK.tryAcquire()) {
                     try {
@@ -1949,6 +2006,8 @@ public class Serve {
                 o.put("asof", PtrPull.ASOF == null ? "" : PtrPull.ASOF);
                 o.put("failn", PtrPull.FAILN);
                 o.put("at", PtrPull.AT);
+                o.put("hb", HB_AT);
+                o.put("src", PtrPull.SRC == null ? "" : PtrPull.SRC);
                 String u = PtrPull.urlOf(dataDir.toFile(), assets.toFile());
                 o.put("configured", !u.isEmpty());
                 o.put("mode", u.isEmpty() ? "" : (PtrPull.isHttp(u) ? "http" : "local"));
@@ -2099,6 +2158,22 @@ public class Serve {
             if (path.startsWith("/api/money")) {
                 String[] r = moneyJson(qs);
                 send(s, r[0], "application/json; charset=utf-8", r[1].getBytes(StandardCharsets.UTF_8));
+                return;
+            }
+            // 强势观察榜：断板承接/高标回踩（pullback）+ 首阴回调（shouyin），只读形态观察，不进首选
+            if ("/api/strong".equals(path)) {
+                String[] r = strongJson();
+                send(s, r[0], "application/json; charset=utf-8", r[1].getBytes(StandardCharsets.UTF_8));
+                return;
+            }
+            // 强榜 T+1 三档手动补抓：?slot=morning|noon|close，不给则补当前档/收盘。
+            if (path.startsWith("/api/strong/overlay")) {
+                String slot = qp(qs, "slot").trim();
+                boolean started = StrongOverlay.requestCapture(slot);
+                org.json.JSONObject ov = StrongOverlay.read();
+                String body = "{\"schema\":1,\"started\":" + started
+                        + ",\"overlay\":" + ov.toString() + "}";
+                send(s, "200 OK", "application/json; charset=utf-8", body.getBytes(StandardCharsets.UTF_8));
                 return;
             }
             if (path.startsWith("/api/export")) {
@@ -2777,6 +2852,39 @@ public class Serve {
         if (board < 55 && amt < 2000 && n >= 200) return "高频·小额";
         if (two >= 55) return "短线·快出";
         return "混合";
+    }
+
+    /**
+     * 强势观察榜：pullback（断板承接/高标回踩）+ shouyin（首阴回调）。
+     * 两张表原样透传，缺表给空壳；只做形态观察，不进首选、不出买卖点。
+     */
+    static String[] strongJson() {
+        org.json.JSONObject o = new org.json.JSONObject();
+        o.put("schema", 1);
+        org.json.JSONObject pb = assetDoc("pullback.json");
+        org.json.JSONObject sy = assetDoc("shouyin.json");
+        org.json.JSONArray pbRows = pb != null && pb.optJSONArray("rows") != null
+                ? pb.optJSONArray("rows") : new org.json.JSONArray();
+        org.json.JSONArray syRows = sy != null && sy.optJSONArray("rows") != null
+                ? sy.optJSONArray("rows") : new org.json.JSONArray();
+        String day = pb != null && !pb.optString("day", "").isEmpty()
+                ? pb.optString("day", "") : (sy != null ? sy.optString("day", "") : "");
+        o.put("pullback", pb != null ? pb : new org.json.JSONObject().put("rows", pbRows));
+        o.put("shouyin", sy != null ? sy : new org.json.JSONObject().put("rows", syRows));
+        o.put("day", day);
+        o.put("n", pbRows.length() + syRows.length());
+        // 跨批跟踪台账（streak 连续在榜 / 已结算 T+1/T+4 / 承接档）与逐日对比表（复现 / 同板接力 / 承接去向）；缺表给空壳，前端按空渲染，不补 0、不编造。
+        org.json.JSONObject tr = assetDoc("strong_track.json");
+        org.json.JSONObject dl = assetDoc("strong_daily.json");
+        o.put("track", tr != null ? tr : new org.json.JSONObject());
+        o.put("daily", dl != null ? dl : new org.json.JSONObject());
+        // T+1 三档对照快照（早盘/午盘/收盘）；缺文件时为空壳，前端按 pending 渲染。
+        try {
+            o.put("overlay", StrongOverlay.read());
+        } catch (Throwable ignore) {
+            o.put("overlay", new org.json.JSONObject());
+        }
+        return new String[]{"200 OK", o.toString()};
     }
 
     static String[] moneyJson(String qs) {

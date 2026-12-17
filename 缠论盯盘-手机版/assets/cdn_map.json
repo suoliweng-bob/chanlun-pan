@@ -17,5 +17,16 @@
  "maxexp.json": "https://raw.githubusercontent.com/suoliweng-bob/chanlun-ptr/main/ptr/maxexp.json",
  "stock_net_zigzag.json": "https://raw.githubusercontent.com/suoliweng-bob/chanlun-ptr/main/ptr/stock_net_zigzag.json",
  "stock_net_strict.json": "https://raw.githubusercontent.com/suoliweng-bob/chanlun-ptr/main/ptr/stock_net_strict.json",
- "board.json": "https://raw.githubusercontent.com/suoliweng-bob/chanlun-ptr/main/ptr/board.json"
+ "board.json": "https://raw.githubusercontent.com/suoliweng-bob/chanlun-ptr/main/ptr/board.json",
+ "boardhot.json": "https://raw.githubusercontent.com/suoliweng-bob/chanlun-ptr/main/ptr/boardhot.json",
+ "boardflow.json": "https://raw.githubusercontent.com/suoliweng-bob/chanlun-ptr/main/ptr/boardflow.json",
+ "seats.json": "https://raw.githubusercontent.com/suoliweng-bob/chanlun-ptr/main/ptr/seats.json",
+ "lhb.json": "https://raw.githubusercontent.com/suoliweng-bob/chanlun-ptr/main/ptr/lhb.json",
+ "lhb5.json": "https://raw.githubusercontent.com/suoliweng-bob/chanlun-ptr/main/ptr/lhb5.json",
+ "chain.json": "https://raw.githubusercontent.com/suoliweng-bob/chanlun-ptr/main/ptr/chain.json",
+ "stockflow.json": "https://raw.githubusercontent.com/suoliweng-bob/chanlun-ptr/main/ptr/stockflow.json",
+ "pullback.json": "https://raw.githubusercontent.com/suoliweng-bob/chanlun-ptr/main/ptr/pullback.json",
+ "shouyin.json": "https://raw.githubusercontent.com/suoliweng-bob/chanlun-ptr/main/ptr/shouyin.json",
+ "strong_overlay.json": "https://raw.githubusercontent.com/suoliweng-bob/chanlun-ptr/main/ptr/strong_overlay.json",
+ "strong_daily.json": "https://raw.githubusercontent.com/suoliweng-bob/chanlun-ptr/main/ptr/strong_daily.json"
 }

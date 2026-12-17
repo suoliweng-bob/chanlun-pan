@@ -27,6 +27,148 @@ def has(name, *parts):
 
 
 
+_TOK = {'TS_H1': '17', 'TS_H2': '15', 'TS_TITLE': '15', 'TS_TITLE2': '13',
+        'TS_BODY': '12.8', 'TS_NOTE': '11.5', 'TS_TINY': '11', 'TS_MICRO': '10.5',
+        'TS_HUGE': '28', 'TS_PILL': '9', 'TS_XS': '8.5'}
+
+
+def _cross_intent():
+    """跨页硬编码跳转：除 Router.java 外，页面里再写 new Intent(..., XxxActivity.class) 就算回归。
+    同一个类跳自己（Block→Block 换板块名、Theme→Theme 换主题、首页回首页）不算，那是刷新自身。"""
+    bad = []
+    for fn in sorted(os.listdir(SRC)):
+        if not fn.endswith('.java') or fn == 'Router.java':
+            continue
+        s = rd(fn)
+        me = fn[:-5]
+        for m in re.finditer(r'(?:new\s+(?:android\.content\.)?Intent\([^;]{0,160}?)(\w+Activity)\.class', s):
+            if m.group(1) != me:
+                bad.append('%s -> %s' % (fn, m.group(1)))
+    return bad
+
+
+def _ui_strings():
+    """11.21.17：界面文案池——先剥掉注释，再取所有字符串字面量（含拼接的片段）。
+    注释里出现「重取」不算文案问题，只查用户看得见的字。"""
+    out = []
+    for fn in sorted(os.listdir(SRC)):
+        if not fn.endswith('.java'):
+            continue
+        s = rd(fn)
+        s = re.sub(r'/\*.*?\*/', '', s, flags=re.S)
+        s = re.sub(r'//[^\n]*', '', s)
+        for m in re.finditer(r'"((?:[^"\\]|\\.)*)"', s):
+            t = m.group(1)
+            if t.strip():
+                out.append((fn, t))
+    return out
+
+
+def _router_entries():
+    """Router 里对外暴露的入口方法名（same 是通用拼装，不占目的地）"""
+    return set(re.findall(r'static Intent (\w+)\(', rd('Router.java'))) - {'same'}
+
+
+def _nav_rows():
+    """11.21.11：读 NavDest.java 的目的地表。一行 = 入口方法 / 目标页 / 唯一正门 / 中文名 / 上下文入口…
+    只认字面表：表是事实来源，门禁与帮助页都从这一处读，避免两处各写一份。"""
+    s = rd('NavDest.java')
+    i = s.find('static final String[][] T = {')
+    if i < 0:
+        return []
+    body = s[i:]
+    j = body.find('\n    };')
+    if j > 0:
+        body = body[:j]
+    rows = []
+    for m in re.finditer(r'\{"(\w+)",\s*"(\w+)",\s*"([^"]+)",\s*"([^"]+)"((?:,\s*"[^"]*")*)\s*\}', body):
+        ctx = re.findall(r'"([^"]+)"', m.group(5) or '')
+        rows.append({'route': m.group(1), 'dest': m.group(2), 'canon': m.group(3),
+                     'label': m.group(4), 'ctx': ctx})
+    return rows
+
+
+def _nav_kinds():
+    """从 Router.java 自己解 K_* → 页面：常量值与 of() 的 case 一一对应，不在脚本里再抄一份映射。"""
+    s = rd('Router.java')
+    consts = dict(re.findall(r'(K_[A-Z_]+)\s*=\s*(\d+)', s))
+    by_num = {}
+    for name, num in consts.items():
+        by_num[num] = name
+    out = {}
+    for m in re.finditer(r'case\s+(K_[A-Z_]+)\s*:\s*return\s+(\w+)\.class', s):
+        out[m.group(1)] = m.group(2)
+    return out
+
+
+def _nav_calls():
+    """11.21.11：每个 Router.xxx( 调用点都要在目的地表里。返回越表的调用点列表。
+    同页跳自身（换板块名/换主题/口径切换）不算越表；Router.same 按 K_* 还原目标页。"""
+    rows = _nav_rows()
+    表 = {}
+    for r in rows:
+        表[r['route']] = r
+    kinds = _nav_kinds()
+
+    def _allow(src, dest):
+        for r in rows:
+            if r['dest'] != dest:
+                continue
+            if src == dest or src == r['canon'] or src in r['ctx']:
+                return True
+        return False
+
+    bad = []
+    for fn in sorted(os.listdir(SRC)):
+        if not fn.endswith('.java') or fn in ('Router.java', 'NavDest.java'):
+            continue
+        me = fn[:-5]
+        s = rd(fn)
+        for m in re.finditer(r'Router\.(\w+)\(', s):
+            route = m.group(1)
+            if route == 'of':
+                continue
+            if route == 'same':
+                k = re.search(r'Router\.(K_[A-Z_]+)', s[m.end():m.end() + 120])
+                dest = kinds.get(k.group(1), '') if k else ''
+                if not dest:
+                    bad.append('%s: Router.same 找不到 K_*' % fn)
+                    continue
+            else:
+                r = 表.get(route)
+                if r is None:
+                    bad.append('%s: 未登记的入口 Router.%s' % (fn, route))
+                    continue
+                dest = r['dest']
+            if not _allow(me, dest):
+                bad.append('%s -> %s（未登记为上下文入口）' % (fn, dest))
+    return bad
+
+
+def _sizes(name):
+    """页面里所有字号，一律还原成数值字符串，用来断言「只用了几档」。
+    11.21.15：参数可能是条件表达式（earlier 只认 setTextSize(数字) / (token)，把
+    setTextSize(qa > x ? 13f : 12f) 这类整个漏掉了）。现在按语句取整个参数：里面有 TS_* token
+    就收 token，没有就收里面的数字——漏检一条就等于允许偷偷塞新档位。"""
+    out = []
+    s = rd(name)
+    for m in re.finditer(r'setTextSize\(([^;]*)\);', s):
+        expr = m.group(1)
+        toks = re.findall(r'Ui\.(TS_[A-Z0-9_]+)', expr)
+        if toks:
+            for tk in toks:
+                out.append(_TOK.get(tk, tk))
+        else:
+            # 只认「字号字面值」：Java 里浮点字号必带 f（13f / 9f / 15.5f），
+            # 不带 f 的数字多半是条件里的阈值（basv + 6、qa - 4），不能当成档位
+            for n in re.findall(r'(\d+(?:\.\d+)?)f', expr):
+                out.append(n)
+    # 11.21.9：字号也可能写在 Ui.t(ctx, TS_*, color) 的第二个参数里，一并算进来
+    for m in re.finditer(r'Ui\.t\([^,]+,\s*Ui\.(TS_[A-Z0-9_]+)', s):
+        out.append(_TOK.get(m.group(1), m.group(1)))
+    return out
+
+
 def _tac_same():
     """名单里每个战法名，必须是本口径过门表里同市场档+同加分档+同窗口的那一条，或老实写「格子表」"""
     try:
@@ -442,9 +584,23 @@ def _diag_sheet():
 def _pipe_seat():
     t = io.open(os.path.join(ROOT, 'tools', 'pipeline.py'), encoding='utf-8').read()
     i6 = t.find('L("L6"')
-    seg = t[i6:i6 + 900]
+    i5 = t.find('L("L5"')
+    seg = t[i6:i5 if i5 > i6 else i6 + 2000]
     return ('gen_seat.py' in seg and '"90"' in seg and 'seats.json' in seg
             and '("seats.json", "席位画像")' in t)
+
+
+def _pipe_strong_track():
+    t = io.open(os.path.join(ROOT, 'tools', 'pipeline.py'), encoding='utf-8').read()
+    i6 = t.find('L("L6"')
+    i5 = t.find('L("L5"')
+    seg = t[i6:i5 if i5 > i6 else i6 + 2000]
+    stp = os.path.join(ROOT, 'tools', 'strong_track.py')
+    st = io.open(stp, encoding='utf-8').read() if os.path.exists(stp) else ''
+    return ('strong_track.py' in seg and 'strong_track.json' in seg
+            and 'nx4' in st and 'ok4' in st and 'y15' in st
+            and all(k in st for k in ('winRate4', 'plRatio4', 'fade4', 'ddWorst10', 'maxDd4'))
+            and 'build_watch' in st and 'cacheLatest' in st and 'stale' in st)
 
 CHECKS = {
     '详情页跳转行含资金观察且顺序同页面、带上榜才给入口': lambda: _dd_jumps(),
@@ -452,6 +608,7 @@ CHECKS = {
     '池行数字走等宽，刷新不横向抖': lambda: _tnum(),
     '诊断弹层补均价与高低振幅，池行关掉也查得到': lambda: _diag_sheet(),
     '席位画像纳入夜间链，发布前与资金表一起校验日期': lambda: _pipe_seat(),
+    '强势榜台账记账结算挂 L6，回填 T+1/T+4 表现、成妖标签与胜率/盈亏比/回撤监控': lambda: _pipe_strong_track(),
     'L6 依赖 L4 且排在 L5 之前，L5 依赖 L4 与 L6': lambda: _pipe_l6(),
     '发布时校验资金表日期，不一致即失败': lambda: _pipe_l5_gate(),
     '详情页资金卡补入 10 日频次与近 5 日汇总': lambda: _detail_card(),
@@ -499,9 +656,10 @@ CHECKS = {
         'Num.amtSigned' in rd('StDetailActivity.java')
         and 'void buildLhb(final Lhb.F f)' in rd('StDetailActivity.java')
         and 'Palette.TXT1);' in rd('StDetailActivity.java')),
+    # 11.21.8：首页入口改走 Router.lhb（类名只允许在 Router.java 出现），断言随之看 Router 调用
     '有独立龙虎榜页且首页有入口': lambda: (
         'class LhbActivity extends Activity' in rd('LhbActivity.java')
-        and 'LhbActivity.class' in rd('StMainActivity.java')
+        and 'Router.lhb(' in rd('StMainActivity.java')
         and '.LhbActivity' in io.open(os.path.join(ROOT, 'AndroidManifest.xml'),
                                      encoding='utf-8').read()),
     '列表页把「判不出」写在页面上，不只写在详情卡': lambda: (
@@ -551,16 +709,120 @@ CHECKS = {
     # 9.3.7：视觉统一收口——卡标题不再用装饰色（原来五张卡金/绿/棕/棕/紫，颜色失去含义），
     # 改为统一 三级灰 + 左竖线；画像卡并进统一卡底；字号从 13 档收到 6 档
     '卡标题按语义分色（五张卡两两不同）': lambda: (
-        'tv.setTextColor(color);' in rd('StDetailActivity.java')
+        # 11.21.9：标题小件改走 Ui.t 后，颜色由工厂第二个参数给，原 setTextColor(color) 行已合并
+        'TextView tv = Ui.t(this, Ui.TS_BODY, color);' in rd('StDetailActivity.java')
         and 'Palette.M30, "sec_struct"' in rd('StDetailActivity.java')
         and '环境 · 板块 / 资金 / 避雷 / 评分", Palette.ACCENT' in rd('StDetailActivity.java')
         and '这样 · 三个级别' not in rd('StDetailActivity.java')),
     '三层画像卡保持深一档底': lambda: (
         'pcard.setBackground(Ui.bg(Palette.SUB, Palette.STROKE_SOFT, Ui.R_BTN, this));'
         in rd('StDetailActivity.java')),
-    '详情页字号收敛六档': lambda: sorted(set(
-        __import__('re').findall(r'setTextSize\((\d+(?:\.\d+)?)f?\)', rd('StDetailActivity.java')))) ==
-        ['10.5', '12', '13', '16', '19', '28'],
+    # 11.21.6：10.5 / 13 改走 Ui.TS_MICRO / Ui.TS_TITLE2（数值不变）。断言改成先把 token 还原成数值，
+    # 仍然只允许这六档——要收敛的是「档位数」，不是「必须把数字写死在页面文件里」。
+    # 11.21.6：10.5 / 13 改走 token 之后，把 token 也还原成数值来看「一共用了哪几档」。
+    # 实际是 8 档（六个字面档 + 早就在用的 11.5 / 12.8 两个 token 档），所以断言从「只能六档」
+    # 改成「只能这八档」——要防的是随手塞进 13.7、14.2 这类新档位，不是禁止用 token。
+    # 11.21.8：跳转统一走 Router。两条断言：路由入口齐 + 页面里不许再出现跨页硬编码类名。
+    # 11.21.9：视图工厂。详情页是第一页迁移的，只校验「确实在用它」和「字号不绕开档位」。
+    '详情页视图构造走 Ui.t 工厂': lambda: rd('StDetailActivity.java').count('Ui.t(') >= 60,
+    'Ui.t 只接受档位字号': lambda: (
+        'public static TextView t(Context c, float size, int color)' in rd('Ui.java')
+        and not re.search(r'Ui\.t\([^,]+, *\d', rd('StDetailActivity.java'))),
+    # 11.21.12：第二页迁板块页。46 处合并（57 处里能确定「颜色不依赖后算变量」的那批），
+    # 剩 13 处是条件分支设色、跨函数赋值、颜色依赖后算变量，机械替换会改语义，保留原写法。
+    '板块页视图构造走 Ui.t 工厂': lambda: rd('BlockActivity.java').count('Ui.t(') >= 45,
+    '板块页字号只用 token 档位': lambda: (
+        rd('BlockActivity.java').count('setTextSize(') > 0
+        and not re.search(r'setTextSize\(\d', rd('BlockActivity.java'))),
+    # 11.21.13：第三页迁战法页。58 处里合并 53 处、删 116 行，剩 6 处（条件分支设色 / 跨函数赋值）。
+    # 该页颜色一律来自 TX/GY/OR/BL 这类语义常量，所以合并比例比板块页更高。
+    '战法页视图构造走 Ui.t 工厂': lambda: rd('StTacActivity.java').count('Ui.t(') >= 50,
+    '战法页字号只用 token 档位': lambda: (
+        rd('StTacActivity.java').count('setTextSize(') > 0
+        and not re.search(r'setTextSize\(\d', rd('StTacActivity.java'))),
+    # 11.21.14：第四页迁资金页（LhbActivity）。31 处合并 22 处、删 50 行；剩 9 处主要是
+    # 「只设字号、颜色交给 Ui.sg 富文本」的行，合并会把颜色硬钉成单色，反而丢掉涨跌着色。
+    '资金页视图构造走 Ui.t 工厂': lambda: rd('LhbActivity.java').count('Ui.t(') >= 20,
+    '资金页字号只用 token 档位': lambda: (
+        rd('LhbActivity.java').count('setTextSize(') > 0
+        and not re.search(r'setTextSize\(\d', rd('LhbActivity.java'))),
+    # 11.21.15：第五页迁名单页（StListActivity），视图工厂在全站主要页面收口完成。
+    # 该页还有一处「量能档」字号是按条件变的，顺手换成了 TS_TITLE2/TS_TINY/TS_BODY，
+    # 其中 12f→TS_BODY(12.8)：12 本来就不在阶梯上，并入最近一档，避免阶梯外又开一个档。
+    '名单页视图构造走 Ui.t 工厂': lambda: rd('StListActivity.java').count('Ui.t(') >= 20,
+    '名单页字号只用既定档位': lambda: sorted(set(_sizes('StListActivity.java'))) ==
+        ['10.5', '11', '11.5', '12.8', '13', '17'],
+    # 11.21.15：五页迁完之后，把「Ui.t 只收 token 字号」从详情页一条扩到全工程——
+    # 任何一个页面都不许把字面数字塞进工厂，否则阶梯就又从后门破了。
+    '全工程 Ui.t 只用 token 字号': lambda: not any(
+        re.search(r'Ui\.t\([^,]+, *\d', rd(f))
+        for f in os.listdir(SRC) if f.endswith('.java')),
+    # 11.21.15：开全工程门禁时才发现首页还留着 9f / 8.5f / 15.5f / 13.2f 四处字面值（上一版
+    # 只查详情页没发现）。9 / 8.5 是胶囊与细条，值不能动，补成 TS_PILL / TS_XS；
+    # 15.5→TS_H2(15)、13.2→TS_TITLE2(13) 差 0.5/0.2，并入阶梯。
+    '首页字号只用既定档位': lambda: sorted(set(_sizes('StMainActivity.java'))) ==
+        ['10.5', '11', '11.5', '12.8', '13', '15', '17', '8.5', '9'],
+    # 11.21.16：最小触控框 44dp。返回链接原来只有 22~30dp，两行挨着时经常点到隔壁；
+    # Ui.btn 固定 32dp、设置页按钮 42dp、战法页翻页 ‹ › × 也是 24dp 左右。
+    '返回入口统一 44dp 触控框': lambda: all(
+        'Ui.tap(' in rd(f) for f in os.listdir(SRC)
+        if f.endswith('Activity.java') and '"‹ 返回"' in rd(f)),
+    '可点按钮统一走最小触控框': lambda: (
+        'dp(c, HIT)' in rd('Ui.java')
+        and 'return Ui.tap(t);' in rd('StTacActivity.java')
+        and 'Ui.tap(v);' in rd('SettingsActivity.java')
+        and 'public static View tap(View v)' in rd('Ui.java')),
+    '触控框尺寸单一出处': lambda: (
+        'public static final int HIT = 44;' in rd('Ui.java')
+        and 'dp(v.getContext(), HIT)' in rd('Ui.java')),
+    # 11.21.17：同义文案收敛。同一个动作（行情取新数）以前在六个页面各写一套：
+    # 「刷新 / 重取 / 重试 / 重拉」；表这个动作也是「拉表 / 重拉表 / 重拉 / 取数」。
+    # 现在固定三分：行情=刷新、表=拉表、结构=重算；「重试」只留给「上次失败再来一次」。
+    '刷新类文案不再出现「重取/重拉/重跑」': lambda: not [
+        (f, t) for f, t in _ui_strings()
+        if any(w in t for w in ('重取', '重拉', '重跑', '重下', '重新加载', '重新获取'))],
+    '界面文案池可枚举（去注释后仍有字面量）': lambda: len(_ui_strings()) > 200,
+    # 今日条两个数字同源 GapLocal（先卖读 K_TRACK、出票读 K_CAND），落点必须是同源的战法页「今日」tab；
+    # 工作台「战法库」行进同一页的「战法库」tab。同名标签「战法库」仍只工作台一处，今日条是状态摘要、不叫这名。
+    '首页导航标签无重复（战法库只有一扇门）': lambda: (
+        len(re.findall(r'hubRow\("战法库"', rd('StMainActivity.java'))) == 1
+        and 'Router.tac(StMainActivity.this)'
+            in rd('StMainActivity.java').split('todayBar.setOnClickListener')[1].split('todayBar.setOnLongClickListener')[0]),
+    # 11.21.18：筛选胶囊刻意不抬到 44dp——一行四五颗抬到 44 会变两行、12sp 字在胶囊里浮空。
+    # 但高度必须只有一档：原来 32 与 34 混用，肉眼几乎看不出，改样式时容易只改到一处。
+    '筛选胶囊高度只有一档（34dp，刻意不抬 HIT）': lambda: (
+        sorted({m for f in os.listdir(SRC) if f.endswith('.java')
+                for m in re.findall(r'chipLp\(this,\s*(\d+)\)', rd(f))}) == ['34']
+        and 'HIT' not in rd('Ui.java').split('public static LinearLayout.LayoutParams chipLp')[1].split('}')[0]),
+    '路由入口覆盖外围十页': lambda: all(
+        ('static Intent ' + n + '(') in rd('Router.java')
+        for n in ['settings', 'diag', 'diagFor', 'help', 'history', 'theme', 'lhb', 'block', 'blockFor',
+                  'index', 'tacTrack', 'main', 'mainFor', 'launchFor']),
+    '页面里无跨页硬编码跳转': lambda: _cross_intent() == [],
+    # 11.21.11：目的地表。Router 只管「怎么跳」，这张表管「谁能进哪页」：
+    # 每一页只登记一个正门，其余入口必须显式写进上下文列；没登记的调用点直接失败。
+    '目的地表覆盖 Router 全部入口': lambda: (
+        {r['route'] for r in _nav_rows()} == _router_entries()
+        and all(('static Intent ' + r['route'] + '(') in rd('Router.java') for r in _nav_rows())),
+    '页面入口受目的地表约束': lambda: _nav_calls() == [],
+    '目的地表目标页都存在': lambda: all(
+        os.path.exists(os.path.join(SRC, r['dest'] + '.java')) for r in _nav_rows()),
+    '每个页面只有一个正门': lambda: all(
+        len({r['canon'] for r in _nav_rows() if r['dest'] == d}) == 1
+        for d in {r['dest'] for r in _nav_rows()})
+        and all(r['canon'] for r in _nav_rows()),
+    # 11.36.0：应用版本（versionName+code）在设置页脚与帮助页上屏，排查对表看得见；
+    # 历史/板块热度正门实际在首页，设置页不挂这两个入口，目的地表与实现对齐。
+    '应用版本在设置页与帮助页上屏': lambda: (
+        'versionName' in rd('SettingsActivity.java') and 'versionCode' in rd('SettingsActivity.java')
+        and 'versionName' in rd('HelpActivity.java') and 'versionCode' in rd('HelpActivity.java')),
+    '历史/板块热度正门对齐首页且设置页无重复正门': lambda: (
+        {r['route']: r['canon'] for r in _nav_rows()}.get('history') == 'StMainActivity'
+        and {r['route']: r['canon'] for r in _nav_rows()}.get('theme') == 'StMainActivity'
+        and 'Router.history(' not in rd('SettingsActivity.java')
+        and 'Router.theme(' not in rd('SettingsActivity.java')),
+    '详情页字号只用既定档位': lambda: sorted(set(_sizes('StDetailActivity.java'))) ==
+        ['10.5', '11.5', '12.8', '13', '17', '28'],
     '状态偏好顺风金/逆风刹车 不占涨跌色': lambda: (
         'fs > 0 ? Palette.KEY : (fs < 0 ? Palette.STOP' in rd('StDetailActivity.java')),
     '结构位进场金 / 离场琥珀红': lambda: (
@@ -847,10 +1109,14 @@ CHECKS = {
             rd(f) for f in ('RefreshService.java', 'RefreshJob.java')))
         and not any(('priceAlert' in rd(f) or 'alertHist' in rd(f))
                     for f in os.listdir(SRC) if f.endswith('.java')),
-    '设置页分节（刷新/推送/数据源/清单/开关与工具）': lambda: all(k in rd('StMainActivity.java')
-        for k in ['sec("刷新")', 'sec("推送")', 'sec("数据源")', 'sec("清单")', 'sec("开关与工具")'])
+    # 11.20.3：整组设置全搬进 SettingsActivity，分节用 Dz.head（五节一一对上），
+    # 首页只留 sec() 那个分节样式的实现与「手动刷新」一节的样式常量，作废的空标题不留在首页。
+    '设置页分节（刷新/推送/数据源/清单/开关与工具）': lambda: (
+        all(('Dz.head(this, "%s"' % k) in rd('SettingsActivity.java')
+            for k in ['刷新', '推送', '数据源', '清单', '开关与工具'])
+        and 'class SettingsActivity' in rd('SettingsActivity.java')
         and 'LinearLayout sec(String t)' in rd('StMainActivity.java')
-        and 'setBackgroundColor(Palette.CODE)' in rd('StMainActivity.java'),
+        and 'setBackgroundColor(Palette.CODE)' in rd('StMainActivity.java')),
     '自动间隔设置可读写': lambda: has('Store.java', 'interval'),
     # 8.39.1：小字原来把快照价标成「昨收」，实时涨跌也按快照算——必须由涨跌幅反推昨收
     '小字显示昨收与刷新时刻': lambda: has('Tech.java', 'static double prevClose(')
@@ -901,9 +1167,10 @@ CHECKS = {
     # 8.19.0 模型线（第二意见）：只展示、不改判定；两套 UI 都要接；可关；默认开
     '模型线只做展示不改判定': lambda: has('ModelPick.java', '不改可做线') and ('ModelPick' not in rd('Data.java')),
     '模型线地址与缓存独立': lambda: has('WrSync.java', 'modelUrl', 'K_MODEL', 'ModelPick.apply'),
+    # 11.20.3：模型线开关随「开关与工具」搬进设置页，开关文案改从 SettingsActivity 取
     '两套 UI 都接了模型证据': lambda: has('StTrackActivity.java', 'ModelPick.markable')
         and has('StDetailActivity.java', 'ModelPick.title')
-        and has('StMainActivity.java', 'ModelPick.toggleText'),
+        and has('SettingsActivity.java', 'ModelPick.toggleText'),
     '模型证据可一键关闭且默认开': lambda: has('ModelPick.java', 'getBoolean(K_ON, true)'),
     'APK 内包含核心类': apk_has_classes,
     '规则条目：改动即校验 已登记': lambda: any(f['id'] == 'F-060' and '不得升版本' in f['spec']
@@ -1145,6 +1412,13 @@ CHECKS = {
         and '"board.json"' in io.open(os.path.join(ROOT, 'tools', 'build_cdn_map.py'), encoding='utf-8').read()
         and 'board.json' in json.load(io.open(os.path.join(ROOT, 'assets', 'tbl_digest.json'), encoding='utf-8'))['files']
         and 'board.json' in json.load(io.open(os.path.join(ROOT, 'assets', 'cdn_map.json'), encoding='utf-8')),
+    '强榜逐日对比表随包内置且四份清单口径一致': lambda: os.path.exists(os.path.join(ROOT, 'assets', 'strong_daily.json'))
+        and '"strong_daily.json"' in io.open(os.path.join(ROOT, 'tools', 'manifest.py'), encoding='utf-8').read()
+        and '"strong_daily.json"' in io.open(os.path.join(ROOT, 'tools', 'build_cdn_map.py'), encoding='utf-8').read()
+        and 'strong_daily.json' in json.load(io.open(os.path.join(ROOT, 'assets', 'tbl_digest.json'), encoding='utf-8'))['files']
+        and 'strong_daily.json' in json.load(io.open(os.path.join(ROOT, 'assets', 'cdn_map.json'), encoding='utf-8'))
+        and 'strong_daily.json' in rd('WrSync.java')
+        and '"strong_daily.json"' in rd('Strong.java'),
     '板块页给没有本地行情的票补名称且允许点进详情': lambda: has(
         'Data.java', 'public static String uniName(Context c, String code)', 'universe.json')
         and has('BlockActivity.java', 'View rowThin(', 'Router.detail(BlockActivity.this, Data.BID'),

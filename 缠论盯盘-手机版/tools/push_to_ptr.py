@@ -38,6 +38,9 @@ import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DIST = os.path.join(ROOT, 'dist', 'ptr')
+# PC 端「检查更新」读的是仓库里的 pc/version.json（Serve 里硬编码了这个路径）。
+# 正本放在这里，每次投递顺手带上，免得仓库里那份过期或被漏推。
+VER_SRC = os.path.join(ROOT, 'pc_version.json')
 
 
 def sh(cmd, cwd=None, check=True, as_list=False):
@@ -97,6 +100,8 @@ def main():
     ap.add_argument('--push-url', default='', help='git@... remote for push; default = repo')
     ap.add_argument('--dry', action='store_true')
     ap.add_argument('--no-verify', action='store_true')
+    ap.add_argument('--ver', default=VER_SRC,
+                    help='pc 版本文件正本，publish 成仓库里的 pc/version.json；默认 pc_version.json')
     a = ap.parse_args()
 
     if not os.path.isfile(os.path.join(DIST, 'latest.json')):
@@ -124,6 +129,22 @@ def main():
         p = os.path.join(src_dir, name)
         shutil.rmtree(p) if os.path.isdir(p) else os.remove(p)
 
+    # 4.19.3 起：仓库里除了 ptr/ 还要有 pc/version.json ——
+    # PC 端 /api/update 硬编码读这个路径，缺了就回 http 404。
+    # 注意上面刚把工作树清空了，这一份必须在清空之后写。
+    ver = {}
+    if os.path.isfile(a.ver):
+        try:
+            ver = json.load(open(a.ver, encoding='utf-8'))
+        except Exception as e:
+            sys.stderr.write('WARN: 版本文件不是合法 JSON，跳过：%s\n' % e)
+            ver = {}
+    else:
+        sys.stderr.write('WARN: 没有版本文件 %s，本次不更新 pc/version.json\n' % a.ver)
+    if ver.get('ver'):
+        os.makedirs(os.path.join(src_dir, 'pc'), exist_ok=True)
+        shutil.copy(a.ver, os.path.join(src_dir, 'pc', 'version.json'))
+
     out = os.path.join(src_dir, 'ptr')
     os.makedirs(out, exist_ok=True)
     copied = 0
@@ -141,8 +162,8 @@ def main():
         else:
             missing.append(name)
     shutil.copy(os.path.join(DIST, 'latest.json'), os.path.join(out, 'latest.json'))
-    print('staged %d/%d tables, asof=%s%s' % (
-        copied, len(tables), asof,
+    print('staged %d/%d tables, asof=%s, ver=%s%s' % (
+        copied, len(tables), asof, (ver.get('ver') or '-'),
         ('  MISSING: ' + ', '.join(missing[:5])) if missing else ''))
 
     if a.dry:
@@ -150,7 +171,7 @@ def main():
         return 0
 
     sh(['git', 'add', '-A'], cwd=src_dir)
-    msg = a.msg or ('ptr asof=%s tables=%d' % (asof, copied))
+    msg = a.msg or ('ptr asof=%s tables=%d ver=%s' % (asof, copied, ver.get('ver') or '-'))
     has_head = sh(['git', 'rev-parse', 'HEAD'], cwd=src_dir, check=False).returncode == 0
     dirty = bool(sh(['git', 'status', '--porcelain'], cwd=src_dir).stdout.strip())
     if has_head and not dirty:
@@ -172,6 +193,11 @@ def main():
         p = sh(['curl', '-sS', '--max-time', '20', '-o', '/dev/null',
                 '-w', '%{http_code}', u], check=False)
         print('raw latest.json -> HTTP %s' % p.stdout.strip())
+        if ver.get('ver'):
+            v = raw_url(a.repo, branch, 'pc/version.json')
+            p2 = sh(['curl', '-sS', '--max-time', '20', '-o', '/dev/null',
+                     '-w', '%{http_code}', v], check=False)
+            print('raw pc/version.json -> HTTP %s' % p2.stdout.strip())
         print('PC: put this one line in data/ptr_url.txt ->  %s' % u)
     return 0
 

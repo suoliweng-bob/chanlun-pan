@@ -41,6 +41,8 @@ public class PtrPull {
     public static volatile long AT = 0L;
     /** 连续失败次数：≥3 就在顶栏标黄，别让它静默 */
     public static volatile int FAILN = 0;
+    /** 最近一次真正读通的源（多源回退后可能不是配置里的那个地址） */
+    public static volatile String SRC = "";
 
     static final java.util.concurrent.atomic.AtomicBoolean RUNNING =
             new java.util.concurrent.atomic.AtomicBoolean(false);
@@ -111,9 +113,31 @@ public class PtrPull {
         return "";
     }
 
+    /**
+     * 5.0：一条指针配多个源。raw.githubusercontent.com 在国内是**间歇可达**，
+     * 通的时候一切正常、断的时候静默等下一个节拍——这正是"有时候能更新、忽然停在某天"的来源。
+     * 这里按同一条路径派生镜像，逐个试，第一个读通的就用它的 base 换算表地址。
+     */
+    static java.util.List<String> cands(String url) {
+        java.util.LinkedHashSet<String> s = new java.util.LinkedHashSet<>();
+        String t = url == null ? "" : url.trim();
+        if (t.isEmpty()) return new java.util.ArrayList<>();
+        s.add(t);
+        String raw = "https://raw.githubusercontent.com/";
+        if (t.startsWith(raw)) {
+            String[] p = t.substring(raw.length()).split("/", 4);
+            if (p.length >= 3 && !p[0].isEmpty() && !p[1].isEmpty() && !p[2].isEmpty()) {
+                String path = (p.length > 3) ? p[3] : "latest.json";
+                s.add("https://cdn.jsdelivr.net/gh/" + p[0] + "/" + p[1] + "@" + p[2] + "/" + path);
+                s.add("https://ghproxy.net/" + t);
+            }
+        }
+        return new java.util.ArrayList<>(s);
+    }
+
     /** 读一处"指针或表"的正文：http 走网络，其余按本地文件读 */
     static String readLoc(String loc) throws Exception {
-        if (isHttp(loc)) return Data.http(loc, null, "UTF-8", 6000, 9000);
+        if (isHttp(loc)) return Data.http(loc, null, "UTF-8", 8000, 16000);
         return new String(Files.readAllBytes(java.nio.file.Paths.get(loc.trim())), StandardCharsets.UTF_8);
     }
 
@@ -159,20 +183,44 @@ public class PtrPull {
                 LAST = "投递目录还没有 latest.json（等第一次投放）";
                 return LAST;
             }
-            String txt;
-            try {
-                txt = readLoc(url);
-            } catch (Throwable t) {
-                FAILN++;
-                LAST = "指针拉取失败（第 " + FAILN + " 次）";
-                // 4.5.28：把异常原文留在回执里。之前这里只写一句话，detail 是空的，
-                // 换个网络环境就完全看不出是 DNS、证书、还是被站点挡了 UA。
-                writeDetail(data, url, null, LAST, 0, 0, 0, brief(t));
-                return LAST;
+            String txt = null;
+            String usePtr = url;
+            java.util.List<String> cs = cands(url);
+            StringBuilder why = new StringBuilder();
+            String today = new java.text.SimpleDateFormat("yyyyMMdd").format(new java.util.Date());
+            String bestAs = "";
+            for (String c : cs) {
+                long c0 = System.currentTimeMillis();
+                try {
+                    String got = readLoc(c);
+                    long ms = System.currentTimeMillis() - c0;
+                    if (got == null || got.trim().length() < 10) throw new java.io.IOException("内容为空");
+                    String as = "";
+                    try { as = new JSONObject(got.trim()).optString("asof", "").trim(); }
+                    catch (Throwable t) { throw new java.io.IOException("指针不是 JSON"); }
+                    if (why.length() > 0) why.append(" | ");
+                    why.append(hostOf(c)).append(" ok ").append(ms).append("ms asof=").append(as);
+                    // 镜像可能还挂着旧版指针（jsDelivr 对分支引用有缓存）。取 asof 最新的那一份，
+                    // 已经拿到今天这份就不再往下试，省掉一次往返。
+                    if (txt == null || as.compareTo(bestAs) > 0) {
+                        txt = got;
+                        usePtr = c;
+                        bestAs = as;
+                    }
+                    if (as.equals(today)) break;
+                } catch (Throwable t) {
+                    long ms = System.currentTimeMillis() - c0;
+                    if (why.length() > 0) why.append(" | ");
+                    why.append(hostOf(c)).append(" 失败 ").append(ms).append("ms: ").append(brief(t));
+                }
             }
+            if (txt != null) SRC = usePtr;
             if (txt == null || txt.trim().length() < 10) {
                 FAILN++;
-                LAST = "指针内容为空";
+                LAST = "指针拉取失败（第 " + FAILN + " 次"
+                        + (cs.size() > 1 ? "·" + cs.size() + " 个源都不通" : "") + "）";
+                // 4.5.28/5.0：失败也刷新明细，别让面板继续展示上一轮"同版 31 张"当成正常
+                writeDetail(data, url, null, LAST, 0, 0, 0, why.toString());
                 return LAST;
             }
             JSONObject j = new JSONObject(txt.trim());
@@ -188,7 +236,7 @@ public class PtrPull {
                 if (isMeta(fn)) continue;
                 JSONObject v = tb.optJSONObject(fn);
                 String u0 = (v == null) ? tb.optString(fn, "") : v.optString("url", "");
-                String u = resolve(url, u0);
+                String u = resolve(usePtr, u0);
                 if (u.isEmpty()) { miss++; continue; }
                 String want = (v == null) ? "" : v.optString("md5", "").trim();
                 File dst = new File(assets, new File(fn).getName());
@@ -265,7 +313,7 @@ public class PtrPull {
             LAST = (isHttp(url) ? "指针表：" : "指针表（本地）：") + "更新 " + upd + " 张、同版 " + skip + " 张"
                     + (fail > 0 ? "、失败 " + fail + " 张" : "")
                     + (miss > 0 ? "、无地址 " + miss + " 张" : "");
-            DETAIL = new JSONObject().put("at", AT).put("url", url)
+            DETAIL = new JSONObject().put("at", AT).put("url", url).put("src", SRC)
                     .put("upd", upd).put("same", skip).put("fail", fail)
                     .put("items", det).toString();
             writeDetail(data, url, det, LAST, upd, skip, fail);
@@ -277,6 +325,18 @@ public class PtrPull {
         } finally {
             RUNNING.set(false);
         }
+    }
+
+    /** 只留域名给回执看：raw.githubusercontent.com / cdn.jsdelivr.net / ghproxy.net */
+    static String hostOf(String u) {
+        try {
+            String t = u.trim();
+            int p = t.indexOf("://");
+            if (p < 0) return "local";
+            String rest = t.substring(p + 3);
+            int q = rest.indexOf('/');
+            return q < 0 ? rest : rest.substring(0, q);
+        } catch (Throwable t) { return "?"; }
     }
 
     /** 落一份明细：data/ptr/last.json（覆盖）+ data/journal/ptr-<日期>.json（按天追加） */

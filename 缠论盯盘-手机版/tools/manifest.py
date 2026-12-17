@@ -54,6 +54,12 @@ DEFAULT = [
     "wr_zigzag.json", "wr_strict.json",     # 判定表原始件（客户端真读的是这两份，不是 winrate2_*）
     "prof.txt",                             # 画像卡的紧凑文本件
     "maxexp.json",                          # 三口径展示表（两口径共用）
+    # 2026-12-15：强势观察榜（第三套独立口径，与稳健名单物理隔离，只做形态观察）
+    "pullback.json", "shouyin.json",
+    # 2026-12-16：强榜 T+1 三档对照快照（早盘/午盘/收盘），随强榜一并分发
+    "strong_overlay.json",
+    # 2026-12-16：强榜逐日走妖观察对比（台账派生，跨批关联与走妖分层，只读陈列）
+    "strong_daily.json",
 ]
 
 
@@ -64,6 +70,9 @@ def caliber_of(name):
         return "zigzag"
     if n == "regime.json":
         return "shared"
+    # 强势观察榜：第三套独立口径，与稳健名单物理隔离
+    if n in ("pullback.json", "shouyin.json", "strong_overlay.json", "strong_daily.json"):
+        return "strong"
     if "strict" in n:
         return "strict"
     if "zigzag" in n:

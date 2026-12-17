@@ -51,11 +51,20 @@ public final class Lhb {
     public static String src = "";
     static String date = "";
     static int n = 0;
+    /** 12-13（11.27.0）：产线在 lhb.json 里追加的 trk 段——次日候选的记账结算汇总。
+     *  它是派生字段（gen_tomorrow_track.py 写入），不是原始龙虎榜数据；没有就是 null。 */
+    static JSONObject trk = null;
+    /** 11.29.0：全 A 历史「同类形态」次日分布（gen_pattern_stats.py 派生，挂在 lhb.json 的 pat 段） */
+    static JSONObject pat = null;
     static final HashMap<String, F> M = new HashMap<String, F>();
 
     public static boolean ok() { return ok; }
     public static String date() { return date; }
     public static int n() { return n; }
+    /** 次日候选的记账结算汇总（可能为 null：产线没跑 gen_tomorrow_track 或旧表）。 */
+    public static JSONObject trkOf() { return trk; }
+    /** 同类形态统计：{"n":样本总数,"cells":格子数,"k":{key:[n,上涨%,≥5%,≥9.5%,均涨,次日最高均,开盘均]}} */
+    public static JSONObject patOf() { return pat; }
 
     /** 11.11.1：列表页要遍历，按代码字典序返回（稳定顺序，页面自己再排） */
     public static java.util.ArrayList<String> codes() {
@@ -77,6 +86,8 @@ public final class Lhb {
             JSONObject j = new JSONObject(s);
             date = j.optString("date", "");
             n = j.optInt("n", 0);
+            trk = j.optJSONObject("trk");
+            pat = j.optJSONObject("pat");
             M.clear();
             JSONObject st = j.optJSONObject("stocks");
             Iterator<String> it = st == null ? null : st.keys();

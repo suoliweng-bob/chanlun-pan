@@ -69,4 +69,30 @@ class Router {
     /** 11.6.0：今日名单整页。名单内容来自 Data.PKP，不需要传参，口径由 Data.BID 决定 */
     static Intent pick(Activity a) { return same(a, Data.BID, K_PICK); }
     static Intent detail(Activity a, String code) { return detail(a, Data.BID, code); }
+
+    // ---- 11.21.8：外围页面（设置/诊断/帮助/历史/主题/资金/板块/指数/战法追踪/首页）也走这里 ----
+    // 原先这十页在各自调用点各写一遍 new Intent(..., XxxActivity.class)，共 32 处，谁都能随手改目的地。
+    // 归到 Router 之后，门禁可以断言「除本文件外出现跨页 XxxActivity.class 即失败」。
+    static Intent settings(Activity a) { return new Intent(a, SettingsActivity.class); }
+    static Intent diag(Activity a) { return new Intent(a, DiagListActivity.class); }
+    static Intent diagFor(android.content.Context c) { return new Intent(c, DiagListActivity.class); }
+    static Intent help(Activity a) { return new Intent(a, HelpActivity.class); }
+    static Intent history(Activity a) { return new Intent(a, HistoryActivity.class); }
+    static Intent theme(Activity a) { return new Intent(a, ThemeActivity.class); }
+    static Intent lhb(Activity a) { return new Intent(a, LhbActivity.class); }
+    static Intent block(Activity a) { return new Intent(a, BlockActivity.class); }
+    static Intent blockFor(android.content.Context c) { return new Intent(c, BlockActivity.class); }
+    static Intent index(Activity a, int idx) {
+        Intent i = new Intent(a, IndexActivity.class);
+        i.putExtra("idx", idx);
+        return i;
+    }
+    static Intent tacTrack(Activity a) { return new Intent(a, StTacTrackActivity.class); }
+    /** 2026-12-15：强势观察榜（回踩承接 / 首阴回调），第三套独立口径 */
+    static Intent strong(Activity a) { return new Intent(a, StrongActivity.class); }
+    /** 首页自身实例（回首页/桌面小件/通知），不带参数，调用方自己加 flags 与 extras */
+    static Intent main(Activity a) { return new Intent(a, StMainActivity.class); }
+    static Intent mainFor(android.content.Context c) { return new Intent(c, StMainActivity.class); }
+    /** 通知壳用的启动页 */
+    static Intent launchFor(android.content.Context c) { return new Intent(c, MainActivity.class); }
 }

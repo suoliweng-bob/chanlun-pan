@@ -1,0 +1,424 @@
+package com.doubao.chanlun;
+
+import android.content.Context;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.Iterator;
+import java.util.List;
+import java.util.Map;
+
+/**
+ * 2026-12-15：强势观察榜（产线 tools/strong_scan.py 生成，assets/pullback.json / shouyin.json）。
+ *
+ * 第三套独立口径，与现有稳健名单物理隔离，只做形态观察，不进首选、不出买卖点、不承诺收益。
+ * 两个榜：
+ *   · pullback 回踩承接：昨涨停今未封板，1 板温和承接 / 高标断板回踩；
+ *   · shouyin 首阴回调：连板≥2 后今日首根大跌 ≤-4%。
+ *
+ * 历史 edge 依据 strong_backtest.py 对 2021–2026 事件样本的实测；追涨停口径历史为负，未纳入。
+ * 表走固定地址指针下发，本机缓存优先、包内兜底；缺表就空态，不补 0、不编造。
+ */
+public final class Strong {
+
+    public static final class Row {
+        public String code = "", name = "", bname = "";
+        public double price, ch, vr, amt, f5, ma5d, dd;
+        public int prevLu;
+        public boolean lu;
+        public int tier = 4;          // 1 高标龙头(≥4板) / 2 高标回踩(3板) / 3 中等(2板) / 4 观察(1板)
+        public boolean hotFund;       // 池内 5 日净额前 25%，资金确认
+        public final List<String> tags = new ArrayList<String>();
+        // T+1 三档对照（strong_overlay.json）：缺档/缺票 set=false，不补 0。
+        public final OV morning = new OV(), noon = new OV(), close = new OV();
+    }
+
+    /** 单档对照快照；p 时点价，chgp 相对昨收毛涨跌，vr/turn 量比/换手，o/h/lo 开盘/最高/最低，brkMa5/lowClose 仅收盘档有意义。 */
+    public static final class OV {
+        public boolean set = false;
+        public double chgp = 0, vr = 0, turn = 0;
+        public double p = 0, o = 0, h = 0, lo = 0;
+        public boolean brkMa5 = false, lowClose = false;
+        public String ovTier = "";   // 收盘档承接分层：strong/hold/flat/down/weak/broken；盘中档为空
+    }
+
+    static String date = "", src = "", ovDate = "";
+    static boolean ok = false;
+    static final List<Row> PB = new ArrayList<Row>();
+    static final List<Row> SY = new ArrayList<Row>();
+
+    // ---- 逐日走妖观察对比（strong_daily.json，台账派生，只读陈列）----
+    public static final class DRow {
+        public String c = "", nm = "", pool = "", board = "", ovt = "", demon = "";
+        public int lu, streak, tier;
+        public double ch, f5;
+        public Double nx1, nx4;
+        public boolean hf;
+        public final List<String> role = new ArrayList<String>();
+        public String tierRole = "";                 // 梯队背景档（高标回踩/中等承接/温和观察）
+        public final List<String> actRole = new ArrayList<String>(); // 五角色：龙头/补涨/反包/新面孔/掉队
+        public boolean hasVol = false;   // 仅最新批回填量能/偏离，旧批留空不显
+        public double vr, ma5d, dd;
+    }
+
+    public static final class DDay {
+        public String d = "";
+        public int n, pb, sy;
+        public final List<DRow> rows = new ArrayList<DRow>();
+    }
+
+    public static final class Relay {
+        public String board = "";
+        public final List<String> prev = new ArrayList<String>();
+        public final List<String> cur = new ArrayList<String>();
+    }
+
+    public static final class OvStat {
+        public int n;
+        public boolean small;
+        public double avg1, win;
+    }
+
+    public static final class DLink {
+        public String dp = "", dc = "";
+        public int nPrev, nCur;
+        public final List<String> repeat = new ArrayList<String>();
+        public final List<Relay> relay = new ArrayList<Relay>();
+        public double repeatRate, relayRate;
+        public final Map<String, OvStat> ovtStat = new HashMap<String, OvStat>();
+    }
+
+    /** 题材链节点（与批次行同源）；prevNode 指向昨批同链节点，edge 标 L1 同票 / L2 同板接力。 */
+    public static final class DNode {
+        public String d = "", c = "", nm = "", board = "";
+        public String tierRole = "", ovt = "", demon = "", prevNode = "", edge = "";
+        public int lu, streak, tier;
+        public double ch, f5, vr, ma5d, dd;
+        public Double nx1, nx4;
+        public final List<String> actRole = new ArrayList<String>();
+    }
+
+    public static final class DEdge {
+        public String type = "", from = "", to = "", board = "";
+    }
+
+    /** 按板块归并的题材链；state: continue/diverge/reversal/relay/ebb，空串＝缺档留空。 */
+    public static final class DChain {
+        public String chainId = "", board = "", state = "";
+        public final List<DNode> nodes = new ArrayList<DNode>();
+        public final List<DEdge> edges = new ArrayList<DEdge>();
+    }
+
+    static final List<DDay> DDAYS = new ArrayList<DDay>();
+    static final List<DLink> DLINKS = new ArrayList<DLink>();
+    static final List<DChain> DCHAINS = new ArrayList<DChain>();
+    static String dAsof = "";
+    static boolean dOk = false;
+
+    private Strong() { }
+
+    /** 只读文件，不联网；失败一次不再重试。任一榜读到即算载入成功。 */
+    public static boolean load(Context c) {
+        PB.clear();
+        SY.clear();
+        date = "";
+        src = "";
+        ovDate = "";
+        String sp = read(c, "pullback.json");
+        String ss = read(c, "shouyin.json");
+        if (sp != null && sp.length() > 20) parse(sp, PB);
+        if (ss != null && ss.length() > 20) parse(ss, SY);
+        mergeOverlay(c);
+        loadDaily(c);
+        ok = !PB.isEmpty() || !SY.isEmpty();
+        return ok;
+    }
+
+    /** 读逐日对比台账（strong_daily.json）；缺表留空，不补 0、不造数。 */
+    static void loadDaily(Context c) {
+        DDAYS.clear();
+        DLINKS.clear();
+        DCHAINS.clear();
+        dAsof = "";
+        dOk = false;
+        String s = read(c, "strong_daily.json");
+        if (s == null || s.length() < 20) return;
+        try {
+            JSONObject j = new JSONObject(s);
+            dAsof = j.optString("asof", "");
+            JSONArray days = j.optJSONArray("days");
+            for (int i = 0; days != null && i < days.length(); i++) {
+                JSONObject dj = days.optJSONObject(i);
+                if (dj == null) continue;
+                DDay dd = new DDay();
+                dd.d = dj.optString("d", "");
+                dd.n = dj.optInt("n", 0);
+                dd.pb = dj.optInt("pb", 0);
+                dd.sy = dj.optInt("sy", 0);
+                JSONArray rs = dj.optJSONArray("rows");
+                for (int k = 0; rs != null && k < rs.length(); k++) {
+                    JSONObject o = rs.optJSONObject(k);
+                    if (o == null) continue;
+                    DRow r = new DRow();
+                    r.c = o.optString("c", "");
+                    r.nm = o.optString("nm", "");
+                    r.pool = o.optString("pool", "");
+                    r.board = o.optString("board", "");
+                    r.ovt = o.optString("ovt", "");
+                    String dm = o.optString("demon", "");
+                    r.demon = ("null".equals(dm) || dm == null) ? "" : dm;
+                    r.lu = o.optInt("lu", 0);
+                    r.streak = o.optInt("streak", 1);
+                    r.tier = o.optInt("tier", 4);
+                    r.ch = o.optDouble("ch", 0);
+                    r.f5 = o.optDouble("f5", 0);
+                    r.hf = o.optBoolean("hf", false);
+                    Object v1 = o.opt("nx1");
+                    r.nx1 = (v1 == null || v1 == JSONObject.NULL) ? null : o.optDouble("nx1", 0);
+                    Object v4 = o.opt("nx4");
+                    r.nx4 = (v4 == null || v4 == JSONObject.NULL) ? null : o.optDouble("nx4", 0);
+                    if (o.has("vr")) {
+                        r.hasVol = true;
+                        r.vr = o.optDouble("vr", 0);
+                        r.ma5d = o.optDouble("ma5d", 0);
+                        r.dd = o.optDouble("dd", 0);
+                    }
+                    JSONArray tg = o.optJSONArray("role");
+                    for (int m = 0; tg != null && m < tg.length(); m++) {
+                        String t = tg.optString(m, "");
+                        if (!t.isEmpty()) r.role.add(t);
+                    }
+                    r.tierRole = o.optString("tier_role", "");
+                    JSONArray ar = o.optJSONArray("act_role");
+                    for (int m = 0; ar != null && m < ar.length(); m++) {
+                        String t = ar.optString(m, "");
+                        if (!t.isEmpty()) r.actRole.add(t);
+                    }
+                    dd.rows.add(r);
+                }
+                DDAYS.add(dd);
+            }
+            JSONArray links = j.optJSONArray("links");
+            for (int i = 0; links != null && i < links.length(); i++) {
+                JSONObject lj = links.optJSONObject(i);
+                if (lj == null) continue;
+                DLink lk = new DLink();
+                lk.dp = lj.optString("dp", "");
+                lk.dc = lj.optString("dc", "");
+                lk.nPrev = lj.optInt("n_prev", 0);
+                lk.nCur = lj.optInt("n_cur", 0);
+                lk.repeatRate = lj.optDouble("repeat_rate", 0);
+                lk.relayRate = lj.optDouble("relay_rate", 0);
+                JSONArray rep = lj.optJSONArray("repeat");
+                for (int m = 0; rep != null && m < rep.length(); m++) lk.repeat.add(rep.optString(m, ""));
+                JSONArray ry = lj.optJSONArray("relay");
+                for (int m = 0; ry != null && m < ry.length(); m++) {
+                    JSONObject ro = ry.optJSONObject(m);
+                    if (ro == null) continue;
+                    Relay rel = new Relay();
+                    rel.board = ro.optString("board", "");
+                    JSONArray pv = ro.optJSONArray("prev");
+                    JSONArray cu = ro.optJSONArray("cur");
+                    for (int q = 0; pv != null && q < pv.length(); q++) rel.prev.add(pv.optString(q, ""));
+                    for (int q = 0; cu != null && q < cu.length(); q++) rel.cur.add(cu.optString(q, ""));
+                    lk.relay.add(rel);
+                }
+                JSONObject os = lj.optJSONObject("ovt_stat");
+                if (os != null) {
+                    Iterator<String> it = os.keys();
+                    while (it.hasNext()) {
+                        String k = it.next();
+                        JSONObject og = os.optJSONObject(k);
+                        if (og == null) continue;
+                        OvStat st = new OvStat();
+                        st.n = og.optInt("n", 0);
+                        st.small = og.optBoolean("small", false);
+                        st.avg1 = og.optDouble("avg1", 0);
+                        st.win = og.optDouble("win", 0);
+                        lk.ovtStat.put(k, st);
+                    }
+                }
+                DLINKS.add(lk);
+            }
+            JSONArray chains = j.optJSONArray("chains");
+            for (int i = 0; chains != null && i < chains.length(); i++) {
+                JSONObject cj = chains.optJSONObject(i);
+                if (cj == null) continue;
+                DChain ch = new DChain();
+                ch.chainId = cj.optString("chain_id", "");
+                ch.board = cj.optString("board", "");
+                ch.state = cj.optString("state", "");
+                JSONArray ns = cj.optJSONArray("nodes");
+                for (int k = 0; ns != null && k < ns.length(); k++) {
+                    JSONObject no = ns.optJSONObject(k);
+                    if (no == null) continue;
+                    DNode n = new DNode();
+                    n.d = no.optString("d", "");
+                    n.c = no.optString("c", "");
+                    n.nm = no.optString("nm", "");
+                    n.board = no.optString("board", "");
+                    n.tierRole = no.optString("tier_role", "");
+                    n.ovt = no.optString("ovt", "");
+                    String dm = no.optString("demon", "");
+                    n.demon = ("null".equals(dm) || dm == null) ? "" : dm;
+                    n.prevNode = no.optString("prev_node", "");
+                    n.edge = no.optString("edge", "");
+                    n.lu = no.optInt("lu", 0);
+                    n.streak = no.optInt("streak", 1);
+                    n.tier = no.optInt("tier", 4);
+                    n.ch = no.optDouble("ch", 0);
+                    n.f5 = no.optDouble("f5", 0);
+                    n.vr = no.optDouble("vr", 0);
+                    n.ma5d = no.optDouble("ma5d", 0);
+                    n.dd = no.optDouble("dd", 0);
+                    Object w1 = no.opt("nx1");
+                    n.nx1 = (w1 == null || w1 == JSONObject.NULL) ? null : no.optDouble("nx1", 0);
+                    Object w4 = no.opt("nx4");
+                    n.nx4 = (w4 == null || w4 == JSONObject.NULL) ? null : no.optDouble("nx4", 0);
+                    JSONArray ar = no.optJSONArray("act_role");
+                    for (int m = 0; ar != null && m < ar.length(); m++) {
+                        String t = ar.optString(m, "");
+                        if (!t.isEmpty()) n.actRole.add(t);
+                    }
+                    ch.nodes.add(n);
+                }
+                JSONArray es = cj.optJSONArray("edges");
+                for (int k = 0; es != null && k < es.length(); k++) {
+                    JSONObject eo = es.optJSONObject(k);
+                    if (eo == null) continue;
+                    DEdge e = new DEdge();
+                    e.type = eo.optString("type", "");
+                    e.from = eo.optString("from", "");
+                    e.to = eo.optString("to", "");
+                    e.board = eo.optString("board", "");
+                    ch.edges.add(e);
+                }
+                DCHAINS.add(ch);
+            }
+            dOk = !DDAYS.isEmpty() || !DCHAINS.isEmpty();
+        } catch (Throwable ignore) { }
+    }
+
+    /** 合并 T+1 三档对照快照（strong_overlay.json）；缺表/缺票留空，不补 0、不造数。 */
+    static void mergeOverlay(Context c) {
+        String s = read(c, "strong_overlay.json");
+        if (s == null || s.length() < 20) return;
+        try {
+            JSONObject j = new JSONObject(s);
+            ovDate = j.optString("date", "");
+            JSONObject slots = j.optJSONObject("slots");
+            if (slots == null) return;
+            Map<String, Row> idx = new HashMap<String, Row>();
+            for (Row r : PB) idx.put(r.code, r);
+            for (Row r : SY) idx.put(r.code, r);
+            String[] names = {"morning", "noon", "close"};
+            for (String sn : names) {
+                JSONObject slot = slots.optJSONObject(sn);
+                if (slot == null) continue;
+                JSONObject rows = slot.optJSONObject("rows");
+                if (rows == null) continue;
+                Iterator<String> it = rows.keys();
+                while (it.hasNext()) {
+                    String code = it.next();
+                    Row r = idx.get(code);
+                    if (r == null) continue;
+                    JSONObject o = rows.optJSONObject(code);
+                    if (o == null) continue;
+                    OV ov = "morning".equals(sn) ? r.morning : "noon".equals(sn) ? r.noon : r.close;
+                    ov.set = true;
+                    ov.chgp = o.optDouble("chgp", 0);
+                    ov.vr = o.optDouble("vr", 0);
+                    ov.turn = o.optDouble("turn", 0);
+                    ov.p = o.optDouble("p", 0);
+                    ov.o = o.optDouble("o", 0);
+                    ov.h = o.optDouble("h", 0);
+                    ov.lo = o.optDouble("lo", 0);
+                    ov.brkMa5 = o.optBoolean("brkMa5", false);
+                    ov.lowClose = o.optBoolean("lowClose", false);
+                    String t = o.optString("ovTier", "");
+                    if ("null".equals(t)) t = "";
+                    ov.ovTier = t;
+                }
+            }
+        } catch (Throwable ignore) { }
+    }
+
+    static String read(Context c, String name) {
+        try { return WrSync.assetText(c, name); } catch (Throwable ignore) { return null; }
+    }
+
+    static void parse(String s, List<Row> out) {
+        try {
+            JSONObject j = new JSONObject(s);
+            String d = j.optString("day", "");
+            if (d.length() > date.length()) date = d;
+            JSONArray a = j.optJSONArray("rows");
+            for (int i = 0; a != null && i < a.length(); i++) {
+                JSONObject o = a.optJSONObject(i);
+                if (o == null) continue;
+                Row r = new Row();
+                r.code = o.optString("code", "");
+                r.name = o.optString("name", "");
+                r.bname = o.optString("bname", "");
+                r.price = o.optDouble("price", 0);
+                r.ch = o.optDouble("ch", 0);
+                r.vr = o.optDouble("vr", 0);
+                r.amt = o.optDouble("amt", 0);
+                r.f5 = o.optDouble("f5", 0);
+                r.ma5d = o.optDouble("ma5d", 0);
+                r.dd = o.optDouble("dd", 0);
+                r.prevLu = o.optInt("prev_lu", 0);
+                r.lu = o.optBoolean("lu", false);
+                r.tier = o.optInt("tier", 3);
+                r.hotFund = o.optBoolean("hot_fund", false);
+                JSONArray tg = o.optJSONArray("tags");
+                for (int k = 0; tg != null && k < tg.length(); k++) {
+                    String t = tg.optString(k, "");
+                    if (!t.isEmpty()) r.tags.add(t);
+                }
+                out.add(r);
+            }
+        } catch (Throwable ignore) { }
+    }
+
+    public static List<Row> pullback() { return PB; }
+
+    public static List<Row> shouyin() { return SY; }
+
+    /** 按代码在回踩/首阴两族中查 Row；未命中返回 null（详情页三档对照只读引用）。 */
+    public static Row byCode(String c) {
+        if (c == null || c.isEmpty()) return null;
+        for (Row r : PB) if (c.equals(r.code)) return r;
+        for (Row r : SY) if (c.equals(r.code)) return r;
+        return null;
+    }
+
+    public static boolean ok() { return ok; }
+
+    public static String date() { return date; }
+
+    /** T+1 对照快照日（8 位），空串＝暂无对照落盘。 */
+    public static String ovDate() { return ovDate; }
+
+    public static boolean dailyOk() { return dOk; }
+    public static List<DDay> dailyDays() { return DDAYS; }
+    public static List<DLink> dailyLinks() { return DLINKS; }
+    public static List<DChain> dailyChains() { return DCHAINS; }
+    public static String dailyAsof() { return dAsof; }
+
+    /** 表头口径一行：哪天的、各榜几只、来源 */
+    public static String head() {
+        if (!ok) return "强势观察表未取到";
+        String d = date;
+        if (d.length() == 8) d = d.substring(4, 6) + "-" + d.substring(6, 8);
+        String h = "截至 " + d + " ｜ 回踩承接 " + PB.size() + " 只 · 首阴回调 " + SY.size() + " 只";
+        if (ovDate.length() == 8) {
+            String o = ovDate.substring(4, 6) + "-" + ovDate.substring(6, 8);
+            h += " ｜ T+1 对照 " + o;
+        }
+        return h;
+    }
+}

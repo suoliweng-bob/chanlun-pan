@@ -42,7 +42,7 @@ public class StCompareActivity extends Activity {
         root.addView(clear);
 
         if (rows.size() < 2) {
-            TextView empty = new TextView(this);
+            TextView empty = Ui.tap(new TextView(this));
             empty.setText("至少选择 2 只才能对比。返回选票页，在卡片上点“对比”，最多选择 3 只。");
             empty.setTextSize(Ui.TS_BODY); empty.setTextColor(Palette.TXT2); empty.setPadding(0, dp(18), 0, 0);
             root.addView(empty); setContentView(sc); return;

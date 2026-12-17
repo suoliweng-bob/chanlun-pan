@@ -15,7 +15,7 @@
   取不到的票不计入、不补 0（补 0 会把「没数据」算成「资金持平」）
 
 用法：python3 gen_flow.py [YYYYMMDD]
-产物：assets/boardflow.json
+产物：assets/boardflow.json（当日板块净额）、assets/boardflow_hist.json（滚动 8 日板块净额快照）
 """
 import concurrent.futures as cf
 import io
@@ -30,6 +30,7 @@ ROOT = os.path.dirname(HERE)
 ASSETS = os.path.join(ROOT, "assets")
 
 MIN_N = 5            # 板块参评门槛（有数据成分数）
+HIST_KEEP = 8        # 板块滚动历史保留交易日数（供读取端算进退/节奏/连续）
 WORKERS = 8
 UA = ("Mozilla/5.0 (Linux; Android 12) AppleWebKit/537.36 (KHTML, like Gecko) "
       "Chrome/120.0 Mobile Safari/537.36")
@@ -67,6 +68,24 @@ def one(code):
 def b2c_n(bname, board, got):
     """该板块有资金数据的成分数"""
     return sum(1 for c, b in board.items() if b == bname and c in got)
+
+
+def update_hist(hist, date, boards, keep):
+    """当日板块净额并入滚动历史：同日覆盖、不重复追加，超出 keep 个交易日的旧档剔除。
+
+    只留 mf（净额亿），名次/进退/节奏/连续天数由读取端按序列现算。纯函数，便于离线单测。
+    hist: {"ver":..., "days":[{"date":..., "boards":{name: mf}},...]}；返回新 hist。
+    """
+    if not isinstance(hist, dict) or not isinstance(hist.get("days"), list):
+        hist = {"ver": "BOARDFLOW-HIST-1", "days": []}
+    snap = {"date": date, "boards": {
+        b: v["mf"] for b, v in boards.items()
+        if isinstance(v, dict) and "mf" in v}}
+    days = [d for d in hist["days"] if d.get("date") != date]
+    days.append(snap)
+    days.sort(key=lambda d: str(d.get("date", "")))
+    hist["days"] = days[-keep:]
+    return hist
 
 
 def latest_kline_day():
@@ -212,6 +231,18 @@ def main():
     io.open(p, "w", encoding="utf-8").write(json.dumps(out, ensure_ascii=False, separators=(",", ":")))
     print("写出 %s：板块 %d / 主题 %d / %d 字节"
           % (p, len(boards), len(themes), os.path.getsize(p)))
+
+    # 滚动板块历史：供读取端算名次进退 / 净额节奏 / 连续天数（与 PC boardhist 同口径）。
+    # 同日覆盖不重复追加，超出 HIST_KEEP 日的旧档剔除；写历史失败不影响当日主产物。
+    try:
+        hist_p = os.path.join(ASSETS, "boardflow_hist.json")
+        old = json.load(io.open(hist_p, encoding="utf-8")) if os.path.exists(hist_p) else {}
+        hist = update_hist(old, date, boards, HIST_KEEP)
+        io.open(hist_p, "w", encoding="utf-8").write(
+            json.dumps(hist, ensure_ascii=False, separators=(",", ":")))
+        print("板块滚动历史 -> assets/boardflow_hist.json（%d 个交易日）" % len(hist["days"]))
+    except Exception as e:
+        print("板块滚动历史写出失败（已跳过，不影响主产物）：%s" % e)
 
     top = sorted(boards.items(), key=lambda kv: -kv[1]["mf"])[:5]
     bot = sorted(boards.items(), key=lambda kv: kv[1]["mf"])[:5]

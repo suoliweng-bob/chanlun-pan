@@ -56,7 +56,7 @@ public class DiagListActivity extends Activity {
         LinearLayout h = new LinearLayout(this);
         h.setOrientation(LinearLayout.HORIZONTAL);
         h.setGravity(Gravity.CENTER_VERTICAL);
-        TextView back = new TextView(this);
+        TextView back = Ui.tap(new TextView(this));
         back.setText("‹ 返回");
         back.setTextSize(13);
         back.setTextColor(Palette.ACCENT);

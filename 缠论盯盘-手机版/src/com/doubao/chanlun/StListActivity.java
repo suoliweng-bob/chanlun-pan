@@ -77,7 +77,7 @@ public class StListActivity extends Activity {
                 }
             } catch (Exception ignore) { }
             final java.util.HashMap<String, double[]> m = PickTrack.quoteBatch(cs);
-            if (m.isEmpty()) return;
+            // 11.32.0：空回执也续上 30 秒 tick，不能一轮空就把轮询停掉、钉在快照价。
             runOnUiThread(new Runnable() { @Override public void run() {
                 try {
                     liveAt = new java.text.SimpleDateFormat("HH:mm").format(new java.util.Date());
@@ -185,10 +185,8 @@ public class StListActivity extends Activity {
         sum.setTextColor(Palette.TXT5);   // 8.40.9：统计行是注脚，不是「代码」
         sum.setLayoutParams(new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1));
         sumRow.addView(sum);
-        TextView vm = new TextView(this);
+        TextView vm = Ui.t(this, Ui.TS_NOTE, Palette.ACCENT);
         vm.setText(viewMode == 0 ? "表格 ›" : "卡片 ›");
-        vm.setTextSize(Ui.TS_NOTE);
-        vm.setTextColor(Palette.ACCENT);
         vm.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) {
                 viewMode = viewMode == 0 ? 1 : 0;
@@ -218,23 +216,17 @@ public class StListActivity extends Activity {
         lp.topMargin = dp(8);
         box.setLayoutParams(lp);
         Data.Mk m = Data.marketFromCache(this);
-        TextView a = new TextView(this);
+        TextView a = Ui.t(this, Ui.TS_BODY, m.market >= 65 ? Palette.KEY : (m.market >= 45 ? Palette.TXT3 : Palette.STOP)); // 8.40.9：红绿只表涨跌，冷热用金/灰/琥珀红
         a.setText(Data.mkShort(m));
-        a.setTextSize(Ui.TS_BODY);
-        a.setTextColor(m.market >= 65 ? Palette.KEY : (m.market >= 45 ? Palette.TXT3 : Palette.STOP));   // 8.40.9：红绿只表涨跌，冷热用金/灰/琥珀红
         a.setTypeface(null, android.graphics.Typeface.BOLD);
-        TextView b = new TextView(this);
+        TextView b = Ui.t(this, Ui.TS_TINY, Palette.TXT5);
         b.setText(Data.mkExtra(m, this));
-        b.setTextSize(11);
-        b.setTextColor(Palette.TXT5);
         b.setPadding(0, dp(2), 0, 0);
-        TextView c2 = new TextView(this);
+        TextView c2 = Ui.t(this, Ui.TS_MICRO, Palette.TXT4);
         c2.setText("判定表 " + Data.biShort() + " " + Data.TBL_VER + " ｜ 本池 T+1 基线 "
                 + Fmt.fmt(Data.BASE_OV / 10.0, 1) + "%（这只票的超额都跟这个比）"
                 + (Data.wrCalNote().isEmpty() ? "" : "\n" + Data.wrCalNote())
                 + (Data.tblStaleNote().isEmpty() ? "" : "\n" + Data.tblStaleNote()));
-        c2.setTextSize(10);
-        c2.setTextColor(Palette.TXT4);
         c2.setPadding(0, dp(3), 0, 0);
         box.addView(a);
         box.addView(b);
@@ -250,10 +242,8 @@ public class StListActivity extends Activity {
         h.setBackgroundColor(Palette.CELL);
         h.setPadding(dp(10), dp(8), dp(10), dp(8));
 
-        TextView back = new TextView(this);
+        TextView back = Ui.t(this, Ui.TS_TITLE2, Palette.ACCENT);
         back.setText("‹ 设置页");
-        back.setTextSize(13);
-        back.setTextColor(Palette.ACCENT);
         back.setPadding(0, dp(3), dp(10), dp(3));
         back.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) { finish(); }
@@ -262,7 +252,7 @@ public class StListActivity extends Activity {
 
         topTitle = new TextView(this);
         topTitle.setText("横向对比 · " + Data.biShort() + " · " + Data.pickDateWord());
-        topTitle.setTextSize(17);
+        topTitle.setTextSize(Ui.TS_H1);
         topTitle.setTextColor(Palette.TXT0);
         topTitle.setTypeface(null, Typeface.BOLD);
         topTitle.setLayoutParams(new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1));
@@ -277,10 +267,8 @@ public class StListActivity extends Activity {
         });
         h.addView(topTitle);
 
-        TextView tip = new TextView(this);
+        TextView tip = Ui.t(this, Ui.TS_MICRO, Palette.CODE);
         tip.setText("点卡片看详情 ›");
-        tip.setTextSize(10);
-        tip.setTextColor(Palette.CODE);
         h.addView(tip);
         return h;
     }
@@ -288,7 +276,7 @@ public class StListActivity extends Activity {
     TextView groupChip(String name, final String g) {
         TextView b = Ui.chip(this, name, gfilter.equals(g), Palette.DOWN);
         b.setTag(g);
-        b.setLayoutParams(Ui.chipLp(this, 32));
+        b.setLayoutParams(Ui.chipLp(this, 34));
         b.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) {
                 gfilter = g;
@@ -378,10 +366,8 @@ public class StListActivity extends Activity {
         float[] ws = dtMode ? new float[]{2.2f, 1.55f, 1.35f, 0.75f, 0.6f}
                 : new float[]{2.2f, 1.9f, 1.15f, 1.15f, 0.7f};
         for (int i = 0; i < cols.length; i++) {
-            TextView t = new TextView(this);
+            TextView t = Ui.t(this, Ui.TS_MICRO, Palette.TXT5);
             t.setText(cols[i]);
-            t.setTextSize(10.5f);
-            t.setTextColor(Palette.TXT5);
             t.setLayoutParams(new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, ws[i]));
             h.addView(t);
         }
@@ -410,10 +396,8 @@ public class StListActivity extends Activity {
         LinearLayout nameBox = new LinearLayout(this);
         nameBox.setOrientation(LinearLayout.VERTICAL);
         nameBox.setLayoutParams(new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 2.2f));
-        TextView c1 = new TextView(this);
+        TextView c1 = Ui.t(this, Ui.TS_TITLE2, Palette.TXT0);
         c1.setText((Store.pinned(this, o.optString("code")) ? "★" : "") + name);
-        c1.setTextSize(13);
-        c1.setTextColor(Palette.TXT0);
         c1.setSingleLine(true);
         c1.setEllipsize(android.text.TextUtils.TruncateAt.END);
         nameBox.addView(c1);
@@ -424,20 +408,16 @@ public class StListActivity extends Activity {
             if (atgt > 0 && stp > 0 && price > stp) rrCmp = Tech.round2((atgt - price) / (price - stp));
         }
         if (rrCmp > 0) {
-            TextView c1b = new TextView(this);
+            TextView c1b = Ui.t(this, Ui.TS_MICRO, rrCmp >= 1.5 ? Palette.TXT3 : Palette.TXT5);
             c1b.setText("盈亏比 1:" + Fmt.fmt(rrCmp, 1) + (rrCmp >= 1.5 ? " 够" : " 不够"));
-            c1b.setTextSize(9.5f);
-            c1b.setTextColor(rrCmp >= 1.5 ? Palette.TXT3 : Palette.TXT5);
             c1b.setSingleLine(true);
             nameBox.addView(c1b);
         }
         r.addView(nameBox);
 
-        TextView c2 = new TextView(this);
+        TextView c2 = Ui.t(this, Ui.TS_BODY, Num.c(chg));
         c2.setText(Fmt.fmt(price, 2) + " " + Num.pct(chg));
         tablePx.put(o.optString("code"), c2);
-        c2.setTextSize(12);
-        c2.setTextColor(Num.c(chg));
         c2.setSingleLine(true);
         c2.setLayoutParams(new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1.9f));
         r.addView(c2);
@@ -469,10 +449,8 @@ public class StListActivity extends Activity {
         c4.setLayoutParams(new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1.15f));
         r.addView(c4);
 
-        TextView c5 = new TextView(this);
+        TextView c5 = Ui.t(this, Ui.TS_BODY, Palette.TXT2);
         c5.setText(String.valueOf(o.optInt("score")));
-        c5.setTextSize(12);
-        c5.setTextColor(Palette.TXT2);
         c5.setLayoutParams(new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 0.7f));
         r.addView(c5);
 
@@ -653,16 +631,14 @@ public class StListActivity extends Activity {
         }
         b.append("  ·  ").append(cnt).append(" 只  ·  均 ").append(pct(avg));
         t.setText(b.toString());
-        t.setTextSize(12f);
+        t.setTextSize(Ui.TS_BODY);
         t.setTextColor(k.isEmpty() ? Palette.TXT4 : Palette.TXT2);
         t.setTypeface(null, Typeface.BOLD);
         t.setLayoutParams(new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1));
         h.addView(t);
 
-        TextView tg = new TextView(this);
+        TextView tg = Ui.t(this, Ui.TS_MICRO, Palette.ACCENT);
         tg.setText(closed ? "展开 ▾" : "收起 ▴");
-        tg.setTextSize(10.5f);
-        tg.setTextColor(Palette.ACCENT);
         tg.setPadding(dp(6), 0, dp(2), 0);
         h.addView(tg);
 
@@ -760,17 +736,12 @@ public class StListActivity extends Activity {
         LinearLayout l1 = new LinearLayout(this);
         l1.setOrientation(LinearLayout.HORIZONTAL);
         l1.setGravity(Gravity.CENTER_VERTICAL);
-        TextView tvName = new TextView(this);
+        TextView tvName = Ui.t(this, Ui.TS_H1, Palette.TXT0, true);
         tvName.setText(name);
-        tvName.setTextSize(16.5f);
-        tvName.setTextColor(Palette.TXT0);
-        tvName.setTypeface(null, Typeface.BOLD);
         tvName.setSingleLine(true);
         l1.addView(tvName);
-        TextView tvCode = new TextView(this);
+        TextView tvCode = Ui.t(this, Ui.TS_BODY, Palette.CODE);
         tvCode.setText("  " + code);
-        tvCode.setTextSize(12f);
-        tvCode.setTextColor(Palette.CODE);
         l1.addView(tvCode);
         if (isST) l1.addView(pill("ST", Palette.UP));
         l1.addView(pill(statusCn(st), nc));
@@ -783,16 +754,11 @@ public class StListActivity extends Activity {
         View sp1 = new View(this);
         sp1.setLayoutParams(new LinearLayout.LayoutParams(0, 1, 1));
         l1.addView(sp1);
-        TextView tvPrice = new TextView(this);
+        TextView tvPrice = Ui.t(this, Ui.TS_H1, Num.c(chg), true);
         tvPrice.setText(Fmt.fmt(price, 2));
-        tvPrice.setTextSize(19);
-        tvPrice.setTextColor(Num.c(chg));
-        tvPrice.setTypeface(null, Typeface.BOLD);
         l1.addView(tvPrice);
-        TextView tvChg = new TextView(this);
+        TextView tvChg = Ui.t(this, Ui.TS_BODY, Num.c(chg));
         tvChg.setText(" " + pct(chg));
-        tvChg.setTextSize(Ui.TS_BODY);
-        tvChg.setTextColor(Num.c(chg));
         l1.addView(tvChg);
         cardPx.put(code, new TextView[]{tvPrice, tvChg});
         c.addView(l1);
@@ -813,10 +779,8 @@ public class StListActivity extends Activity {
             if (ap > 0) sp.append("  ").append(Fmt.fmt(ap, 2)).append(" → ").append(Fmt.fmt(price, 2))
                     .append("  ").append(pct(sa));
             else sp.append("  （入池价未记录）");
-            TextView tvp = new TextView(this);
+            TextView tvp = Ui.t(this, Ui.TS_NOTE, ap > 0 ? (Num.c(sa)) : Palette.CODE);
             tvp.setText(sp.toString());
-            tvp.setTextSize(Ui.TS_NOTE);
-            tvp.setTextColor(ap > 0 ? (Num.c(sa)) : Palette.CODE);
             tvp.setPadding(0, dp(6), 0, 0);
             c.addView(tvp);
         }
@@ -825,10 +789,8 @@ public class StListActivity extends Activity {
         b.append("买点 ").append(o.optString("buy"));
         String sl = o.optString("sell");
         if (!"无".equals(sl)) b.append(" · 卖 ").append(sl);
-        TextView tv4 = new TextView(this);
+        TextView tv4 = Ui.t(this, Ui.TS_BODY, Palette.TXT3);
         tv4.setText(b.toString());
-        tv4.setTextSize(Ui.TS_BODY);
-        tv4.setTextColor(Palette.TXT3);
         tv4.setPadding(0, dp(6), 0, 0);
         c.addView(tv4);
 
@@ -889,7 +851,7 @@ public class StListActivity extends Activity {
             if (vpi2 > 0) bw.append("  ｜").append(Data.VPNAME[vpi2]).append(" ").append(Data.VPWR[vpi2][0]).append("%");
             TextView tw = new TextView(this);
             tw.setText(bw.toString());
-            tw.setTextSize(qa >= basv + 6 ? 13f : (qa <= basv - 4 ? 11f : 12f));
+            tw.setTextSize(qa >= basv + 6 ? Ui.TS_TITLE2 : (qa <= basv - 4 ? Ui.TS_TINY : Ui.TS_BODY));
             tw.setTextColor(qa >= basv + 6 ? Palette.KEY : (qa <= basv - 4 ? Palette.TXT5 : Palette.KEY));
             if (qa >= basv + 6) tw.setTypeface(tw.getTypeface(), android.graphics.Typeface.BOLD);
             tw.setPadding(0, dp(4), 0, 0);
@@ -907,10 +869,8 @@ public class StListActivity extends Activity {
             c.addView(tvhi);
         }
 
-        TextView tv5 = new TextView(this);
+        TextView tv5 = Ui.t(this, Ui.TS_MICRO, Palette.TXT5);
         tv5.setText(b2.toString());
-        tv5.setTextSize(10);
-        tv5.setTextColor(Palette.TXT5);
         tv5.setPadding(0, dp(3), 0, 0);
         c.addView(tv5);
 
@@ -928,10 +888,8 @@ public class StListActivity extends Activity {
                 _mb.append(" · 不赚 ").append(Fmt.fmt(_mx[1] / 100.0, 1)).append("%");
                 _mb.append(" · 上限 ").append(Num.pct(_mx[2] / 100.0));
                 if (Data.maxFew(_gi, _bi)) _mb.append(" · 样本少");
-                TextView tvm = new TextView(this);
+                TextView tvm = Ui.t(this, Ui.TS_MICRO, Palette.TXT5);
                 tvm.setText(_mb.toString());
-                tvm.setTextSize(10);
-                tvm.setTextColor(Palette.TXT5);
                 tvm.setPadding(0, dp(2), 0, 0);
                 c.addView(tvm);
             }
@@ -947,10 +905,8 @@ public class StListActivity extends Activity {
     }
 
     TextView pill(String txt, int color) {
-        TextView t = new TextView(this);
+        TextView t = Ui.t(this, Ui.TS_BODY, color);
         t.setText(txt);
-        t.setTextSize(12f);
-        t.setTextColor(color);
         int r = Color.red(color), g = Color.green(color), bl = Color.blue(color);
         GradientDrawable bg = new GradientDrawable();
         bg.setColor(Color.argb(38, r, g, bl));
@@ -968,16 +924,11 @@ public class StListActivity extends Activity {
         LinearLayout x = new LinearLayout(this);
         x.setOrientation(LinearLayout.HORIZONTAL);
         x.setPadding(0, 0, dp(10), 0);
-        TextView kk = new TextView(this);
+        TextView kk = Ui.t(this, Ui.TS_BODY, Palette.CODE);
         kk.setText(k + " ");
-        kk.setTextSize(Ui.TS_BODY);
-        kk.setTextColor(Palette.CODE);
         x.addView(kk);
-        TextView vv = new TextView(this);
+        TextView vv = Ui.t(this, Ui.TS_TITLE2, color, true);
         vv.setText(v);
-        vv.setTextSize(13);
-        vv.setTextColor(color);
-        vv.setTypeface(null, Typeface.BOLD);
         x.addView(vv);
         return x;
     }

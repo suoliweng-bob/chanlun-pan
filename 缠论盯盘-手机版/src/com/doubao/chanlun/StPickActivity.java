@@ -80,7 +80,7 @@ public class StPickActivity extends Activity {
         LinearLayout h = new LinearLayout(this);
         h.setOrientation(LinearLayout.HORIZONTAL);
         h.setGravity(Gravity.CENTER_VERTICAL);
-        TextView back = new TextView(this);
+        TextView back = Ui.tap(new TextView(this));
         back.setText("‹ 返回");
         back.setTextSize(13);
         back.setTextColor(Palette.ACCENT);
@@ -201,7 +201,7 @@ public class StPickActivity extends Activity {
             row.addView(l2);
 
             String cd = o.optString("code");
-            TextView l2b = new TextView(this);
+            TextView l2b = Ui.tap(new TextView(this));
             // 11.6.1：非交易时段也拉一次——盘后/周末接口照样返回最近一次快照，
             // 只要标明「收 x.xx（12-04 16:14）」，就比什么都不给、或拿名单价冒充今天强
             l2b.setText((Data.isTradingSession() ? "现" : "收") + " — 取价中");

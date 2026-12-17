@@ -83,7 +83,7 @@ public class DiagAlert {
             nm.createNotificationChannel(new NotificationChannel(
                     RefreshService.CH, "盯盘后台", NotificationManager.IMPORTANCE_LOW));
         }
-        Intent i = new Intent(c, DiagListActivity.class);
+        Intent i = Router.diagFor(c);
         int fl = Build.VERSION.SDK_INT >= 23
                 ? PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
                 : PendingIntent.FLAG_UPDATE_CURRENT;

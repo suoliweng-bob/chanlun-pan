@@ -42,7 +42,7 @@ public class ScanLogActivity extends Activity {
         hd.setGravity(Gravity.CENTER_VERTICAL);
         hd.setBackgroundColor(HD);
         hd.setPadding(dp(10), dp(8), dp(10), dp(8));
-        TextView back = new TextView(this);
+        TextView back = Ui.tap(new TextView(this));
         back.setText("‹ 返回");
         back.setTextSize(13);
         back.setTextColor(BL);

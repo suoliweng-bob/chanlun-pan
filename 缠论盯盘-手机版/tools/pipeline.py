@@ -236,15 +236,31 @@ LAYERS = [
        ["gen_lhb5.py", "--days", "10"],
        ["gen_boardhot.py"],
        ["gen_flow.py"],
+       # 12-13：次日候选记账结算，读 lhb+stockflow，用 bars_nfq 回填 T+1，写 lhb.json 的 trk 段
+       ["gen_tomorrow_track.py"],
        ["gen_seat.py", "90"],
+       ["gen_pattern_stats.py"],
+       # 11.29.0 同上：读 _bars_mm，写 lhb.json 的 pat 段
        # 12-07：公告源 ann 在 data_sources 里声明 group=slow，但全仓没有任何地方按 slow 跑过它，
        # "周末/按需"从没落到代码上。pick 的惰性现取只够查得到"快进名单的那几只"，
        # 观察区/被 skip 的票一直显示未查。
        # 12-08 起改成 --all 全市场预跑（4401 只 / 并发 24 / 约 50 秒），不再是"名单那几十只"：
        # 只有全市场都缓存过，任意一只票点开详情才不会去现场等网络。
-       ["ann_warm.py", "--all"]],
+       ["ann_warm.py", "--all"],
+       # 2026-12-15：强势观察榜（断板承接/高标回踩/首阴回调）。只读本地 bars/flow，
+       # 与资金面同级挂 L0 之后；产物直接写 assets/，随 L5 清单与指针分发。
+       ["strong_scan.py"],
+       # 2026-12-16：强势榜台账，记账当日两榜 rows，用 bars_nfq 回填 T+1/T+4 表现与成妖标签，
+       # 滚动统计各梯队命中率；台账性质，不进 CDN 分发清单（同 tomorrow_track）。
+       ["strong_track.py"],
+       # 2026-12-16：台账派生逐日走妖观察对比（跨批关联/接力/承接去向/走妖分层），端上只读陈列。
+       ["strong_daily.py"]],
       ["../assets/lhb.json", "../assets/lhb5.json", "../assets/boardhot.json",
-       "../assets/boardflow.json", "../assets/seats.json", "ann_cov.json", "ann_cov_all.json"],
+       "../assets/boardflow.json", "../assets/seats.json", "../assets/tomorrow_track.json",
+       "../assets/pattern_stats.json",
+       "../assets/pullback.json", "../assets/shouyin.json",
+       "../assets/strong_track.json", "../assets/strong_daily.json",
+       "ann_cov_all.json"],
       note="东财榜单 18:00 后才齐；本层只算不发，日期一致性由 L5 的发布校验把关。"
            "12-09 起依赖从 L4 改为 L0：本层六支脚本只读 tools/cache/_kl、静态 board.json（12-04 后无每日更新）"
            "与 theme_map，没有任何一处读 L1~L4 产物（pick.py/sample.py/retag_params.py/gen_winrate_bi/"

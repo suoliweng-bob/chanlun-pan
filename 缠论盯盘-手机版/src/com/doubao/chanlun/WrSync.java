@@ -44,8 +44,21 @@ public class WrSync {
     /** 9.2.5：连续失败次数与最后一次失败时间——弱网下按 5/15/30 分钟退避，别每切一页打一轮 */
     public static final String K_FAILN = "wr_fail_n";
     public static final String K_FAILTS = "wr_fail_ts";
+    /** 11.18.3：上一轮是否被预算截断（有表记 (skip)）。置 1 时允许 10 分钟后当日补拉一轮，
+     *  那一轮预算放宽到 220 秒；全落地（没有 skip）就清 0。 */
+    public static final String K_REDO = "wr_redo";
     /** 9.2.5：本机缓存的「文件名 -> URL」映射。指针表拉到后就落这里，优先级高于 APK 内置表 */
     public static final String K_CDNMAP = "cdnmap_live";
+    /**
+     * 12-11：水位＝本机已确认的最高数据日（指针顶层 asof）。
+     * ghfast / gh-proxy 对分支引用有 CDN 缓存，raw 一断就会端出旧版指针；包内表更旧，
+     * 是打包那天的。低于水位的东西一律不许落盘覆盖——否则页面"拉表成功"但数据退回昨天。
+     */
+    public static final String K_WM = "wr_wm_asof";
+    /** 本轮是否出现过"指针读得通但旧于水位"（拒绝覆盖，不是网络失败） */
+    static volatile boolean STALE_MIRROR = false;
+    /** 本轮有多少张回落到包内旧表时被拦下（本机表继续用） */
+    static volatile int STALE_HIT = 0;
     /** 9.2.5：映射指针地址（一份同构的 cdn_map JSON）。留空＝不启用，行为与旧版完全一致 */
     public static final String K_PTRURL = "cdnmap_url";
     /**
@@ -74,6 +87,11 @@ public class WrSync {
     static volatile boolean REMOTE_DEAD = false;
     /** 9.2.5：同一进程内只允许一轮在跑，避免切页时并发起多个线程把 CDN 打满 */
     static volatile boolean RUNNING = false;
+
+    /** 11.18.3：界面用它在点击前判断「上一轮还在跑」，避免点击被 mutex 静默吞掉 */
+    public static boolean isRunning() {
+        return RUNNING;
+    }
     /** 9.2.5：本轮起始时间。线程异常退出没来得及复位时，3 分钟后自动解除，不会永久卡死刷新 */
     static volatile long RUN_TS = 0L;
 
@@ -81,10 +99,29 @@ public class WrSync {
      *  以前拉完只说「当前表 xxx」，失败与「服务端本来就这份」在界面上没法区分，等于静默 */
     public static volatile String LAST = "";
 
+    /** 11.18.4：表代数。每轮有表落地 +1，落地 0 张不加。
+     *  页面用它判断「屏幕上这份是不是已经过期」——比逐张比日期省事，也不怕哪天表结构变了。 */
+    public static volatile long STAMP = 0;
+
+    /** 11.18.4：正在前台那一页注册的「表落了，重画」。onResume 挂、onPause 摘，
+     *  所以后台/被压住的页面不会被无端重建。 */
+    static volatile Runnable ON_LAND = null;
+
+    public static void watchLand(Runnable r) { ON_LAND = r; }
+
+    public static void unwatchLand(Runnable r) { if (ON_LAND == r) ON_LAND = null; }
+
     /** 10.7.41：一键拉表的张数（不含战法表两张——它们走战法页「检查更新」，另行交代口径） */
     /** 12-10：16 张核心（判定/净期望/画像/股性/名单×2/模型/展示/台账×2/分桶×2/闸门）
-     *  + 7 张展示类（板块热/板块净额/席位/龙虎榜/多日资金/主题链/逐票资金 stockflow）= 22 张 */
-    static final int PULL_TOTAL = 22;
+     *  + 7 张展示类（板块热/板块净额/席位/龙虎榜/多日资金/主题链/逐票资金 stockflow）
+     *  + 2 张强势观察榜（pullback 回踩承接 / shouyin 首阴回调）
+     *  + 1 张强榜 T+1 三档对照（strong_overlay，早盘/午盘/收盘快照）
+     *  + 1 张强榜逐日走妖对比（strong_daily，跨批关联与走妖分层）= 26 张 */
+    static final int PULL_TOTAL = 26;
+
+    /** 11.18.6：拉表心跳落盘。手机端没有常驻线程，"后台是否还在拉"只能靠这条记录回答：
+     *  上次拉完的时刻 + 结果 + 是否拿到新表。重启后也读得到，不用等这一轮跑完才有数。 */
+    public static final String K_HB = "wr_hb_at", K_HBMSG = "wr_hb_msg", K_HBOK = "wr_hb_ok";
 
     /** 10.7.41：上一轮失败明细（表名+原因码），供设置页「完整性」段显示；重启后从 pref 读回 */
     public static volatile String LAST_FAIL = "";
@@ -151,6 +188,16 @@ public class WrSync {
     /** 11.16.8：任一失败路径（无地址 / 连不上 / 内容不符 / 编码坏）都回落到包内同表。
      *  内置也没有才算真失败，why 记原始原因，回执里仍看得见「哪张是靠内置顶上的」。 */
     static String assetFallback(Context c, String name, String why0, String[] why) {
+        // 12-11：包内表是打包那天的，可能比本机已经拉到的旧（水位更高）。
+        // 这种情况绝不许用它落盘覆盖——页面上"拉表成功"却退回昨天，比报错更难查。
+        // 只当这张这次没拿到，本机缓存继续用，原因记 asset-old，回执里单独计数。
+        String bd = bakedDate(c);
+        String wm = wmOf(c);
+        if (!bd.isEmpty() && !wm.isEmpty() && bd.compareTo(wm) < 0) {
+            why[0] = "asset-old";
+            STALE_HIT++;
+            return null;
+        }
         String a = assetTxt(c, name);
         if (a != null && a.trim().length() > 1) {
             byte[] ab;
@@ -178,9 +225,13 @@ public class WrSync {
         return b.toString();
     }
 
-    /** 整轮预算：超过 100 秒就把剩下的记 skip 收工，别让 RUNNING 的 3 分钟自解除先动手 */
+    /** 整轮预算：常规 140 秒；上一轮有表被截断时的补拉轮放宽到 220 秒，
+     *  让画像(2.8MB×2)/净期望(1.9MB×2)/台账(15.9MB)这些大件有机会落地。
+     *  11.18.3：核心三张（名单/闸门/分桶，合计 49KB）不受这个预算约束，单独先拉。 */
+    static volatile long BUDGET_MS = 140000L;
+
     static boolean timeLeft(long t0) {
-        return System.currentTimeMillis() - t0 < 100000L;
+        return System.currentTimeMillis() - t0 < BUDGET_MS;
     }
 
     /** 8.18.0：两份判定表在内存里的副本，切口径时直接换，不用再等网络 */
@@ -313,6 +364,15 @@ public class WrSync {
             String t = Data.http(pu.trim(), null, "UTF-8", 8000, 12000);
             if (t == null || t.trim().length() < 20) return false;
             org.json.JSONObject j = new org.json.JSONObject(t.trim());
+            // 12-11 硬闸门：这个源给的指针旧于本机水位就不采纳，继续试下一个源。
+            // 镜像（ghfast/gh-proxy）会缓存分支旧版，以前"第一个能返回 JSON 的就用"，
+            // raw 一断就把映射换成旧 URL、再按旧指纹校验通过，整包表静默退回昨天。
+            String as = j.optString("asof", "").trim();
+            String wm = wmOf(c);
+            if (!wm.isEmpty() && as.matches("\\d{8}") && as.compareTo(wm) < 0) {
+                STALE_MIRROR = true;
+                return false;
+            }
             org.json.JSONObject map = j.optJSONObject("tables");
             if (map == null) map = j;
             org.json.JSONObject flat = new org.json.JSONObject();
@@ -350,6 +410,7 @@ public class WrSync {
                 DIGEST_MEM = dg;
             }
             CDN_MAP = flat;
+            bumpWm(c, as);
             return true;
         } catch (Throwable ignore) { return false; }
     }
@@ -382,6 +443,28 @@ public class WrSync {
     /** 连续失败 ≥3 次：说明页用告警色 */
     static boolean srcBad(Context c) {
         return Store.prefs(c).getInt(K_FAILN, 0) >= 3;
+    }
+
+    /** 12-11：本机水位（yyyyMMdd），没拉成功过就是空 */
+    static String wmOf(Context c) {
+        String s = Store.prefs(c).getString(K_WM, "");
+        return (s != null && s.matches("\\d{8}")) ? s : "";
+    }
+
+    /** 水位只准前进：同 asof 二次修数（21:30 定稿班）不算前进，但表级 md5 仍会照常落地 */
+    static void bumpWm(Context c, String as) {
+        if (as == null || !as.matches("\\d{8}")) return;
+        String cur = wmOf(c);
+        if (cur.isEmpty() || as.compareTo(cur) > 0)
+            Store.prefs(c).edit().putString(K_WM, as).apply();
+    }
+
+    /** 包内兜底表的日期：assets/snapshot_date.txt。读不到返回空（老包可能没有这张）。 */
+    static String bakedDate(Context c) {
+        String s = assetTxt(c, "snapshot_date.txt");
+        if (s == null) return "";
+        s = s.trim();
+        return s.matches("\\d{8}") ? s : "";
     }
 
     /** 按逻辑文件名查公网完整 URL；映射缺失/未加载返回空串 */
@@ -587,7 +670,12 @@ public class WrSync {
                 if (last < c0.getTimeInMillis()) newDay = true;
             }
         }
-        if (!force && !newDay && now - last < TTL_MS) return;
+        if (!force && !newDay && now - last < TTL_MS) {
+            // 11.18.3：上一轮有表被预算截断（skip）时，10 分钟后允许当日补拉一轮，
+            // 不必苦等 6 小时 TTL——弱网下让「剩下那几张」自己续上，而不是卡到明天。
+            boolean redo = Store.prefs(c).getInt(K_REDO, 0) == 1;
+            if (!(redo && now - last > 10L * 60 * 1000)) return;
+        }
         // 9.2.5：失败退避 + 单轮互斥
         int failn = Store.prefs(c).getInt(K_FAILN, 0);
         long failts = Store.prefs(c).getLong(K_FAILTS, 0L);
@@ -595,6 +683,8 @@ public class WrSync {
         if (RUNNING && now - RUN_TS < 3L * 60 * 1000) return;
         RUNNING = true;
         RUN_TS = now;
+        // 11.18.3：补拉轮放宽预算，让画像/台账这些大件有机会落地；常规轮 140 秒
+        BUDGET_MS = (Store.prefs(c).getInt(K_REDO, 0) == 1) ? 220000L : 140000L;
         /** 10.7.41：本轮落地张数（16 张口径，不再是「4 张核心表」） */
         final int[] okc = {0};
         final int[] samec = {0};                  // 12-10：指纹没变、免下载的张数（「只拉变动的」）
@@ -611,18 +701,105 @@ public class WrSync {
                 // 形成「一半新一半旧」又说不清的状态。清掉映射与指纹，让 fetch 回落到包内表。
                 ASSET_HIT = 0;
                 REMOTE_DEAD = false;
-                if (!pullPointer(c)) {
-                    CDN_MAP = new org.json.JSONObject();
-                    DIGEST_MEM = null;
-                    Store.prefs(c).edit().remove(K_CDNMAP).remove(K_DIGEST).apply();
-                    // 11.16.9：指针都拉不到，这一轮不必再逐张试远端（每张要等 8～12 秒）
-                    REMOTE_DEAD = true;
+                STALE_MIRROR = false;
+                STALE_HIT = 0;
+                boolean ptrOk = pullPointer(c);
+                if (!ptrOk) {
+                    if (STALE_MIRROR) {
+                        // 12-11：指针读得通、但都比本机水位旧（镜像缓存）——保留本机映射与指纹，
+                        // 本轮继续用本机表。以前这里清映射走包内表，等于整包退回打包那天。
+                        REMOTE_DEAD = false;
+                    } else {
+                        CDN_MAP = new org.json.JSONObject();
+                        DIGEST_MEM = null;
+                        Store.prefs(c).edit().remove(K_CDNMAP).remove(K_DIGEST).apply();
+                        // 11.16.9：指针都拉不到，这一轮不必再逐张试远端（每张要等 8～12 秒）
+                        REMOTE_DEAD = true;
+                    }
                 }
                 // 10.7.41：口径快照。拉表途中用户在别的页切口径时，只写缓存不即时 apply，
                 // 交给 recreate()/applyCache() 统一灌，避免「一半新口径、一半旧口径」混排。
                 final int bid0 = Data.BID;
                 String[] wy = {"", ""};
                 String nm;
+
+                // 11.18.3（12-10）：核心三张先拉。名单/闸门/分桶决定首屏「今天做什么」，
+                // 三张合计约 49KB，几十毫秒就能落地。此前它们排在净期望(1.9MB×2)+画像(2.8MB×2)
+                // 之后，弱网下一轮预算在前面那几张大的上就耗尽，这三张全被 (skip) 跳过，
+                // 界面于是出现「判定已到当天、名单/闸门/分桶还停在昨天」的半同步态。
+                // 这一小节对这三张不设整轮预算，保证点一下拉表先拿到结论。
+                boolean corePick = false, coreRegime = false, coreBucket = false;
+                {
+                    wy[0] = ""; wy[1] = "";
+                    String kb = fetch(c, "pick.json", pickUrl(c), wy);
+                    if (kb == null) { fails.add("名单(" + wy[0] + ")"); }
+                    else if (Data.applyPick(kb) == null) { fails.add("名单(apply)"); }
+                    else {
+                        if ("nospec".equals(wy[1])) nospec.add("名单");
+                        Store.prefs(c).edit().putString(K_PICK, kb).apply();
+                        Data.noteSidePick(0, kb);
+                        pickOk[0] = true; okc[0]++; corePick = true;
+                    }
+                }
+                {
+                    wy[0] = ""; wy[1] = "";
+                    String rg = fetch(c, "regime.json", regimeUrl(c), wy);
+                    if (rg == null) { fails.add("闸门(" + wy[0] + ")"); }
+                    else if (!Data.applyRegime(rg)) { fails.add("闸门(apply)"); }
+                    else {
+                        if ("nospec".equals(wy[1])) nospec.add("闸门");
+                        Store.prefs(c).edit().putString(K_REGIME, rg).apply();
+                        okc[0]++; coreRegime = true;
+                    }
+                }
+                {
+                    wy[0] = ""; wy[1] = "";
+                    String bkf = Data.biFileFor(bid0, "bucket_alpha");
+                    String bn = shortName(bkf);
+                    String bj = fetch(c, bkf, bucketUrlOf(c, bid0), wy);
+                    if (bj == null) { fails.add(bn + "(" + wy[0] + ")"); }
+                    else {
+                        if ("nospec".equals(wy[1])) nospec.add(bn);
+                        Store.prefs(c).edit().putString(bid0 == 1 ? K_BUCKETS : K_BUCKET, bj).apply();
+                        if (bid0 == 1) BUCKET_S = bj; else BUCKET_Z = bj;
+                        Data.applyBucket(bj);
+                        okc[0]++; coreBucket = true;
+                    }
+                }
+
+                // 11.18.4（12-10）：展示类七张跟在核心三张后面拉。
+                // 原位置在第 ⑨ 段，前面要过掉 判定(102KB)+净期望(3.8MB)+画像(5.6MB)+股性，
+                // 弱网下一轮预算在这里就耗光，七张整批 (skip) —— 用户看到的就是
+                // 「闸门/名单/分桶已是今天，板块热度还写截至 12-09，资金观察也停在昨天」。
+                // 七张合计 253KB，紧接核心三张只多几百毫秒，换掉整批长期落后的风险。
+                String[] dispN = {"boardhot.json", "boardflow.json", "seats.json",
+                        "lhb.json", "lhb5.json", "chain.json", "stockflow.json",
+                        "pullback.json", "shouyin.json", "strong_overlay.json",
+                        "strong_daily.json"};
+                boolean[] dispDone = new boolean[dispN.length];
+                for (int i = 0; i < dispN.length; i++) {
+                    nm = dispN[i];
+                    String dn = cdnUrl(c, nm);
+                    if (dn == null || dn.trim().isEmpty()) { fails.add(shortName(nm) + "(nourl)"); continue; }
+                    if (md5Same(c, nm)) { samec[0]++; okc[0]++; dispDone[i] = true; continue; }
+                    wy[0] = ""; wy[1] = "";
+                    String db = fetch(c, nm, dn, wy);
+                    if (db == null) { fails.add(shortName(nm) + "(" + wy[0] + ")"); continue; }
+                    if ("nospec".equals(wy[1])) nospec.add(shortName(nm));
+                    org.json.JSONObject dsp = specOf(c, nm);
+                    Store.prefs(c).edit()
+                            .putString(K_TBL + nm, db)
+                            .putString(K_TBLMD5 + nm, dsp == null ? "" : dsp.optString("md5", ""))
+                            .apply();
+                    if ("boardhot.json".equals(nm) || "chain.json".equals(nm)) { BoardHot.ok = false; BoardHot.load(c); }
+                    if ("boardflow.json".equals(nm)) { BoardFlow.ok = false; BoardFlow.load(c); }
+                    if ("seats.json".equals(nm)) { Seat.ok = false; Seat.load(c); }
+                    if ("lhb.json".equals(nm)) { Lhb.ok = false; Lhb.load(c); }
+                    if ("lhb5.json".equals(nm)) { Money.ok = false; Money.load(c); }
+                    if ("stockflow.json".equals(nm)) { StockFlow.ok = false; StockFlow.load(c); }
+                    if ("pullback.json".equals(nm) || "shouyin.json".equals(nm) || "strong_overlay.json".equals(nm) || "strong_daily.json".equals(nm)) { Strong.load(c); }
+                    okc[0]++; dispDone[i] = true;
+                }
 
                 // ① 判定表两份（各写各的缓存，只有当前口径那份生效）
                 for (int d = 0; d < 2; d++) {
@@ -682,9 +859,10 @@ public class WrSync {
                     }
                 }
 
-                // ⑤ 战法名单（当日可做票）
+                // ⑤ 战法名单（当日可做票）——11.18.3 起已在最前面优先拉过，这里只兜没落成的情况
                 nm = "pick.json";
-                if (!timeLeft(t0)) { fails.add(shortName(nm) + "(skip)"); }
+                if (corePick) { /* 前置小节已落地，跳过重复下载 */ }
+                else if (!timeLeft(t0)) { fails.add(shortName(nm) + "(skip)"); }
                 else {
                     wy[0] = ""; wy[1] = "";
                     String kb = fetch(c, nm, pickUrl(c), wy);
@@ -745,14 +923,9 @@ public class WrSync {
                     }
                 }
 
-                // ⑨ 展示类六张（12-10 起走指针；以前只读包内，装一次包就停在打包那天）
-                //   位置特意排在大台账之前：这六张合计 253KB，而 track 两份 15.9MB 一超时就整轮收工，
-                //   排前面保证弱网下「板块/席位这些能看的」先落地。
-                //   指纹与上次落地一致就跳过下载 —— 平时一天只有两三张会变，其余不必重下。
-                //  12-10（P1）：stockflow.json 一并进来——板块页要靠它回答「这块的净流入是不是一只票的钱」
-                String[] dispN = {"boardhot.json", "boardflow.json", "seats.json",
-                        "lhb.json", "lhb5.json", "chain.json", "stockflow.json"};
+                // ⑨ 展示类七张——11.18.4 起已在最前面紧跟核心三张拉过，这里只兜「那一轮没落成」的残项
                 for (int i = 0; i < dispN.length; i++) {
+                    if (dispDone[i]) continue;
                     nm = dispN[i];
                     String dn = cdnUrl(c, nm);
                     if (dn == null || dn.trim().isEmpty()) { fails.add(shortName(nm) + "(nourl)"); continue; }
@@ -774,6 +947,7 @@ public class WrSync {
                     if ("lhb.json".equals(nm)) { Lhb.ok = false; Lhb.load(c); }
                     if ("lhb5.json".equals(nm)) { Money.ok = false; Money.load(c); }
                     if ("stockflow.json".equals(nm)) { StockFlow.ok = false; StockFlow.load(c); }
+                    if ("pullback.json".equals(nm) || "shouyin.json".equals(nm) || "strong_overlay.json".equals(nm) || "strong_daily.json".equals(nm)) { Strong.load(c); }
                     okc[0]++;
                 }
 
@@ -790,10 +964,11 @@ public class WrSync {
                     okc[0]++;
                 }
 
-                // ⑪ 分桶表两份
+                // ⑪ 分桶表两份——当前口径那份已在最前面优先拉过，这里只补另一口径
                 for (int d = 0; d < 2; d++) {
                     nm = Data.biFileFor(d, "bucket_alpha");
                     String bu = bucketUrlOf(c, d);
+                    if (d == bid0 && coreBucket) { continue; }
                     if (!timeLeft(t0)) { fails.add(shortName(nm) + "(skip)"); continue; }
                     wy[0] = ""; wy[1] = "";
                     String bj = fetch(c, nm, bu, wy);
@@ -805,9 +980,10 @@ public class WrSync {
                     okc[0]++;
                 }
 
-                // ⑫ 弱市闸门（一份，两口径共用）
+                // ⑫ 弱市闸门（一份，两口径共用）——11.18.3 起已在最前面优先拉过
                 nm = "regime.json";
-                if (!timeLeft(t0)) { fails.add(shortName(nm) + "(skip)"); }
+                if (coreRegime) { /* 前置小节已落地，跳过重复下载 */ }
+                else if (!timeLeft(t0)) { fails.add(shortName(nm) + "(skip)"); }
                 else {
                     wy[0] = ""; wy[1] = "";
                     String rg = fetch(c, nm, regimeUrl(c), wy);
@@ -828,6 +1004,18 @@ public class WrSync {
                     Store.prefs(c).edit().putInt(K_FAILN, failn + 1)
                             .putLong(K_FAILTS, System.currentTimeMillis()).apply();
                 }
+                // 11.18.3：把「被预算截断」与「真失败」分开记账。截断记 K_REDO，10 分钟后
+                // 自动补拉一轮（预算放宽到 220 秒）；真失败仍走 5/15/30 分钟退避。
+                int skipN = 0;
+                StringBuilder skipNames = new StringBuilder();
+                for (int i = 0; i < fails.size(); i++) {
+                    String f = fails.get(i);
+                    if (!f.endsWith("(skip)")) continue;
+                    skipN++;
+                    if (skipNames.length() > 0) skipNames.append("、");
+                    skipNames.append(f.substring(0, f.length() - 6));
+                }
+                Store.prefs(c).edit().putInt(K_REDO, skipN > 0 ? 1 : 0).apply();
                 // 10.7.41：回执改 16 张口径 + 逐张失败原因。以前只数 4 张，「4/4」读着像全好了
                 // 11.16.8：产线本来就不产 profiles_strict / track 两份，这几项永远 nourl，
                 // 留在分母里等于让「满额」永远达不成；这里按「有地址或有内置表的张数」算分母。
@@ -840,6 +1028,9 @@ public class WrSync {
                 if (samec[0] > 0) lb.append(" · 同版 ").append(samec[0]);
                 if (ASSET_HIT > 0) lb.append(" · 内置兜底 ").append(ASSET_HIT).append(" 张");
                 if (REMOTE_DEAD) lb.append(" · 指针未通");
+                // 12-11：这两种不是"失败"，是"拒绝退回旧版"，必须让用户看得见
+                if (!ptrOk && STALE_MIRROR) lb.append(" · 指针滞后已拒绝（本机 ").append(wmOf(c)).append("）");
+                if (STALE_HIT > 0) lb.append(" · 包内旧表拦下 ").append(STALE_HIT).append(" 张");
                 if (okc[0] == realTotal) {
                     if (nospec.isEmpty()) lb.append(" · 指纹全对");
                     else lb.append(" · 无指纹 ").append(nospec.size()).append("：").append(joinBad(nospec));
@@ -851,10 +1042,26 @@ public class WrSync {
                     if (!nospec.isEmpty()) lb.append(" · 未校验 ").append(nospec.size()).append("：").append(joinBad(nospec));
                 }
                 lb.append(pickOk[0] ? " · 名单已换" : " · 名单没换");
+                if (skipN > 0) {
+                    lb.append(" · 超时跳过 ").append(skipN).append(" 张：").append(skipNames);
+                    lb.append("（10 分钟后自动补一轮）");
+                }
+                // 11.18.3：核心三张的落地情况单独点名——首屏结论就是这三张，不再埋在一串张数里
+                lb.append(" · 结论 ").append(corePick ? "名单✓" : "名单✗")
+                        .append(coreRegime ? "闸门✓" : "闸门✗")
+                        .append(coreBucket ? "分桶✓" : "分桶✗");
                 LAST = lb.toString();
+                Store.prefs(c).edit().putLong(K_HB, System.currentTimeMillis())
+                        .putString(K_HBMSG, LAST).putBoolean(K_HBOK, okc[0] > 0).apply();
                 LAST_FAIL = fails.isEmpty() ? "" : joinBad(fails);
                 Store.prefs(c).edit().putString(K_LASTFAIL, LAST_FAIL).apply();
                 RUNNING = false;
+                // 11.18.4：先把手上的表代数提一格，再叫前台页重画——顺序反了页面会拿旧代数判定「没变」。
+                if (okc[0] > 0) {
+                    STAMP++;
+                    final Runnable hk = ON_LAND;
+                    if (hk != null) new Handler(Looper.getMainLooper()).post(hk);
+                }
                 if (done != null) {
                     new Handler(Looper.getMainLooper()).post(new Runnable() {
                         @Override public void run() { done.run(); }
@@ -869,6 +1076,27 @@ public class WrSync {
         org.json.JSONObject spec = specOf(c, "__none__");   // 仅触发一次加载
         if (DIGEST == null) DIGEST = Digest.load(c);
         return DIGEST == null ? "" : DIGEST.optString("ver", "");
+    }
+
+    /**
+     * 11.18.6：后台拉表一行。手机端没有常驻循环，所以只说事实：上次拉完的时刻、结果、拿没拿到新表；
+     * 超过 6 小时没拉过才加一句"建议点此拉取"——不按固定节拍报"已停"，那会把"手机闲着"误报成故障。
+     * 从未拉过返回空串，不占版面。
+     */
+    public static String hbLine(Context c) {
+        if (RUNNING) return "正在拉表…";
+        android.content.SharedPreferences p = Store.prefs(c);
+        long at = p.getLong(K_HB, 0L);
+        if (at <= 0) return "";
+        boolean ok = p.getBoolean(K_HBOK, false);
+        long age = System.currentTimeMillis() - at;
+        if (age < 0) age = 0;
+        String hm = new java.text.SimpleDateFormat("HH:mm", java.util.Locale.US)
+                .format(new java.util.Date(at));
+        if (age <= 45L * 60000L) return "上次拉表 " + hm + (ok ? " 成功" : " 未拿到新表");
+        if (age <= 6L * 3600000L)
+            return "上次拉表 " + hm + "（" + (age / 60000L) + " 分前）" + (ok ? "" : " · 未拿到新表");
+        return "上次拉表 " + hm + "（" + (age / 3600000L) + " 小时前）· 建议点此拉取";
     }
 
     /**

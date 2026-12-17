@@ -60,7 +60,7 @@ public class StScanPoolActivity extends Activity {
         LinearLayout head = new LinearLayout(this);
         head.setOrientation(LinearLayout.HORIZONTAL);
         head.setGravity(Gravity.CENTER_VERTICAL);
-        TextView back = new TextView(this);
+        TextView back = Ui.tap(new TextView(this));
         back.setText("‹ 返回");
         back.setTextSize(13);
         back.setTextColor(Palette.ACCENT);
@@ -963,7 +963,7 @@ public class StScanPoolActivity extends Activity {
             r.l3 = sb.toString();
             String[] bd = boardMap.get(code);
             if (bd == null) {
-                r.lb = "板块 取不到（网络问题，下拉重试）";
+                r.lb = "板块 取不到（网络问题，下拉刷新）";
                 r.lbColor = Palette.CODE;
             } else {
                 double bc = num(bd[1]);

@@ -14,6 +14,8 @@ import android.widget.ScrollView;
 import android.widget.TextView;
 
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Comparator;
 import java.util.List;
 
 /**
@@ -28,9 +30,11 @@ public class ThemeActivity extends Activity {
     int stkMode = 0;
 
     LinearLayout list, tabs;
+    TextView sortTv;
     TextView head;
     String mode = "最强";
     String only = "";
+    String tSort = "";          // "" 榜单口径 / "m1" 当日涨幅 / "m5" 5日涨幅（只换排序，不换榜单）
     final List<String> open = new ArrayList<String>();   // 展开中的主题 id
 
     int dp(int v) { return (int) (v * getResources().getDisplayMetrics().density + 0.5f); }
@@ -51,7 +55,7 @@ public class ThemeActivity extends Activity {
         LinearLayout ttl = new LinearLayout(this);
         ttl.setOrientation(LinearLayout.HORIZONTAL);
         ttl.setGravity(Gravity.CENTER_VERTICAL);
-        TextView back = new TextView(this);
+        TextView back = Ui.tap(new TextView(this));
         back.setText("‹ 返回");
         back.setTextSize(13);
         back.setTextColor(Palette.ACCENT);
@@ -86,6 +90,24 @@ public class ThemeActivity extends Activity {
         hs.addView(tabs);
         root.addView(hs);
 
+        // 11.24.1：榜单口径之外的独立排序——「今天谁最强 / 5 日谁最强」直接排，不用先切榜单。
+        LinearLayout tr = new LinearLayout(this);
+        tr.setOrientation(LinearLayout.HORIZONTAL);
+        LinearLayout.LayoutParams trlp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        trlp.topMargin = dp(6);
+        tr.setLayoutParams(trlp);
+        sortTv = new TextView(this);
+        sortTv.setTextSize(11);
+        sortTv.setTextColor(Palette.TXT4);
+        sortTv.setPadding(dp(10), dp(4), dp(10), dp(4));
+        sortTv.setBackground(Ui.bg(Palette.ROW, Palette.FLAT_LINE, Ui.R_CHIP, this));
+        sortTv.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { pickThemeSort(); }
+        });
+        tr.addView(sortTv);
+        root.addView(tr);
+
         ScrollView sc = new ScrollView(this);
         list = new LinearLayout(this);
         list.setOrientation(LinearLayout.VERTICAL);
@@ -102,10 +124,10 @@ public class ThemeActivity extends Activity {
     }
 
     void render() {
-        head.setText(BoardHot.ok() ? (BoardHot.head() + "\n" + mode + "：" + BoardHot.modeTip(mode)
-                + "\n点主题展开三级细分板块，再点板块进板块页（成分 ≥8 只才参评）"
-                + "\n主力净流入（当日累计）在板块页的板块体检里按成分加总，这里不重复算"
-                + "\n热度分是四项百分位加权＝相对排名，不等于在涨：≥80 分而当日中位为负的，行尾标 ⚠ 相对强·绝对弱")
+        // 11.24.0：页头原来 5 行说明（口径+算法+跳转指引）把榜单压到第二屏，收成 2 行：
+        // 第一行给数据日期与当前榜单口径，第二行只留「怎么往下钻」。算法细节挪到热度弹层与板块页。
+        head.setText(BoardHot.ok() ? (BoardHot.head() + " ｜ " + mode + "：" + BoardHot.modeTip(mode)
+                + "\n点主题展开三级板块，再点板块进板块页 · 行尾 ⚠＝相对强绝对弱")
                 : "板块热表（assets/boardhot.json）没读到，重装当前版本");
         // 榜单
         tabs.removeAllViews();
@@ -131,7 +153,19 @@ public class ThemeActivity extends Activity {
 
         list.removeAllViews();
         if (!BoardHot.ok()) return;
+        if (sortTv != null) sortTv.setText("排序：" + sortName() + " ▾");
         List<BoardHot.T> ts = BoardHot.themes(mode);
+        if (tSort.length() > 0) {
+            // 复制一份再排——BoardHot.themes 返回的是内部清单，就地排会影响首页那一格
+            ts = new ArrayList<BoardHot.T>(ts);
+            Collections.sort(ts, new Comparator<BoardHot.T>() {
+                @Override public int compare(BoardHot.T a, BoardHot.T b) {
+                    double x = "m5".equals(tSort) ? a.m5 : a.m1;
+                    double y = "m5".equals(tSort) ? b.m5 : b.m1;
+                    return Double.compare(y, x);
+                }
+            });
+        }
         for (int i = 0; i < ts.size(); i++) {
             final BoardHot.T th = ts.get(i);
             if (only.length() > 0 && !only.equals(th.id)) continue;
@@ -494,6 +528,27 @@ public class ThemeActivity extends Activity {
         return r;
     }
 
+    String sortName() {
+        if ("m1".equals(tSort)) return "当日涨幅";
+        if ("m5".equals(tSort)) return "5日涨幅";
+        return "榜单口径";
+    }
+
+    /** 11.24.1：独立排序弹层 */
+    void pickThemeSort() {
+        final String[] nm = {"榜单口径（当前榜单）", "当日涨幅", "5日涨幅"};
+        final String[] key = {"", "m1", "m5"};
+        int cur = "m1".equals(tSort) ? 1 : ("m5".equals(tSort) ? 2 : 0);
+        new android.app.AlertDialog.Builder(this).setTitle("主题排序")
+                .setSingleChoiceItems(nm, cur, new android.content.DialogInterface.OnClickListener() {
+                    @Override public void onClick(android.content.DialogInterface d, int which) {
+                        tSort = key[which];
+                        d.dismiss();
+                        render();
+                    }
+                }).setNegativeButton("取消", null).show();
+    }
+
     LinearLayout themeRow(final BoardHot.T th) {
         LinearLayout r = new LinearLayout(this);
         r.setOrientation(LinearLayout.VERTICAL);
@@ -526,17 +581,18 @@ public class ThemeActivity extends Activity {
 
         TextView l2 = new TextView(this);
         // 11.9.4：一行里 5 个数字，格式全走 Num —— 谁带符号、谁给几位、谁带单位由口径定，页面不再各写
+        // 11.24.0：原来 6 个数字挤两行，跟右侧那个主数字（按榜单口径变）还有重复。
+        // 主题层只留「5日 / 上涨 / 额」三格；涨停、在榜、热度分到展开后的板块行里看。
         l2.setText("5日 " + Num.pct(th.m5) + " ｜ 上涨 " + Num.share(th.up)
-                + " ｜ 额 " + Num.amt(th.amt) + " ｜ 涨停 " + Num.cnt(th.zt, "家")
-                + " ｜ 在榜 " + Num.cnt(th.onb) + "/5 天 ｜ 热度 " + Num.cnt(th.score)
+                + " ｜ 额 " + Num.amt(th.amt)
                 + (relStrongAbsWeak(th.score, th.m1, th.m5) ? " ｜ ⚠ 相对强·绝对弱" : ""));
         l2.setTextSize(10.5f);
         l2.setTextColor(relStrongAbsWeak(th.score, th.m1, th.m5) ? Palette.WARN : Palette.TXT4);
         l2.setPadding(0, dp(3), 0, 0);
         // 11.9.8：六个数字一行放不下时原来直接省略号截断（「额 266.6亿...」后面的涨停/在榜/热度全看不到）。
         // 允许折成两行——被截掉的信息等于没有，折行至少读得到。
-        l2.setSingleLine(false);
-        l2.setMaxLines(2);
+        l2.setSingleLine(true);
+        l2.setEllipsize(TextUtils.TruncateAt.END);
         r.addView(l2);
 
         r.setOnClickListener(new View.OnClickListener() {
@@ -591,7 +647,7 @@ public class ThemeActivity extends Activity {
         r.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) {
                 try {
-                    Intent it = new Intent(ThemeActivity.this, BlockActivity.class);
+                    Intent it = Router.block(ThemeActivity.this);
                     it.putExtra("bk", b.name);
                     startActivity(it);
                 } catch (Throwable ignore) { }
@@ -628,5 +684,29 @@ public class ThemeActivity extends Activity {
             return score >= 60 ? Palette.KEY : Palette.TXT2;
         }
         return Num.c(m1);
+    }
+
+    // 11.18.4：远端表落地即重画（板块热度/板块资金/席位这些都走这条路）。
+    // 以前只在 onCreate 读一次表，static ok 一为真就不再重读，页面会一直停在旧日期。
+    long seenStamp = 0;
+    Runnable landHk = null;
+
+    @Override protected void onResume() {
+        super.onResume();
+        if (landHk == null) landHk = new Runnable() {
+            @Override public void run() {
+                // 已经在关/已重建过的那一份不再重画（拉表回执里自己会 recreate 一次）
+                if (isFinishing()) return;
+                try { recreate(); } catch (Throwable ignore) { }
+            }
+        };
+        WrSync.watchLand(landHk);
+        if (seenStamp == 0) seenStamp = WrSync.STAMP;
+        else if (seenStamp != WrSync.STAMP) { seenStamp = WrSync.STAMP; recreate(); }
+    }
+
+    @Override protected void onPause() {
+        super.onPause();
+        if (landHk != null) WrSync.unwatchLand(landHk);
     }
 }

@@ -80,8 +80,22 @@ public class StDetailActivity extends Activity {
         }).start();
     }
 
+    // 11.18.4：表落地即重画（详情页的逐票资金节奏 stockflow 也会被这一轮换掉）
+    long seenStamp = 0;
+    Runnable landHk = null;
+
     @Override protected void onResume() {
         super.onResume();
+        if (landHk == null) landHk = new Runnable() {
+            @Override public void run() {
+                // 已经在关/已重建过的那一份不再重画（拉表回执里自己会 recreate 一次）
+                if (isFinishing()) return;
+                try { recreate(); } catch (Throwable ignore) { }
+            }
+        };
+        WrSync.watchLand(landHk);
+        if (seenStamp == 0) seenStamp = WrSync.STAMP;
+        else if (seenStamp != WrSync.STAMP) { seenStamp = WrSync.STAMP; recreate(); return; }
         if (pxH == null) pxH = new android.os.Handler(android.os.Looper.getMainLooper());
         pxH.removeCallbacksAndMessages(null);
         pxH.postDelayed(new Runnable() {
@@ -94,6 +108,7 @@ public class StDetailActivity extends Activity {
 
     @Override protected void onPause() {
         super.onPause();
+        if (landHk != null) WrSync.unwatchLand(landHk);
         if (pxH != null) pxH.removeCallbacksAndMessages(null);
     }
 
@@ -158,10 +173,8 @@ public class StDetailActivity extends Activity {
         h.setGravity(android.view.Gravity.CENTER_VERTICAL);
         h.setBackgroundColor(Palette.CELL);
         h.setPadding(dp(10), dp(8), dp(10), dp(8));
-        TextView back = new TextView(this);
+        TextView back = Ui.tap(Ui.t(this, Ui.TS_TITLE2, Palette.ACCENT));
         back.setText("‹ 返回");
-        back.setTextSize(13);
-        back.setTextColor(Palette.ACCENT);
         back.setPadding(0, dp(3), dp(10), dp(3));
         back.setOnClickListener(new android.view.View.OnClickListener() {
             @Override public void onClick(android.view.View v) { finish(); }
@@ -169,7 +182,7 @@ public class StDetailActivity extends Activity {
         h.addView(back);
         topTitle = new TextView(this);
         topTitle.setText("个股详情");
-        topTitle.setTextSize(16);
+        topTitle.setTextSize(Ui.TS_H1);
         topTitle.setTextColor(Palette.TXT0);
         topTitle.setTypeface(null, Typeface.BOLD);
         topTitle.setMaxLines(1);
@@ -179,7 +192,7 @@ public class StDetailActivity extends Activity {
         // 8.17.0：口径徽标。从通知/桌面小件直达本页时看不出这是哪套算的；点一下换另一套看同一只票。
         final TextView biMark = new TextView(this);
         biMark.setText(Data.BID == 1 ? "笔" : "6%");
-        biMark.setTextSize(10.5f);
+        biMark.setTextSize(Ui.TS_MICRO);
         biMark.setTextColor(Palette.BG);
         biMark.setBackgroundColor(Data.BID == 1 ? Palette.KEY : Palette.ACCENT);
         biMark.setPadding(dp(6), dp(2), dp(6), dp(2));
@@ -206,7 +219,7 @@ public class StDetailActivity extends Activity {
         h.addView(biMark);
         final TextView rf = new TextView(this);
         rf.setText("↻ 刷新");
-        rf.setTextSize(12);
+        rf.setTextSize(Ui.TS_BODY);
         rf.setTextColor(Palette.ACCENT);   // 11.10.2 R4：可点/状态不用跌色
         rf.setPadding(dp(6), dp(8), dp(12), dp(8));
         rf.setOnClickListener(new android.view.View.OnClickListener() {
@@ -234,10 +247,8 @@ public class StDetailActivity extends Activity {
             h.addView(addSelf);
         }
 
-        TextView cmp = new TextView(this);
+        TextView cmp = Ui.t(this, Ui.TS_BODY, Palette.CODE);
         cmp.setText("横向对比 ›");
-        cmp.setTextSize(Ui.TS_BODY);
-        cmp.setTextColor(Palette.CODE);
         cmp.setOnClickListener(new android.view.View.OnClickListener() {
             @Override public void onClick(android.view.View v) {
                 startActivity(Router.list(StDetailActivity.this));
@@ -247,7 +258,7 @@ public class StDetailActivity extends Activity {
         outer.addView(h);
         // 8.17.0：另一套口径对这只票的结论。两套各自独立判断，允许不一致，这里只做并排事实展示。
         TextView side = new TextView(this);
-        side.setTextSize(10.5f);
+        side.setTextSize(Ui.TS_MICRO);
         side.setPadding(dp(14), dp(6), dp(14), dp(6));
         JSONObject op = Data.otherPick(code);
         if (op == null) {
@@ -305,10 +316,8 @@ public class StDetailActivity extends Activity {
                 bkRow.setOrientation(LinearLayout.HORIZONTAL);
                 bkRow.setGravity(android.view.Gravity.CENTER_VERTICAL);
                 bkRow.setPadding(dp(14), dp(2), dp(14), dp(5));
-                TextView lb = new TextView(this);
+                TextView lb = Ui.t(this, Ui.TS_MICRO, Palette.TXT5);
                 lb.setText("板块 ");
-                lb.setTextSize(10.5f);
-                lb.setTextColor(Palette.TXT5);
                 bkRow.addView(lb);
                 LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(
                         LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
@@ -320,10 +329,8 @@ public class StDetailActivity extends Activity {
                 if (!Double.isNaN(hbchg) && hpx > 0 && hr != null) {
                     double hchg = hr.optDouble("chgp", 0);
                     String hpos = hchg - hbchg > 1 ? "强于板块" : (hchg - hbchg < -1 ? "弱于板块" : "跟随板块");
-                    TextView sv = new TextView(this);
+                    TextView sv = Ui.t(this, Ui.TS_MICRO, Palette.TXT4);
                     sv.setText(Num.pct(hbchg) + " · " + hpos);
-                    sv.setTextSize(10.5f);
-                    sv.setTextColor(Palette.TXT4);
                     bkRow.addView(sv);
                 }
                 outer.addView(bkRow);
@@ -339,13 +346,11 @@ public class StDetailActivity extends Activity {
 
     /** 池状态条：明确告诉用户这只票在不在股票池、要加怎么加（首页/观察区点进来时最容易被误会） */
     TextView poolStateBar() {
-        TextView t = new TextView(this);
-        t.setTextSize(10.5f);
+        TextView t = Ui.t(this, Ui.TS_MICRO, Palette.CODE);
         t.setPadding(dp(10), dp(4), dp(10), dp(6));
         String[] pf = Store.find(this, code);
         if (pf == null) {
             t.setText("股票池：不在池 · 本页只看，不会自动入池（要加请点上方「＋自选」）");
-            t.setTextColor(Palette.CODE);
             t.setBackgroundColor(Palette.NOTE_OFF);
         } else {
             t.setText("股票池：已在池 · " + stName(pf[1]) + " · 入池来源见「说明」页池变动记录");
@@ -488,7 +493,7 @@ public class StDetailActivity extends Activity {
                 if (o.has("err")) {
                     if (computeTry < 2) { autoCompute(); return; }
                     head(code, Palette.TXT0, 18, true);
-                    root.addView(States.fail(this, o.optString("err"), "点右上「↻ 刷新」重试"));
+                    root.addView(States.fail(this, o.optString("err"), "点右上「↻ 刷新」"));
                     return;
                 }
                 render(o, temp, upd);
@@ -546,7 +551,7 @@ public class StDetailActivity extends Activity {
 
         // 现价
         TextView px = new TextView(this);
-        px.setTextSize(28);
+        px.setTextSize(Ui.TS_HUGE);
         pxShow(px, price, chg);
         px.setTypeface(null, Typeface.BOLD);
         px.setPadding(0, dp(2), 0, 0);
@@ -557,7 +562,7 @@ public class StDetailActivity extends Activity {
         pxLive = new TextView(this);
         pxLive.setText(pxPrev > 0 ? "昨收 " + Fmt.fmt(pxPrev, 2) + "（非交易时段）"
                 : "快照 " + Fmt.fmt(price, 2) + "（非交易时段）");
-        pxLive.setTextSize(10.5f);
+        pxLive.setTextSize(Ui.TS_MICRO);
         pxLive.setTextColor(Palette.TXT5);
         pxLive.setPadding(0, dp(1), 0, 0);
         root.addView(pxLive);
@@ -609,10 +614,8 @@ public class StDetailActivity extends Activity {
             hllp.topMargin = dp(6);
             hl.setLayoutParams(hllp);
             for (int i = 0; i < segs.size(); i++) {
-                TextView t = new TextView(this);
+                TextView t = Ui.t(this, Ui.TS_BODY, cols.get(i).intValue());
                 t.setText(i == 0 ? segs.get(i) : "· " + segs.get(i));
-                t.setTextSize(12);
-                t.setTextColor(cols.get(i).intValue());
                 if (i == 0) t.setTypeface(null, Typeface.BOLD);
                 String sg0 = segs.get(i);
                 if (sg0.startsWith("浮")) holdGainTv = t;
@@ -667,7 +670,7 @@ public class StDetailActivity extends Activity {
         kbar.addView(kcM1);
         kbar.addView(kcW);
         final TextView kleg = new TextView(this);
-        kleg.setTextSize(10.5f);
+        kleg.setTextSize(Ui.TS_MICRO);
         kleg.setTextColor(Palette.TXT5);
         kleg.setPadding(0, dp(3), 0, 0);
         kleg.setText("正在取日线…");
@@ -675,14 +678,14 @@ public class StDetailActivity extends Activity {
         // 10.7.29：中枢从图例行里搬出来单独一行。原先放在「日线 120 根 · MA5 …」这条 10.5sp 注脚里，
         // 即便加粗放大 25% 也还是一句话的尾巴，扫一眼抓不到；现在单独一行 12sp、主题蓝、加粗。
         kHub = new TextView(this);
-        kHub.setTextSize(12);
+        kHub.setTextSize(Ui.TS_BODY);
         kHub.setTypeface(null, android.graphics.Typeface.BOLD);
         kHub.setTextColor(Palette.ACCENT);
         kHub.setPadding(0, dp(4), 0, 0);
         kHub.setText("");
         root.addView(kHub);
         final TextView kohlc = new TextView(this);
-        kohlc.setTextSize(10.5f);
+        kohlc.setTextSize(Ui.TS_MICRO);
         kohlc.setTextColor(Palette.CODE);
         kohlc.setPadding(0, dp(1), 0, 0);
         root.addView(kohlc);
@@ -991,11 +994,9 @@ public class StDetailActivity extends Activity {
         LinearLayout vr1 = new LinearLayout(this);
         vr1.setOrientation(LinearLayout.HORIZONTAL);
         vr1.setGravity(Gravity.CENTER_VERTICAL);
-        TextView vact = new TextView(this);
+        TextView vact = Ui.t(this, Ui.TS_H1, actc);
         vact.setText(act);
-        vact.setTextSize(19);
         vact.setTypeface(null, Typeface.BOLD);
-        vact.setTextColor(actc);
         TextView vnet = new TextView(this);
         // 9.2.2：净期望固定两位（Fmt 已修复，最少两位、精度给到毫分）
         final boolean thinN = ownNet && StockNet.thin(o.optString("code"), Data.WIN);
@@ -1005,7 +1006,7 @@ public class StDetailActivity extends Activity {
                 : Num.pct(net / 100.0)));
         // 9.2.4：用 padding 拉开与动作词的间距，不再塞前导空格——窄屏换行时不会留一截悬空空白
         vnet.setPadding(dp(8), 0, 0, 0);
-        vnet.setTextSize(19);
+        vnet.setTextSize(Ui.TS_H1);
         vnet.setTypeface(null, Typeface.BOLD);
         vnet.setTextColor(actc);
         TextView vwr = new TextView(this);
@@ -1016,7 +1017,7 @@ public class StDetailActivity extends Activity {
         vwr.setText(calBad ? "口径不符"
                 : (BN[bi - 1] + "·") + (ownWr >= 0 ? "胜率 " + ownWr + "%"
                 : (wrMiss ? "胜率 --" : "胜率 " + Math.round(p) + "%")));
-        vwr.setTextSize(10.5f);
+        vwr.setTextSize(Ui.TS_MICRO);
         vwr.setTextColor(Palette.CODE);
         vwr.setGravity(Gravity.RIGHT);
         vwr.setLayoutParams(new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1));
@@ -1024,19 +1025,15 @@ public class StDetailActivity extends Activity {
         vr1.addView(vnet);
         vr1.addView(vwr);
         vcard.addView(vr1);
-        TextView vbuy = new TextView(this);
+        TextView vbuy = Ui.t(this, Ui.TS_BODY, noBuy ? Palette.WARN : Palette.KEY);
         vbuy.setText("结构买点 " + (noBuy
                 ? "暂无（「可做」= 这只票值得做，不是现在就有买点）" : buyv)
                 + (Data.PROV == 1 ? " ｜ 结构按上一收盘，价格为实时" : ""));
-        vbuy.setTextSize(12f);
-        vbuy.setTextColor(noBuy ? Palette.WARN : Palette.KEY);
         vbuy.setPadding(0, dp(3), 0, 0);
         vcard.addView(vbuy);
         if (thinN) {
-            TextView vtn = new TextView(this);
+            TextView vtn = Ui.t(this, Ui.TS_MICRO, Palette.CODE);
             vtn.setText("≈ 该窗口样本不足 5 笔，均值波动大，只作参考");
-            vtn.setTextSize(10.5f);
-            vtn.setTextColor(Palette.CODE);
             vtn.setPadding(0, dp(4), 0, 0);
             vcard.addView(vtn);
         }
@@ -1051,18 +1048,16 @@ public class StDetailActivity extends Activity {
             vcalc.setText("毛(ABC加权) " + Num.pct(gross / 100.0) + " − 双边成本 "
                     + Num.share(Data.COST / 100.0) + " = 净 " + Num.pct(net / 100.0));
         }
-        vcalc.setTextSize(10.5f);
+        vcalc.setTextSize(Ui.TS_MICRO);
         vcalc.setTextColor(Palette.CODE);
         vcalc.setPadding(0, dp(3), 0, 0);
         vcard.addView(vcalc);
         // 9.1.0：主行是本股自己的数，就必须写明它是什么；9.1.4 起不再报笔数（用户要求不用「笔」做量纲）
         // 9.2.4：卡内只留结论，长说明与数值细节移到折叠区，避免小字堆成一片
         if (ownNet) {
-            TextView vown = new TextView(this);
+            TextView vown = Ui.t(this, Ui.TS_MICRO, Palette.TXT4);
             vown.setText("本股实测 · " + Data.winName() + " · T+" + bi
                     + "　同格 " + Num.pct(cellNet / 100.0));
-            vown.setTextSize(10.5f);
-            vown.setTextColor(Palette.TXT4);
             vown.setPadding(0, dp(3), 0, 0);
             vcard.addView(vown);
             rdx.append("\n本股口径（").append(Data.biShort()).append("）：该股在").append(Data.winName())
@@ -1099,10 +1094,8 @@ public class StDetailActivity extends Activity {
         int hinKeep = Math.min(2, hints.size());
         for (int _i = hinKeep; _i < hints.size(); _i++) foldHints.add(hints.get(_i));
         for (int _i = 0; _i < hinKeep; _i++) {
-            TextView _ht = new TextView(this);
+            TextView _ht = Ui.t(this, Ui.TS_MICRO, Palette.CODE);
             _ht.setText("· " + hints.get(_i));
-            _ht.setTextSize(10.5f);
-            _ht.setTextColor(Palette.CODE);
             _ht.setPadding(0, dp(3), 0, 0);
             vcard.addView(_ht);
         }
@@ -1191,7 +1184,7 @@ public class StDetailActivity extends Activity {
                     + (bi == 4 ? "" : "（主行 T+" + bi + "，窗口不同）") + " · "
                     + (mxOwn ? (mx[5] >= 10000 ? mx[5] / 10000 + "万" : String.valueOf(mx[5])) + " 笔"
                               : "本格样本不足，取全样本"));
-            mt.setTextSize(10.5f);
+            mt.setTextSize(Ui.TS_MICRO);
             mt.setTextColor(Palette.CODE);
             mt.setPadding(0, 0, 0, dp(8));
             mbox.addView(mt);
@@ -1206,14 +1199,12 @@ public class StDetailActivity extends Activity {
                 _cell.setOrientation(LinearLayout.VERTICAL);
                 _cell.setGravity(Gravity.CENTER_HORIZONTAL);
                 _cell.setLayoutParams(new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1));
-                TextView _lab = new TextView(this);
+                TextView _lab = Ui.t(this, Ui.TS_MICRO, Palette.TXT5);
                 _lab.setText(_r[0]);
-                _lab.setTextSize(10.5f);
-                _lab.setTextColor(Palette.TXT5);
                 _lab.setGravity(Gravity.CENTER_HORIZONTAL);
                 TextView _val = new TextView(this);
                 _val.setText(_r[1]);
-                _val.setTextSize(16);
+                _val.setTextSize(Ui.TS_H1);
                 _val.setTypeface(null, Typeface.BOLD);
                 _val.setTextColor(_r[2].charAt(0) == '0' ? Palette.STOP
                         : (_r[2].charAt(0) == '1' ? Palette.DONE : Palette.TXT1));
@@ -1241,16 +1232,12 @@ public class StDetailActivity extends Activity {
                 if (_i > 0) _say.append("　");
                 _say.append(mxRows.get(_i)[0]).append("＝").append(mxRows.get(_i)[3]);
             }
-            TextView mfoot = new TextView(this);
+            TextView mfoot = Ui.t(this, Ui.TS_MICRO, Palette.TXT5);
             mfoot.setText(_say.toString());
-            mfoot.setTextSize(10.5f);
-            mfoot.setTextColor(Palette.TXT5);
             mfoot.setPadding(0, dp(8), 0, 0);
             mbox.addView(mfoot);
-            TextView mfoot2 = new TextView(this);
+            TextView mfoot2 = Ui.t(this, Ui.TS_MICRO, Palette.TXT5);
             mfoot2.setText("上限是事后才知道的数，买入时算不出来——只看顶在哪，不当收益预期，也不拿来排序。");
-            mfoot2.setTextSize(10.5f);
-            mfoot2.setTextColor(Palette.TXT5);
             mfoot2.setPadding(0, dp(2), 0, 0);
             mbox.addView(mfoot2);
             root.addView(mbox);
@@ -1269,16 +1256,12 @@ public class StDetailActivity extends Activity {
                     LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
             mlp.topMargin = dp(8);
             mcard.setLayoutParams(mlp);
-            TextView mt = new TextView(this);
+            TextView mt = Ui.t(this, Ui.TS_TITLE2, ModelPick.hit(code) ? Palette.TXT2 : Palette.CODE);
             mt.setText(ModelPick.title(code));
-            mt.setTextSize(13);
             mt.setTypeface(null, Typeface.BOLD);
-            mt.setTextColor(ModelPick.hit(code) ? Palette.TXT2 : Palette.CODE);
             mcard.addView(mt);
-            TextView mdd = new TextView(this);
+            TextView mdd = Ui.t(this, Ui.TS_MICRO, Palette.CODE);
             mdd.setText(ModelPick.detail(code));
-            mdd.setTextSize(10.5f);
-            mdd.setTextColor(Palette.CODE);
             mdd.setPadding(0, dp(3), 0, 0);
             mcard.addView(mdd);
             root.addView(mcard);
@@ -1329,7 +1312,7 @@ public class StDetailActivity extends Activity {
         final String foldOff = "收起明细  \u25b4";
         final TextView tgl = new TextView(this);
         tgl.setText(foldOn);
-        tgl.setTextSize(10.5f);
+        tgl.setTextSize(Ui.TS_MICRO);
         tgl.setTextColor(Palette.ACCENT);
         tgl.setPadding(0, dp(8), 0, dp(2));
         tgl.setOnClickListener(new View.OnClickListener() {
@@ -1576,7 +1559,7 @@ public class StDetailActivity extends Activity {
         whyBox.setVisibility(View.GONE);
         final TextView whyT = new TextView(this);
         whyT.setText("为什么  \u25be");
-        whyT.setTextSize(10.5f);
+        whyT.setTextSize(Ui.TS_MICRO);
         whyT.setTextColor(Palette.TXT4);
         whyT.setPadding(0, dp(8), 0, dp(2));
         whyT.setOnClickListener(new View.OnClickListener() {
@@ -1596,11 +1579,9 @@ public class StDetailActivity extends Activity {
         cuts[nc++] = root.getChildCount();
         Diagnose dg = Diagnose.of(o);
         cardTitle("诊断（状态 / 依据 / 何时作废）", Palette.ACCENT, "sec_diag");
-        TextView dsub = new TextView(this);
+        TextView dsub = Ui.t(this, Ui.TS_BODY, Palette.TXT5);
         dsub.setTag("cardsub");
         dsub.setText(Tint.of(dg.sub));
-        dsub.setTextSize(12);
-        dsub.setTextColor(Palette.TXT5);
         dsub.setPadding(0, dp(1), 0, dp(2));
         root.addView(dsub);
         // 9.10.19：与弹层、全池页统一——六段分开排，不再一整块同色正文
@@ -1612,10 +1593,8 @@ public class StDetailActivity extends Activity {
         (sink != null ? sink : root).addView(dbody);
         if (dg.thin) {
             // 9.10.2：数据不全不只告知——点一下只重算这一只，不用回首页整池深刷
-            TextView rtry = new TextView(this);
+            TextView rtry = Ui.t(this, Ui.TS_BODY, Palette.CODE);
             rtry.setText("只重算这一只  \u203a");
-            rtry.setTextSize(12);
-            rtry.setTextColor(Palette.CODE);
             rtry.setPadding(0, dp(4), 0, dp(2));
             rtry.setOnClickListener(new View.OnClickListener() {
                 @Override public void onClick(View v) { retryOne(); }
@@ -1770,7 +1749,7 @@ public class StDetailActivity extends Activity {
             {
                 String enve = o.optString("enerr", "");
                 line("环境数据未取到" + (enve.isEmpty() ? "（接口未返回）" : "（" + enve + "）")
-                        + "——点右上「↻ 刷新」只重取这一只", Palette.WARN, 10.5f);
+                        + "——点右上「↻ 刷新」只刷新这一只", Palette.WARN, 10.5f);
             }
         body("行业 " + nz(o.optString("ind")) + "（" + Nz.pct(o, "bchg") + "）   地域 " + nz(o.optString("reg")) + "\n"
                 + "板块主力 " + (envMiss ? "--" : Nz.d(o, "bflow", 2) + "亿") + "   " + pos + "\n"
@@ -1804,7 +1783,7 @@ public class StDetailActivity extends Activity {
         if (vwx.length() > 0) line(vwx.toString(), Palette.TXT5, 10.5f);
         // 15（P2）：盘中分时本来就该有数，空了就是接口没返回——和「今天没有分时」分开说
         if (Data.PROV == 1 && o.optString("seg").isEmpty()) {
-            line("分时四段 缺（分时接口未返回，点右上「↻ 刷新」重取）", Palette.WARN, 10.5f);
+            line("分时四段 缺（分时接口未返回，点右上「↻ 刷新」）", Palette.WARN, 10.5f);
         }
 
         // A股状态（归入环境块）
@@ -1881,10 +1860,8 @@ public class StDetailActivity extends Activity {
                 cuts[nc++] = root.getChildCount();
                 cardTitle("观察区轨迹（每天记的价与状态）", Palette.CODE);
                 LinearLayout tb2 = panel();
-                TextView tt = new TextView(this);
+                TextView tt = Ui.t(this, Ui.TS_MICRO, Palette.TXT2);
                 tt.setText(Tint.of(desc.toString()));
-                tt.setTextSize(10.5f);
-                tt.setTextColor(Palette.TXT2);
                 tb2.addView(tt);
                 double[] arr2 = new double[pv.size()];
                 for (int i = 0; i < arr2.length; i++) arr2[i] = pv.get(i).doubleValue();
@@ -1910,7 +1887,7 @@ public class StDetailActivity extends Activity {
                     Ui.sg(zb, "（--）", Palette.TXT5);
                 }
                 tz.setText(zb);
-                tz.setTextSize(10.5f);
+                tz.setTextSize(Ui.TS_MICRO);
                 tb2.addView(tz);
                 root.addView(tb2);
             }
@@ -1925,6 +1902,7 @@ public class StDetailActivity extends Activity {
                 + "数据时点 " + (upd.length() >= 16 ? upd.substring(5, 16) : "未标注（本次接口没回时间戳）") + "，公开接口可能延迟");
         sections(cuts, nc);
         promoteStruct();   // 9.1.3：结构位卡紧跟 K 线图
+        ovBlock(code);      // T+1 三档对照（强榜留痕）：无对照数据则不挂区块
     }
 
     /**
@@ -2018,7 +1996,7 @@ public class StDetailActivity extends Activity {
     void showScanSave(final JSONObject o) {
         final TextView tv = new TextView(this);
         tv.setText("存入扫描观察区（记下今天的价位，之后对比着看）›");
-        tv.setTextSize(10.5f);
+        tv.setTextSize(Ui.TS_MICRO);
         tv.setTextColor(Palette.CODE);
         tv.setPadding(0, dp(4), 0, dp(2));
         tv.setOnClickListener(new View.OnClickListener() {
@@ -2035,10 +2013,8 @@ public class StDetailActivity extends Activity {
         });
         root.addView(tv);
         // 15（P2）：三种「没有」长一个样，用户没法判断要不要重取——页尾给一行对照，只此一处
-        TextView lg = new TextView(this);
-        lg.setText("读法：-- 本次无值（不适用或未取到）  ｜  缺 接口失败，可点刷新重取  ｜  0.00 真实为零");
-        lg.setTextSize(10.5f);
-        lg.setTextColor(Palette.TXT5);
+        TextView lg = Ui.t(this, Ui.TS_MICRO, Palette.TXT5);
+        lg.setText("读法：-- 本次无值（不适用或未取到）  ｜  缺 接口失败，可点刷新再取  ｜  0.00 真实为零");
         lg.setPadding(0, dp(6), 0, 0);
         root.addView(lg);
     }
@@ -2091,35 +2067,27 @@ public class StDetailActivity extends Activity {
         r.setGravity(Gravity.CENTER_VERTICAL);
         r.setPadding(0, dp(3), 0, dp(3));
 
-        TextView lb = new TextView(this);
+        TextView lb = Ui.t(this, Ui.TS_BODY, Palette.CODE);
         lb.setText(label);
-        lb.setTextSize(Ui.TS_BODY);
-        lb.setTextColor(Palette.CODE);
         lb.setLayoutParams(new LinearLayout.LayoutParams(dp(112), LinearLayout.LayoutParams.WRAP_CONTENT));
         r.addView(lb);
 
-        TextView vv = new TextView(this);
+        TextView vv = Ui.t(this, Ui.TS_H1, color);
         vv.setText(Fmt.fmt(v, 2));
-        vv.setTextSize(16);
-        vv.setTextColor(color);
         vv.setTypeface(null, Typeface.BOLD);
         vv.setLayoutParams(new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1));
         r.addView(vv);
 
-        TextView dv = new TextView(this);
+        TextView dv = Ui.t(this, Ui.TS_MICRO, color);
         dv.setText(pc(v, price));
-        dv.setTextSize(10.5f);
-        dv.setTextColor(color);
         dv.setGravity(Gravity.RIGHT);
         dv.setLayoutParams(new LinearLayout.LayoutParams(dp(52), LinearLayout.LayoutParams.WRAP_CONTENT));
         r.addView(dv);
         p.addView(r);
 
         if (note != null && !note.isEmpty()) {
-            TextView nt = new TextView(this);
+            TextView nt = Ui.t(this, Ui.TS_MICRO, Palette.CODE);
             nt.setText("      " + note);
-            nt.setTextSize(10.5f);
-            nt.setTextColor(Palette.CODE);
             nt.setPadding(dp(112), 0, 0, dp(3));
             p.addView(nt);
         }
@@ -2129,16 +2097,12 @@ public class StDetailActivity extends Activity {
         LinearLayout r = new LinearLayout(this);
         r.setOrientation(LinearLayout.HORIZONTAL);
         r.setPadding(0, dp(2), 0, dp(2));
-        TextView kk = new TextView(this);
+        TextView kk = Ui.t(this, Ui.TS_MICRO, Palette.CODE);
         kk.setText(k);
-        kk.setTextSize(10.5f);
-        kk.setTextColor(Palette.CODE);
         kk.setLayoutParams(new LinearLayout.LayoutParams(dp(92), LinearLayout.LayoutParams.WRAP_CONTENT));
         r.addView(kk);
-        TextView vv = new TextView(this);
+        TextView vv = Ui.t(this, Ui.TS_BODY, color);
         vv.setText(v);
-        vv.setTextSize(Ui.TS_BODY);
-        vv.setTextColor(color);
         vv.setLayoutParams(new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1));
         r.addView(vv);
         p.addView(r);
@@ -2193,16 +2157,14 @@ public class StDetailActivity extends Activity {
     /** 10.7.22：中枢这一格（ZG~ZD 两个价）单独放大加粗上蓝，作为一行的视觉锚点 */
     TextView zsCell(String zs, float w) {
         TextView zc = cellTxt(zs, zs != null && !zs.equals("--") ? Palette.ACCENT : Palette.TXT5, w);
-        zc.setTextSize(12f);
+        zc.setTextSize(Ui.TS_BODY);
         zc.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
         return zc;
     }
 
     TextView cellTxt(String t, int c, float w) {
-        TextView v = new TextView(this);
+        TextView v = Ui.t(this, Ui.TS_MICRO, c);
         v.setText(t == null || t.isEmpty() ? "--" : t);
-        v.setTextSize(10.5f);
-        v.setTextColor(c);
         v.setSingleLine(false);
         v.setMaxLines(3);
         v.setLayoutParams(new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, w));
@@ -2358,16 +2320,12 @@ public class StDetailActivity extends Activity {
                 clp.topMargin = dp(4);
                 cell.setLayoutParams(clp);
                 if (k < labels.length) {
-                    TextView lb = new TextView(this);
+                    TextView lb = Ui.t(this, Ui.TS_MICRO, Palette.TXT5);
                     lb.setText(labels[k]);
-                    lb.setTextSize(10.5f);
-                    lb.setTextColor(Palette.TXT5);
                     cell.addView(lb);
-                    TextView vv = new TextView(this);
+                    TextView vv = Ui.t(this, Ui.TS_TITLE2, cols[k]);
                     vv.setText(vals[k]);
-                    vv.setTextSize(13);
                     vv.setTypeface(null, Typeface.BOLD);
-                    vv.setTextColor(cols[k]);
                     vv.setMaxLines(2);
                     cell.addView(vv);
                 }
@@ -2397,15 +2355,13 @@ public class StDetailActivity extends Activity {
         }
         TextView dayTv = new TextView(this);
         dayTv.setText(sday);
-        dayTv.setTextSize(10.5f);
+        dayTv.setTextSize(Ui.TS_MICRO);
         dayTv.setPadding(0, dp(2), 0, dp(1));
         box.addView(dayTv);
 
-        TextView vd = new TextView(this);
+        TextView vd = Ui.t(this, Ui.TS_BODY, Palette.TXT1);
         vd.setText(Lhb.verdict(f));
-        vd.setTextSize(12f);
         vd.setTypeface(null, Typeface.BOLD);
-        vd.setTextColor(Palette.TXT1);
         box.addView(vd);
 
         // 11.15.0：卡头给结构位，免得为了看「几板、什么板块、离 MA20 多远」再退回列表。
@@ -2426,7 +2382,7 @@ public class StDetailActivity extends Activity {
         if (any) {
             TextView th = new TextView(this);
             th.setText(sh);
-            th.setTextSize(10.5f);
+            th.setTextSize(Ui.TS_MICRO);
             th.setPadding(0, dp(3), 0, 0);
             box.addView(th);
         }
@@ -2446,7 +2402,7 @@ public class StDetailActivity extends Activity {
         if (negBuy > 0) Ui.sg(s1, "　含 " + negBuy + " 笔净卖", Palette.WARN);
         TextView t1 = new TextView(this);
         t1.setText(s1);
-        t1.setTextSize(10.5f);
+        t1.setTextSize(Ui.TS_MICRO);
         t1.setPadding(0, dp(4), 0, 0);
         box.addView(t1);
 
@@ -2459,7 +2415,7 @@ public class StDetailActivity extends Activity {
         if (sellOrg == 0 && sellNorth == 0 && sellBrk == 0) Ui.sg(s2, "无净卖出", Palette.TXT5);
         TextView t2 = new TextView(this);
         t2.setText(s2);
-        t2.setTextSize(10.5f);
+        t2.setTextSize(Ui.TS_MICRO);
         t2.setPadding(0, dp(2), 0, 0);
         box.addView(t2);
 
@@ -2470,7 +2426,7 @@ public class StDetailActivity extends Activity {
             Ui.sg(s3, "买五3日胜率 " + Fmt.fmt(f.prob, 1) + "%", Palette.TXT5);
         TextView t3 = new TextView(this);
         t3.setText(s3);
-        t3.setTextSize(10.5f);
+        t3.setTextSize(Ui.TS_MICRO);
         t3.setPadding(0, dp(2), 0, 0);
         box.addView(t3);
 
@@ -2503,32 +2459,24 @@ public class StDetailActivity extends Activity {
             }
         });
 
-        TextView hd = new TextView(this);
+        TextView hd = Ui.t(this, Ui.TS_MICRO, Palette.TXT5);
         hd.setText("买卖对照　（同席位两边都出现时合并成一行）");
-        hd.setTextSize(10.5f);
-        hd.setTextColor(Palette.TXT5);
         hd.setPadding(0, dp(7), 0, dp(1));
         box.addView(hd);
 
         LinearLayout hrow = new LinearLayout(this);
         hrow.setOrientation(LinearLayout.HORIZONTAL);
-        TextView h0 = new TextView(this);
+        TextView h0 = Ui.t(this, Ui.TS_MICRO, Palette.TXT5);
         h0.setText("席位");
-        h0.setTextSize(10.5f);
-        h0.setTextColor(Palette.TXT5);
         h0.setLayoutParams(new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1));
         hrow.addView(h0);
-        TextView h1 = new TextView(this);
+        TextView h1 = Ui.t(this, Ui.TS_MICRO, Palette.TXT5);
         h1.setText("买");
-        h1.setTextSize(10.5f);
-        h1.setTextColor(Palette.TXT5);
         h1.setGravity(Gravity.RIGHT);
         h1.setLayoutParams(new LinearLayout.LayoutParams(dp(64), LinearLayout.LayoutParams.WRAP_CONTENT));
         hrow.addView(h1);
-        TextView h2 = new TextView(this);
+        TextView h2 = Ui.t(this, Ui.TS_MICRO, Palette.TXT5);
         h2.setText("卖");
-        h2.setTextSize(10.5f);
-        h2.setTextColor(Palette.TXT5);
         h2.setGravity(Gravity.RIGHT);
         h2.setLayoutParams(new LinearLayout.LayoutParams(dp(62), LinearLayout.LayoutParams.WRAP_CONTENT));
         hrow.addView(h2);
@@ -2555,30 +2503,26 @@ public class StDetailActivity extends Activity {
             }
             TextView tl = new TextView(this);
             tl.setText(sl);
-            tl.setTextSize(10.5f);
+            tl.setTextSize(Ui.TS_MICRO);
             tl.setPadding(0, dp(5), 0, 0);
             box.addView(tl);
         }
 
-        TextView go = new TextView(this);
+        TextView go = Ui.t(this, Ui.TS_MICRO, Palette.ACCENT);
         go.setText("看当日全部上榜票与近 5 日资金 ›");
-        go.setTextSize(10.5f);
-        go.setTextColor(Palette.ACCENT);
         go.setPadding(0, dp(4), 0, 0);
         go.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) {
                 try {
-                    startActivity(new android.content.Intent(StDetailActivity.this, LhbActivity.class));
+                    startActivity(Router.lhb(StDetailActivity.this));
                 } catch (Throwable e) { }
             }
         });
         box.addView(go);
 
-        TextView note = new TextView(this);
+        TextView note = Ui.t(this, Ui.TS_MICRO, Palette.TXT5);
         note.setText("席位名来自交易所披露；「游资/大户」是营业部的合并口径，不指认具体主体。"
                 + "散户与私募无席位，判不出。手法、次日、超额都是该席位的历史统计，不是本票胜率。");
-        note.setTextSize(10.5f);
-        note.setTextColor(Palette.TXT5);
         note.setPadding(0, dp(5), 0, 0);
         box.addView(note);
 
@@ -2596,29 +2540,23 @@ public class StDetailActivity extends Activity {
         r.setOrientation(LinearLayout.HORIZONTAL);
         r.setGravity(Gravity.CENTER_VERTICAL);
 
-        TextView n = new TextView(this);
+        TextView n = Ui.t(this, Ui.TS_MICRO, Palette.TXT2);
         n.setText(name == null ? "" : name);
-        n.setTextSize(10.5f);
-        n.setTextColor(Palette.TXT2);
         n.setSingleLine(true);
         n.setEllipsize(android.text.TextUtils.TruncateAt.END);
         n.setLayoutParams(new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1));
         r.addView(n);
 
-        TextView b = new TextView(this);
+        TextView b = Ui.t(this, Ui.TS_MICRO, buy == 0 ? Palette.TXT5 : Palette.TXT1);
         b.setText(buy == 0 ? "--" : Num.amtSigned(buy / 1e4));
-        b.setTextSize(10.5f);
-        b.setTextColor(buy == 0 ? Palette.TXT5 : Palette.TXT1);
         b.setGravity(Gravity.RIGHT);
         b.setSingleLine(true);
         b.setFontFeatureSettings("tnum");
         b.setLayoutParams(new LinearLayout.LayoutParams(dp(64), LinearLayout.LayoutParams.WRAP_CONTENT));
         r.addView(b);
 
-        TextView s = new TextView(this);
+        TextView s = Ui.t(this, Ui.TS_MICRO, sell == 0 ? Palette.TXT5 : Palette.TXT4);
         s.setText(sell == 0 ? "--" : Num.amtSigned(sell / 1e4));
-        s.setTextSize(10.5f);
-        s.setTextColor(sell == 0 ? Palette.TXT5 : Palette.TXT4);
         s.setGravity(Gravity.RIGHT);
         s.setSingleLine(true);
         s.setFontFeatureSettings("tnum");
@@ -2629,10 +2567,8 @@ public class StDetailActivity extends Activity {
 
         CharSequence nt = seatNote(name, kind, buy, sell);
         if (nt.length() > 0) {
-            TextView t2 = new TextView(this);
+            TextView t2 = Ui.t(this, Ui.TS_MICRO, Palette.TXT5);
             t2.setText(nt);
-            t2.setTextSize(10.5f);
-            t2.setTextColor(Palette.TXT5);
             outer.addView(t2);
         }
         return outer;
@@ -2668,6 +2604,8 @@ public class StDetailActivity extends Activity {
         return sb;
     }
 
+    int _cardN = 0;   // 11.21.1：本次挂载已画的卡数（前四张做入场淡入）
+
     LinearLayout panel() {
         LinearLayout p = new LinearLayout(this);
         p.setOrientation(LinearLayout.VERTICAL);
@@ -2682,15 +2620,17 @@ public class StDetailActivity extends Activity {
         lp.topMargin = dp(4);
         lp.bottomMargin = dp(4);
         p.setLayoutParams(lp);
+        // 11.21.1：入场淡入，与首页/板块页同一套节奏（前四张 0/60/120/180ms）。
+        // 详情页有十来张卡，只做前四张——越往下越像「等它一张张亮」，反而慢。
+        if (_cardN < 4) Dz.fadeIn(p, 60 * _cardN);
+        _cardN++;
         return p;
     }
 
     /** 9.3.6：结构位卡的分段小标题（进场 / 离场） */
     void segLabel(LinearLayout box, String t, int col) {
-        TextView v = new TextView(this);
+        TextView v = Ui.t(this, Ui.TS_MICRO, col);
         v.setText(t);
-        v.setTextSize(10.5f);
-        v.setTextColor(col);
         v.setPadding(0, dp(7), 0, dp(1));
         box.addView(v);
     }
@@ -2725,32 +2665,24 @@ public class StDetailActivity extends Activity {
                         cg.setStroke(dp(1), Palette.BREAK_LINE);
                         cell.setBackground(cg);
                     }
-                    TextView lb = new TextView(this);
+                    TextView lb = Ui.t(this, Ui.TS_BODY, Palette.CODE);
                     lb.setText(String.valueOf(cc[0]));
-                    lb.setTextSize(12);
-                    lb.setTextColor(Palette.CODE);
                     cell.addView(lb);
                     LinearLayout lr = new LinearLayout(this);
                     lr.setOrientation(LinearLayout.HORIZONTAL);
                     lr.setGravity(Gravity.CENTER_VERTICAL);
-                    TextView vv2 = new TextView(this);
+                    TextView vv2 = Ui.t(this, Ui.TS_H1, col);
                     vv2.setText(Fmt.fmt(((Double) cc[1]).doubleValue(), 2));
-                    vv2.setTextSize(19);
-                    vv2.setTextColor(col);
                     vv2.setTypeface(null, Typeface.BOLD);
                     vv2.setLayoutParams(new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1));
-                    TextView dv2 = new TextView(this);
+                    TextView dv2 = Ui.t(this, Ui.TS_BODY, col);
                     dv2.setText(pc(((Double) cc[1]).doubleValue(), price));
-                    dv2.setTextSize(12);
-                    dv2.setTextColor(col);
                     dv2.setGravity(Gravity.RIGHT);
                     lr.addView(vv2);
                     lr.addView(dv2);
                     cell.addView(lr);
-                    TextView nt2 = new TextView(this);
+                    TextView nt2 = Ui.t(this, Ui.TS_MICRO, Palette.CODE);
                     nt2.setText(String.valueOf(cc[3]));
-                    nt2.setTextSize(10.5f);
-                    nt2.setTextColor(Palette.CODE);
                     cell.addView(nt2);
                 }
                 rr.addView(cell);
@@ -2766,10 +2698,8 @@ public class StDetailActivity extends Activity {
     void cardTitle(String t, int color, String tag, String sub) {
         cardTitle(t, color, tag);
         if (sub == null || sub.trim().isEmpty()) return;
-        TextView sv = new TextView(this);
+        TextView sv = Ui.t(this, Ui.TS_MICRO, Palette.TXT5);
         sv.setText(sub.trim());
-        sv.setTextSize(10.5f);
-        sv.setTextColor(Palette.TXT5);
         sv.setPadding(0, dp(1), 0, dp(2));
         sv.setTag(tag == null ? "cardsub" : "cardsub:" + tag);
         (sink != null ? sink : root).addView(sv);
@@ -2780,10 +2710,8 @@ public class StDetailActivity extends Activity {
      * 五张卡必须两两不同色——同页出现两个同色标题，说明有一处语义没归位。
      */
     void cardTitle(String t, int color, String tag) {
-        TextView tv = new TextView(this);
+        TextView tv = Ui.t(this, Ui.TS_BODY, color);
         tv.setText(Tint.of(t));
-        tv.setTextSize(Ui.TS_BODY);
-        tv.setTextColor(color);
         tv.setTypeface(null, Typeface.BOLD);
         tv.setPadding(0, dp(12), 0, dp(2));
         if (tag != null) tv.setTag(tag);
@@ -2854,19 +2782,15 @@ public class StDetailActivity extends Activity {
     }
 
     TextView ddLine(int color, int topPad) {
-        TextView t = new TextView(this);
-        t.setTextSize(12);
-        t.setTextColor(color);
+        TextView t = Ui.t(this, Ui.TS_BODY, color);
         t.setLineSpacing(dp(2), 1f);
         if (topPad > 0) t.setPadding(0, topPad, 0, 0);
         return t;
     }
 
     TextView ddJump(final String label, final String tag) {
-        TextView t = new TextView(this);
+        TextView t = Ui.t(this, Ui.TS_MICRO, Palette.ACCENT);
         t.setText(label);
-        t.setTextSize(10.5f);
-        t.setTextColor(Palette.ACCENT);
         t.setPadding(0, dp(2), dp(12), dp(2));
         t.setLayoutParams(new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT));
@@ -2948,7 +2872,7 @@ public class StDetailActivity extends Activity {
     void loadAnn(final LinearLayout box, final TextView sub) {
         final TextView head = new TextView(this);
         head.setText("读取中…");
-        head.setTextSize(10.5f);
+        head.setTextSize(Ui.TS_MICRO);
         head.setTextColor(Palette.TXT4);
         head.setLineSpacing(dp(2), 1f);
         box.addView(head);
@@ -2960,7 +2884,7 @@ public class StDetailActivity extends Activity {
                 runOnUiThread(new Runnable() { @Override public void run() {
                     box.removeAllViews();
                     if (fl == null) {
-                        head.setText("公告接口没取到（不等于没有公告）：点右上「↻ 刷新」重试");
+                        head.setText("公告接口没取到（不等于没有公告）：点右上「↻ 刷新」");
                         head.setTextColor(Palette.WARN);
                         box.addView(head);
                         if (sub != null) sub.setText("接口失败");
@@ -2992,10 +2916,8 @@ public class StDetailActivity extends Activity {
     View annRow(final String[] it) {
         final String day = it[0], title = it[1], art = it.length > 2 ? it[2] : "";
         final boolean risk = Data.annRisk(title);
-        TextView t1 = new TextView(this);
+        TextView t1 = Ui.t(this, Ui.TS_MICRO, risk ? Palette.WARN : Palette.TXT3);
         t1.setText((risk ? "⚠ " : "· ") + (day.length() >= 10 ? day.substring(5) : day) + "  " + title + "  \u203a");
-        t1.setTextSize(10.5f);
-        t1.setTextColor(risk ? Palette.WARN : Palette.TXT3);
         t1.setLineSpacing(dp(2), 1f);
         t1.setPadding(0, dp(2), 0, dp(2));
         t1.setOnClickListener(new View.OnClickListener() {
@@ -3011,7 +2933,7 @@ public class StDetailActivity extends Activity {
     /** 应用内读公告正文：手机浏览器打开东财详情页常常只有导航，正文走接口直读，网页只作退路 */
     void showAnn(final String title, final String art) {
         final TextView body = new TextView(this);
-        body.setTextSize(12);
+        body.setTextSize(Ui.TS_BODY);
         body.setTextColor(Palette.TXT2);
         body.setLineSpacing(dp(3), 1f);
         body.setPadding(dp(14), dp(10), dp(14), dp(10));
@@ -3064,10 +2986,8 @@ public class StDetailActivity extends Activity {
     }
 
     void head(String t, int color, int size, boolean bold) {
-        TextView tv = new TextView(this);
+        TextView tv = Ui.t(this, size, color);
         tv.setText(Tint.of(t));
-        tv.setTextSize(size);
-        tv.setTextColor(color);
         if (bold) tv.setTypeface(null, Typeface.BOLD);
         tv.setPadding(0, dp(6), 0, dp(2));
         root.addView(tv);
@@ -3080,10 +3000,8 @@ public class StDetailActivity extends Activity {
 
     /** 9.7.8（P3）：术语点一下才展开解释——正文里塞定义会把每屏都撑成教科书 */
     void tap(LinearLayout box, String t, String msg) {
-        TextView tv = new TextView(this);
+        TextView tv = Ui.t(this, Ui.TS_MICRO, Palette.SUB);
         tv.setText(Tint.of(t));
-        tv.setTextSize(10.5f);
-        tv.setTextColor(Palette.SUB);
         tv.setPadding(0, dp(4), 0, dp(2));
         tv.getPaint().setFlags(tv.getPaint().getFlags() | android.graphics.Paint.UNDERLINE_TEXT_FLAG);
         tv.setOnClickListener(new View.OnClickListener() {
@@ -3113,16 +3031,12 @@ public class StDetailActivity extends Activity {
         LinearLayout col = new LinearLayout(this);
         col.setOrientation(LinearLayout.VERTICAL);
         col.setPadding(dp(8), 0, 0, 0);
-        TextView h = new TextView(this);
+        TextView h = Ui.t(this, Ui.TS_MICRO, color);
         h.setText(tag);
-        h.setTextSize(10.5f);
-        h.setTextColor(color);
         h.setTypeface(null, Typeface.BOLD);
         col.addView(h);
-        TextView b = new TextView(this);
+        TextView b = Ui.t(this, Ui.TS_BODY, Palette.TXT2);
         b.setText(Tint.of(text));
-        b.setTextSize(12);
-        b.setTextColor(Palette.TXT2);
         b.setLineSpacing(dp(2), 1f);
         b.setPadding(0, dp(1), 0, 0);
         col.addView(b);
@@ -3138,10 +3052,8 @@ public class StDetailActivity extends Activity {
     }
 
     TextView body(String t) {
-        TextView tv = new TextView(this);
+        TextView tv = Ui.t(this, Ui.TS_BODY, Palette.TXT2);
         tv.setText(Tint.of(t));
-        tv.setTextSize(12);
-        tv.setTextColor(Palette.TXT2);
         tv.setLineSpacing(dp(2), 1f);
         tv.setPadding(0, dp(2), 0, 0);
         (sink != null ? sink : root).addView(tv);
@@ -3167,7 +3079,7 @@ public class StDetailActivity extends Activity {
         // 11.10.2：点位序列不再整串染涨跌色（Tint.of 已给数字亮白），涨跌只在尾部标一次
         if (v[0] > 0 && chg != 0) sb.append("  ").append(Num.pct(chg));
         t.setText(Tint.of(sb.toString()));
-        t.setTextSize(10.5f);
+        t.setTextSize(Ui.TS_MICRO);
         box.addView(t);
 
         ZDChart cv2 = new ZDChart(this, v);
@@ -3176,12 +3088,10 @@ public class StDetailActivity extends Activity {
         lp.topMargin = dp(3);
         cv2.setLayoutParams(lp);
         box.addView(cv2);
-        TextView note = new TextView(this);
+        TextView note = Ui.t(this, Ui.TS_BODY, Palette.CODE);
         note.setText((chg >= 0 ? "中枢在抬升：ZD 抬高 " + Fmt.fmt(chg, 1) + "%，回踩可以接"
                 : "中枢在下移：ZD 走低 " + Fmt.fmt(chg, 1) + "%，支撑逐级失守，别越跌越买")
                 + "（按已收盘日K算，不含今日盘中K）");
-        note.setTextSize(12);
-        note.setTextColor(Palette.CODE);
         box.addView(note);
     }
 
@@ -3189,10 +3099,8 @@ public class StDetailActivity extends Activity {
      *  只回答“现在在什么位置”，不做缩放手势，避免和上下滚动打架。 */
     /** 小胶囊：状态/买点/周期，一行排开不占两行 */
     TextView tag(String t, int c) {
-        TextView tv = new TextView(this);
+        TextView tv = Ui.t(this, Ui.TS_BODY, c);
         tv.setText(Tint.of(t));
-        tv.setTextSize(Ui.TS_BODY);
-        tv.setTextColor(c);
         GradientDrawable g = new GradientDrawable();
         g.setColor((c & 0x00FFFFFF) | 0x2A000000);
         g.setCornerRadius(dp(6));
@@ -3227,10 +3135,55 @@ public class StDetailActivity extends Activity {
     }
 
     void line(String t, int c, float size) {
-        TextView tv = new TextView(this);
+        TextView tv = Ui.t(this, size, c);
         tv.setText(Tint.of(t));
-        tv.setTextSize(size);
-        tv.setTextColor(c);
+        tv.setPadding(0, dp(2), 0, 0);
+        (sink != null ? sink : root).addView(tv);
+    }
+
+    /** T+1 三档对照（强榜留痕）：早/午/收客观量价快照；承接分层/收最低仅收盘档，缺档留 —。 */
+    void ovBlock(String code) {
+        Strong.Row r = Strong.byCode(code);
+        if (r == null) return;
+        if (!r.morning.set && !r.noon.set && !r.close.set) return;
+        cardTitle("T+1 三档对照", Palette.KEY, "sec_ov");
+        ovSlotLine("早盘 10:00", r.morning, false);
+        ovSlotLine("午盘 11:35", r.noon, false);
+        ovSlotLine("收盘 15:05", r.close, true);
+    }
+
+    void ovSlotLine(String label, Strong.OV ov, boolean isClose) {
+        android.text.SpannableStringBuilder b = new android.text.SpannableStringBuilder();
+        Ui.sg(b, label + " ", Palette.TXT2);
+        if (!ov.set) {
+            Ui.sg(b, "--", Palette.TXT5);
+            lineSp(b);
+            return;
+        }
+        int cc = ov.chgp > 0 ? Palette.UP : (ov.chgp < 0 ? Palette.DOWN : Palette.TXT2);
+        Ui.sg(b, StrongActivity.signed(ov.chgp) + "%", cc);
+        java.util.List<String> vol = new java.util.ArrayList<String>();
+        if (ov.vr > 0) vol.add("量" + Fmt.fmt(ov.vr, 2));
+        if (ov.turn > 0) vol.add("换" + Fmt.fmt(ov.turn, 1));
+        if (!vol.isEmpty()) Ui.sg(b, "（" + Fmt.join(vol, "·") + "）", Palette.TXT5);
+        java.util.List<String> px = new java.util.ArrayList<String>();
+        if (ov.o > 0) px.add("开" + Fmt.fmt(ov.o, 2));
+        if (ov.h > 0) px.add("高" + Fmt.fmt(ov.h, 2));
+        if (ov.lo > 0) px.add("低" + Fmt.fmt(ov.lo, 2));
+        if (!px.isEmpty()) Ui.sg(b, "  " + Fmt.join(px, " "), Palette.TXT5);
+        java.util.List<String> mk = new java.util.ArrayList<String>();
+        if (ov.brkMa5) mk.add("破MA5");
+        if (isClose) {
+            if (ov.lowClose) mk.add("收最低");
+            if (!ov.ovTier.isEmpty()) mk.add(StrongActivity.tierLabel(ov.ovTier));
+        }
+        if (!mk.isEmpty()) Ui.sg(b, "  " + Fmt.join(mk, " · "), Palette.TXT1);
+        lineSp(b);
+    }
+
+    void lineSp(android.text.SpannableStringBuilder b) {
+        TextView tv = Ui.t(this, Ui.TS_MICRO, Palette.TXT1);
+        tv.setText(b);
         tv.setPadding(0, dp(2), 0, 0);
         (sink != null ? sink : root).addView(tv);
     }
@@ -3375,16 +3328,12 @@ public class StDetailActivity extends Activity {
                     LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
             plp2.topMargin = dp(8);
             pcard.setLayoutParams(plp2);
-            TextView pt0 = new TextView(this);
+            TextView pt0 = Ui.t(this, Ui.TS_BODY, Palette.CODE);
             pt0.setText("三层画像 · " + wn[Math.max(0, Math.min(2, win))] + "（并列参考，不参与判定）");
-            pt0.setTextSize(12);
             pt0.setTypeface(null, Typeface.BOLD);
-            pt0.setTextColor(Palette.CODE);
             pcard.addView(pt0);
-            TextView pb0 = new TextView(this);
+            TextView pb0 = Ui.t(this, Ui.TS_BODY, Palette.TXT2);
             pb0.setText(pc);
-            pb0.setTextSize(12);
-            pb0.setTextColor(Palette.TXT2);
             pb0.setPadding(0, dp(3), 0, 0);
             pcard.addView(pb0);
             box.addView(pcard);
@@ -3395,10 +3344,8 @@ public class StDetailActivity extends Activity {
             if (pm.isEmpty() && Prof.ok(Data.BID))
                 pm = "这只票不在画像池（" + Prof.poolSize(Data.BID) + " 只），暂无自身画像";
             if (pm != null && !pm.isEmpty()) {
-                TextView pmiss = new TextView(this);
+                TextView pmiss = Ui.t(this, Ui.TS_MICRO, Palette.CODE);
                 pmiss.setText(pm);
-                pmiss.setTextSize(10.5f);
-                pmiss.setTextColor(Palette.CODE);
                 pmiss.setPadding(dp(10), dp(6), dp(10), 0);
                 box.addView(pmiss);
             }

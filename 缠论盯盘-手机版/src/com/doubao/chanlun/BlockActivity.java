@@ -52,6 +52,8 @@ public class BlockActivity extends Activity {
     LinearLayout _exam = null, _ann = null, _note = null;
     TextView _mineLine = null;
     int _qTotal = 0;                  // 11.8.8：本板块成分只数（定调行「x/y 只」用）
+    android.os.Handler _qWatch;       // 11.21.0：行情无回执看门狗（页面退出要撤掉，否则泄漏 Activity）
+    int _cardN = 0;                   // 11.21.0：本次挂载已画的卡数（前四张做入场淡入，用它排序）
     boolean _sortOn = false;   // 11.8.5：排序态——一旦排序就改单列表，四段分组仅在不排序时成立
     int _skey = 0;             // 0 涨跌幅 / 1 流通市值 / 2 成交额 / 3 结构分
     boolean _sasc = false;     // false 降序 / true 升序
@@ -306,10 +308,8 @@ public class BlockActivity extends Activity {
         final LinearLayout box = new LinearLayout(this);
         box.setOrientation(LinearLayout.VERTICAL);
         _head.addView(box);
-        final TextView head = new TextView(this);
+        final TextView head = Ui.t(this, Ui.TS_MICRO, Palette.TXT4);
         head.setText("近 3 个交易日公告 取数中…");
-        head.setTextSize(10.5f);
-        head.setTextColor(Palette.TXT4);
         head.setLineSpacing(dp(2), 1f);
         head.setPadding(0, dp(1), 0, dp(2));
         box.addView(head);
@@ -362,8 +362,25 @@ public class BlockActivity extends Activity {
                 box.addView(head);
                 if (hits.isEmpty()) {
                     head.setText(fFail >= n
-                            ? "近 3 个交易日公告 接口无数据（" + n + " 只均失败，等下次刷新）"
-                            : "近 3 个交易日公告 无（查了 " + n + " 只）");
+                            ? "近 3 个交易日公告 接口无数据（" + n + " 只均失败）"
+                            : "近 3 个交易日公告 无（查了 " + n + " 只，公告接口正常）");
+                    if (fFail >= n) {
+                        // 11.24.0：全失败原来只能「等下次刷新」——给个当场重试的入口，
+                        // 重新走同一批样本，失败态区分不变（失败 ≠ 没公告）。
+                        TextView again = Ui.t(BlockActivity.this, Ui.TS_MICRO, Palette.ACCENT);
+                        again.setText("重试 ›");
+                        again.setPadding(0, dp(2), 0, dp(2));
+                        again.setOnClickListener(new View.OnClickListener() {
+                            @Override public void onClick(View v) {
+                                try {
+                                    android.view.ViewParent pv = box.getParent();
+                                    if (pv instanceof LinearLayout) ((LinearLayout) pv).removeView(box);
+                                    addAnnCard(_ps);
+                                } catch (Throwable ignore) { }
+                            }
+                        });
+                        box.addView(again);
+                    }
                     return;
                 }
                 head.setText("近 3 个交易日公告 " + hits.size() + " 条 / 查了 " + n + " 只 ｜ 点一条看原文");
@@ -372,25 +389,19 @@ public class BlockActivity extends Activity {
                     box.addView(annRow(hits.get(i)));
                 }
                 if (hits.size() > show) {
-                    TextView more = new TextView(BlockActivity.this);
+                    TextView more = Ui.t(BlockActivity.this, Ui.TS_MICRO, Palette.TXT4);
                     more.setText("还有 " + (hits.size() - show) + " 条，去个股详情页看");
-                    more.setTextSize(10.5f);
-                    more.setTextColor(Palette.TXT4);
                     more.setPadding(0, dp(1), 0, dp(1));
                     box.addView(more);
                 }
                 if (fFail > 0) {
-                    TextView bad = new TextView(BlockActivity.this);
+                    TextView bad = Ui.t(BlockActivity.this, Ui.TS_MICRO, Palette.TXT4);
                     bad.setText("（" + fFail + " 只取数失败，已跳过）");
-                    bad.setTextSize(10.5f);
-                    bad.setTextColor(Palette.TXT4);
                     bad.setPadding(0, dp(1), 0, dp(1));
                     box.addView(bad);
                 }
-                TextView tip = new TextView(BlockActivity.this);
+                TextView tip = Ui.t(BlockActivity.this, Ui.TS_MICRO, Palette.TXT4);
                 tip.setText("公告只作事件提示，影响要自己看原文");
-                tip.setTextSize(10.5f);
-                tip.setTextColor(Palette.TXT4);
                 tip.setPadding(0, dp(1), 0, dp(2));
                 box.addView(tip);
             } });
@@ -404,7 +415,24 @@ public class BlockActivity extends Activity {
             String c = _ps.get(i).optString("code", "");
             if (c.length() == 6) codes.add(c);
         }
-        if (codes.isEmpty()) return;
+        if (codes.isEmpty()) {
+            // 11.21.0：0 成分原来直接 return，定调行就永远停在「取行情中…」——
+            // 用户看到的是「加载中」，实际是本机表里没这个板块，等到天亮也不会有回执。
+            runOnUiThread(new Runnable() { @Override public void run() {
+                if (_qLine == null || isFinishing()) return;
+                _qLine.setText(Data.bkReady()
+                        ? ("本板块 0 只成分（本机表里查不到「" + _bk + "」）· 名字对不上表，点此重新拉表 ›")
+                        : ("板块表没读到：" + Data.bkErr() + " · 点此去设置拉表 ›"));
+                _qLine.setTextColor(Palette.WARN);
+                _qLine.setOnClickListener(new View.OnClickListener() {
+                    @Override public void onClick(View v) {
+                        try { startActivity(Router.settings(BlockActivity.this)); }
+                        catch (Throwable ignore) { }
+                    }
+                });
+            } });
+            return;
+        }
         new Thread(new Runnable() { @Override public void run() {
             final HashMap<String, double[]> m = new HashMap<String, double[]>();
             try {
@@ -434,14 +462,14 @@ public class BlockActivity extends Activity {
     /** 11.8.4：板块热度卡。骨架先建好，报价到了由 fillHeat 填——不依赖本机缓存，也不额外发请求：
      *  每只票的成交额与流通市值都在同一次 qt 响应里，两者一除就是换手，合计就是板块成交额。 */
     void addHeatCard() {
-        LinearLayout box = secCard("板块热度");
+        // 11.24.1：原叫「板块热度」，和首页/总览那个「产线热度分 0-100」同名不同义——
+        // 这一卡算的是换手中位与上涨占比，改叫「成交热度」并在结论里点明不是同一个指标。
+        LinearLayout box = secCard("成交热度");
         _heatBox = new LinearLayout(this);
         _heatBox.setOrientation(LinearLayout.VERTICAL);
         box.addView(_heatBox);
-        TextView ph = new TextView(this);
+        TextView ph = Ui.t(this, Ui.TS_MICRO, Palette.TXT5);
         ph.setText("取行情后给：成交额 · 换手 · 参与度 · 集中度");
-        ph.setTextSize(10.5f);
-        ph.setTextColor(Palette.TXT5);
         _heatBox.addView(ph);
     }
 
@@ -515,7 +543,7 @@ public class BlockActivity extends Activity {
             else if (mc <= 0) noCap++;
         }
         if (amts.isEmpty()) {
-            kv(_heatBox, "热度", "行情没取到，这一步算不了（点右上「↻」重试）", Palette.WARN);
+            kv(_heatBox, "热度", "行情没取到，这一步算不了（点右上「↻」）", Palette.WARN);
             return;
         }
         java.util.Collections.sort(amts);
@@ -574,7 +602,8 @@ public class BlockActivity extends Activity {
         if (medTurn >= 5 && upPct >= 60) { heat = "热"; hc = Palette.WARN; }
         else if (medTurn <= 1.5 || upPct <= 30) { heat = "冷"; hc = Palette.TXT4; }
         else { heat = "温"; hc = Palette.ACCENT; }
-        kv(_heatBox, "结论", "热度「" + heat + "」（热＝换手中位≥5% 且 涨占≥60%；冷＝换手≤1.5% 或 涨占≤30%）", hc);
+        kv(_heatBox, "结论", "成交热度「" + heat + "」（热＝换手中位≥5% 且 涨占≥60%；冷＝换手≤1.5% 或 涨占≤30%）", hc);
+        kv(_heatBox, "区别", "与首页「热度分」（产线四项百分位 0-100）不是同一指标，别混读", Palette.TXT4);
 
         // 11.8.0 的 qt 第 30 位时间戳：热度是哪个时点的，写清楚
         double qtv = 0;
@@ -720,7 +749,7 @@ public class BlockActivity extends Activity {
     /** 11.8.11：排序入口。当前口径写在按钮上，点开是明确的方向项 */
     TextView sortBtn() {
         TextView t = new TextView(this);
-        t.setTextSize(10.5f);
+        t.setTextSize(Ui.TS_MICRO);
         t.setPadding(dp(9), dp(4), dp(8), dp(4));
         t.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) { showSortMenu(); }
@@ -749,10 +778,8 @@ public class BlockActivity extends Activity {
             final int k = ks[i];
             final boolean a = as[i];
             boolean on = k < 0 ? !_sortOn : (_sortOn && _skey == k && _sasc == a);
-            TextView t = new TextView(this);
+            TextView t = Ui.t(this, Ui.TS_TINY, on ? Palette.ACCENT : Palette.TXT2);
             t.setText((on ? "✓ " : "   ") + nm[i]);
-            t.setTextSize(11);
-            t.setTextColor(on ? Palette.ACCENT : Palette.TXT2);
             t.setPadding(dp(8), dp(7), dp(8), dp(7));
             t.setOnClickListener(new View.OnClickListener() {
                 @Override public void onClick(View v) {
@@ -770,10 +797,8 @@ public class BlockActivity extends Activity {
 
     /** 11.8.9：龙一单字徽标。两个都占也只 30dp，正好等于撤掉的名次列宽 */
     TextView leadChip(String ch, String desc, int color) {
-        TextView t = new TextView(this);
+        TextView t = Ui.t(this, Ui.TS_MICRO, color);
         t.setText(ch);
-        t.setTextSize(9.5f);
-        t.setTextColor(color);
         t.setGravity(Gravity.CENTER);
         t.setMinWidth(dp(14));
         t.setPadding(dp(3), dp(1), dp(3), dp(1));
@@ -788,10 +813,8 @@ public class BlockActivity extends Activity {
 
     /** 11.8.8：可折叠段标题。默认收起——解释与体检不占首屏 */
     TextView foldHead(String title, String sub, final LinearLayout body) {
-        TextView t = new TextView(this);
+        TextView t = Ui.t(this, Ui.TS_TINY, Palette.ACCENT);
         t.setText("▸ " + title + "    " + sub);
-        t.setTextSize(11);
-        t.setTextColor(Palette.ACCENT);
         t.setPadding(dp(2), dp(14), dp(2), dp(4));
         t.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) {
@@ -1071,10 +1094,8 @@ public class BlockActivity extends Activity {
         final boolean risk = Data.annRisk(title);
         String d = day.length() >= 10 ? day.substring(5) : day;
         String t = title.length() > 26 ? title.substring(0, 26) + "…" : title;
-        TextView t1 = new TextView(this);
+        TextView t1 = Ui.t(this, Ui.TS_MICRO, risk ? Palette.WARN : Palette.TXT3);
         t1.setText((risk ? "⚠ " : "· ") + name + " " + d + " " + t + "  ›");
-        t1.setTextSize(10.5f);
-        t1.setTextColor(risk ? Palette.WARN : Palette.TXT3);
         t1.setLineSpacing(dp(2), 1f);
         t1.setPadding(0, dp(2), 0, dp(2));
         t1.setOnClickListener(new View.OnClickListener() {
@@ -1092,9 +1113,7 @@ public class BlockActivity extends Activity {
      * 手机浏览器打开东财详情页常常只看到导航/加载不出来，所以正文走接口直读；浏览器只作为退路。
      */
     void showAnn(final String name, final String title, final String art, final String code) {
-        final TextView body = new TextView(this);
-        body.setTextSize(11.5f);
-        body.setTextColor(Palette.TXT2);
+        final TextView body = Ui.t(this, Ui.TS_NOTE, Palette.TXT2);
         body.setLineSpacing(dp(3), 1f);
         body.setPadding(dp(14), dp(10), dp(14), dp(10));
         body.setText("正在取正文…");
@@ -1214,16 +1233,15 @@ public class BlockActivity extends Activity {
         blp.rightMargin = dp(8);
         outer.addView(bar, blp);
 
-        LinearLayout box = new LinearLayout(this);
-        box.setOrientation(LinearLayout.VERTICAL);
-        box.setBackground(Ui.bg(Palette.CARD, Palette.LINE, Ui.R_CARD, this));
-        box.setPadding(dp(10), dp(7), dp(10), dp(7));
+        LinearLayout box = Dz.cardDense(this, Palette.CARD);   // 11.21.0：统一密排卡骨架
         outer.addView(box, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+        // 11.21.0：入场淡入，与首页三卡同一套节奏（0/60/120/180ms）。只在前四张做——
+        // 一屏往下七八张，全做就变成「等它一张张亮」，反而拖慢阅读。
+        if (_cardN < 4) Dz.fadeIn(outer, 60 * _cardN);
+        _cardN++;
 
-        TextView t = new TextView(this);
+        TextView t = Ui.t(this, Ui.TS_MICRO, Palette.TXT4);
         t.setText(tag);
-        t.setTextSize(10f);
-        t.setTextColor(Palette.TXT4);
         t.setPadding(0, 0, 0, dp(3));
         box.addView(t);
         LinearLayout host = _sink != null ? _sink : _head;
@@ -1236,16 +1254,12 @@ public class BlockActivity extends Activity {
         LinearLayout r = new LinearLayout(this);
         r.setOrientation(LinearLayout.HORIZONTAL);
         r.setPadding(0, dp(2), 0, dp(2));
-        TextView l = new TextView(this);
+        TextView l = Ui.t(this, Ui.TS_MICRO, Palette.TXT4);
         l.setText(label);
-        l.setTextSize(10f);
-        l.setTextColor(Palette.TXT4);
         l.setSingleLine(true);
         r.addView(l, new LinearLayout.LayoutParams(dp(60), LinearLayout.LayoutParams.WRAP_CONTENT));
-        TextView v = new TextView(this);
+        TextView v = Ui.t(this, Ui.TS_NOTE, color);
         v.setText(value);
-        v.setTextSize(11.5f);
-        v.setTextColor(color);
         v.setLineSpacing(dp(2), 1f);
         r.addView(v, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
         box.addView(r);
@@ -1253,17 +1267,13 @@ public class BlockActivity extends Activity {
 
     /** 11.8.1：卡内主数字（放大加粗）+ 一行副信息 */
     void big(LinearLayout box, String main, int color, String sub) {
-        TextView m = new TextView(this);
+        TextView m = Ui.t(this, Ui.TS_TITLE, color);
         m.setText(main);
-        m.setTextSize(15f);
-        m.setTextColor(color);
         m.setTypeface(Typeface.DEFAULT_BOLD);
         box.addView(m);
         if (sub != null && !sub.isEmpty()) {
-            TextView s = new TextView(this);
+            TextView s = Ui.t(this, Ui.TS_TINY, Palette.TXT4);
             s.setText(sub);
-            s.setTextSize(11f);
-            s.setTextColor(Palette.TXT4);
             s.setLineSpacing(dp(2), 1f);
             s.setPadding(0, dp(1), 0, dp(2));
             box.addView(s);
@@ -1357,8 +1367,44 @@ public class BlockActivity extends Activity {
 
         Data.ensureBk(this);
         BoardFlow.load(this);   // 11.10.0：全市场资金名次（收盘快照，只读包内文件）
+        // 11.21.3：没带板块名就什么都列不出来。原来这里的后续逻辑会走到「表里没有「」」——
+        // 引号里是空的，看着像软件坏了。空名是入口的问题（谁把页面起起来的），就当场说清并给路。
+        if (bk.isEmpty()) {
+            LinearLayout r0 = new LinearLayout(this);
+            r0.setOrientation(LinearLayout.VERTICAL);
+            r0.setBackgroundColor(Palette.BG);
+            r0.setPadding(dp(14), dp(14), dp(14), dp(20));
+            TextView h0 = Ui.t(this, Ui.TS_H1, Palette.TXT0, true);
+            h0.setText("板块");
+            r0.addView(h0);
+            TextView m0 = Ui.t(this, Ui.TS_BODY, Palette.TXT2);
+            m0.setText("这次进来没带板块名（入口少了参数），所以没有成分可列。\n"
+                    + "板块页只按表内 " + Data.bkBlockN() + " 个细分行业 / " + Data.bkTotal()
+                    + " 只票列成分，得先选一个板块。");
+            m0.setLineSpacing(dp(3), 1f);
+            m0.setPadding(0, dp(10), 0, dp(14));
+            r0.addView(m0);
+            TextView go = Ui.t(this, Ui.TS_TITLE2, Palette.ACCENT);
+            go.setText("去板块总览（题材 / 细分行业） ›");
+            go.setPadding(0, dp(8), 0, dp(8));
+            go.setMinHeight(dp(44));
+            go.setOnClickListener(new View.OnClickListener() {
+                @Override public void onClick(View v) {
+                    try { startActivity(Router.theme(BlockActivity.this)); finish(); }
+                    catch (Throwable ignore) { }
+                }
+            });
+            r0.addView(go);
+            ScrollView sc00 = new ScrollView(this);
+            sc00.addView(r0);
+            setContentView(sc00);
+            return;
+        }
         final boolean ready = Data.bkReady();
-        final int total = Data.bkCount(this, bk);
+        final int total = ready ? Data.bkCount(this, bk) : 0;
+        // 11.21.0：名字在表里查不到（题材组合名、旧表改名、带后缀）时，给「相近板块」候选。
+        // 只做提示与手动跳转，不自动换名——自动换名等于悄悄换掉「这个板块」的口径。
+        final java.util.List<String> near = (!ready || total > 0) ? null : Data.bkNear(bk, 3);
         List<JSONObject> ps = ready ? Data.peers(this, bk, self) : new ArrayList<JSONObject>();
 
         int nList = 0, nPool = 0, nCache = 0, nAll = 0;
@@ -1404,20 +1450,15 @@ public class BlockActivity extends Activity {
         LinearLayout h = new LinearLayout(this);
         h.setOrientation(LinearLayout.HORIZONTAL);
         h.setGravity(Gravity.CENTER_VERTICAL);
-        TextView back = new TextView(this);
+        TextView back = Ui.tap(Ui.t(this, Ui.TS_TITLE2, Palette.ACCENT));
         back.setText("‹ 返回");
-        back.setTextSize(13);
-        back.setTextColor(Palette.ACCENT);
         back.setPadding(0, dp(4), dp(10), dp(4));
         back.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) { finish(); }
         });
         h.addView(back);
-        TextView title = new TextView(this);
+        TextView title = Ui.t(this, Ui.TS_H1, Palette.TXT0, true);
         title.setText(nm.isEmpty() ? "板块" : nm);
-        title.setTextSize(16);
-        title.setTextColor(Palette.TXT0);
-        title.setTypeface(null, Typeface.BOLD);
         title.setMaxLines(1);
         title.setEllipsize(android.text.TextUtils.TruncateAt.END);
         title.setLayoutParams(new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1));
@@ -1425,10 +1466,8 @@ public class BlockActivity extends Activity {
         // 11.7.1：相邻板块——名单压在几个板块时，直接跳，不用退回首页再点
         final List<String> sib = siblingBlocks(bk);
         if (sib.size() > 0) {
-            TextView jmp = new TextView(this);
+            TextView jmp = Ui.t(this, Ui.TS_TINY, Palette.ACCENT);
             jmp.setText("同名单板块 ›");
-            jmp.setTextSize(11);
-            jmp.setTextColor(Palette.ACCENT);
             jmp.setPadding(dp(6), dp(4), dp(6), dp(4));
             jmp.setOnClickListener(new View.OnClickListener() {
                 @Override public void onClick(View v) {
@@ -1450,10 +1489,9 @@ public class BlockActivity extends Activity {
             });
             h.addView(jmp);
         }
-        TextView cnt = new TextView(this);
-        cnt.setText(ready ? ("全市场 " + total + " 只") : "板块表未载入");
-        cnt.setTextSize(11);
-        cnt.setTextColor(Palette.TXT4);
+        TextView cnt = Ui.t(this, Ui.TS_TINY, total > 0 || !ready ? Palette.TXT4 : Palette.WARN);
+        // 11.21.0：0 只时原来写「全市场 0 只」——读起来像「全市场没有股票」，实际是「本机表里没有这个板块」
+        cnt.setText(!ready ? "板块表未载入" : (total > 0 ? ("全市场 " + total + " 只") : "本机表查无此板块"));
         h.addView(cnt);
         root.addView(h);
 
@@ -1468,12 +1506,59 @@ public class BlockActivity extends Activity {
         root.addView(_head);
         // 定调行：全板块中位 + 涨跌家数 + 成交额 + 热度档 + 涨龙/额龙，一行说完「这个板块今天怎么样」
         _qLine = new TextView(this);
-        _qLine.setText("全板块 " + total + " 只 取行情中…");
-        _qLine.setTextSize(12);
-        _qLine.setTextColor(Palette.TXT4);
+        if (total > 0) {
+            _qLine.setText("全板块 " + total + " 只 取行情中…");
+        } else {
+            // 11.21.0：0 成分时不再写「取行情中」——那会让人一直等一个永远不会来的回执。
+            // 这一格只说真相：表里有 397 个板块、没有你点的这个，并给一条能走的路。
+            _qLine.setText(ready
+                    ? ("本机板块表（" + Data.bkTotal() + " 只 / " + Data.bkBlockN() + " 个板块）里没有「" + bk
+                        + "」——不是行情慢，是名字对不上表。点此重新拉表 ›")
+                    : ("板块表没读到：" + Data.bkErr() + "。点此去设置拉表 ›"));
+            _qLine.setTextColor(Palette.WARN);
+            _qLine.setOnClickListener(new View.OnClickListener() {
+                @Override public void onClick(View v) {
+                    // 表不在手上，重试用处不大；这一步直接把人送到「数据源」这个能真正修它的地方
+                    try {
+                        startActivity(Router.settings(BlockActivity.this));
+                    } catch (Throwable ignore) { }
+                }
+            });
+        }
+        _qLine.setTextSize(Ui.TS_BODY);
+        if (total > 0) _qLine.setTextColor(Palette.TXT4);   // 0 只那条用警示色，别被这里刷回灰
         _qLine.setLineSpacing(dp(2), 1f);
         _qLine.setPadding(0, dp(2), 0, dp(3));
         _head.addView(_qLine);
+
+        // 11.21.0：相近板块候选。表里没有「通信·算力」这种题材组合名，但表里有「通信」——
+        // 把候选摆出来让人自己点，比自动替换安全：点下去的是他确认过的那个板块。
+        if (near != null && !near.isEmpty()) {
+            LinearLayout nr = new LinearLayout(this);
+            nr.setOrientation(LinearLayout.HORIZONTAL);
+            nr.setGravity(Gravity.CENTER_VERTICAL);
+            TextView tip = Ui.t(this, Ui.TS_TINY, Palette.TXT4);
+            tip.setText("相近板块：");
+            nr.addView(tip);
+            for (int i = 0; i < near.size(); i++) {
+                final String bnm = near.get(i);
+                TextView go = Ui.t(this, Ui.TS_TINY, Palette.ACCENT);
+                go.setText(bnm + "›");
+                go.setPadding(dp(2), dp(3), dp(8), dp(3));
+                go.setOnClickListener(new View.OnClickListener() {
+                    @Override public void onClick(View v) {
+                        try {
+                            android.content.Intent it = new android.content.Intent(BlockActivity.this, BlockActivity.class);
+                            it.putExtra("bk", bnm);
+                            it.putExtra("nm", bnm);
+                            startActivity(it);
+                        } catch (Throwable ignore) { }
+                    }
+                });
+                nr.addView(go);
+            }
+            _head.addView(nr);
+        }
 
         // 12-10：本板块今日上榜一行。回答「这个板块的钱是谁在买」——游资 / 机构 / 北向各几只。
         // 只陈列，不排序、不给结论；点这行进资金观察页看逐只席位。
@@ -1492,12 +1577,12 @@ public class BlockActivity extends Activity {
         if (lc[0] > 0) {
             _lb.setText("本板块今日上榜 " + lc[0] + " 只 ｜ 游资 " + lc[1] + " · 机构 " + lc[2]
                     + " · 北向 " + lc[3] + " ｜ 看逐只席位 ›");
-            _lb.setTextSize(11);
+            _lb.setTextSize(Ui.TS_TINY);
             _lb.setTextColor(Palette.ACCENT);
             _lb.setPadding(0, dp(1), 0, dp(3));
             _lb.setOnClickListener(new View.OnClickListener() {
                 @Override public void onClick(View v) {
-                    try { startActivity(new android.content.Intent(BlockActivity.this, LhbActivity.class)); }
+                    try { startActivity(Router.lhb(BlockActivity.this)); }
                     catch (Throwable ignore) { }
                 }
             });
@@ -1550,7 +1635,7 @@ public class BlockActivity extends Activity {
                 conc = " ｜ 板块整体净流出，点名的这几只是流出最少（或逆势流入）的";
             } else conc = "";
             lf2.setText(fb.toString() + conc);
-            lf2.setTextSize(11);
+            lf2.setTextSize(Ui.TS_TINY);
             lf2.setTextColor(warn ? Palette.WARN : Palette.TXT3);
             lf2.setLineSpacing(dp(2), 1f);
             lf2.setPadding(0, dp(1), 0, dp(3));
@@ -1560,7 +1645,7 @@ public class BlockActivity extends Activity {
         // 我的暴露行：只在确实有名单/池落在本板块时出现，一行说完，含「押注单一」风险提示
         _mineLine = new TextView(this);
         _mineLine.setVisibility(TextView.GONE);
-        _mineLine.setTextSize(11);
+        _mineLine.setTextSize(Ui.TS_TINY);
         _mineLine.setTextColor(Palette.TXT3);
         _mineLine.setLineSpacing(dp(2), 1f);
         _mineLine.setPadding(0, 0, 0, dp(3));
@@ -1573,13 +1658,11 @@ public class BlockActivity extends Activity {
         }
 
         if (!ready || ps.isEmpty()) {
-            TextView empty = new TextView(this);
+            TextView empty = Ui.t(this, Ui.TS_BODY, Palette.TXT2);
             empty.setText(ready
                     ? ("板块表里没有「" + bk + "」的成分。\n产线表按东财细分行业分 397 个板块，"
                        + "如果这个名字是从旧缓存里带过来的，两边分类对不上就会出现空页。")
                     : "板块表（assets/board.json）读不到，页面看不了。\n重装当前版本、或在设置里拉一次表后再进来。");
-            empty.setTextSize(12);
-            empty.setTextColor(Palette.TXT2);
             empty.setLineSpacing(dp(3), 1f);
             empty.setPadding(0, dp(16), 0, 0);
             root.addView(empty);
@@ -1601,7 +1684,7 @@ public class BlockActivity extends Activity {
         final android.widget.EditText et = new android.widget.EditText(this);
         et.setHint("搜名称/代码");
         et.setHintTextColor(Palette.TXT5);
-        et.setTextSize(10.5f);
+        et.setTextSize(Ui.TS_MICRO);
         et.setTextColor(Palette.TXT1);
         et.setSingleLine(true);
         et.setBackground(Ui.bg(Palette.CARD, Palette.LINE, Ui.R_BTN, this));
@@ -1668,33 +1751,27 @@ public class BlockActivity extends Activity {
         root.addView(foldHead("口径说明", "覆盖范围 · 名次与龙一 · 分类来源", _note));
         root.addView(_note);
 
-        TextView noteTv = new TextView(this);
+        TextView noteTv = Ui.t(this, Ui.TS_MICRO, Palette.TXT4);
         noteTv.setText("全市场口径：" + (ready ? ("产线板块表 " + Data.bkTotal() + " 只，本板块 " + total + " 只")
                 : "板块表（board.json）没读到，页面为空") +
                 "；本机有行情的 " + local + " 只，其余只列名称。点一行看详情。");
-        noteTv.setTextSize(10.5f);
-        noteTv.setTextColor(Palette.TXT4);
         noteTv.setLineSpacing(dp(2), 1f);
         noteTv.setPadding(0, dp(2), 0, dp(4));
         _note.addView(noteTv);
         if (ready && local == 0) {
-            TextView why = new TextView(this);
+            TextView why = Ui.t(this, Ui.TS_MICRO, Palette.TXT4);
             why.setText("本机对这 " + total + " 只都没有日线缓存——不是没消息，是没在盯；消息面照常查。");
-            why.setTextSize(10.5f);
-            why.setTextColor(Palette.TXT4);
             why.setLineSpacing(dp(2), 1f);
             why.setPadding(0, 0, 0, dp(4));
             _note.addView(why);
         }
-        TextView foot = new TextView(this);
+        TextView foot = Ui.t(this, Ui.TS_MICRO, Palette.TXT4);
         foot.setText("名次＝当前排序口径的排名（默认涨跌幅，只排有报价的票）；点列头可换按涨跌幅/市值/成交额排，排序时不分段；"
                 + "涨龙＝涨幅第一（金）、额龙＝成交额第一（蓝），挂在票名前的单字徽标上，定调行同时给出全称；"
                 + "排序入口：列头「流通市值」「现价·涨跌」，或胶囊组「排序 涨幅/市值/成交额」（点徽标也可）；"
                 + "市值＝流通市值，与价格同一次请求取回。"
                 + "分类来源：产线 board.json（东财细分行业，397 个；5194 只，零空值）。"
                 + "细分行业当日涨幅本地没有数据源，页面上不显示；一级板块涨幅见详情页「环境」卡。");
-        foot.setTextSize(10.5f);
-        foot.setTextColor(Palette.TXT4);
         foot.setLineSpacing(dp(2), 1f);
         foot.setPadding(0, dp(2), 0, 0);
         _note.addView(foot);
@@ -1707,10 +1784,8 @@ public class BlockActivity extends Activity {
         _sink = null;
         String dist = distLine(bk);
         if (!dist.isEmpty()) {
-            TextView dv = new TextView(this);
+            TextView dv = Ui.t(this, Ui.TS_MICRO, Palette.TXT3);
             dv.setText(dist);
-            dv.setTextSize(10.5f);
-            dv.setTextColor(Palette.TXT3);
             dv.setLineSpacing(dp(2), 1f);
             dv.setBackground(Ui.bg(Palette.CARD, Palette.LINE, Ui.R_CARD, this));
             dv.setPadding(dp(10), dp(8), dp(10), dp(8));
@@ -1727,6 +1802,27 @@ public class BlockActivity extends Activity {
         renderBody();
         loadBlockQuotes();
 
+        // 11.21.0：行情看门狗。取行情是异步的，失败分支只覆盖「请求回了但为空」；
+        // 真正卡住的（线程没跑起来、请求挂死）原来没有任何出口，页面就一直写「取行情中」。
+        // 20 秒还没把这一行改掉，就明说是「无回执」，并给一次手点重试。
+        _qWatch = new android.os.Handler(android.os.Looper.getMainLooper());
+        _qWatch.postDelayed(new Runnable() {
+            @Override public void run() {
+                if (isFinishing() || _qLine == null) return;
+                CharSequence t = _qLine.getText();
+                if (t == null || t.toString().indexOf("取行情中") < 0) return;
+                _qLine.setText("行情 20 秒无回执（网络/接口问题）· 点此重试");
+                _qLine.setTextColor(Palette.WARN);
+                _qLine.setOnClickListener(new View.OnClickListener() {
+                    @Override public void onClick(View v) {
+                        _qLine.setText("全板块 " + _ps.size() + " 只 取行情中…");
+                        _qLine.setTextColor(Palette.TXT4);
+                        loadBlockQuotes();
+                    }
+                });
+            }
+        }, 20000);
+
         ScrollView sc = new ScrollView(this);
         sc.addView(root);
         setContentView(sc);
@@ -1735,7 +1831,7 @@ public class BlockActivity extends Activity {
     /** 11.8.11：筛选入口。文字带生效条数，选项不铺在页面上——铺开就得横滑才知道有什么 */
     TextView facBtn() {
         TextView t = new TextView(this);
-        t.setTextSize(10.5f);
+        t.setTextSize(Ui.TS_MICRO);
         t.setPadding(dp(9), dp(4), dp(9), dp(4));
         t.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) { showFilterSheet(); }
@@ -1783,10 +1879,8 @@ public class BlockActivity extends Activity {
         if (_rank != 0) _chipRow.addView(chip("名次 前" + _rank, 2));
         if (_cap != 0) _chipRow.addView(chip("市值 " + capName(_cap), 3));
         if (facCount() > 1) {
-            TextView c = new TextView(this);
+            TextView c = Ui.t(this, Ui.TS_MICRO, Palette.TXT4);
             c.setText("清空");
-            c.setTextSize(10.5f);
-            c.setTextColor(Palette.TXT4);
             c.setPadding(dp(6), dp(3), dp(6), dp(3));
             c.setOnClickListener(new View.OnClickListener() {
                 @Override public void onClick(View v) {
@@ -1800,10 +1894,8 @@ public class BlockActivity extends Activity {
 
     /** 一个条件一整块：点它等于撤掉它（which 1 范围 / 2 名次 / 3 市值） */
     TextView chip(String txt, final int which) {
-        TextView t = new TextView(this);
+        TextView t = Ui.t(this, Ui.TS_MICRO, Palette.ACCENT);
         t.setText(txt + "  ✕");
-        t.setTextSize(10.5f);
-        t.setTextColor(Palette.ACCENT);
         t.setPadding(dp(8), dp(3), dp(8), dp(3));
         t.setBackground(Ui.bg(Palette.ACCENT_9, Palette.ACCENT_33, Ui.R_BTN, this));
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
@@ -1863,10 +1955,8 @@ public class BlockActivity extends Activity {
         LinearLayout head = new LinearLayout(this);
         head.setOrientation(LinearLayout.HORIZONTAL);
         head.setGravity(Gravity.CENTER_VERTICAL);
-        TextView title = new TextView(this);
+        TextView title = Ui.t(this, Ui.TS_TITLE2, Palette.TXT1);
         title.setText("筛选");
-        title.setTextSize(13);
-        title.setTextColor(Palette.TXT1);
         title.setLayoutParams(new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
         head.addView(title);
         panel.addView(head);
@@ -1884,10 +1974,8 @@ public class BlockActivity extends Activity {
         }
         sheetGroup(panel, opts, ids, 3, "流通市值", new String[]{"全部", "<50亿", "50-200亿", "≥200亿"}, new int[]{0, 1, 2, 3});
 
-        TextView reset = new TextView(this);
+        TextView reset = Ui.t(this, Ui.TS_TINY, Palette.TXT4);
         reset.setText("重置全部");
-        reset.setTextSize(11);
-        reset.setTextColor(Palette.TXT4);
         reset.setGravity(Gravity.CENTER);
         reset.setPadding(0, dp(12), 0, dp(6));
         reset.setOnClickListener(new View.OnClickListener() {
@@ -1904,10 +1992,8 @@ public class BlockActivity extends Activity {
         });
         panel.addView(reset);
 
-        TextView done = new TextView(this);
+        TextView done = Ui.t(this, Ui.TS_BODY, Palette.ON_LIGHT);
         done.setText("完成");
-        done.setTextSize(12);
-        done.setTextColor(Palette.ON_LIGHT);
         done.setGravity(Gravity.CENTER);
         done.setPadding(0, dp(10), 0, dp(10));
         done.setBackground(Ui.bg(Palette.ACCENT, Palette.ACCENT, Ui.R_BTN, this));
@@ -1941,10 +2027,8 @@ public class BlockActivity extends Activity {
     void sheetGroup(LinearLayout panel, final java.util.ArrayList<TextView> opts,
                     final java.util.ArrayList<int[]> ids, final int grp, String label,
                     String[] names, int[] vals) {
-        TextView lb = new TextView(this);
+        TextView lb = Ui.t(this, Ui.TS_TINY, Palette.TXT5);
         lb.setText(label);
-        lb.setTextSize(11);
-        lb.setTextColor(Palette.TXT5);
         lb.setPadding(dp(1), dp(12), 0, dp(6));
         panel.addView(lb);
 
@@ -1955,7 +2039,7 @@ public class BlockActivity extends Activity {
             final int val = vals[i];
             TextView t = new TextView(this);
             t.setText(names[i]);
-            t.setTextSize(11);
+            t.setTextSize(Ui.TS_TINY);
             t.setPadding(dp(11), dp(6), dp(11), dp(6));
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
@@ -1995,10 +2079,8 @@ public class BlockActivity extends Activity {
     /** 11.8.5：可点列头。点一次按该列降序，再点升序，第三次回默认（分段 + 涨幅降序）。
      *  箭头只出现在当前排序列上，其余列头保持灰——一眼看出这张表按什么排。 */
     TextView sortHead(String txt, int w, int gravity, final int key) {
-        final TextView t = new TextView(this);
+        final TextView t = Ui.t(this, Ui.TS_MICRO, _sortOn && _skey == key ? Palette.ACCENT : Palette.TXT5);
         t.setText(headTxt(txt, key));
-        t.setTextSize(10f);
-        t.setTextColor(_sortOn && _skey == key ? Palette.ACCENT : Palette.TXT5);
         t.setGravity(gravity);
         t.setSingleLine(true);
         if (w > 0) t.setLayoutParams(new LinearLayout.LayoutParams(w, LinearLayout.LayoutParams.WRAP_CONTENT));
@@ -2032,10 +2114,8 @@ public class BlockActivity extends Activity {
 
     /** 11.8.3：列头单元格。w<=0 表示吃剩余宽度（板块成分那一列） */
     TextView hcell(String txt, int w, int gravity) {
-        TextView t = new TextView(this);
+        TextView t = Ui.t(this, Ui.TS_MICRO, Palette.TXT5);
         t.setText(txt);
-        t.setTextSize(10f);
-        t.setTextColor(Palette.TXT5);
         t.setGravity(gravity);
         t.setSingleLine(true);
         if (w > 0) t.setLayoutParams(new LinearLayout.LayoutParams(w, LinearLayout.LayoutParams.WRAP_CONTENT));
@@ -2086,7 +2166,7 @@ public class BlockActivity extends Activity {
             none.setText(_filter != 0 || !q.isEmpty() || _rank > 0 || _cap != 0
                     ? "当前条件下没有票（" + why.trim() + "）——取消一个条件再看" + (missCap > 0 ? "；另有 " + missCap + " 只因缺报价判不了市值" : "")
                     : "这个板块本机没有可显示的票");
-            none.setTextSize(11.5f);
+            none.setTextSize(Ui.TS_NOTE);
             none.setTextColor(Palette.TXT4);
             none.setPadding(0, dp(10), 0, dp(10));
             _body.addView(none);
@@ -2129,16 +2209,14 @@ public class BlockActivity extends Activity {
                 tail = " · " + hot.size() + " 只有数" + (cold.isEmpty() ? "" : "，另 " + cold.size() + " 只无资金数据排在末位");
             else tail = " · " + hot.size() + " 只";
             st.setText("按 " + kn + (_sasc ? " 升序" : " 降序") + tail + "（点「排序」换口径，列头再点一次回分段）");
-            st.setTextSize(10.5f);
+            st.setTextSize(Ui.TS_MICRO);
             st.setTextColor(Palette.ACCENT);
             st.setPadding(0, dp(2), 0, dp(5));
             _body.addView(st);
             for (int i = 0; i < hot.size(); i++) _body.addView(row(hot.get(i)));
             if (!cold.isEmpty()) {
-                TextView ct2 = new TextView(this);
+                TextView ct2 = Ui.t(this, Ui.TS_TINY, Palette.TXT4);
                 ct2.setText((_skey == 4 ? "无资金数据 " : "无报价 ") + cold.size() + " 只（不参与排序）");
-                ct2.setTextSize(11);
-                ct2.setTextColor(Palette.TXT4);
                 ct2.setPadding(0, dp(12), 0, dp(4));
                 _body.addView(ct2);
                 for (int i = 0; i < cold.size(); i++) _body.addView(rowThin(cold.get(i)));
@@ -2177,12 +2255,10 @@ public class BlockActivity extends Activity {
         });
         for (int t = 0; t < TAGN.length; t++) {
             if (TAGX[t] == 0) continue;
-            TextView sec = new TextView(this);
+            TextView sec = Ui.t(this, Ui.TS_TINY, TAGCOL[t]);
             // 11.6.8：段标题带段内中位数，一眼看出这一段整体强弱
             String md = secMedian(view, TAGN[t]);
             sec.setText(TAGSYM[t] + TAGD[t] + " · " + TAGX[t] + " 只" + (md.isEmpty() ? "" : " ｜ 中位 " + md));
-            sec.setTextSize(11);
-            sec.setTextColor(TAGCOL[t]);
             sec.setPadding(0, dp(t == 0 ? 2 : 12), 0, dp(5));
             _body.addView(sec);
             int shown = 0;
@@ -2197,10 +2273,8 @@ public class BlockActivity extends Activity {
                 _body.addView(t == 3 ? rowThin(o) : row(o));
             }
             if (t == 3 && !restAll.isEmpty()) {
-                final TextView more = new TextView(this);
+                final TextView more = Ui.t(this, Ui.TS_NOTE, Palette.ACCENT);
                 more.setText("展开其余 " + restAll.size() + " 只（无日线缓存，只给报价）");
-                more.setTextSize(11.5f);
-                more.setTextColor(Palette.ACCENT);
                 more.setPadding(dp(11), dp(9), dp(11), dp(9));
                 more.setOnClickListener(new View.OnClickListener() {
                     @Override public void onClick(View v) {
@@ -2308,11 +2382,8 @@ public class BlockActivity extends Activity {
             });
             nameRow.addView(amtChip);
         }
-        TextView nmv = new TextView(this);
+        TextView nmv = Ui.t(this, Ui.TS_TITLE2, Palette.TXT0, true);
         nmv.setText(name + "  " + code);
-        nmv.setTextSize(13);
-        nmv.setTextColor(Palette.TXT0);
-        nmv.setTypeface(null, Typeface.BOLD);
         nmv.setSingleLine(true);
         nmv.setEllipsize(android.text.TextUtils.TruncateAt.END);
         nameRow.addView(nmv, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
@@ -2323,7 +2394,7 @@ public class BlockActivity extends Activity {
             TextView ft = new TextView(this);
             boolean fm = Double.isNaN(fv);
             ft.setText(fm ? Words.MISS : Num.amtSigned(fv / 1e8));
-            ft.setTextSize(11);
+            ft.setTextSize(Ui.TS_TINY);
             ft.setTextColor(fm ? Palette.TXT5 : Num.c(fv / 1e8));
             ft.setPadding(dp(4), 0, dp(2), 0);
             nameRow.addView(ft);
@@ -2358,7 +2429,7 @@ public class BlockActivity extends Activity {
         }
         if (me && _rankN > 0) sb.append(" · 本板块第 ").append(_rankK).append("/").append(_rankN);
         sub.setText(sb.toString());
-        sub.setTextSize(10f);
+        sub.setTextSize(Ui.TS_MICRO);
         sub.setTextColor(Palette.TXT4);
         sub.setSingleLine(true);
         sub.setEllipsize(android.text.TextUtils.TruncateAt.END);
@@ -2369,10 +2440,8 @@ public class BlockActivity extends Activity {
         if (rj != null) {
             String vt = volCell(rj, dg);
             if (!vt.isEmpty()) {
-                TextView vv = new TextView(this);
+                TextView vv = Ui.t(this, Ui.TS_MICRO, Palette.TXT5);
                 vv.setText(vt);
-                vv.setTextSize(10f);
-                vv.setTextColor(Palette.TXT5);
                 vv.setSingleLine(true);
                 vv.setEllipsize(android.text.TextUtils.TruncateAt.END);
                 vv.setPadding(0, dp(2), 0, 0);
@@ -2382,10 +2451,8 @@ public class BlockActivity extends Activity {
         c.addView(left);
 
         // 11.8.3：市值独立成列（右对齐、固定宽）——原来缩在名字下面一行，扫不到、也对不齐
-        TextView cpv = new TextView(this);
+        TextView cpv = Ui.t(this, Ui.TS_TINY, capOf(code) > 0 ? Palette.TXT3 : Palette.TXT5);
         cpv.setText(capShort(code));
-        cpv.setTextSize(11);
-        cpv.setTextColor(capOf(code) > 0 ? Palette.TXT3 : Palette.TXT5);
         cpv.setGravity(Gravity.RIGHT);
         cpv.setSingleLine(true);
         cpv.setPadding(0, 0, dp(6), 0);
@@ -2405,10 +2472,8 @@ public class BlockActivity extends Activity {
         LinearLayout right = new LinearLayout(this);
         right.setOrientation(LinearLayout.VERTICAL);
         right.setGravity(Gravity.RIGHT);
-        TextView pv = new TextView(this);
+        TextView pv = Ui.t(this, Ui.TS_TITLE2, Palette.TXT1);
         pv.setText(Double.isNaN(px) || Double.isInfinite(px) ? "--" : Fmt.fmt(px, 2));
-        pv.setTextSize(13);
-        pv.setTextColor(Palette.TXT1);
         pv.setGravity(Gravity.RIGHT);
         right.addView(pv);
         TextView cv = new TextView(this);
@@ -2425,7 +2490,7 @@ public class BlockActivity extends Activity {
             cv.setText(Num.pct(chg));
             cv.setTextColor(chg > 0 ? Palette.UP : chg < 0 ? Palette.DOWN : Palette.TXT3);
         }
-        cv.setTextSize(11);
+        cv.setTextSize(Ui.TS_TINY);
         cv.setGravity(Gravity.RIGHT);
         cv.setPadding(0, dp(2), 0, 0);
         right.addView(cv);
@@ -2453,20 +2518,16 @@ public class BlockActivity extends Activity {
         r.setGravity(Gravity.CENTER_VERTICAL);
         r.setPadding(dp(11), dp(6), dp(11), dp(6));
 
-        TextView t = new TextView(this);
+        TextView t = Ui.t(this, Ui.TS_NOTE, Palette.TXT2);
         t.setText((name.isEmpty() ? code + "  · 仅代码" : name + "  " + code));
-        t.setTextSize(11.5f);
-        t.setTextColor(Palette.TXT2);
         t.setSingleLine(true);
         t.setEllipsize(android.text.TextUtils.TruncateAt.END);
         r.addView(t, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
 
         // 11.9.9：列头是三列（成分 / 流通市值 / 现价·涨跌），这行原来只画了两列，
         // 「流通市值」整列空着，看着像表头写错了。补上短市值，缺就 "--"。
-        TextView mv = new TextView(this);
+        TextView mv = Ui.t(this, Ui.TS_TINY, Palette.TXT4);
         mv.setText(capShort(code));
-        mv.setTextSize(11);
-        mv.setTextColor(Palette.TXT4);
         mv.setSingleLine(true);
         mv.setGravity(Gravity.RIGHT);
         mv.setPadding(0, 0, dp(6), 0);
@@ -2484,7 +2545,7 @@ public class BlockActivity extends Activity {
             px.setText(PickTrack.susMarked(code) ? "停牌" : "--");
             px.setTextColor(Palette.TXT4);
         }
-        px.setTextSize(11.5f);
+        px.setTextSize(Ui.TS_NOTE);
         px.setSingleLine(true);
         px.setPadding(dp(6), 0, 0, 0);
         px.setLayoutParams(new LinearLayout.LayoutParams(dp(92), LinearLayout.LayoutParams.WRAP_CONTENT));
@@ -2498,5 +2559,30 @@ public class BlockActivity extends Activity {
             }
         });
         return r;
+    }
+
+    // 11.18.4：远端表落地即重画（板块热度/板块资金/席位这些都走这条路）。
+    // 以前只在 onCreate 读一次表，static ok 一为真就不再重读，页面会一直停在旧日期。
+    long seenStamp = 0;
+    Runnable landHk = null;
+
+    @Override protected void onResume() {
+        super.onResume();
+        if (landHk == null) landHk = new Runnable() {
+            @Override public void run() {
+                // 已经在关/已重建过的那一份不再重画（拉表回执里自己会 recreate 一次）
+                if (isFinishing()) return;
+                try { recreate(); } catch (Throwable ignore) { }
+            }
+        };
+        WrSync.watchLand(landHk);
+        if (seenStamp == 0) seenStamp = WrSync.STAMP;
+        else if (seenStamp != WrSync.STAMP) { seenStamp = WrSync.STAMP; recreate(); }
+    }
+
+    @Override protected void onPause() {
+        super.onPause();
+        if (landHk != null) WrSync.unwatchLand(landHk);
+        if (_qWatch != null) { _qWatch.removeCallbacksAndMessages(null); _qWatch = null; }
     }
 }

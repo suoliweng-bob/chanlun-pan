@@ -34,10 +34,10 @@ MUST_FRESH = ("pick.json", "pick_strict.json", "regime.json",
 
 # 体积大、不逐日比日期的（只做 md5 一致性）
 SKIP_DATE = ("track.json", "track_strict.json", "profiles_zigzag.json", "profiles_strict.json",
-             "prof.txt", "model_pick.json", "profile/zigzag.json", "profile/strict.json",
+             "prof.txt", "model_pick.json",
              "profile/schema.json", "tactics.json", "tactics_strict.json",
              "winrate2_zigzag.json", "winrate2_strict.json", "winrate_zigzag_pool.json",
-             "winrate_strict.json", "sample_check_zigzag.json", "sample_check_strict.json")
+             "sample_check_zigzag.json", "sample_check_strict.json")
 
 DATE_RE = [re.compile(r'"day"\s*:\s*"?(\d{8})'),
            re.compile(r'"date"\s*:\s*"?(\d{8})'),
@@ -120,6 +120,10 @@ def check_digest():
     bad = []
     for k, v in files.items():
         src = os.path.join(HERE, k)
+        # 11.18.4：展示类七张产线直接落 assets/，tools/ 下没有副本；
+        # 与 build_cdn_map.py 的取指纹口径保持一致，缺 tools 那份时按 assets 原件核。
+        if not os.path.exists(src):
+            src = os.path.join(os.path.dirname(HERE), "assets", k)
         if not os.path.exists(src):
             bad.append(k + "(无原件)")
             continue

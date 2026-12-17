@@ -1,24 +1,24 @@
 {
- "generated_at": "2026-12-06 01:01:49",
+ "generated_at": "2026-12-14 21:37:13",
  "version": "8.19.1",
  "layers": [
   {
    "level": "L0",
    "name": "回归自测（数据管线）",
-   "cases": 18,
+   "cases": 19,
    "fail": 0,
    "warn": 0,
-   "sec": 6.2,
+   "sec": 7.5,
    "rc": 0,
    "cmd": "/opt/python3.12/bin/python3 tests/test_all.py"
   },
   {
    "level": "L0",
    "name": "功能表断言（全量功能）",
-   "cases": 760,
+   "cases": 785,
    "fail": 0,
    "warn": 0,
-   "sec": 12.8,
+   "sec": 23.3,
    "rc": 0,
    "cmd": "/opt/python3.12/bin/python3 tests/verify_tbl.py"
   },
@@ -28,7 +28,7 @@
    "cases": 139,
    "fail": 0,
    "warn": 0,
-   "sec": 0.9,
+   "sec": 1.7,
    "rc": 0,
    "cmd": "bash tests/suite/run_java_unit.sh"
   },
@@ -38,7 +38,7 @@
    "cases": 29,
    "fail": 0,
    "warn": 0,
-   "sec": 0.3,
+   "sec": 0.7,
    "rc": 0,
    "cmd": "/opt/python3.12/bin/python3 tests/suite/t2_unit_py.py"
   },
@@ -48,7 +48,7 @@
    "cases": 104,
    "fail": 0,
    "warn": 0,
-   "sec": 0.4,
+   "sec": 0.7,
    "rc": 0,
    "cmd": "/opt/python3.12/bin/python3 tests/suite/t3_contract.py"
   },
@@ -58,7 +58,7 @@
    "cases": 41,
    "fail": 0,
    "warn": 0,
-   "sec": 0.5,
+   "sec": 1.0,
    "rc": 0,
    "cmd": "/opt/python3.12/bin/python3 tests/suite/t4_integration.py"
   },
@@ -68,7 +68,7 @@
    "cases": 33,
    "fail": 0,
    "warn": 0,
-   "sec": 6.0,
+   "sec": 11.3,
    "rc": 0,
    "cmd": "/opt/python3.12/bin/python3 tests/suite/t5_system.py"
   },
@@ -78,18 +78,18 @@
    "cases": 34,
    "fail": 0,
    "warn": 0,
-   "sec": 0.7,
+   "sec": 1.4,
    "rc": 0,
    "cmd": "/opt/python3.12/bin/python3 tests/suite/t6_blackbox_apk.py"
   },
   {
    "level": "L7",
    "name": "白盒测试（源码不变量）",
-   "cases": 378,
-   "fail": 0,
+   "cases": 376,
+   "fail": 2,
    "warn": 2,
-   "sec": 3.0,
-   "rc": 0,
+   "sec": 10.8,
+   "rc": 1,
    "cmd": "/opt/python3.12/bin/python3 tests/suite/t7_whitebox_static.py"
   },
   {
@@ -98,17 +98,17 @@
    "cases": 1,
    "fail": 0,
    "warn": 0,
-   "sec": 0.1,
+   "sec": 0.4,
    "rc": 0,
    "cmd": "/opt/python3.12/bin/python3 tests/verify_palette.py"
   },
   {
    "level": "L8",
    "name": "数值复刻（详情页逐项对账）",
-   "cases": 97,
+   "cases": 115,
    "fail": 0,
    "warn": 0,
-   "sec": 1.0,
+   "sec": 2.2,
    "rc": 0,
    "cmd": "/opt/python3.12/bin/python3 tests/suite/t8_detail_values.py"
   },
@@ -118,7 +118,7 @@
    "cases": 293,
    "fail": 0,
    "warn": 0,
-   "sec": 3.1,
+   "sec": 5.0,
    "rc": 0,
    "cmd": "/opt/python3.12/bin/python3 tests/suite/t8_prof.py"
   },
@@ -128,7 +128,7 @@
    "cases": 43,
    "fail": 0,
    "warn": 0,
-   "sec": 1.1,
+   "sec": 1.7,
    "rc": 0,
    "cmd": "/opt/python3.12/bin/python3 tests/suite/t9_gates.py"
   },
@@ -148,15 +148,15 @@
    "cases": 37,
    "fail": 0,
    "warn": 0,
-   "sec": 0.2,
+   "sec": 0.3,
    "rc": 0,
    "cmd": "/opt/python3.12/bin/python3 tests/suite/t12_datasource.py"
   }
  ],
- "total_pass": 2033,
- "total_fail": 0,
+ "total_pass": 2075,
+ "total_fail": 2,
  "total_warn": 2,
- "total_sec": 36.4,
+ "total_sec": 68.1,
  "defects": [
   {
    "id": "D-01",

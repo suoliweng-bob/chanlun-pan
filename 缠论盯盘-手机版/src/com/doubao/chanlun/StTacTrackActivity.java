@@ -47,7 +47,7 @@ public class StTacTrackActivity extends Activity {
         hd.setGravity(Gravity.CENTER_VERTICAL);
         hd.setBackgroundColor(HD);
         hd.setPadding(dp(10), dp(8), dp(10), dp(8));
-        TextView back = new TextView(this);
+        TextView back = Ui.tap(new TextView(this));
         back.setText("‹ 返回");
         back.setTextSize(13);
         back.setTextColor(BL);
@@ -401,12 +401,17 @@ public class StTacTrackActivity extends Activity {
         return r;
     }
 
+    int _cardN = 0;   // 11.21.1：前四张卡做入场淡入
+
     View card(View v) {
         LinearLayout c = new LinearLayout(this);
         c.setOrientation(LinearLayout.VERTICAL);
         c.setBackground(Ui.bg(Palette.NOTE_OFF, Palette.EDGE, Ui.R_CARD, this));
         c.setPadding(dp(8), dp(6), dp(8), dp(6));
         c.addView(v);
+        // 11.21.1：战法实测页卡片入场淡入，前四张递进
+        if (_cardN < 4) Dz.fadeIn(c, 60 * _cardN);
+        _cardN++;
         return c;
     }
 

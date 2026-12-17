@@ -6,6 +6,7 @@ import android.text.SpannableStringBuilder;
 import android.text.Spanned;
 import android.text.style.ForegroundColorSpan;
 import android.view.Gravity;
+import android.view.View;
 import android.view.ViewGroup;
 import android.widget.LinearLayout;
 import android.widget.TextView;
@@ -32,8 +33,18 @@ public class Ui {
 
     // 8.40.1：间距 / 圆角 / 字号 token。之前 8/9/10/11/12 混着写，卡片内边距四页四个样
     public static final int SP1 = 4, SP2 = 8, SP3 = 12, SP4 = 16;
+    /** 11.21.16：最小可点高度 44dp（Material / iOS HIG 的最小触控框） */
+    public static final int HIT = 44;
     public static final int R_CHIP = 8, R_BTN = 10, R_CARD = 12;
     public static final float TS_TITLE = 15f, TS_BODY = 12.8f, TS_NOTE = 11.5f, TS_TINY = 11f;
+    // 11.19.0：首页原来 49 处直接写 setTextSize(10/10.5/12/13/15/17)。值不改，先给名字：
+    // 以后要整体调大调小，改这里一处就全页生效，不用再翻 3000 行找数字。
+    // 11.21.7：TS_H2 原来另写一个 15f，跟 TS_TITLE 同值不同名 —— 两处独立字面值早晚会漂。
+    // 现在 15f 只声明一次，TS_H2 指向它；新增 TS_HUGE 收下详情页那一个 28sp 大字。
+    public static final float TS_H1 = 17f, TS_H2 = TS_TITLE, TS_TITLE2 = 13f, TS_MICRO = 10.5f, TS_HUGE = 28f;
+    // 11.21.15：首页两个一直在用、却没有名字的字号。数值不动，只把字面值收进阶梯——
+    // 否则「Ui.t 只收 token」这条门禁一开，首页就成了唯一例外。
+    public static final float TS_PILL = 9f, TS_XS = 8.5f;
 
     public static int dp(Context c, float v) {
         return (int) (v * c.getResources().getDisplayMetrics().density + 0.5f);
@@ -70,6 +81,50 @@ public class Ui {
      * 表缺失或这只票不在表里，才回退调用方给的 fallback（东财一级 ind / 申万 bname）；
      * 三个都没有返回 null，调用方不渲染——不给"板块未知"占位，池行已经够挤。
      */
+    /** 11.21.9：页面里 856 处「先 new TextView、再挨个 setTextSize/setTextColor」的二段式，
+     *  收成一次调用。字号只接受 TS_* 档位，颜色仍由调用方给（语义色不能在这里猜）。 */
+    public static TextView t(Context c, float size, int color) {
+        TextView v = new TextView(c);
+        v.setTextSize(size);
+        v.setTextColor(color);
+        return v;
+    }
+
+    /**
+     * 11.21.16：最小触控框 44dp。
+     *
+     * 全工程约 130 个可点文字，多数是「‹ 返回」「更多 ›」这类纯文字链接，实际高度只有 22~30dp：
+     * 竖着两行挨在一起时，拇指按下去经常点到隔壁。这里只抬最小高度（setMinimumHeight），
+     * 不改字号、不改左右留白、不改父容器布局；文字用垂直居中对齐，视觉上只是行更高一点。
+     *
+     * 固定高度（setLayoutParams 指定 32dp 的那种胶囊按钮）不受影响——setMinimumHeight 对固定 LP
+     * 无效，所以胶囊密度保持不变，这是有意的：筛选器本来就要密。
+     */
+    public static View tap(View v) {
+        if (v == null) return null;
+        v.setMinimumHeight(dp(v.getContext(), HIT));
+        if (v instanceof TextView) {
+            TextView t = (TextView) v;
+            int g = t.getGravity();
+            t.setGravity((g & android.view.Gravity.HORIZONTAL_GRAVITY_MASK)
+                    | android.view.Gravity.CENTER_VERTICAL);
+        }
+        return v;
+    }
+
+    /** 同上，保住 TextView 静态类型，便于 `TextView back = Ui.tap(...)` 直接赋值 */
+    public static TextView tap(TextView t) {
+        tap((View) t);
+        return t;
+    }
+
+    /** 同上，另带单行粗体：标题类最多这种组合 */
+    public static TextView t(Context c, float size, int color, boolean bold) {
+        TextView v = t(c, size, color);
+        if (bold) v.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+        return v;
+    }
+
     public static TextView bkChip(Context c, String code, String fallback, double bchg) {
         final String fCode = code == null ? "" : code.trim();
         String nm = Data.bkName(c, fCode);
@@ -77,6 +132,22 @@ public class Ui {
         final String fNm = nm;
         if (fNm.isEmpty()) return null;
         final double fBchg = bchg;
+        // 11.21.3：表里没有这个板块名就不做成入口。回退来的东财一级 / 申万名（如「电子」）
+        // 在 board.json 里查不到成分，点进去只能得到空页——那种「看着能点、点开是空的」比不显示更糟。
+        // 名字本身仍显示（有信息量），只是蓝字与「›」去掉，表示这里不可点。
+        if (!Data.bkReady() || Data.bkCount(c, fNm) <= 0) {
+            TextView p = new TextView(c);
+            p.setText(fNm);
+            p.setTextSize(9.5f);
+            p.setTextColor(Palette.TXT4);
+            p.setSingleLine(true);
+            p.setMaxWidth(dp(c, 56));
+            p.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            p.setGravity(Gravity.LEFT);
+            p.setIncludeFontPadding(false);
+            p.setPadding(dp(c, 3), dp(c, 3), dp(c, 3), dp(c, 3));
+            return p;
+        }
         TextView t = new TextView(c);
         // 「›」是这套界面里「可点」的既有写法；纯蓝本身已经说明是入口，不用再加底色
         t.setText(fNm + "›");
@@ -93,7 +164,7 @@ public class Ui {
         t.setOnClickListener(new android.view.View.OnClickListener() {
             @Override public void onClick(android.view.View v) {
                 try {
-                    android.content.Intent i = new android.content.Intent(v.getContext(), BlockActivity.class);
+                    android.content.Intent i = Router.blockFor(v.getContext());
                     i.putExtra("bk", fNm);
                     i.putExtra("code", fCode);
                     i.putExtra("nm", fNm);
@@ -195,7 +266,7 @@ public class Ui {
         t.setPadding(dp(c, 12), 0, dp(c, 12), 0);
         t.setBackground(bg(Palette.CHIP_BG, Palette.CHIP_LINE, 8, c));
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT, dp(c, 32));
+                ViewGroup.LayoutParams.WRAP_CONTENT, dp(c, HIT));   // 11.21.16：32dp 按不住，抬到最小触控框
         lp.leftMargin = dp(c, 6);
         t.setLayoutParams(lp);
         return t;

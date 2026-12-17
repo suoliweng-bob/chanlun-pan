@@ -35,7 +35,7 @@ public class HelpActivity extends Activity {
         root.setBackgroundColor(Palette.BG);
         root.setPadding(dp(14), dp(10), dp(14), dp(24));
 
-        TextView back = new TextView(this);
+        TextView back = Ui.tap(new TextView(this));
         back.setText("‹ 返回");
         back.setTextSize(14);
         back.setTextColor(Palette.ACCENT);   // 11.10.2 R4：可点不用跌色
@@ -92,6 +92,30 @@ public class HelpActivity extends Activity {
             }
         }
 
+        // 11.21.11：页面入口表。以前这些「谁能进哪页」只活在各自调用点里，用户看不到，
+        // 于是「首页有一个、设置里又有一个」没人发现。现在表在 NavDest 里登记，这里直接照着渲染，
+        // 一个页面一行——正门在前，上下文入口在后。改表即改这里，不会两份文案对不上。
+        TextView mh = Ui.t(this, Ui.TS_H2, Palette.KEY, true);
+        mh.setText("页面入口表（每个页面只有一个正门）");
+        mh.setPadding(0, dp(14), 0, dp(3));
+        root.addView(mh);
+
+        TextView mn = Ui.t(this, Ui.TS_NOTE, Palette.TXT4);
+        mn.setText("正门是正常流程里的入口；括号里的「也可从」是你正看着别页时顺手点进来的路径，不算重复入口。"
+                + "没登记在表里的跳转，构建阶段就会失败。首页顶部那条「今天先卖 / 出票」只是状态摘要，"
+                + "点它去追踪页看那几笔是什么，不算第二个入口；一个页面只挂一个导航标签。");
+        mn.setLineSpacing(dp(3), 1.0f);
+        mn.setPadding(0, dp(2), 0, dp(6));
+        root.addView(mn);
+
+        for (String row : NavDest.mapLines()) {
+            TextView rt = Ui.t(this, Ui.TS_TITLE2, Palette.TXT2);
+            rt.setText("· " + row);
+            rt.setLineSpacing(dp(3), 1.0f);
+            rt.setPadding(0, dp(2), 0, dp(2));
+            root.addView(rt);
+        }
+
         // 数据版本：胜率表 + 股性表各自来源（内置 / 线上）
         TextView vt = new TextView(this);
         vt.setText("数据版本：" + Data.TBL_VER + " ｜ 股性 " + Data.profSrcTxt());
@@ -99,6 +123,19 @@ public class HelpActivity extends Activity {
         vt.setTextColor(Palette.ACCENT);
         vt.setPadding(0, dp(12), 0, dp(2));
         root.addView(vt);
+
+        // 应用版本：装的是哪一版（versionName + code），排查问题时对表用；与上面的数据版本不是一回事
+        String appVer = "";
+        try {
+            android.content.pm.PackageInfo pi = getPackageManager().getPackageInfo(getPackageName(), 0);
+            appVer = pi.versionName + "（" + pi.versionCode + "）";
+        } catch (Throwable ignore) { }
+        TextView av = new TextView(this);
+        av.setText("应用版本：" + appVer);
+        av.setTextSize(12f);
+        av.setTextColor(Palette.ACCENT);
+        av.setPadding(0, dp(3), 0, dp(2));
+        root.addView(av);
 
         // P1-11：数据源状态。失败不许再静默——以前远程表拉不到，页面只显示「--」，和「真的没有」一样
         TextView st = new TextView(this);
