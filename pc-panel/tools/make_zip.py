@@ -40,6 +40,8 @@ def skip(rel, name):
         return "目录 %s" % name
     if name in SKIP_FILES:
         return "文件 %s" % name
+    if ".bak" in name:
+        return "备份 .bak"
     ext = os.path.splitext(name)[1].lower()
     if ext in SKIP_EXT:
         return "后缀 %s" % ext
