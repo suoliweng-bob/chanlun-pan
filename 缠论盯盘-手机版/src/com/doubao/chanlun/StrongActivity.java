@@ -190,9 +190,22 @@ public class StrongActivity extends Activity {
             s.setPadding(0, 0, 0, dp(6));
             paneTrack.addView(s);
         }
+        List<Strong.TWatch> watch = Strong.watch();
+        List<Strong.TWatch> act = new ArrayList<Strong.TWatch>();
+        List<Strong.TWatch> warn = new ArrayList<Strong.TWatch>();
+        List<Strong.TWatch> arch = new ArrayList<Strong.TWatch>();
+        for (Strong.TWatch w : watch) {
+            if ("archived".equals(w.stage)) arch.add(w);
+            else if ("warn".equals(w.stage)) warn.add(w);
+            else act.add(w);
+        }
+        watchBlock(paneTrack, "跟踪中 · " + act.size(), act);
+        watchBlock(paneTrack, "预警 · " + warn.size(), warn);
+        watchBlock(paneTrack, "已归档 · " + arch.size(), arch);
+
         List<Strong.TSettled> all = Strong.settled();
-        if (all.isEmpty()) {
-            paneTrack.addView(States.blank(this, "暂无已了结样本", "入选样本走完 T+1/T+4 观察期后在此陈列，缺数留空不补 0。"));
+        if (all.isEmpty() && watch.isEmpty()) {
+            paneTrack.addView(States.blank(this, "暂无跟踪样本", "入选样本进入跟踪池后在此陈列，缺数留空不补 0。"));
             return;
         }
         List<Strong.TSettled> good = new ArrayList<Strong.TSettled>(), bad = new ArrayList<Strong.TSettled>(), idle = new ArrayList<Strong.TSettled>();
@@ -202,9 +215,88 @@ public class StrongActivity extends Activity {
             else if (g == Strong.ST_BAD) bad.add(s);
             else idle.add(s);
         }
-        settledBlock(paneTrack, "走强 / 稳住", good);
-        settledBlock(paneTrack, "走弱 / 走坏", bad);
-        settledBlock(paneTrack, "未分档", idle);
+        settledBlock(paneTrack, "复盘 · 走强 / 稳住", good);
+        settledBlock(paneTrack, "复盘 · 走弱 / 走坏", bad);
+        settledBlock(paneTrack, "复盘 · 未分档", idle);
+    }
+
+    void watchBlock(LinearLayout pane, String title, List<Strong.TWatch> rows) {
+        if (rows.isEmpty()) return;
+        TextView h = mk(13, TX, true);
+        h.setText(title + " 只");
+        h.setPadding(0, dp(8), 0, dp(4));
+        pane.addView(h);
+        for (Strong.TWatch w : rows) pane.addView(watchRow(w));
+    }
+
+    View watchRow(final Strong.TWatch w) {
+        LinearLayout card = new LinearLayout(this);
+        card.setOrientation(LinearLayout.VERTICAL);
+        card.setBackgroundColor(CARD);
+        card.setPadding(dp(10), dp(8), dp(10), dp(8));
+        LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        cp.bottomMargin = dp(6);
+        card.setLayoutParams(cp);
+
+        LinearLayout l1 = new LinearLayout(this);
+        l1.setOrientation(LinearLayout.HORIZONTAL);
+        l1.setGravity(Gravity.CENTER_VERTICAL);
+        TextView nm = mk(13, TX, false);
+        nm.setText(w.nm + "  " + w.c);
+        nm.setLayoutParams(new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1));
+        l1.addView(nm);
+        TextView st = mk(10, statusColor(w.curStatus), true);
+        st.setText(statusLabel(w.curStatus));
+        st.setPadding(dp(6), dp(1), dp(6), dp(1));
+        l1.addView(st);
+        TextView day = mk(11, GY2, false);
+        day.setText("第 " + w.dayNo + " 天");
+        l1.addView(day);
+        if (w.nx1 != null) {
+            TextView nx = mk(13, chColor(w.nx1), true);
+            nx.setText("T+1 " + signed(w.nx1) + "%");
+            l1.addView(nx);
+        }
+        card.addView(l1);
+
+        if (!w.traj.isEmpty()) {
+            StringBuilder s2 = new StringBuilder();
+            for (Strong.TTraj t : w.traj) {
+                if (s2.length() > 0) s2.append(" → ");
+                s2.append(fmtDay(t.d));
+                if (t.ch != null) s2.append(" ").append(signed(t.ch)).append("%");
+                s2.append("·").append(statusLabel(t.status));
+            }
+            TextView m2 = mk(10, GY2, false);
+            m2.setText(s2.toString());
+            m2.setPadding(0, dp(3), 0, 0);
+            card.addView(m2);
+        }
+
+        card.setClickable(true);
+        card.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                startActivity(Router.detail(StrongActivity.this, w.c));
+            }
+        });
+        return card;
+    }
+
+    static String statusLabel(String st) {
+        if ("strong".equals(st)) return "走强";
+        if ("hold".equals(st)) return "承接";
+        if ("weak".equals(st)) return "走弱";
+        if ("bad".equals(st)) return "破位";
+        return "待观察";
+    }
+
+    int statusColor(String st) {
+        if ("strong".equals(st)) return KEY;
+        if ("hold".equals(st)) return BL;
+        if ("weak".equals(st)) return DN;
+        if ("bad".equals(st)) return STOP;
+        return GY2;
     }
 
     void settledBlock(LinearLayout pane, String title, List<Strong.TSettled> rows) {

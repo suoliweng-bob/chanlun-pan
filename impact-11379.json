@@ -1,0 +1,7 @@
+[
+  {"id": "F-229", "r": "changed", "why": "强榜入选票 N 日滚动跟踪：P1 台账 strong_track.py 落 T+1 起逐日 traj（d/ch/close/vsMa5/vsHigh/volR/band/status）、watch.items 逐票明细、stage 三态（active 跟踪中 / warn 预警 / archived 归档）；归档规则为连续两日 bad、见顶回落≥10%、满 10 交易日到期，单日 bad/weak 记预警不归档，T+1 优先复用 ovt 承接档、T+2 起按当日走势补判；新增 strong_window_stats.py 历史样本节奏统计。P2 手机端 Strong.java 解析 watch.items/traj（TTraj/TWatch）、StrongActivity 台账 tab 加跟踪中/预警/已归档三段清单，显第 N 天、状态胶囊、T+1 与逐日轨迹。P3 PC 后端整表透传 track（含 items/traj），前端 openStrong 抽屉加同口径三段跟踪清单。只读形态观察，不进首选、不出买卖点、不承诺收益；缺数留空不补 0、不显 null、不造数"},
+  {"id": "F-052", "r": "changed", "why": "build.sh 升 11.37.9/1312 打包配套；签名密钥 keys/chanlun.jks 未变，aapt2→javac→d8→zipalign→apksigner 构建链与 v1/v2/v3 签名规则未改"},
+  {"id": "F-096", "r": "no-change", "why": "龙头族三族纸面跑（首阴/断板/二板深低开）筛选与回测口径未触及；本轮改动集中在强榜滚动跟踪底座、端上解析与陈列"},
+  {"id": "F-226", "r": "no-change", "why": "目的地表 NavDest 一页一正门约束未触及；本轮未改入口表与导航登记，跟踪清单行点击复用既有 Router.detail 跳详情"},
+  {"id": "F-078", "r": "no-change", "why": "版本日志可追溯规则未变；本轮改动随 11.37.9 登记，指纹/功能反查/关联闭包自洽"}
+]

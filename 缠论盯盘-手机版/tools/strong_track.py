@@ -46,6 +46,16 @@ OVERLAY = os.path.join(A, "strong_overlay.json")
 
 THRESH = (10, 15, 20)
 SMALL_N = 40
+# 六档阈值（沿用 strong_overlay_backtest 既有边界，不自造新档）：
+# strong≥3% / hold 0~3% / flat -3~0% / down≤-3%；破 MA5：broken≤-7%，其余 weak。
+T_STRONG, T_FLAT, T_BROKEN = 3.0, -3.0, -7.0
+# 六档 → 端上五堆状态码映射（strong/hold/weak/bad/idle）。
+BAND_STATUS = {"strong": "strong", "hold": "hold", "flat": "hold",
+               "down": "weak", "weak": "bad", "broken": "bad"}
+# 跟踪兜底（保守常量，跑完样本回测再校准）：单票最长跟踪交易日数；
+# 从跟踪期最高收盘回落超过该幅度视为走妖结束。
+MAX_DAYS = 10
+DROP_FROM_HIGH = 10.0
 
 
 def load_json(path, default):
@@ -59,6 +69,43 @@ def load_json(path, default):
 def bars_of(code):
     p = os.path.join(CACHE, str(code) + ".json")
     return load_json(p, [])
+
+
+def _ma5(closes, i):
+    """第 i 根前 5 根（含当日）收盘均值；不足 5 根用可得根数。"""
+    lo = max(0, i - 4)
+    seg = closes[lo:i + 1]
+    return sum(seg) / len(seg) if seg else None
+
+
+def _volr(bars, i):
+    """当日量 / 前 5 根（不含当日）均量；前 5 根不足或均量为 0 留 None。"""
+    lo = max(0, i - 5)
+    seg = [float(x[5]) for x in bars[lo:i]]
+    if not seg:
+        return None
+    avg = sum(seg) / len(seg)
+    v = float(bars[i][5])
+    return round(v / avg, 2) if avg > 0 else None
+
+
+def classify_band(ch, close, ma5):
+    """按当日涨跌与 MA5 补判六档（沿用 overlay 既有边界）；缺 MA5 记 idle。"""
+    if ma5 is None:
+        return "idle"
+    if close < ma5:
+        return "broken" if ch <= T_BROKEN else "weak"
+    if ch >= T_STRONG:
+        return "strong"
+    if ch >= 0:
+        return "hold"
+    if ch > T_FLAT:
+        return "flat"
+    return "down"
+
+
+def band_status(band):
+    return BAND_STATUS.get(band, "idle")
 
 
 def load_overlay():
@@ -78,7 +125,11 @@ def load_overlay():
 
 
 def settle_one(bars, d0):
-    """在单票日线里定位 d0，返回 T+1/T+4 行情片段；定位不到返回 None。"""
+    """在单票日线里定位 d0，回填 T+1 起逐日 traj；定位不到返回 None。
+
+    兼容旧字段：c0/d1/o1/h1/l1/c1/nx1，以及 T+4 汇总 nx4/hi4/dd4/ok4/y10/15/20。
+    traj 逐日项：d/ch/close/vsMa5/vsHigh/volR/band/status；未到期不补空对象。
+    """
     n = len(bars)
     i0 = None
     for i in range(n - 1, -1, -1):
@@ -90,26 +141,49 @@ def settle_one(bars, d0):
             break
     if i0 is None:
         return None
-    c0 = float(bars[i0][4])
+    closes = [float(x[4]) for x in bars]
+    c0 = closes[i0]
     out = {"c0": round(c0, 3)}
-    # T+1
-    if i0 + 1 < n:
-        r1 = bars[i0 + 1]
-        out["d1"] = str(r1[0])
-        out["o1"] = round((float(r1[1]) / c0 - 1) * 100, 2)
-        out["h1"] = round((float(r1[2]) / c0 - 1) * 100, 2)
-        out["l1"] = round((float(r1[3]) / c0 - 1) * 100, 2)
-        out["c1"] = round(float(r1[4]), 3)
-        out["nx1"] = round((float(r1[4]) / c0 - 1) * 100, 2)
-    else:
-        return None  # 次日都未到期，整条不计入 settled
-    # T+4
+
+    # T+1 必须存在；次日都未到期，整条不计入 settled
+    if i0 + 1 >= n:
+        return None
+    r1 = bars[i0 + 1]
+    c1 = closes[i0 + 1]
+    out["d1"] = str(r1[0])
+    out["o1"] = round((float(r1[1]) / c0 - 1) * 100, 2)
+    out["h1"] = round((float(r1[2]) / c0 - 1) * 100, 2)
+    out["l1"] = round((float(r1[3]) / c0 - 1) * 100, 2)
+    out["c1"] = round(c1, 3)
+    out["nx1"] = round((c1 / c0 - 1) * 100, 2)
+
+    # 逐日轨迹：T+1 起，最多 MAX_DAYS 根，或到线末
+    traj = []
+    hi_close = c0
+    last = min(i0 + MAX_DAYS, n - 1)
+    for k in range(1, last - i0 + 1):
+        bk = bars[i0 + k]
+        ck = closes[i0 + k]
+        prev = closes[i0 + k - 1]
+        chk = round((ck / prev - 1) * 100, 2) if prev > 0 else None
+        ma5 = _ma5(closes, i0 + k)
+        hi_close = max(hi_close, ck)
+        vs_ma5 = round((ck / ma5 - 1) * 100, 2) if ma5 else None
+        vs_high = round((ck / hi_close - 1) * 100, 2) if hi_close > 0 else None
+        volr = _volr(bars, i0 + k)
+        band = classify_band(chk if chk is not None else 0, ck, ma5)
+        traj.append({"d": str(bk[0]), "ch": chk, "close": round(ck, 3),
+                     "vsMa5": vs_ma5, "vsHigh": vs_high, "volR": volr,
+                     "band": band, "status": band_status(band)})
+    out["traj"] = traj
+
+    # T+4 汇总（兼容旧口径：T+1..T+4 四根区间）
     if i0 + 4 < n:
         win = bars[i0 + 1:i0 + 5]
         hi = max(float(x[2]) for x in win)
         lo = min(float(x[3]) for x in win)
         r4 = bars[i0 + 4]
-        c4 = float(r4[4])
+        c4 = closes[i0 + 4]
         ret4 = c4 / c0 - 1
         out["d4"] = str(r4[0])
         out["c4"] = round(c4, 3)
@@ -210,11 +284,33 @@ def compute_streaks(days):
         prev = cur
 
 
+def stage_of(traj):
+    """跟踪阶段：active 跟踪中 / warn 预警 / archived 归档。
+
+    归档（终态）满足其一：满 MAX_DAYS 日、见顶回落超 DROP_FROM_HIGH、连续两日 bad。
+    单日 bad/weak 记 warn，不归档；回到 strong/hold 撤销预警。
+    """
+    if not traj:
+        return "active"
+    day_no = len(traj)
+    last = traj[-1]
+    if day_no >= MAX_DAYS:
+        return "archived"
+    if last.get("vsHigh") is not None and last["vsHigh"] <= -DROP_FROM_HIGH:
+        return "archived"
+    if len(traj) >= 2 and traj[-1]["status"] == "bad" and traj[-2]["status"] == "bad":
+        return "archived"
+    if last["status"] in ("bad", "weak"):
+        return "warn"
+    return "active"
+
+
 def build_watch(days, settled, d0):
-    """到期与缓存新鲜度监控：记账/已结算/待回填计数，抽样缓存最新日期与缺失票。"""
+    """监控计数 + 逐票跟踪清单 items：stage/curStatus/dayNo/traj。"""
     booked = [(d, r["c"]) for d, v in days.items() for r in v["rows"]]
     done = {(s["d"], s["c"]) for s in settled}
     pending = len(booked) - len(done & set(booked))
+    sidx = {(s["d"], s["c"]): s for s in settled}
     latest = None
     missing = 0
     for _, code in booked:
@@ -223,10 +319,23 @@ def build_watch(days, settled, d0):
             latest = max(latest or "", str(b[-1][0]))
         else:
             missing += 1
+    items = []
+    for d in sorted(days):
+        for r in days[d]["rows"]:
+            s = sidx.get((d, r["c"]))
+            traj = (s or {}).get("traj", [])
+            stage = stage_of(traj)
+            last = traj[-1] if traj else {}
+            items.append({
+                "c": r["c"], "nm": r.get("nm", ""), "pool": r.get("pool", ""),
+                "d0": d, "dayNo": len(traj), "stage": stage,
+                "curStatus": last.get("status", "idle"),
+                "nx1": (s or {}).get("nx1"), "traj": traj,
+            })
     return {
         "booked": len(booked), "settled": len(settled), "pending": pending,
         "cacheLatest": latest, "missing": missing,
-        "stale": bool(latest and latest < d0),
+        "stale": bool(latest and latest < d0), "items": items,
     }
 
 
@@ -306,6 +415,14 @@ def run(dry=False, selftest=False):
         if "streak" not in s:
             s["streak"] = rows_by_d.get(s["d"], {}).get(s["c"], {}).get("streak")
 
+    # 旧记录补跑逐日轨迹：兼容字段已有不覆盖，仅补 traj（供跟踪清单与状态判定）
+    for s in settled:
+        if "traj" in s:
+            continue
+        got = settle_one(bars_of(s["c"]), s["d"])
+        if got and got.get("traj"):
+            s["traj"] = got["traj"]
+
     # 2.5) 补挂收盘档承接分层 ovt：按入榜日 d 匹配 overlay.d0；overlay 有值才覆盖，
     # 缺档保留已有固化值（新对照不含旧批时不清空），取不到留空不补 0、不编造。
     ovt_by_d = load_overlay()
@@ -313,6 +430,11 @@ def run(dry=False, selftest=False):
         ov = ovt_by_d.get(s["d"], {}).get(s["c"])
         if ov is not None:
             s["ovt"] = ov
+            # T+1 优先复用收盘承接档，覆盖当日补判；T+2 起沿用逐日走势档位
+            traj = s.get("traj")
+            if traj:
+                traj[0]["band"] = ov
+                traj[0]["status"] = band_status(ov)
 
     track["days"] = [days[k] for k in sorted(days)]
     track["settled"] = settled

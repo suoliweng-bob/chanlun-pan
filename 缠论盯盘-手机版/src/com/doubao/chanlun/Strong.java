@@ -129,6 +129,20 @@ public final class Strong {
         public double avgNx1, upRate1;
     }
 
+    /** 逐日轨迹点（watch.items[].traj[]）；缺档留空，不补 0、不显 null。 */
+    public static final class TTraj {
+        public String d = "", band = "", status = "";
+        public Double ch, close, vsMa5, vsHigh, volR;
+    }
+
+    /** 跟踪清单条目：stage=active/warn/archived，curStatus 最新一日状态。 */
+    public static final class TWatch {
+        public String c = "", nm = "", pool = "", d0 = "", stage = "", curStatus = "";
+        public int dayNo;
+        public Double nx1;
+        public final List<TTraj> traj = new ArrayList<TTraj>();
+    }
+
     /** 状态归类码：只读复用产线已有 ovt/act_role，不自造阈值、不反推档位。 */
     public static final int ST_STRONG = 0, ST_HOLD = 1, ST_WEAK = 2, ST_BAD = 3, ST_IDLE = 4;
 
@@ -139,6 +153,7 @@ public final class Strong {
     static boolean dOk = false;
 
     static final List<TSettled> SETTLED = new ArrayList<TSettled>();
+    static final List<TWatch> WATCH = new ArrayList<TWatch>();
     static TStat overall = null;
     static int watchPending = 0, watchBooked = 0;
     static String trackAsof = "";
@@ -360,6 +375,7 @@ public final class Strong {
     /** 读台账跟踪（strong_track.json）：已了结样本 + 总体统计 + 待跟踪数；缺表留空，不补 0、不造数。 */
     static void loadTrack(Context c) {
         SETTLED.clear();
+        WATCH.clear();
         overall = null;
         watchPending = 0;
         watchBooked = 0;
@@ -387,6 +403,36 @@ public final class Strong {
             if (w != null) {
                 watchPending = w.optInt("pending", 0);
                 watchBooked = w.optInt("booked", 0);
+                JSONArray ia = w.optJSONArray("items");
+                for (int i = 0; ia != null && i < ia.length(); i++) {
+                    JSONObject io = ia.optJSONObject(i);
+                    if (io == null) continue;
+                    TWatch it = new TWatch();
+                    it.c = io.optString("c", "");
+                    it.nm = io.optString("nm", "");
+                    it.pool = io.optString("pool", "");
+                    it.d0 = io.optString("d0", "");
+                    it.stage = io.optString("stage", "");
+                    it.curStatus = io.optString("curStatus", "");
+                    it.dayNo = io.optInt("dayNo", 0);
+                    it.nx1 = optD(io, "nx1");
+                    JSONArray ta = io.optJSONArray("traj");
+                    for (int k = 0; ta != null && k < ta.length(); k++) {
+                        JSONObject to = ta.optJSONObject(k);
+                        if (to == null) continue;
+                        TTraj tr = new TTraj();
+                        tr.d = to.optString("d", "");
+                        tr.band = to.optString("band", "");
+                        tr.status = to.optString("status", "");
+                        tr.ch = optD(to, "ch");
+                        tr.close = optD(to, "close");
+                        tr.vsMa5 = optD(to, "vsMa5");
+                        tr.vsHigh = optD(to, "vsHigh");
+                        tr.volR = optD(to, "volR");
+                        it.traj.add(tr);
+                    }
+                    WATCH.add(it);
+                }
             }
             JSONArray ss = j.optJSONArray("settled");
             for (int i = 0; ss != null && i < ss.length(); i++) {
@@ -527,10 +573,16 @@ public final class Strong {
     public static String dailyAsof() { return dAsof; }
 
     public static List<TSettled> settled() { return SETTLED; }
+    public static List<TWatch> watch() { return WATCH; }
     public static TStat overallStat() { return overall; }
     public static int watchPending() { return watchPending; }
     public static int watchBooked() { return watchBooked; }
     public static boolean trackOk() { return tOk; }
+
+    private static Double optD(JSONObject o, String k) {
+        Object v = o.opt(k);
+        return (v == null || v == JSONObject.NULL) ? null : o.optDouble(k, 0);
+    }
     public static DRow latestByCode(String c) { return c == null ? null : LATEST.get(c); }
 
     /** 表头口径一行：哪天的、各榜几只、来源 */
