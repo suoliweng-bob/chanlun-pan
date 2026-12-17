@@ -112,11 +112,39 @@ public final class Strong {
         public final List<DEdge> edges = new ArrayList<DEdge>();
     }
 
+    // ---- 台账跟踪（strong_track.json：在榜 + 已了结样本事后回溯，非成妖概率）----
+    /** 已了结样本：c0 入选日收盘，d1 次日日期，nx1 次日表现，hi4/dd4 四日高低，ok4 是否走妖。 */
+    public static final class TSettled {
+        public String d = "", d1 = "", c = "", nm = "", pool = "", ovt = "", demon = "";
+        public int tier, prevLu, streak;
+        public double ch, f5, c0, nx1, hi4, dd4;
+        public Double nx4;
+        public boolean ok4;
+    }
+
+    /** 台账总体统计（stat.overall）；small=true 时样本不足，只陈列不下结论。 */
+    public static final class TStat {
+        public int n1, n4;
+        public boolean small;
+        public double avgNx1, upRate1;
+    }
+
+    /** 状态归类码：只读复用产线已有 ovt/act_role，不自造阈值、不反推档位。 */
+    public static final int ST_STRONG = 0, ST_HOLD = 1, ST_WEAK = 2, ST_BAD = 3, ST_IDLE = 4;
+
     static final List<DDay> DDAYS = new ArrayList<DDay>();
     static final List<DLink> DLINKS = new ArrayList<DLink>();
     static final List<DChain> DCHAINS = new ArrayList<DChain>();
     static String dAsof = "";
     static boolean dOk = false;
+
+    static final List<TSettled> SETTLED = new ArrayList<TSettled>();
+    static TStat overall = null;
+    static int watchPending = 0, watchBooked = 0;
+    static String trackAsof = "";
+    static boolean tOk = false;
+    /** 最新一批按代码索引，供当日名单 join 角色/承接档/连续天数。 */
+    static final Map<String, DRow> LATEST = new HashMap<String, DRow>();
 
     private Strong() { }
 
@@ -133,6 +161,7 @@ public final class Strong {
         if (ss != null && ss.length() > 20) parse(ss, SY);
         mergeOverlay(c);
         loadDaily(c);
+        loadTrack(c);
         ok = !PB.isEmpty() || !SY.isEmpty();
         return ok;
     }
@@ -299,6 +328,94 @@ public final class Strong {
                 DCHAINS.add(ch);
             }
             dOk = !DDAYS.isEmpty() || !DCHAINS.isEmpty();
+            LATEST.clear();
+            if (!DDAYS.isEmpty()) {
+                DDay last = DDAYS.get(DDAYS.size() - 1);
+                for (DRow r : last.rows) if (!r.c.isEmpty()) LATEST.put(r.c, r);
+            }
+        } catch (Throwable ignore) { }
+    }
+
+    /** 状态归类：优先级 破位走坏 > 走弱掉队 > 延续强势 > 企稳承接 > 待观察。
+     *  ovt 是次日收盘承接档，不拿当日 ch 反推；角色与档位都缺档时归待观察，不硬分。 */
+    public static int statusCode(DRow r) {
+        if (r == null) return ST_IDLE;
+        String ovt = r.ovt == null ? "" : r.ovt;
+        List<String> ar = r.actRole;
+        if (ovt.equals("weak") || ovt.equals("broken")) return ST_BAD;
+        if (ar.contains("掉队") || ovt.equals("down")) return ST_WEAK;
+        if (ovt.equals("strong") || ar.contains("龙头") || ar.contains("补涨") || ar.contains("反包")) return ST_STRONG;
+        if (ovt.equals("hold") || ovt.equals("flat")) return ST_HOLD;
+        return ST_IDLE;
+    }
+
+    /** 已了结样本分组：走强/走坏/未分档。事后回溯，非成妖概率。 */
+    public static int settledGroup(TSettled s) {
+        String ovt = s == null ? "" : (s.ovt == null ? "" : s.ovt);
+        if (ovt.equals("weak") || ovt.equals("broken") || ovt.equals("down")) return ST_BAD;
+        if (ovt.equals("strong") || ovt.equals("hold")) return ST_STRONG;
+        return ST_IDLE;
+    }
+
+    /** 读台账跟踪（strong_track.json）：已了结样本 + 总体统计 + 待跟踪数；缺表留空，不补 0、不造数。 */
+    static void loadTrack(Context c) {
+        SETTLED.clear();
+        overall = null;
+        watchPending = 0;
+        watchBooked = 0;
+        trackAsof = "";
+        tOk = false;
+        String s = read(c, "strong_track.json");
+        if (s == null || s.length() < 20) return;
+        try {
+            JSONObject j = new JSONObject(s);
+            trackAsof = j.optString("upd", "");
+            JSONObject st = j.optJSONObject("stat");
+            if (st != null) {
+                JSONObject ov = st.optJSONObject("overall");
+                if (ov != null) {
+                    TStat t = new TStat();
+                    t.n1 = ov.optInt("n1", 0);
+                    t.n4 = ov.optInt("n4", 0);
+                    t.small = ov.optBoolean("small", false);
+                    t.avgNx1 = ov.optDouble("avgNx1", 0);
+                    t.upRate1 = ov.optDouble("upRate1", 0);
+                    overall = t;
+                }
+            }
+            JSONObject w = j.optJSONObject("watch");
+            if (w != null) {
+                watchPending = w.optInt("pending", 0);
+                watchBooked = w.optInt("booked", 0);
+            }
+            JSONArray ss = j.optJSONArray("settled");
+            for (int i = 0; ss != null && i < ss.length(); i++) {
+                JSONObject o = ss.optJSONObject(i);
+                if (o == null) continue;
+                TSettled t = new TSettled();
+                t.d = o.optString("d", "");
+                t.d1 = o.optString("d1", "");
+                t.c = o.optString("c", "");
+                t.nm = o.optString("nm", "");
+                t.pool = o.optString("pool", "");
+                t.ovt = o.optString("ovt", "");
+                String dm = o.optString("demon", "");
+                t.demon = ("null".equals(dm) || dm == null) ? "" : dm;
+                t.tier = o.optInt("tier", 4);
+                t.prevLu = o.optInt("prev_lu", 0);
+                t.streak = o.optInt("streak", 1);
+                t.ch = o.optDouble("ch", 0);
+                t.f5 = o.optDouble("f5", 0);
+                t.c0 = o.optDouble("c0", 0);
+                t.nx1 = o.optDouble("nx1", 0);
+                t.ok4 = o.optBoolean("ok4", false);
+                t.hi4 = o.optDouble("hi4", 0);
+                t.dd4 = o.optDouble("dd4", 0);
+                Object v4 = o.opt("nx4");
+                t.nx4 = (v4 == null || v4 == JSONObject.NULL) ? null : o.optDouble("nx4", 0);
+                SETTLED.add(t);
+            }
+            tOk = !SETTLED.isEmpty() || overall != null;
         } catch (Throwable ignore) { }
     }
 
@@ -408,6 +525,13 @@ public final class Strong {
     public static List<DLink> dailyLinks() { return DLINKS; }
     public static List<DChain> dailyChains() { return DCHAINS; }
     public static String dailyAsof() { return dAsof; }
+
+    public static List<TSettled> settled() { return SETTLED; }
+    public static TStat overallStat() { return overall; }
+    public static int watchPending() { return watchPending; }
+    public static int watchBooked() { return watchBooked; }
+    public static boolean trackOk() { return tOk; }
+    public static DRow latestByCode(String c) { return c == null ? null : LATEST.get(c); }
 
     /** 表头口径一行：哪天的、各榜几只、来源 */
     public static String head() {

@@ -37,6 +37,8 @@ public class StrongActivity extends Activity {
     final List<TextView> tabs = new ArrayList<TextView>();
     int curTab = 0;
     static final String[] TAB_NAMES = {"今日观察", "题材链", "跨批对照", "台账跟踪"};
+    /** 状态归类标签，顺序与 Strong.ST_* 对齐；只读复用产线已有档位/角色。 */
+    static final String[] ST_LABEL = {"延续强势", "企稳承接", "走弱掉队", "破位走坏", "待观察"};
 
     final Handler h = new Handler(Looper.getMainLooper());
 
@@ -156,9 +158,8 @@ public class StrongActivity extends Activity {
             return;
         }
         status.setText(Strong.ok() ? Strong.head() : "逐日对比 " + fmtDay(Strong.dailyAsof()));
-        addSummary(paneToday);
-        section(paneToday, "回踩承接", Strong.pullback());
-        section(paneToday, "首阴回调", Strong.shouyin());
+        renderOverview(paneToday);
+        renderTodayGroups(paneToday);
 
         if (Strong.dailyOk()) {
             renderChains();
@@ -171,10 +172,95 @@ public class StrongActivity extends Activity {
         refreshTabs();
     }
 
-    /** T4 台账跟踪：手机端本期未解析 strong_track.json，占位空态，不造数。 */
+    /** T4 台账跟踪：接 strong_track.json 已了结样本（事后回溯，非成妖概率）；缺表留空不造数。 */
     void fillTrack() {
-        paneTrack.addView(States.blank(this, "台账跟踪待接入",
-                "手机端本期未解析 strong_track.json，先占位；后续补解析层后再陈列在榜 / 已了结 / 待跟踪样本。历史表现为事后回溯，非成妖概率。"));
+        if (!Strong.trackOk()) {
+            paneTrack.addView(States.blank(this, "台账跟踪待接入",
+                    "缺 strong_track.json 表，先占位；后续补解析层后再陈列在榜 / 已了结 / 待跟踪样本。历史表现为事后回溯，非成妖概率。"));
+            return;
+        }
+        Strong.TStat t = Strong.overallStat();
+        if (t != null) {
+            StringBuilder b = new StringBuilder("样本 ").append(t.n1).append(" 只 · 上涨率 ")
+                    .append(Fmt.fmt(t.upRate1, 1)).append("% · 次日均幅 ").append(signed(t.avgNx1)).append("%");
+            if (t.small) b.append("（样本不足，仅陈列不下结论）");
+            if (Strong.watchPending() > 0) b.append(" · 仍在跟踪 ").append(Strong.watchPending()).append(" 只");
+            TextView s = mk(11, GY, false);
+            s.setText(b.toString());
+            s.setPadding(0, 0, 0, dp(6));
+            paneTrack.addView(s);
+        }
+        List<Strong.TSettled> all = Strong.settled();
+        if (all.isEmpty()) {
+            paneTrack.addView(States.blank(this, "暂无已了结样本", "入选样本走完 T+1/T+4 观察期后在此陈列，缺数留空不补 0。"));
+            return;
+        }
+        List<Strong.TSettled> good = new ArrayList<Strong.TSettled>(), bad = new ArrayList<Strong.TSettled>(), idle = new ArrayList<Strong.TSettled>();
+        for (Strong.TSettled s : all) {
+            int g = Strong.settledGroup(s);
+            if (g == Strong.ST_STRONG) good.add(s);
+            else if (g == Strong.ST_BAD) bad.add(s);
+            else idle.add(s);
+        }
+        settledBlock(paneTrack, "走强 / 稳住", good);
+        settledBlock(paneTrack, "走弱 / 走坏", bad);
+        settledBlock(paneTrack, "未分档", idle);
+    }
+
+    void settledBlock(LinearLayout pane, String title, List<Strong.TSettled> rows) {
+        if (rows.isEmpty()) return;
+        TextView h = mk(13, TX, true);
+        h.setText(title + " · " + rows.size() + " 只");
+        h.setPadding(0, dp(8), 0, dp(4));
+        pane.addView(h);
+        for (Strong.TSettled s : rows) pane.addView(settledRow(s));
+    }
+
+    View settledRow(final Strong.TSettled s) {
+        LinearLayout card = new LinearLayout(this);
+        card.setOrientation(LinearLayout.VERTICAL);
+        card.setBackgroundColor(CARD);
+        card.setPadding(dp(10), dp(8), dp(10), dp(8));
+        LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        cp.bottomMargin = dp(6);
+        card.setLayoutParams(cp);
+
+        LinearLayout l1 = new LinearLayout(this);
+        l1.setOrientation(LinearLayout.HORIZONTAL);
+        l1.setGravity(Gravity.CENTER_VERTICAL);
+        TextView nm = mk(13, TX, false);
+        nm.setText(s.nm + "  " + s.c);
+        nm.setLayoutParams(new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1));
+        l1.addView(nm);
+        if (!s.ovt.isEmpty()) {
+            TextView og = mk(10, tierColor(s.ovt), true);
+            og.setText(tierLabel(s.ovt));
+            og.setPadding(dp(6), dp(1), dp(6), dp(1));
+            l1.addView(og);
+        }
+        TextView nx = mk(13, chColor(s.nx1), true);
+        nx.setText("T+1 " + signed(s.nx1) + "%");
+        l1.addView(nx);
+        card.addView(l1);
+
+        StringBuilder s2 = new StringBuilder();
+        s2.append(fmtDay(s.d)).append(" → ").append(fmtDay(s.d1));
+        if (s.prevLu > 0) s2.append(" · 昨").append(s.prevLu).append("板");
+        s2.append(" · 5日主力 ").append(Fmt.fmt(s.f5, 2)).append("亿");
+        if (s.ok4) s2.append(" · 走妖");
+        TextView m2 = mk(10, GY2, false);
+        m2.setText(s2.toString());
+        m2.setPadding(0, dp(3), 0, 0);
+        card.addView(m2);
+
+        card.setClickable(true);
+        card.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                startActivity(Router.detail(StrongActivity.this, s.c));
+            }
+        });
+        return card;
     }
 
     /** 分段角标：今日只数 / 链节点数 / 逐日只数；台账占位标待接入。 */
@@ -185,7 +271,7 @@ public class StrongActivity extends Activity {
         int t3 = 0;
         for (Strong.DDay d : Strong.dailyDays()) t3 += d.rows.size();
         String[] labels = {TAB_NAMES[0] + " " + t1, TAB_NAMES[1] + " " + t2,
-                TAB_NAMES[2] + " " + t3, TAB_NAMES[3] + " 待接入"};
+                TAB_NAMES[2] + " " + t3, TAB_NAMES[3] + " " + Strong.settled().size()};
         for (int i = 0; i < tabs.size(); i++) tabs.get(i).setText(labels[i]);
     }
 
@@ -450,6 +536,134 @@ public class StrongActivity extends Activity {
         return card;
     }
 
+    List<Strong.DRow> latestRows() {
+        List<Strong.DDay> days = Strong.dailyDays();
+        return days.isEmpty() ? new ArrayList<Strong.DRow>() : days.get(days.size() - 1).rows;
+    }
+
+    /** 顶部状态总览：按最新一批的档位/角色归类计数，一眼看出这批偏强还是偏弱。 */
+    void renderOverview(LinearLayout pane) {
+        List<Strong.DRow> latest = latestRows();
+        if (latest.isEmpty()) { addSummary(pane); return; }
+        int[] cnt = new int[5];
+        for (Strong.DRow d : latest) cnt[Strong.statusCode(d)]++;
+        StringBuilder b = new StringBuilder();
+        for (int st = 0; st < 5; st++) {
+            if (cnt[st] == 0) continue;
+            if (b.length() > 0) b.append(" · ");
+            b.append(ST_LABEL[st]).append(" ").append(cnt[st]);
+        }
+        TextView s = mk(11, GY, false);
+        s.setText(b.toString());
+        s.setPadding(0, 0, 0, dp(6));
+        pane.addView(s);
+    }
+
+    /** 今日观察按状态分堆：同一堆内紧凑排列，点击进个股详情；明细指标压在卡片后两行。 */
+    void renderTodayGroups(LinearLayout pane) {
+        List<Strong.Row> all = new ArrayList<Strong.Row>();
+        all.addAll(Strong.pullback());
+        all.addAll(Strong.shouyin());
+        if (all.isEmpty()) {
+            TextView e = mk(11, GY2, false);
+            e.setText("今日无标的");
+            e.setPadding(dp(2), dp(2), 0, dp(6));
+            pane.addView(e);
+            return;
+        }
+        List<List<Strong.Row>> buckets = new ArrayList<List<Strong.Row>>();
+        for (int i = 0; i < 5; i++) buckets.add(new ArrayList<Strong.Row>());
+        for (Strong.Row r : all) buckets.get(Strong.statusCode(Strong.latestByCode(r.code))).add(r);
+        for (int st = 0; st < 5; st++) {
+            List<Strong.Row> rows = buckets.get(st);
+            if (rows.isEmpty()) continue;
+            TextView h = mk(13, TX, true);
+            h.setText(ST_LABEL[st] + " · " + rows.size() + " 只");
+            h.setPadding(0, dp(8), 0, dp(4));
+            pane.addView(h);
+            for (Strong.Row r : rows) pane.addView(rowCompact(r));
+        }
+    }
+
+    View rowCompact(final Strong.Row r) {
+        Strong.DRow d = Strong.latestByCode(r.code);
+        int st = Strong.statusCode(d);
+        LinearLayout card = new LinearLayout(this);
+        card.setOrientation(LinearLayout.VERTICAL);
+        card.setBackgroundColor(CARD);
+        card.setPadding(dp(10), dp(8), dp(10), dp(8));
+        LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        cp.bottomMargin = dp(8);
+        card.setLayoutParams(cp);
+
+        LinearLayout l1 = new LinearLayout(this);
+        l1.setOrientation(LinearLayout.HORIZONTAL);
+        l1.setGravity(Gravity.CENTER_VERTICAL);
+        TextView nm = mk(13, TX, false);
+        nm.setText(r.name + "  " + r.code);
+        nm.setLayoutParams(new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1));
+        l1.addView(nm);
+        TextView tag = mk(10, stColor(st), true);
+        tag.setText(ST_LABEL[st]);
+        tag.setPadding(dp(6), dp(1), dp(6), dp(1));
+        l1.addView(tag);
+        TextView ch = mk(13, chColor(r.ch), true);
+        ch.setText(signed(r.ch) + "%");
+        l1.addView(ch);
+        card.addView(l1);
+
+        StringBuilder s1 = new StringBuilder();
+        if (!r.bname.isEmpty()) s1.append(r.bname);
+        if (r.prevLu > 0) s1.append(s1.length() > 0 ? " · " : "").append("昨").append(r.prevLu).append("板");
+        if (r.hotFund) s1.append(s1.length() > 0 ? " · " : "").append("资金确认");
+        if (d != null && !d.actRole.isEmpty()) s1.append(s1.length() > 0 ? " · " : "").append(joinTags(d.actRole));
+        if (d != null && d.streak > 1) s1.append(s1.length() > 0 ? " · " : "").append("连续").append(d.streak).append("天");
+        if (!r.tags.isEmpty()) s1.append(s1.length() > 0 ? " · " : "").append(joinTags(r.tags));
+        if (s1.length() > 0) {
+            TextView m = mk(10, GY, false);
+            m.setText(s1.toString());
+            m.setPadding(0, dp(3), 0, 0);
+            card.addView(m);
+        }
+
+        StringBuilder s2 = new StringBuilder();
+        s2.append("5日主力 ").append(Fmt.fmt(r.f5, 2)).append("亿");
+        s2.append(" · 量比 ").append(Fmt.fmt(r.vr, 2));
+        s2.append(" · 20日均额 ").append(Fmt.fmt(r.amt, 2)).append("亿");
+        if (r.ma5d != 0) s2.append(" · 距MA5 ").append(Fmt.fmt(r.ma5d, 1)).append("%");
+        if (r.dd != 0) s2.append(" · 距20高 ").append(Fmt.fmt(r.dd, 1)).append("%");
+        TextView m2 = mk(10, GY2, false);
+        m2.setText(s2.toString());
+        m2.setPadding(0, dp(2), 0, 0);
+        card.addView(m2);
+
+        if (r.morning.set || r.noon.set || r.close.set) {
+            TextView ov = mk(10, GY2, false);
+            ov.setText(ovText(r));
+            ov.setPadding(0, dp(3), 0, 0);
+            card.addView(ov);
+        }
+
+        card.setClickable(true);
+        card.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                startActivity(Router.detail(StrongActivity.this, r.code));
+            }
+        });
+        return card;
+    }
+
+    int stColor(int st) {
+        switch (st) {
+            case Strong.ST_STRONG: return KEY;
+            case Strong.ST_HOLD: return BL;
+            case Strong.ST_WEAK: return DN;
+            case Strong.ST_BAD: return STOP;
+            default: return GY2;
+        }
+    }
+
     /** P0 今日段速读汇总：上涨/下跌/量比>1/最强最弱，由今日 rows 现算，缺数不补 0。 */
     void addSummary(LinearLayout pane) {
         List<Strong.Row> all = new ArrayList<Strong.Row>();
@@ -470,89 +684,6 @@ public class StrongActivity extends Activity {
             + " · 最弱 " + mn.name + " " + signed(mn.ch) + "%");
         s.setPadding(0, 0, 0, dp(6));
         pane.addView(s);
-    }
-
-    void section(LinearLayout into, String title, List<Strong.Row> rows) {
-        TextView head = mk(13, TX, true);
-        head.setText(title + " · " + rows.size() + " 只");
-        head.setPadding(0, dp(8), 0, dp(4));
-        into.addView(head);
-        if (rows == null || rows.isEmpty()) {
-            TextView empty = mk(11, GY2, false);
-            empty.setText("本档今日无标的");
-            empty.setPadding(dp(2), dp(2), 0, dp(6));
-            into.addView(empty);
-            return;
-        }
-        for (Strong.Row r : rows) into.addView(row(r));
-    }
-
-    View row(final Strong.Row r) {
-        LinearLayout card = new LinearLayout(this);
-        card.setOrientation(LinearLayout.VERTICAL);
-        card.setBackgroundColor(CARD);
-        card.setPadding(dp(10), dp(8), dp(10), dp(8));
-        LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-        cp.bottomMargin = dp(8);
-        card.setLayoutParams(cp);
-
-        LinearLayout l1 = new LinearLayout(this);
-        l1.setOrientation(LinearLayout.HORIZONTAL);
-        l1.setGravity(Gravity.CENTER_VERTICAL);
-        TextView nm = mk(13, TX, false);
-        nm.setText(r.name + "  " + r.code);
-        nm.setLayoutParams(new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1));
-        l1.addView(nm);
-        TextView tier = mk(11, tierColor(r.tier), true);
-        tier.setText(tierLabel(r.tier));
-        tier.setPadding(dp(6), dp(1), dp(6), dp(1));
-        l1.addView(tier);
-        TextView ch = mk(13, chColor(r.ch), true);
-        ch.setText(signed(r.ch) + "%");
-        l1.addView(ch);
-        card.addView(l1);
-
-        StringBuilder s1 = new StringBuilder();
-        if (!r.bname.isEmpty()) s1.append(r.bname);
-        if (r.prevLu > 0) s1.append(s1.length() > 0 ? " · " : "").append("昨").append(r.prevLu).append("板");
-        if (r.hotFund) s1.append(s1.length() > 0 ? " · " : "").append("资金确认");
-        TextView meta1 = mk(11, GY, false);
-        meta1.setText(s1.toString());
-        meta1.setPadding(0, dp(3), 0, 0);
-        card.addView(meta1);
-        if (!r.tags.isEmpty()) {
-            TextView tg = mk(10, GY2, false);
-            tg.setText(joinTags(r.tags));
-            tg.setPadding(0, dp(2), 0, 0);
-            card.addView(tg);
-        }
-
-        StringBuilder s2 = new StringBuilder();
-        s2.append("5日主力 ").append(Fmt.fmt(r.f5, 2)).append("亿");
-        s2.append(" · 量比 ").append(Fmt.fmt(r.vr, 2));
-        s2.append(" · 20日均额 ").append(Fmt.fmt(r.amt, 2)).append("亿");
-        s2.append(" · 距MA5 ").append(Fmt.fmt(r.ma5d, 1)).append("%");
-        s2.append(" · 距20高 ").append(Fmt.fmt(r.dd, 1)).append("%");
-        TextView meta2 = mk(10, GY2, false);
-        meta2.setText(s2.toString());
-        meta2.setPadding(0, dp(2), 0, 0);
-        card.addView(meta2);
-
-        if (r.morning.set || r.noon.set || r.close.set) {
-            TextView ov = mk(10, GY2, false);
-            ov.setText(ovText(r));
-            ov.setPadding(0, dp(3), 0, 0);
-            card.addView(ov);
-        }
-
-        card.setClickable(true);
-        card.setOnClickListener(new View.OnClickListener() {
-            @Override public void onClick(View v) {
-                startActivity(Router.detail(StrongActivity.this, r.code));
-            }
-        });
-        return card;
     }
 
     /** T+1 三档对照：早盘 10:00 · 午盘 11:35 · 收盘 15:05；缺档显 —，早/午附量比，收盘附量比/换手、承接分层与破MA5·收最低标记。 */
