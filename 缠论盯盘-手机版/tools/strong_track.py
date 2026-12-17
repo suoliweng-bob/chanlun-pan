@@ -52,10 +52,12 @@ T_STRONG, T_FLAT, T_BROKEN = 3.0, -3.0, -7.0
 # 六档 → 端上五堆状态码映射（strong/hold/weak/bad/idle）。
 BAND_STATUS = {"strong": "strong", "hold": "hold", "flat": "hold",
                "down": "weak", "weak": "bad", "broken": "bad"}
-# 跟踪兜底（保守常量，跑完样本回测再校准）：单票最长跟踪交易日数；
-# 从跟踪期最高收盘回落超过该幅度视为走妖结束。
+# 跟踪兜底（常量，依据 tools/calib_track_rules.py 历史样本校准，可随样本再调）：
+# 单票最长跟踪交易日数；从跟踪期最高收盘回落超过该幅度视为走妖结束。
+# 历史断板样本：走妖 T+4 回撤中位 -2.4%、掉队中位 -11.8%（75% 分位 -8.7%），
+# 分界落在 -5%~-8%，故回落线取 8%（偏严早期走坏）；MAE 口径与“最高收盘回落”略有差，待逐票回放复核。
 MAX_DAYS = 10
-DROP_FROM_HIGH = 10.0
+DROP_FROM_HIGH = 8.0
 
 
 def load_json(path, default):
