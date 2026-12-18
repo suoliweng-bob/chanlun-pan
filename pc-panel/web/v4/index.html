@@ -8317,10 +8317,17 @@ function mProfile(r){
   // 上半段是产线画像（90 日统计、只到发版那天），这一行才是本机明细：同一个人「历来怎么样」和「这两天在不在」是两件事
   if (r.hlast || r.hn || r.h5n){
     var l2 = r.hlast ? (String(r.hlast).slice(4,6) + "-" + String(r.hlast).slice(6,8)) : "—";
+    function dirTag(net, n, dir){
+      if (!n) return '<span class="mut">—</span>';
+      return '<b class="' + cls(dir) + '">' + mnum(net) + '</b>';
+    }
+    var pulseTag = r.pulse ? ' · <b class="mut">脉冲</b>（当日与近5日累计反向）' : '';
     h += '<div><span class="k">本机明细</span> 最近露脸 <b>' + l2 + '</b> · 今日 <b>' + (r.hn||0)
        + '</b> 笔 / 净额 <b>' + mnum(r.hnet||0) + '</b>（买 ' + mnum(r.hbuy||0) + ' · 卖 ' + mnum(r.hsell||0)
-       + '）· 近 5 日 <b>' + (r.h5n||0) + '</b> 笔 / <b>' + mnum(r.h5net||0) + '</b> / <b>' + (r.h5c||0)
-       + '</b> 只 · 明细内共 <b>' + (r.h20||0) + '</b> 笔</div>';
+       + '）· 近 3 日 ' + dirTag(r.h3net, r.h3n, r.h3dir)
+       + ' · 近 5 日 ' + dirTag(r.h5net, r.h5n, r.h5dir) + ' / <b>' + (r.h5c||0)
+       + '</b> 只 · 近 10 日 ' + dirTag(r.h10net, r.h10n, r.h10dir)
+       + ' · 明细内共 <b>' + (r.h20||0) + '</b> 笔' + pulseTag + '</div>';
   }
   return h + '</div></div>';
 }
@@ -10090,6 +10097,15 @@ function renderDFlow(){
     for (k=0;k<(d.d5||[]).length;k++) seq.push((d.d5[k][1]>0?"+":"") + Number(d.d5[k][1]).toFixed(0));
     h += '<div class="mut" style="font-size:10.5px;line-height:1.6">近 10 日上榜 <b>' + d.n5
       + '</b> 次 · 逐次净额（万）' + esc(seq.join(" / ")) + '</div>';
+    function gTag(g){
+      if (!g || !g.n) return '<span class="mut">—</span>';
+      return '<b class="' + cls(g.dir) + '">' + mnum(g.net) + '</b>';
+    }
+    var gpTag = d.gpulse ? ' · <b class="mut">脉冲</b>（当日与近5日累计反向）' : '';
+    h += '<div class="l" style="flex-wrap:wrap;gap:2px 8px;font-size:10.5px">'
+      + '<span>近3日 ' + gTag(d.g3) + '</span>'
+      + '<span>近5日 ' + gTag(d.g5) + '</span>'
+      + '<span>近10日 ' + gTag(d.g10) + '</span>' + gpTag + '</div>';
   }
   h += '<div class="ft">口径：大单净额与板块页同源（Σ成分 = 板块净额）；'
     + '席位只含买卖前五，net 是<b>下限</b>；机构/股通是通道，不是一个人。</div>';

@@ -2977,6 +2977,9 @@ public class Serve {
         return Math.round(v * 100.0) / 100.0;
     }
 
+    /** 净额方向：1 净买 / -1 净卖 / 0 平或无样本；只给方向，不推意图 */
+    static int sgnDir(double v) { return v > 0 ? 1 : (v < 0 ? -1 : 0); }
+
     /** 代码 → 板块名（board.json 的反向索引，bkIndex 建的时候顺手填） */
     static Map<String, String> BKC = null;
 
@@ -3074,6 +3077,14 @@ public class Serve {
         org.json.JSONArray hist = hist10(code);
         o.put("n5", hist.length());
         o.put("d5", hist);
+        // T7/G10：个股上榜净额节奏（3/5/10 日累计方向）+ 脉冲标。口径为龙虎榜席位净额，非主力净额。
+        org.json.JSONObject g3 = stockWin(hist, 3), g5 = stockWin(hist, 5), g10 = stockWin(hist, 10);
+        o.put("g3", g3);
+        o.put("g5", g5);
+        o.put("g10", g10);
+        int g1dir = hist.length() > 0 ? sgnDir(hist.optJSONArray(hist.length() - 1).optDouble(1, 0)) : 0;
+        int g5dir = g5.optInt("dir", 0);
+        o.put("gpulse", g5.optInt("n", 0) > 0 && g1dir != 0 && g5dir != 0 && g1dir != g5dir);
         return new String[]{"200 OK", o.toString()};
     }
 
@@ -3110,6 +3121,27 @@ public class Serve {
             out.put(a);
         }
         return out;
+    }
+
+    /**
+     * T7/G10：个股上榜净额节奏。hist 为升序 [date, net(万元)] 序列，取末尾 W 条累计净额与方向。
+     * 口径=龙虎榜席位净额（上榜买卖前五合计，非全市场主力净额）；窗口无样本则净额留 NULL、方向 0。
+     */
+    static org.json.JSONObject stockWin(org.json.JSONArray hist, int w) {
+        org.json.JSONObject j = new org.json.JSONObject();
+        int n = hist == null ? 0 : hist.length();
+        if (n == 0) { j.put("n", 0); j.put("net", org.json.JSONObject.NULL); j.put("dir", 0); return j; }
+        int from = Math.max(0, n - w);
+        double sum = 0; int cnt = 0;
+        for (int i = from; i < n; i++) {
+            org.json.JSONArray a = hist.optJSONArray(i);
+            if (a == null) continue;
+            sum += a.optDouble(1, 0); cnt++;
+        }
+        j.put("n", cnt);
+        j.put("net", cnt > 0 ? r2(sum) : org.json.JSONObject.NULL);
+        j.put("dir", cnt > 0 ? sgnDir(sum) : 0);
+        return j;
     }
 
     /** 单日榜：lhb.json 原样（含买卖五档，E6 的买卖对照表就吃这份） */
@@ -3345,8 +3377,8 @@ public class Serve {
                 java.util.List<org.json.JSONObject> l = ix.get(y.optString("s"));
                 if (l == null || l.isEmpty()) continue;
                 String last = "";
-                int hn = 0, h5n = 0;
-                double hnet = 0, hbuy = 0, hsell = 0, h5net = 0;
+                int hn = 0, h3n = 0, h5n = 0, h10n = 0;
+                double hnet = 0, hbuy = 0, hsell = 0, h3net = 0, h5net = 0, h10net = 0;
                 java.util.LinkedHashSet<String> h5co = new java.util.LinkedHashSet<String>();
                 for (org.json.JSONObject r : l) {
                     String dd = r.optString("d");
@@ -3359,21 +3391,37 @@ public class Serve {
                         hnet += v;
                         if (v > 0) hbuy += v; else hsell += v;
                     }
+                    if (di.intValue() >= lastIx - 2) { h3n++; h3net += v; }
                     if (di.intValue() > lastIx - 5) {
                         h5n++;
                         h5net += v;
                         h5co.add(r.optString("c"));
                     }
+                    if (di.intValue() > lastIx - 10) { h10n++; h10net += v; }
                 }
+                // T7/G10：3/5/10 日连续性方向。窗口内无样本则净额留空、方向记 0；
+                // 脉冲 = 当日与近 5 日累计都有样本、方向都非 0 且异号（累计买、当日卖，或反之）。
+                int d1 = hn > 0 ? sgnDir(hnet) : 0;
+                int d3 = h3n > 0 ? sgnDir(h3net) : 0;
+                int d5 = h5n > 0 ? sgnDir(h5net) : 0;
+                int d10 = h10n > 0 ? sgnDir(h10net) : 0;
+                boolean pulse = hn > 0 && h5n > 0 && d1 != 0 && d5 != 0 && d1 != d5;
                 y.put("h20", l.size());
                 y.put("hlast", last);
                 y.put("hn", hn);
                 y.put("hnet", r2(hnet));
                 y.put("hbuy", r2(hbuy));
                 y.put("hsell", r2(hsell));
+                y.put("h3n", h3n);
+                y.put("h3net", r2(h3net));
+                y.put("h3dir", d3);
                 y.put("h5n", h5n);
                 y.put("h5net", r2(h5net));
-                y.put("h5c", h5co.size());
+                y.put("h5dir", d5);
+                y.put("h10n", h10n);
+                y.put("h10net", r2(h10net));
+                y.put("h10dir", d10);
+                y.put("pulse", pulse);
             }
         }
         return new String[]{"200 OK", o.toString()};
