@@ -253,6 +253,7 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 .dm-meta{margin-left:auto;display:flex;align-items:center;gap:10px;font-size:10.5px;color:var(--t2)}
 .dm-traj{display:flex;gap:3px;margin-top:4px}
 .dm-traj i{width:20px;height:6px;border-radius:2px;display:block}
+.dm-traj-svg{margin-top:4px;display:block;overflow:visible}
 .dm-avoid-row{display:flex;gap:10px;padding:5px 6px;font-size:11px;color:var(--t2)}
 .dm-avoid-row .code{color:var(--t3)}
 /* 留档默认折叠：summary 去原生三角，标题挂只数；点开才展开列表 */
@@ -6621,14 +6622,35 @@ function dmStagePill(st){
 }
 function dmTrajHtml(traj){
   if (!traj || !traj.length) return '<div class="dm-traj"><i style="background:var(--line2)"></i></div>';
-  var dots = traj.map(function(t){
-    var ch = t.ch == null ? "—" : t.ch + "%";
-    var vr = t.volR == null ? "—" : t.volR;
-    var m5 = t.vsMa5 == null ? "—" : t.vsMa5 + "%";
-    var tip = esc(t.d + "  " + ch + "  量比 " + vr + "  距MA5 " + m5);
-    return '<i title="' + tip + '" style="background:' + dmBandColor(t.status) + '"></i>';
+  var pts = traj.map(function(t){
+    var ch=(t.ch==null||t.ch==="")?null:Number(t.ch);
+    var chv=(t.ch==null||t.ch==="")?"—":t.ch+"%";
+    var tip=esc((t.d||"—")+"  "+chv+"  量比 "+(t.volR==null?"—":t.volR)+"  距MA5 "+(t.vsMa5==null?"—":t.vsMa5+"%"));
+    return {ch:ch, status:t.status, tip:tip, chv:chv};
+  });
+  var valid=pts.filter(function(p){return p.ch!=null&&!isNaN(p.ch);});
+  /* D1：≥2 个有效涨幅点收成迷你折线；单点 / 缺数值回落点条（现状口径），不标指令性价位。 */
+  if (valid.length < 2){
+    var dots=pts.map(function(p,i){
+      return '<i title="'+p.tip+'" style="background:'+dmBandColor(p.status)+'"></i>';
+    }).join("");
+    return '<div class="dm-traj">'+dots+'</div>';
+  }
+  var W=Math.min(pts.length*14,160), H=18, pad=2;
+  var min=Math.min.apply(null,valid.map(function(p){return p.ch;}));
+  var max=Math.max.apply(null,valid.map(function(p){return p.ch;}));
+  var rng=max-min; if(rng===0) rng=1;
+  var X=function(i){ return pad+(W-2*pad)*i/(pts.length-1); };
+  var Y=function(ch){ return H-pad-(H-2*pad)*(ch-min)/rng; };
+  var xy=pts.map(function(p,i){ return {x:X(i), y:(p.ch==null||isNaN(p.ch))?null:Y(p.ch), p:p}; });
+  var poly=xy.filter(function(q){return q.y!=null;}).map(function(q){return q.x.toFixed(1)+","+q.y.toFixed(1);}).join(" ");
+  var circles=xy.map(function(q){
+    if(q.y==null) return "";
+    return '<circle cx="'+q.x.toFixed(1)+'" cy="'+q.y.toFixed(1)+'" r="2.4" fill="'+dmBandColor(q.p.status)+'"><title>'+q.p.tip+'</title></circle>';
   }).join("");
-  return '<div class="dm-traj">' + dots + "</div>";
+  return '<svg class="dm-traj-svg" viewBox="0 0 '+W+' '+H+'" width="'+W+'" height="'+H+'">'
+    +'<polyline points="'+poly+'" fill="none" stroke="var(--blue)" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="round"/>'
+    +circles+'</svg>';
 }
 function dmRowHtml(it){
   var tierTag = it.tier === "core"
