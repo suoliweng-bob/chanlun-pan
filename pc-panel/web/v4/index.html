@@ -236,6 +236,11 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 .ovt.down{color:var(--red);border:1px solid var(--line2)}
 .ovt.weak{color:var(--red);border:1px solid var(--red)}
 .ovt.broken{color:var(--red);border:1px solid var(--red);background:var(--panel3)}
+/* 全市场资金榜：量价四格（chg × net）方向胶囊，只标方向不排强弱名次 */
+.ovt.q-upin{color:var(--gold);border:1px solid var(--gold)}
+.ovt.q-dnin{color:var(--blue);border:1px solid var(--blue)}
+.ovt.q-upout{color:var(--t2);border:1px solid var(--line2)}
+.ovt.q-downout{color:var(--red);border:1px solid var(--red)}
 /* ---------- 妖股池（独立观察，与强榜三池隔离） ---------- */
 .dm-stacks{display:flex;gap:8px;flex-wrap:wrap}
 .dm-stack{display:inline-flex;align-items:center;gap:6px;height:22px;padding:0 10px;border-radius:3px;background:var(--panel3);font-size:11px;color:var(--t2)}
@@ -8774,6 +8779,36 @@ function msecRow(t, sub){
     + (sub ? '<span style="margin-left:8px">' + esc(sub) + '</span>' : '') + '</div>';
 }
 
+// T2/G8：全市场榜量价四格（chg × net）。只标方向，不排主力强弱绝对名次。
+// chg 或 net 缺值 → na 不归格，行内不显方向胶囊；net 必有，chg 取不到快照时可能缺。
+function mQuad(r){
+  if (r.chg == null || r.net == null) return {key:"na", label:"—", cls:""};
+  var up = r.chg >= 0, isIn = r.net > 0;
+  if (up && isIn)  return {key:"up_in",    label:"涨·流入", cls:"q-upin"};
+  if (!up && isIn) return {key:"down_in",  label:"跌·流入", cls:"q-dnin"};
+  if (up)        return {key:"up_out",   label:"涨·流出", cls:"q-upout"};
+  return {key:"down_out", label:"跌·流出", cls:"q-downout"};
+}
+function mRowHtml(r){
+  var q = mQuad(r);
+  var pill = q.cls ? '<span class="ovt ' + q.cls + '">' + q.label + '</span>' : '';
+  return '<div class="mrow" data-c="' + esc(r.c) + '" data-n="' + esc(r.nm || "")
+    + '" data-why="' + esc(mWhy(r, "all")) + '">'
+    + '<div class="cd">' + esc(r.c) + '</div>'
+    + '<div class="nm">' + esc(r.nm || "—") + pill + '</div>'
+    + '<div class="mut indlk">' + esc(r.ind || "—") + '</div>'
+    + '<div class="r ' + cls(r.chg) + '">' + (r.px == null ? "—" : Number(r.px).toFixed(2)) + '</div>'
+    + '<div class="r ' + cls(r.chg) + '">' + (r.chg==null ? "—" : pct(r.chg)) + '</div>'
+    + '<div class="r ' + cls(r.net) + '">' + (r.net>0?"+":"") + Number(r.net).toFixed(2) + '亿</div>'
+    + '<div class="r ' + cls(r.np) + '">' + (r.np==null ? "—" : (r.np>0?"+":"") + Number(r.np).toFixed(2) + "%") + '</div>'
+    + '<div class="r mut">' + (r.vr==null ? "—" : Number(r.vr).toFixed(2)) + '</div>'
+    + '<div class="r mut">' + (r.mcap==null ? "—" : Number(r.mcap).toFixed(1) + "亿") + '</div>'
+    + '<div class="r mut">' + (r.amt==null ? "—" : Number(r.amt).toFixed(2) + "亿") + '</div>'
+    + '<div class="r mut">' + (r.turn==null ? "—" : Number(r.turn).toFixed(2) + "%") + '</div>'
+    + '<div class="r mut">' + (r.amp==null ? "—" : Number(r.amp).toFixed(2) + "%") + '</div>'
+    + '<div class="mut"></div></div>';
+}
+
 function renderMoneyAll(){
   var d = MNY.data;
   if (!d) return;
@@ -8800,48 +8835,32 @@ function renderMoneyAll(){
     return true;
   };
   var topAll = d.top || [], botAll = d.bot || [];
-  var arr = topAll.filter(hit);
+  var topArr = topAll.filter(hit), botArr = botAll.filter(hit);
   if ($("malln")) $("malln").textContent = q
-    ? ("命中 " + (arr.length + botAll.filter(hit).length) + " / " + (topAll.length + botAll.length) + " 行")
+    ? ("命中 " + (topArr.length + botArr.length) + " / " + (topAll.length + botAll.length) + " 行")
     : "";
-  h += msecRow("主力净流入前 " + arr.length + (q ? "（过滤后）" : ""), "按净额降序");
-  for (i=0;i<arr.length;i++){
-    var r = arr[i];
-    h += '<div class="mrow" data-c="' + esc(r.c) + '" data-n="' + esc(r.nm || "")
-      + '" data-why="' + esc(mWhy(r, "all")) + '">'
-      + '<div class="cd">' + esc(r.c) + '</div>'
-      + '<div class="nm">' + esc(r.nm || "—") + '</div>'
-      + '<div class="mut indlk">' + esc(r.ind || "—") + '</div>'
-      + '<div class="r ' + cls(r.chg) + '">' + (r.px == null ? "—" : Number(r.px).toFixed(2)) + '</div>'
-      + '<div class="r ' + cls(r.chg) + '">' + (r.chg==null ? "—" : pct(r.chg)) + '</div>'
-      + '<div class="r ' + cls(r.net) + '">' + (r.net>0?"+":"") + Number(r.net).toFixed(2) + '亿</div>'
-      + '<div class="r ' + cls(r.np) + '">' + (r.np==null ? "—" : (r.np>0?"+":"") + Number(r.np).toFixed(2) + "%") + '</div>'
-      + '<div class="r mut">' + (r.vr==null ? "—" : Number(r.vr).toFixed(2)) + '</div>'
-      + '<div class="r mut">' + (r.mcap==null ? "—" : Number(r.mcap).toFixed(1) + "亿") + '</div>'
-      + '<div class="r mut">' + (r.amt==null ? "—" : Number(r.amt).toFixed(2) + "亿") + '</div>'
-      + '<div class="r mut">' + (r.turn==null ? "—" : Number(r.turn).toFixed(2) + "%") + '</div>'
-      + '<div class="r mut">' + (r.amp==null ? "—" : Number(r.amp).toFixed(2) + "%") + '</div>'
-      + '<div class="mut"></div></div>';
+  // 四格二级分组：桶内保持既有净额主序，分组只改陈列位置，不改排序、不改取数
+  function quadGroups(arr){
+    var g = {up_in:[], down_in:[], up_out:[], down_out:[], na:[]};
+    arr.forEach(function(r){ g[mQuad(r).key].push(r); });
+    return g;
   }
-  arr = botAll.filter(hit);
-  h += msecRow("主力净流出前 " + arr.length + (q ? "（过滤后）" : ""), "按净额升序，最流出在前");
-  for (i=0;i<arr.length;i++){
-    var r2 = arr[i];
-    h += '<div class="mrow" data-c="' + esc(r2.c) + '" data-n="' + esc(r2.nm || "")
-      + '" data-why="' + esc(mWhy(r2, "all")) + '">'
-      + '<div class="cd">' + esc(r2.c) + '</div>'
-      + '<div class="nm">' + esc(r2.nm || "—") + '</div>'
-      + '<div class="mut indlk">' + esc(r2.ind || "—") + '</div>'
-      + '<div class="r ' + cls(r2.chg) + '">' + (r2.px == null ? "—" : Number(r2.px).toFixed(2)) + '</div>'
-      + '<div class="r ' + cls(r2.chg) + '">' + (r2.chg==null ? "—" : pct(r2.chg)) + '</div>'
-      + '<div class="r ' + cls(r2.net) + '">' + (r2.net>0?"+":"") + Number(r2.net).toFixed(2) + '亿</div>'
-      + '<div class="r ' + cls(r2.np) + '">' + (r2.np==null ? "—" : (r2.np>0?"+":"") + Number(r2.np).toFixed(2) + "%") + '</div>'
-      + '<div class="r mut">' + (r2.vr==null ? "—" : Number(r2.vr).toFixed(2)) + '</div>'
-      + '<div class="r mut">' + (r2.mcap==null ? "—" : Number(r2.mcap).toFixed(1) + "亿") + '</div>'
-      + '<div class="r mut">' + (r2.amt==null ? "—" : Number(r2.amt).toFixed(2) + "亿") + '</div>'
-      + '<div class="r mut">' + (r2.turn==null ? "—" : Number(r2.turn).toFixed(2) + "%") + '</div>'
-      + '<div class="r mut">' + (r2.amp==null ? "—" : Number(r2.amp).toFixed(2) + "%") + '</div>'
-      + '<div class="mut"></div></div>';
+  var qTitle = {up_in:"涨·流入", down_in:"跌·流入", up_out:"涨·流出", down_out:"跌·流出", na:"行情缺值 · 不归格"};
+  function appendQuad(arr, order, sub){
+    var g = quadGroups(arr);
+    order.forEach(function(k){
+      if (!g[k].length) return;
+      h += msecRow(qTitle[k] + " · " + g[k].length + " 只", sub);
+      g[k].forEach(function(r){ h += mRowHtml(r); });
+    });
+  }
+  if (!topArr.length && !botArr.length){
+    h += '<div class="empty">全市场资金榜暂无数据（当日净额未落盘或行情未取到，不造数）</div>';
+  } else {
+    h += msecRow("主力净流入前 " + topArr.length + (q ? "（过滤后）" : ""), "按净额降序");
+    appendQuad(topArr, ["up_in", "down_in", "na"], "价涨流入 / 价跌承接");
+    h += msecRow("主力净流出前 " + botArr.length + (q ? "（过滤后）" : ""), "按净额升序，最流出在前");
+    appendQuad(botArr, ["up_out", "down_out", "na"], "价涨流出背离 / 价跌流出");
   }
   $("mbody").innerHTML = h;
   MSMROWS = [];
