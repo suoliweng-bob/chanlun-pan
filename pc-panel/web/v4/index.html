@@ -1229,6 +1229,21 @@ html[data-theme="light"] .mbx{background:#F1F5FB}
 .wl b{display:block;font-size:12px;color:var(--t1);font-weight:500}
 .wl span{font-size:9.5px;color:var(--t3)}
 .concl{font-size:11px;color:var(--t2);line-height:1.6;margin-top:2px}
+/* X1 四维倾向面板：结论条 + 四维行，三态标签；缺数留 —，样本不足标 small */
+#d-x1 .x1-head{display:flex;align-items:center;gap:7px;margin-bottom:5px}
+#d-x1 .x1-concl{font-size:13px;font-weight:600;letter-spacing:.5px}
+#d-x1 .x1-concl.up{color:var(--up)} #d-x1 .x1-concl.dn{color:var(--dn)}
+#d-x1 .x1-concl.fl{color:var(--t2)} #d-x1 .x1-concl.na{color:var(--t3)}
+#d-x1 .x1-note{font-size:9.5px;color:var(--t3);line-height:1.5}
+#d-x1 .x1-row{display:flex;align-items:baseline;justify-content:space-between;gap:8px;
+  font-size:10.5px;line-height:1.6;padding:2px 0;border-top:1px dashed var(--line)}
+#d-x1 .x1-row .xn{color:var(--t2);flex:0 0 58px}
+#d-x1 .x1-row .xv{color:var(--t1);flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#d-x1 .x1-row .xd{color:var(--t3);font-size:9px;flex:0 0 auto}
+#d-x1 .x1-tag{flex:0 0 auto;font-size:10px;padding:0 6px;border-radius:3px;border:1px solid transparent}
+#d-x1 .x1-tag.up{color:var(--up)} #d-x1 .x1-tag.dn{color:var(--dn)}
+#d-x1 .x1-tag.fl{color:var(--t2)} #d-x1 .x1-tag.na{color:var(--t3)}
+#d-x1 .x1-foot{margin-top:5px;font-size:9px;line-height:1.5;color:var(--t3)}
 /* 4.5.21：成本带 / 历史同类结构 两张窄卡（右栏 218px 宽，只能放小字） */
 .dim2{font-size:9.5px;color:#5F6E7E;font-weight:400;margin-left:5px;letter-spacing:0}
 .cband{display:flex;flex-direction:column;gap:3px;font-size:11px;color:var(--t2);margin-top:2px}
@@ -2199,6 +2214,8 @@ html[data-theme="light"] .mbx{background:#F1F5FB}
         </div>
         <aside class="dright">
           <div class="sec"><h4>判定</h4><div id="d-judge"></div></div>
+          <!-- X1 四维倾向：板块热度 × 资金净额 × 承接档 × 妖股分层合成三态；只回显原值与取值日期，不出黑盒总分、不出综合评级 -->
+          <div class="sec"><h4>四维倾向 <span class="mut" style="font-weight:400">参考 · 非评级</span></h4><div id="d-x1"></div></div>
           <div class="sec"><h4>三周期中枢</h4><div id="d-zs3"></div></div>
           <div class="sec"><h4>五价位</h4><div id="d-price5"></div></div>
           <div class="sec"><h4>今日资金</h4><div id="d-flow"></div></div>
@@ -9528,6 +9545,7 @@ function renderDetailLite(){
     + '这里只有行情和日线，看走势够用。</div>';
   $("d-zs3").innerHTML = ""; $("d-price5").innerHTML = "";
   $("d-ann").innerHTML = ""; $("d-dtx").textContent = "";
+  $("d-x1").innerHTML = "";  // lite 态不在今日池，四维无档可判，清空避免残留上一只
   // 画图出错不该把页面打回"取 K 线失败"——数据和文案都已经就位，图只是缺一块
   try { drawDetail(); } catch (err) { console.warn("lite draw", err); }
 }
@@ -9561,6 +9579,7 @@ function renderDetail(){
   $("d-dtx").textContent = r.dtx || "本轮无结构读法";
   renderDAnn(r.ann, r.lhb);
   renderDPeer(r);          // A1：同板块可比
+  renderX1(r);             // X1：四维倾向（板块×资金×承接×妖股），只读回显
   loadAux(r.code, DETSEQ); // 4.5.21：成本带 + 历史同类结构（异步，不挡K线）
   drawDetail();
 }
@@ -10191,6 +10210,7 @@ function renderDFlow(){
   h += '<div class="ft">口径：大单净额与板块页同源（Σ成分 = 板块净额）；'
     + '席位只含买卖前五，net 是<b>下限</b>；机构/股通是通道，不是一个人。</div>';
   box.innerHTML = h;
+  if (DET && DET.code === DFLOWC) renderX1(DET);  // X1 资金维随净额回包刷新
 }
 
 /* A1：同板块可比 —— 详情页右栏一节，回答"这只在板块里算强还是弱"。
@@ -10215,6 +10235,121 @@ function renderDPeer(r){
   }).catch(function(e){
     if (PEER_DET === code) box.innerHTML = '<div class="ft">取不到成分行情：' + esc(e.message) + '（行情源不通不等于该板块没票）</div>';
   });
+}
+
+/* ---------------- X1 四维倾向面板（附录 D.1） ----------------
+   四维：板块热度（BD.boards 的 m1/u）× 资金净额（DFLOW.sf）× 承接档（STRONG 强榜行 tier）× 妖股分层（STRONG.demon）。
+   各维先出 偏强/偏弱/中性；合成三态 偏强/偏弱/中性（参考）。只回显原值与取值日期，不出黑盒总分、不出综合评级。
+   任一维缺数：该维 —，合成强制中性（参考）并标注依据不足；强榜+妖股样本 n<40 标 small 不下结论。 */
+function x1BoardHit(ind){
+  if (!BD || !BD.boards || !ind) return null;
+  var bs = BD.boards, i, b;
+  for (i=0;i<bs.length;i++) if (bs[i].n === ind) return bs[i];
+  var nd = bkNorm(ind);
+  if (nd) for (i=0;i<bs.length;i++) if (bkNorm(bs[i].n) === nd) return bs[i];
+  var best = null;
+  if (nd) for (i=0;i<bs.length;i++){
+    var nn = bkNorm(bs[i].n) || "";
+    if (nn.indexOf(nd) >= 0 || nd.indexOf(nn) >= 0){
+      if (!best || Number(bs[i].c||0) < Number(best.c||0)) best = bs[i];
+    }
+  }
+  return best;
+}
+function x1StrongRow(code){
+  if (!STRONG) return null;
+  var lists = [STRONG.pullback && STRONG.pullback.rows, STRONG.shouyin && STRONG.shouyin.rows];
+  for (var k=0;k<lists.length;k++){
+    var rows = lists[k] || [];
+    for (var i=0;i<rows.length;i++) if (rows[i].code === code) return rows[i];
+  }
+  return null;
+}
+function x1Demon(code){
+  if (!STRONG || !STRONG.demon || !STRONG.demon.items) return null;
+  var dm = STRONG.demon.items;
+  for (var i=0;i<dm.length;i++) if (dm[i].c === code) return dm[i];
+  return null;
+}
+function renderX1(r){
+  var box = $("d-x1"); if (!box || !r) return;
+  var code = r.code || "";
+  var day = (STRONG && STRONG.day) || "";
+  var dims = [];
+
+  // ① 板块热度：所属板块均幅 m1、上涨占比 u
+  var b = r.ind ? x1BoardHit(r.ind) : null;
+  if (!b){
+    dims.push({name:"板块", val:"—", date:"", tag:"na"});
+  } else {
+    var m1 = (b.m1 == null) ? null : Number(b.m1), u = (b.u == null) ? null : Number(b.u);
+    var bTag = (m1!=null && u!=null) ? ((m1>=0 && u>=50)?"up":(m1<=0 && u<50)?"dn":"fl") : "fl";
+    var bVal = "均幅 " + (m1==null?"—":pct(m1)) + " · 上涨占比 " + (u==null?"—":u+"%");
+    dims.push({name:"板块", val:bVal, date:(BD&&(BD.date||BD.flowDay))||"", tag:bTag});
+  }
+
+  // ② 资金净额：今日大单净额（亿），口径同「今日资金」段
+  if (DFLOW && DFLOWC === code && DFLOW.sf != null){
+    var sf = Number(DFLOW.sf);
+    var fTag = sf > 0.1 ? "up" : (sf < -0.1 ? "dn" : "fl");
+    dims.push({name:"资金", val:(sf>0?"+":"")+sf.toFixed(2)+"亿", date:DFLOW.fo||"", tag:fTag});
+  } else {
+    dims.push({name:"资金", val:"—", date:"", tag:"na"});
+  }
+
+  // ③ 承接档：强榜行 tier（1/2 承接好，4 偏弱，3 中性）；未进强榜无档可判
+  var sr = x1StrongRow(code);
+  if (sr){
+    var t = Number(sr.tier);
+    var sTag = t<=2 ? "up" : (t===4 ? "dn" : "fl");
+    dims.push({name:"承接", val:"第 " + sr.tier + " 档", date:day, tag:sTag});
+  } else {
+    dims.push({name:"承接", val:"未在强榜", date:"", tag:"na"});
+  }
+
+  // ④ 妖股分层：在池回显 tier/stage；未入池是有效中性，不计缺数；demon 未加载才 —
+  if (STRONG && STRONG.demon){
+    var dm = x1Demon(code);
+    if (dm){
+      var high = /(run|lead|high|强|主)/.test(String(dm.tier||""));
+      dims.push({name:"妖股", val:(dm.tier||"—")+" · "+(dm.stage||"—"), date:day, tag:high?"up":"fl"});
+    } else {
+      dims.push({name:"妖股", val:"未入池", date:"", tag:"fl"});
+    }
+  } else {
+    dims.push({name:"妖股", val:"—", date:"", tag:"na"});
+  }
+
+  // 合成三态：任一维缺数 → 强制中性（参考）并标依据不足；齐四维再数强/弱
+  var missing = dims.filter(function(d){ return d.tag === "na"; });
+  var up = dims.filter(function(d){ return d.tag === "up"; }).length;
+  var dn = dims.filter(function(d){ return d.tag === "dn"; }).length;
+  var concl, cCls, note = "";
+  if (missing.length){
+    concl = "中性（参考）"; cCls = "na";
+    note = "依据不足：" + missing.map(function(m){ return m.name; }).join("、") + " 维缺数";
+  } else if (up >= 2 && up > dn){ concl = "偏强"; cCls = "up"; }
+  else if (dn >= 2 && dn > up){ concl = "偏弱"; cCls = "dn"; }
+  else { concl = "中性（参考）"; cCls = "fl"; }
+
+  // 样本不足：强榜在册 + 妖股在池 n<40 标 small，不下结论
+  var nStrong = (STRONG ? ((STRONG.pullback&&STRONG.pullback.rows||[]).length + (STRONG.shouyin&&STRONG.shouyin.rows||[]).length) : 0);
+  var nDm = (STRONG && STRONG.demon && STRONG.demon.items) ? STRONG.demon.items.length : 0;
+  var small = (nStrong + nDm) < 40;
+  if (small) note = note ? note + " · 样本不足" : "样本不足（n=" + (nStrong+nDm) + "），不下结论";
+
+  var tagTxt = {up:"偏强", dn:"偏弱", fl:"中性", na:"缺数"};
+  var h = '<div class="x1-head"><span class="x1-concl ' + cCls + '">' + esc(concl) + '</span>'
+    + (small ? '<span class="x1-tag na">small</span>' : '') + '</div>';
+  dims.forEach(function(d){
+    h += '<div class="x1-row"><span class="xn">' + d.name + '</span>'
+      + '<span class="xv" title="' + esc(d.val) + '">' + esc(d.val) + '</span>'
+      + (d.date ? '<span class="xd">' + esc(mdate(d.date)) + '</span>' : '<span class="xd"></span>')
+      + '<span class="x1-tag ' + d.tag + '">' + tagTxt[d.tag] + '</span></div>';
+  });
+  if (note) h += '<div class="x1-note">' + esc(note) + '</div>';
+  h += '<div class="x1-foot">口径：板块取均幅与上涨占比；资金取大单净额（±0.1 亿分界）；承接取强榜档位；妖股取在池分层。倾向为四维并列参考，非买卖指令、非综合评级。</div>';
+  box.innerHTML = h;
 }
 
 function peerRow(x, on){
