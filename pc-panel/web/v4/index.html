@@ -6918,6 +6918,20 @@ function stCollapseTags(box){
     }
   }
 }
+/* G2：行内形态位置标（MA5 上/下 + 距高点远近），现有 ma5d/dd 字段现算；缺值留 —，不新造达标线。
+   远近分界（M-1 留痕）：|距高|≤3% 贴高，3~8% 回落，>8% 远离；仅描述距离，不下指令性价位。 */
+function stPosTags(r){
+  var parts = [];
+  if (r.ma5d == null) parts.push('<span class="sub">MA5 —</span>');
+  else parts.push('<span class="sub ' + cls(r.ma5d) + '">MA5' + (Number(r.ma5d)>=0?'上':'下') + ' ' + pct(r.ma5d) + '</span>');
+  if (r.dd == null) parts.push('<span class="sub">距高 —</span>');
+  else {
+    var a = Math.abs(Number(r.dd));
+    var near = a<=3 ? '贴高' : (a<=8 ? '回落' : '远离');
+    parts.push('<span class="sub ' + cls(r.dd) + '">距高 ' + pct(r.dd) + ' · ' + near + '</span>');
+  }
+  return parts.join('');
+}
 function stRowHtml(r, i){
   var pool = (SH && SH.pool && SH.pool.indexOf(r.code) >= 0);
   var t = ST_TIER[r.tier] || ["—", "t4"];
@@ -6944,8 +6958,7 @@ function stRowHtml(r, i){
     + '<span class="sub">3日 <span class="' + cls(r.n3) + '">' + (r.n3 == null ? "—" : Number(r.n3).toFixed(2)) + '</span> · 5日 <span class="' + cls(r.n5) + '">' + (r.n5 == null ? "—" : Number(r.n5).toFixed(2)) + '</span></span>'
     + '<span class="sub">量比 ' + (r.vr == null ? "—" : Number(r.vr).toFixed(2)) + '</span>'
     + '<span class="sub">20日均额 ' + (r.amt == null ? "—" : Number(r.amt).toFixed(2) + "亿") + '</span>'
-    + '<span class="sub ' + cls(r.ma5d) + '">距MA5 ' + (r.ma5d == null ? "—" : pct(r.ma5d)) + '</span>'
-    + '<span class="sub ' + cls(r.dd) + '">距20高 ' + (r.dd == null ? "—" : pct(r.dd)) + '</span>'
+    + stPosTags(r)
     + '<span class="sub">昨板 ' + prev + '</span>'
     + (pool ? '<span class="st-add in">已在池</span>'
             : '<span class="st-add" data-add="' + esc(r.code) + '" data-nm="' + esc(r.name) + '">+ 加盯盘</span>')
