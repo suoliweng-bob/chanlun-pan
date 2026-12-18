@@ -1,0 +1,399 @@
+package com.doubao.chanlun;
+
+import android.app.Activity;
+import android.graphics.Typeface;
+import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.view.Gravity;
+import android.view.View;
+import android.widget.LinearLayout;
+import android.widget.ScrollView;
+import android.widget.TextView;
+
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * 妖股池独立台账（2026-12-18，assets/demon_pool.json）：与强榜三池物理隔离，只做形态观察。
+ *
+ * 分层：core 重点跟踪（高标 + 净额支撑）/ watch 观察苗子；四态：观察中 / 走强中 / 预警 / 已归档。
+ * 入池分层与留剔规则由历史妖股回放标定；分层/成妖为 T+4 事后回溯，非成妖概率、非买点。
+ * 只读陈列：不进首选、不出买卖点、不承诺收益；缺表给空态，不补 0、不造数。
+ */
+public class DemonActivity extends Activity {
+
+    static final int BG = Palette.BG, CARD = Palette.CARD, TX = Palette.TXT0,
+            GY = Palette.TXT4, GY2 = Palette.TXT5, UP = Palette.UP, DN = Palette.DOWN,
+            BL = Palette.ACCENT, HD = Palette.CELL, KEY = Palette.KEY, STOP = Palette.STOP;
+
+    LinearLayout body;
+    TextView status, note;
+    final Handler h = new Handler(Looper.getMainLooper());
+    boolean qBusy = false, qTried = false;   // P1：盘中快照只拉一轮，不轮询
+
+    @Override
+    protected void onCreate(Bundle b) {
+        super.onCreate(b);
+        WrSync.applyCache(this);
+
+        LinearLayout outer = new LinearLayout(this);
+        outer.setOrientation(LinearLayout.VERTICAL);
+        outer.setBackgroundColor(BG);
+
+        LinearLayout hd = new LinearLayout(this);
+        hd.setOrientation(LinearLayout.HORIZONTAL);
+        hd.setGravity(Gravity.CENTER_VERTICAL);
+        hd.setBackgroundColor(HD);
+        hd.setPadding(dp(10), dp(8), dp(10), dp(8));
+        TextView back = Ui.tap(new TextView(this));
+        back.setText("‹ 返回");
+        back.setTextSize(13);
+        back.setTextColor(BL);
+        back.setPadding(0, dp(3), dp(10), dp(3));
+        back.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { finish(); }
+        });
+        hd.addView(back);
+        TextView t = new TextView(this);
+        t.setText("妖股池");
+        t.setTextSize(17);
+        t.setTextColor(TX);
+        t.setTypeface(null, Typeface.BOLD);
+        t.setLayoutParams(new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1));
+        hd.addView(t);
+        TextView rf = new TextView(this);
+        rf.setText("刷新");
+        rf.setTextSize(13);
+        rf.setTextColor(BL);
+        rf.setPadding(dp(8), dp(4), 0, dp(4));
+        rf.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { WrSync.refresh(DemonActivity.this, true, null); }
+        });
+        hd.addView(rf);
+        outer.addView(hd);
+
+        ScrollView sc = new ScrollView(this);
+        body = new LinearLayout(this);
+        body.setOrientation(LinearLayout.VERTICAL);
+        body.setPadding(dp(12), dp(8), dp(12), dp(16));
+
+        status = mk(11, GY, false);
+        status.setPadding(0, dp(2), 0, dp(4));
+        body.addView(status);
+
+        note = mk(10, GY2, false);
+        note.setText("重点跟踪=高标(≥3板尤其≥4)+净额 Q3/Q4；观察苗子=承接尚可、净额非 Q1。四态：观察中 / 走强中 / 预警 / 已归档。"
+                + "仅形态观察，分层/成妖为 T+4 事后回溯，非成妖概率、非买点；不构成投资建议，不指导实盘买卖。");
+        note.setPadding(0, 0, 0, dp(8));
+        body.addView(note);
+
+        sc.addView(body);
+        outer.addView(sc, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, 0, 1));
+        setContentView(outer);
+
+        render();
+    }
+
+    void render() {
+        Strong.load(this);
+        for (int i = 1; i < body.getChildCount(); i++) body.removeViews(1, body.getChildCount() - 1);
+
+        List<Strong.DmItem> items = Strong.demonItems();
+        if (!Strong.demonOk() && items.isEmpty()) {
+            status.setText("妖股池表未取到");
+            body.addView(States.blank(this, "暂无妖股观察标的",
+                    "等产线收盘出表后由固定地址下发；重点跟踪 / 观察苗子 / 不入池留档分段陈列"));
+            return;
+        }
+
+        String d = Strong.demonAsof();
+        if (d.length() == 8) d = d.substring(4, 6) + "-" + d.substring(6, 8);
+        StringBuilder sb = new StringBuilder("截至 ").append(d).append(" ｜ 在池 ").append(items.size()).append(" 只");
+        if (Strong.demonPending() > 0) sb.append(" · 跟踪中 ").append(Strong.demonPending());
+        if (Strong.demonBooked() > 0) sb.append(" · 已归档 ").append(Strong.demonBooked());
+        if (Strong.demonSmall()) sb.append("（样本不足，仅陈列不下结论）");
+        status.setText(sb.toString());
+
+        List<Strong.DmItem> core = new ArrayList<Strong.DmItem>();
+        List<Strong.DmItem> watch = new ArrayList<Strong.DmItem>();
+        for (Strong.DmItem it : items) {
+            if ("core".equals(it.tier)) core.add(it); else watch.add(it);
+        }
+        renderEvents(body, "demon");
+        groupBlock("重点跟踪", core);
+        groupBlock("观察苗子", watch);
+
+        List<Strong.DmAvoid> avoid = Strong.demonAvoid();
+        if (!avoid.isEmpty()) {
+            final LinearLayout avoidBox = new LinearLayout(this);
+            avoidBox.setOrientation(LinearLayout.VERTICAL);
+            avoidBox.setVisibility(View.GONE);
+            final TextView h = mk(13, TX, true);
+            h.setText("▸ 不入池留档 · " + avoid.size() + " 只");
+            h.setPadding(0, dp(10), 0, dp(4));
+            h.setClickable(true);
+            h.setOnClickListener(new View.OnClickListener() {
+                boolean open = false;
+                @Override public void onClick(View v) {
+                    open = !open;
+                    avoidBox.setVisibility(open ? View.VISIBLE : View.GONE);
+                    h.setText((open ? "▾ " : "▸ ") + "不入池留档 · " + avoid.size() + " 只");
+                }
+            });
+            body.addView(h);
+            for (Strong.DmAvoid a : avoid) {
+                TextView row = mk(10, GY2, false);
+                row.setText(a.nm + "  " + a.c + " ｜ 高 " + a.height + " 板 · 净额 " + a.netQ);
+                row.setPadding(dp(2), dp(2), dp(2), dp(2));
+                avoidBox.addView(row);
+            }
+            body.addView(avoidBox);
+        }
+        if (!qTried) { qTried = true; quoteRefresh(); }
+    }
+
+    /** P1：后台拉腾讯快照回填妖股在册票现价/涨幅；只读快照，不改台账分层档位。 */
+    void quoteRefresh() {
+        if (qBusy) return;
+        qBusy = true;
+        new Thread(new Runnable() {
+            public void run() {
+                try {
+                    List<String> codes = new ArrayList<String>();
+                    for (Strong.DmItem it : Strong.demonItems()) codes.add(it.c);
+                    java.util.Map<String, double[]> q = Data.strongQuoteMap(codes);
+                    for (Strong.DmItem it : Strong.demonItems()) {
+                        double[] qq = q.get(it.c);
+                        if (qq != null) { it.price = qq[0]; it.chgp = qq[1]; }
+                    }
+                } catch (Throwable ignore) { }
+                h.post(new Runnable() { public void run() { qBusy = false; render(); } });
+            }
+        }).start();
+    }
+
+    /** P2 盘中异动事件流：触板 / 放量 / 破位按时间回看；只读浏览，不回改台账分层档位。scope=demon 只看妖股池在册事件。 */
+    void renderEvents(LinearLayout pane, String scope) {
+        List<Strong.Evt> ev = Strong.events(scope);
+        TextView h = mk(13, TX, true);
+        String meta = (Strong.intradayLive() ? "交易时段" : "盘后") + " · 在册 " + Strong.intradayN() + " 只";
+        h.setText("盘中异动  " + meta);
+        h.setPadding(0, dp(8), 0, dp(4));
+        pane.addView(h);
+        if (ev.isEmpty()) {
+            TextView e = mk(11, GY2, false);
+            e.setText("盘中暂无异动（盘后或在册票未触发触板 / 放量 / 破位）");
+            e.setPadding(dp(2), dp(2), dp(2), dp(6));
+            pane.addView(e);
+            return;
+        }
+        for (Strong.Evt e : ev) pane.addView(evtCard(e));
+    }
+
+    View evtCard(final Strong.Evt e) {
+        LinearLayout card = new LinearLayout(this);
+        card.setOrientation(LinearLayout.VERTICAL);
+        card.setBackgroundColor(CARD);
+        card.setPadding(dp(10), dp(6), dp(10), dp(6));
+        LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        cp.bottomMargin = dp(5);
+        card.setLayoutParams(cp);
+
+        LinearLayout l1 = new LinearLayout(this);
+        l1.setOrientation(LinearLayout.HORIZONTAL);
+        l1.setGravity(Gravity.CENTER_VERTICAL);
+        TextView chip = mk(10, evtColor(e.type), true);
+        chip.setText(evtLabel(e.type));
+        chip.setPadding(dp(6), dp(1), dp(6), dp(1));
+        l1.addView(chip);
+        TextView nm = mk(13, TX, false);
+        nm.setText(e.nm + "  " + e.c);
+        nm.setLayoutParams(new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1));
+        l1.addView(nm);
+        TextView tm = mk(10, GY2, false);
+        tm.setText(evtTime(e));
+        tm.setPadding(0, 0, dp(6), 0);
+        l1.addView(tm);
+        TextView ch = mk(13, chColor(e.chgp), true);
+        ch.setText(signed(e.chgp) + "%");
+        l1.addView(ch);
+        card.addView(l1);
+
+        TextView m2 = mk(10, GY2, false);
+        m2.setText(e.vr > 0 ? "量比 " + Fmt.fmt(e.vr, 2) : "—");
+        m2.setPadding(0, dp(3), 0, 0);
+        card.addView(m2);
+
+        card.setClickable(true);
+        card.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                startActivity(Router.detail(DemonActivity.this, e.c));
+            }
+        });
+        return card;
+    }
+
+    static String evtLabel(String t) {
+        if ("limit".equals(t)) return "板";
+        if ("volume".equals(t)) return "量";
+        if ("break".equals(t)) return "破";
+        return t == null ? "" : t;
+    }
+
+    int evtColor(String t) {
+        if ("limit".equals(t)) return UP;
+        if ("volume".equals(t)) return KEY;
+        if ("break".equals(t)) return BL;
+        return GY2;
+    }
+
+    String evtTime(Strong.Evt e) {
+        if (e.qt != null && e.qt.length() >= 12) {
+            return e.qt.substring(8, 10) + ":" + e.qt.substring(10, 12);
+        }
+        if (e.ts > 0) {
+            java.util.Calendar cal = java.util.Calendar.getInstance();
+            cal.setTimeInMillis(e.ts);
+            return String.format(java.util.Locale.US, "%02d:%02d",
+                    cal.get(java.util.Calendar.HOUR_OF_DAY), cal.get(java.util.Calendar.MINUTE));
+        }
+        return "—";
+    }
+
+    void groupBlock(String title, List<Strong.DmItem> rows) {
+        if (rows.isEmpty()) return;
+        TextView h = mk(13, TX, true);
+        h.setText(title + " · " + rows.size() + " 只");
+        h.setPadding(0, dp(8), 0, dp(4));
+        body.addView(h);
+        for (Strong.DmItem it : rows) body.addView(itemCard(it));
+    }
+
+    View itemCard(final Strong.DmItem it) {
+        LinearLayout card = new LinearLayout(this);
+        card.setOrientation(LinearLayout.VERTICAL);
+        card.setBackgroundColor(CARD);
+        card.setPadding(dp(10), dp(6), dp(10), dp(6));
+        LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        cp.bottomMargin = dp(5);
+        card.setLayoutParams(cp);
+
+        LinearLayout l1 = new LinearLayout(this);
+        l1.setOrientation(LinearLayout.HORIZONTAL);
+        l1.setGravity(Gravity.CENTER_VERTICAL);
+        TextView nm = mk(13, TX, false);
+        nm.setText(it.nm + "  " + it.c);
+        nm.setLayoutParams(new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1));
+        l1.addView(nm);
+
+        TextView tier = mk(10, "core".equals(it.tier) ? KEY : BL, true);
+        tier.setText("core".equals(it.tier) ? "重点" : "苗子");
+        tier.setPadding(dp(6), dp(1), dp(6), dp(1));
+        l1.addView(tier);
+
+        TextView st = mk(10, stageColor(it.stage), true);
+        st.setText(stageLabel(it.stage));
+        st.setPadding(dp(6), dp(1), dp(6), dp(1));
+        l1.addView(st);
+
+        if (it.price > 0) {
+            TextView px = mk(12, GY, false);
+            px.setText(Fmt.fmt(it.price, 2));
+            px.setPadding(0, 0, dp(6), 0);
+            l1.addView(px);
+        }
+        TextView ch = mk(13, chColor(it.chgp), true);
+        ch.setText(signed(it.chgp) + "%");
+        l1.addView(ch);
+        if (it.chgp >= 9.5) {
+            TextView hit = mk(10, KEY, true);
+            hit.setText("板");
+            hit.setPadding(dp(6), dp(1), dp(6), dp(1));
+            hit.setTooltipText("逼近涨停提示；沿用既有闸门，不追封板，非买点");
+            l1.addView(hit);
+        }
+
+        if (it.nx1 != null) {
+            TextView nx = mk(13, chColor(it.nx1), true);
+            nx.setText("T+1 " + signed(it.nx1) + "%");
+            l1.addView(nx);
+        }
+        card.addView(l1);
+
+        StringBuilder m1 = new StringBuilder();
+        m1.append("高 ").append(it.height).append(" 板 · 净额 ").append(it.netQ)
+                .append(" · 第 ").append(it.dayNo).append(" 天 · 入池 ").append(fmtDay(it.d0));
+        TextView meta1 = mk(10, GY, false);
+        meta1.setText(m1.toString());
+        meta1.setPadding(0, dp(3), 0, 0);
+        card.addView(meta1);
+
+        if (!it.traj.isEmpty()) {
+            StringBuilder s2 = new StringBuilder();
+            for (Strong.TTraj tr : it.traj) {
+                if (s2.length() > 0) s2.append(" → ");
+                s2.append(fmtDay(tr.d));
+                if (tr.ch != null) s2.append(" ").append(signed(tr.ch)).append("%");
+                s2.append("·").append(statusLabel(tr.status));
+            }
+            TextView m2 = mk(10, GY2, false);
+            m2.setText(s2.toString());
+            m2.setPadding(0, dp(3), 0, 0);
+            card.addView(m2);
+        }
+
+        card.setClickable(true);
+        card.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                startActivity(Router.detail(DemonActivity.this, it.c));
+            }
+        });
+        return card;
+    }
+
+    static String stageLabel(String st) {
+        if ("strong".equals(st)) return "走强中";
+        if ("warn".equals(st)) return "预警";
+        if ("archived".equals(st)) return "已归档";
+        return "观察中";
+    }
+
+    int stageColor(String st) {
+        if ("strong".equals(st)) return KEY;
+        if ("warn".equals(st)) return DN;
+        if ("archived".equals(st)) return STOP;
+        return GY2;
+    }
+
+    static String statusLabel(String st) {
+        if ("strong".equals(st)) return "走强";
+        if ("hold".equals(st)) return "承接";
+        if ("weak".equals(st)) return "走弱";
+        if ("bad".equals(st)) return "破位";
+        return "待观察";
+    }
+
+    int chColor(double ch) { return ch > 0 ? UP : (ch < 0 ? DN : GY); }
+
+    static String signed(double v) {
+        return (v >= 0 ? "+" : "") + String.format(java.util.Locale.US, "%.2f", v);
+    }
+
+    static String fmtDay(String d) {
+        return d != null && d.length() == 8 ? d.substring(4, 6) + "-" + d.substring(6, 8) : (d == null ? "" : d);
+    }
+
+    TextView mk(int sp, int color, boolean bold) {
+        TextView tv = new TextView(this);
+        tv.setTextSize(sp);
+        tv.setTextColor(color);
+        if (bold) tv.setTypeface(null, Typeface.BOLD);
+        return tv;
+    }
+
+    int dp(int v) { return Math.round(v * getResources().getDisplayMetrics().density); }
+}

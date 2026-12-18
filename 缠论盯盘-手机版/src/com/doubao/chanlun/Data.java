@@ -170,6 +170,32 @@ public class Data {
         return out.toString();
     }
 
+    /**
+     * P1：批量股票快照报价（腾讯 qtGet 分片），返回 code -> {现价, 涨幅%}；取不到的 code 不进表，缺数留空不补 0。
+     * 仅作盘中浏览快照，不改台账分层/档位结论。
+     */
+    static java.util.HashMap<String, double[]> strongQuoteMap(java.util.List<String> codes) {
+        java.util.HashMap<String, double[]> out = new java.util.HashMap<String, double[]>();
+        if (codes == null || codes.isEmpty()) return out;
+        java.util.List<String> ids = new java.util.ArrayList<String>();
+        for (String c : codes) { if (c != null && !c.isEmpty()) ids.add(mkt(c) + c); }
+        String qt = qtGet(ids);
+        for (String line : qt.split(";")) {
+            line = line.trim();
+            if (!line.startsWith("v_")) continue;
+            int eq = line.indexOf('=');
+            if (eq < 0) continue;
+            String key = line.substring(2, eq);
+            String[] f = line.substring(eq + 1).replace("\"", "").split("~");
+            if (f.length <= 32) continue;
+            double p = Fmt.s2d(f[3]);
+            if (p <= 0) continue;                       // 取不到占位不进表
+            double chgp = Fmt.s2d(f[32]);
+            out.put(key.substring(2), new double[]{ p, chgp });
+        }
+        return out;
+    }
+
     static String http(String url, String referer, String charset) throws Exception {
         return http(url, referer, charset, 8000, 10000);
     }

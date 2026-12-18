@@ -116,8 +116,9 @@ public class WrSync {
      *  + 7 张展示类（板块热/板块净额/席位/龙虎榜/多日资金/主题链/逐票资金 stockflow）
      *  + 2 张强势观察榜（pullback 回踩承接 / shouyin 首阴回调）
      *  + 1 张强榜 T+1 三档对照（strong_overlay，早盘/午盘/收盘快照）
-     *  + 1 张强榜逐日走妖对比（strong_daily，跨批关联与走妖分层）= 26 张 */
-    static final int PULL_TOTAL = 26;
+     *  + 1 张强榜逐日走妖对比（strong_daily，跨批关联与走妖分层）
+     *  + 1 张盘中派生（intraday，在册轨迹 + 触板/放量/破位事件流）= 27 张 */
+    static final int PULL_TOTAL = 27;
 
     /** 11.18.6：拉表心跳落盘。手机端没有常驻线程，"后台是否还在拉"只能靠这条记录回答：
      *  上次拉完的时刻 + 结果 + 是否拿到新表。重启后也读得到，不用等这一轮跑完才有数。 */
@@ -775,7 +776,7 @@ public class WrSync {
                 String[] dispN = {"boardhot.json", "boardflow.json", "seats.json",
                         "lhb.json", "lhb5.json", "chain.json", "stockflow.json",
                         "pullback.json", "shouyin.json", "strong_overlay.json",
-                        "strong_daily.json"};
+                        "strong_daily.json", "intraday.json"};
                 boolean[] dispDone = new boolean[dispN.length];
                 for (int i = 0; i < dispN.length; i++) {
                     nm = dispN[i];
@@ -797,7 +798,7 @@ public class WrSync {
                     if ("lhb.json".equals(nm)) { Lhb.ok = false; Lhb.load(c); }
                     if ("lhb5.json".equals(nm)) { Money.ok = false; Money.load(c); }
                     if ("stockflow.json".equals(nm)) { StockFlow.ok = false; StockFlow.load(c); }
-                    if ("pullback.json".equals(nm) || "shouyin.json".equals(nm) || "strong_overlay.json".equals(nm) || "strong_daily.json".equals(nm)) { Strong.load(c); }
+                    if ("pullback.json".equals(nm) || "shouyin.json".equals(nm) || "strong_overlay.json".equals(nm) || "strong_daily.json".equals(nm) || "intraday.json".equals(nm)) { Strong.load(c); }
                     okc[0]++; dispDone[i] = true;
                 }
 
@@ -947,7 +948,7 @@ public class WrSync {
                     if ("lhb.json".equals(nm)) { Lhb.ok = false; Lhb.load(c); }
                     if ("lhb5.json".equals(nm)) { Money.ok = false; Money.load(c); }
                     if ("stockflow.json".equals(nm)) { StockFlow.ok = false; StockFlow.load(c); }
-                    if ("pullback.json".equals(nm) || "shouyin.json".equals(nm) || "strong_overlay.json".equals(nm) || "strong_daily.json".equals(nm)) { Strong.load(c); }
+                    if ("pullback.json".equals(nm) || "shouyin.json".equals(nm) || "strong_overlay.json".equals(nm) || "strong_daily.json".equals(nm) || "intraday.json".equals(nm)) { Strong.load(c); }
                     okc[0]++;
                 }
 

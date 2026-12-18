@@ -7,6 +7,7 @@ import android.os.Handler;
 import android.os.Looper;
 import android.text.SpannableString;
 import android.text.SpannableStringBuilder;
+import android.text.TextUtils;
 import android.text.style.ForegroundColorSpan;
 import android.view.Gravity;
 import android.view.View;
@@ -15,6 +16,7 @@ import android.widget.ScrollView;
 import android.widget.TextView;
 
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -44,6 +46,7 @@ public class StrongActivity extends Activity {
 
     long seenStamp = 0;
     Runnable landHk = null;
+    boolean qBusy = false, qTried = false;   // P1：盘中快照只拉一轮，不轮询
 
     @Override
     protected void onCreate(Bundle b) {
@@ -159,6 +162,7 @@ public class StrongActivity extends Activity {
         }
         status.setText(Strong.ok() ? Strong.head() : "逐日对比 " + fmtDay(Strong.dailyAsof()));
         renderOverview(paneToday);
+        renderEvents(paneToday, "strong");
         renderTodayGroups(paneToday);
 
         if (Strong.dailyOk()) {
@@ -170,6 +174,28 @@ public class StrongActivity extends Activity {
         }
         fillTrack();
         refreshTabs();
+        if (!qTried) { qTried = true; quoteRefresh(); }
+    }
+
+    /** P1：后台拉腾讯快照回填强榜/妖股在册票的现价/涨幅；只读快照，不改台账分层档位。 */
+    void quoteRefresh() {
+        if (qBusy) return;
+        qBusy = true;
+        new Thread(new Runnable() {
+            public void run() {
+                try {
+                    List<String> codes = new ArrayList<String>();
+                    for (Strong.Row r : Strong.pullback()) codes.add(r.code);
+                    for (Strong.Row r : Strong.shouyin()) codes.add(r.code);
+                    for (Strong.DmItem it : Strong.demonItems()) codes.add(it.c);
+                    java.util.Map<String, double[]> q = Data.strongQuoteMap(codes);
+                    for (Strong.Row r : Strong.pullback()) { double[] qq = q.get(r.code); if (qq != null) { r.price = qq[0]; r.ch = qq[1]; } }
+                    for (Strong.Row r : Strong.shouyin()) { double[] qq = q.get(r.code); if (qq != null) { r.price = qq[0]; r.ch = qq[1]; } }
+                    for (Strong.DmItem it : Strong.demonItems()) { double[] qq = q.get(it.c); if (qq != null) { it.price = qq[0]; it.chgp = qq[1]; } }
+                } catch (Throwable ignore) { }
+                h.post(new Runnable() { public void run() { qBusy = false; render(); } });
+            }
+        }).start();
     }
 
     /** T4 台账跟踪：接 strong_track.json 已了结样本（事后回溯，非成妖概率）；缺表留空不造数。 */
@@ -233,10 +259,10 @@ public class StrongActivity extends Activity {
         LinearLayout card = new LinearLayout(this);
         card.setOrientation(LinearLayout.VERTICAL);
         card.setBackgroundColor(CARD);
-        card.setPadding(dp(10), dp(8), dp(10), dp(8));
+        card.setPadding(dp(10), dp(6), dp(10), dp(6));
         LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-        cp.bottomMargin = dp(6);
+        cp.bottomMargin = dp(5);
         card.setLayoutParams(cp);
 
         LinearLayout l1 = new LinearLayout(this);
@@ -312,10 +338,10 @@ public class StrongActivity extends Activity {
         LinearLayout card = new LinearLayout(this);
         card.setOrientation(LinearLayout.VERTICAL);
         card.setBackgroundColor(CARD);
-        card.setPadding(dp(10), dp(8), dp(10), dp(8));
+        card.setPadding(dp(10), dp(6), dp(10), dp(6));
         LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-        cp.bottomMargin = dp(6);
+        cp.bottomMargin = dp(5);
         card.setLayoutParams(cp);
 
         LinearLayout l1 = new LinearLayout(this);
@@ -334,6 +360,22 @@ public class StrongActivity extends Activity {
         TextView nx = mk(13, chColor(s.nx1), true);
         nx.setText("T+1 " + signed(s.nx1) + "%");
         l1.addView(nx);
+
+        // 回溯行（跨日 / 板数 / 主力 / 走妖标记，事后回溯）默认收起，角标切换。
+        final LinearLayout back = new LinearLayout(this);
+        back.setOrientation(LinearLayout.VERTICAL);
+        back.setVisibility(View.GONE);
+        final TextView toggle = mk(10, BL, true);
+        toggle.setText("▸");
+        toggle.setClickable(true);
+        toggle.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                boolean now = back.getVisibility() == View.VISIBLE;
+                back.setVisibility(now ? View.GONE : View.VISIBLE);
+                toggle.setText(now ? "▸" : "▾");
+            }
+        });
+        l1.addView(toggle);
         card.addView(l1);
 
         StringBuilder s2 = new StringBuilder();
@@ -342,9 +384,10 @@ public class StrongActivity extends Activity {
         s2.append(" · 5日主力 ").append(Fmt.fmt(s.f5, 2)).append("亿");
         if (s.ok4) s2.append(" · 走妖");
         TextView m2 = mk(10, GY2, false);
-        m2.setText(s2.toString());
+        m2.setText("回溯 · " + s2.toString());
         m2.setPadding(0, dp(3), 0, 0);
-        card.addView(m2);
+        back.addView(m2);
+        card.addView(back);
 
         card.setClickable(true);
         card.setOnClickListener(new View.OnClickListener() {
@@ -367,20 +410,47 @@ public class StrongActivity extends Activity {
         for (int i = 0; i < tabs.size(); i++) tabs.get(i).setText(labels[i]);
     }
 
-    /** T3 跨批对照：上半 DLink 小结卡，下半按日 DRow 平铺；不进选型、不出买卖点。 */
+    /** T3 跨批对照：上半 DLink 小结卡，下半按日折叠分组；日组内按梯队→板数→涨幅排序；不进选型、不出买卖点。 */
     void renderDaily() {
         for (Strong.DLink lk : Strong.dailyLinks()) renderLink(lk);
 
         List<Strong.DDay> days = Strong.dailyDays();
         for (int i = days.size() - 1; i >= 0; i--) {
-            Strong.DDay dd = days.get(i);
-            TextView dh = mk(12, TX, true);
-            dh.setText(fmtDay(dd.d) + " · " + dd.n + " 只（回踩 " + dd.pb + " / 首阴 " + dd.sy + "）");
+            final Strong.DDay dd = days.get(i);
+            final boolean open = (i == days.size() - 1); // 默认仅最新一批展开，其余收起
+            final LinearLayout box = new LinearLayout(this);
+            box.setOrientation(LinearLayout.VERTICAL);
+            box.setVisibility(open ? View.VISIBLE : View.GONE);
+            final String base = fmtDay(dd.d) + " · " + dd.n + " 只（回踩 " + dd.pb + " / 首阴 " + dd.sy + "）";
+            final TextView dh = mk(12, TX, true);
+            dh.setText((open ? "▾ " : "▸ ") + base);
             dh.setPadding(0, dp(10), 0, dp(4));
+            dh.setClickable(true);
+            dh.setOnClickListener(new View.OnClickListener() {
+                @Override public void onClick(View v) {
+                    boolean now = box.getVisibility() == View.VISIBLE;
+                    box.setVisibility(now ? View.GONE : View.VISIBLE);
+                    dh.setText((now ? "▸ " : "▾ ") + base);
+                }
+            });
             paneLink.addView(dh);
-            for (Strong.DRow r : dd.rows) paneLink.addView(dRow(r));
+            List<Strong.DRow> ordered = new ArrayList<Strong.DRow>(dd.rows);
+            ordered.sort(rowCmp);
+            for (Strong.DRow r : ordered) box.addView(dRow(r));
+            paneLink.addView(box);
         }
     }
+
+    /** 跨批日组内排序：梯队 tier 1→4 在前，板数 lu 高在前，涨幅 ch 高在前；仅陈列排序，不改筛选口径。 */
+    static final Comparator<Strong.DRow> rowCmp = new Comparator<Strong.DRow>() {
+        @Override public int compare(Strong.DRow a, Strong.DRow b) {
+            int t = Integer.compare(a.tier, b.tier);
+            if (t != 0) return t;
+            int l = Integer.compare(b.lu, a.lu);
+            if (l != 0) return l;
+            return Double.compare(b.ch, a.ch);
+        }
+    };
 
     void renderLink(Strong.DLink lk) {
         LinearLayout card = new LinearLayout(this);
@@ -401,19 +471,37 @@ public class StrongActivity extends Activity {
 
         if (!lk.repeat.isEmpty()) {
             TextView rp = mk(10, BL, false);
-            rp.setText("复现：" + joinTags(lk.repeat));
+            rp.setText("复现：" + joinCodes(lk.repeat));
             rp.setPadding(0, dp(2), 0, 0);
             card.addView(rp);
         }
         for (Strong.Relay rel : lk.relay) {
             TextView rl = mk(10, GY2, false);
-            rl.setText("接力 · " + rel.board + "：" + joinTags(rel.prev) + " → " + joinTags(rel.cur));
+            rl.setText("接力 · " + rel.board + "：" + joinCodes(rel.prev) + " → " + joinCodes(rel.cur));
             rl.setPadding(0, dp(2), 0, 0);
             card.addView(rl);
         }
         if (!lk.ovtStat.isEmpty()) {
+            // 结论前置：先给 T+1 去向最强/最弱档（按均幅极值），六档明细置于次行。
+            String bestK = null, worstK = null; Double bestV = null, worstV = null;
+            for (Map.Entry<String, Strong.OvStat> e : lk.ovtStat.entrySet()) {
+                Strong.OvStat st = e.getValue();
+                if (bestV == null || st.avg1 > bestV) { bestV = st.avg1; bestK = e.getKey(); }
+                if (worstV == null || st.avg1 < worstV) { worstV = st.avg1; worstK = e.getKey(); }
+            }
+            if (bestK != null) {
+                StringBuilder hl = new StringBuilder("T+1 去向：最强 ").append(tierLabel(bestK))
+                        .append(" 均 ").append(signed(bestV)).append("%");
+                if (worstK != null && !worstK.equals(bestK)) {
+                    hl.append(" · 最弱 ").append(tierLabel(worstK)).append(" 均 ").append(signed(worstV)).append("%");
+                }
+                TextView hp = mk(10, BL, false);
+                hp.setText(hl.toString());
+                hp.setPadding(0, dp(2), 0, 0);
+                card.addView(hp);
+            }
             TextView os = mk(10, GY2, false);
-            StringBuilder sb = new StringBuilder("昨日票 T+1 去向：");
+            StringBuilder sb = new StringBuilder("六档明细：");
             boolean first = true;
             for (Map.Entry<String, Strong.OvStat> e : lk.ovtStat.entrySet()) {
                 Strong.OvStat st = e.getValue();
@@ -443,10 +531,43 @@ public class StrongActivity extends Activity {
         head.setPadding(0, dp(10), 0, dp(4));
         paneChain.addView(head);
         TextView leg = mk(10, GY2, false);
-        leg.setText("角色：龙头 / 补涨 / 反包 / 新面孔 / 掉队；灰色梯队为背景档。板块接力弱 edge，仅观察不进选型。");
+        leg.setText("角色：龙头 / 补涨 / 反包 / 新面孔 / 掉队；灰色梯队为背景档。按传导价值分桶：接力延续 / 退潮分歧 / 孤立新面孔，孤立桶默认收起。");
         leg.setPadding(0, dp(2), 0, dp(4));
         paneChain.addView(leg);
-        for (Strong.DChain ch : chains) paneChain.addView(chainCard(ch));
+
+        List<Strong.DChain> relay = new ArrayList<Strong.DChain>(), ebb = new ArrayList<Strong.DChain>(), solo = new ArrayList<Strong.DChain>();
+        for (Strong.DChain ch : chains) {
+            String st = ch.state == null ? "" : ch.state;
+            boolean multi = ch.nodes.size() >= 2;
+            if ("ebb".equals(st) || "diverge".equals(st)) ebb.add(ch);
+            else if (multi || "relay".equals(st) || "continue".equals(st) || "reversal".equals(st)) relay.add(ch);
+            else solo.add(ch);
+        }
+        chainBucket(paneChain, "接力 / 延续 · " + relay.size() + " 条", relay, TX, false);
+        chainBucket(paneChain, "退潮 / 分歧 · " + ebb.size() + " 条", ebb, GY, false);
+        chainBucket(paneChain, "孤立新面孔 · " + solo.size() + " 条", solo, GY2, true);
+    }
+
+    /** 题材链分桶：桶头 + 容器；collapsed 时整桶默认收起（孤立新面孔降噪），点开展开。 */
+    void chainBucket(LinearLayout pane, String title, List<Strong.DChain> list, int headColor, boolean collapsed) {
+        if (list.isEmpty()) return;
+        final LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setVisibility(collapsed ? View.GONE : View.VISIBLE);
+        final TextView h = mk(12, headColor, true);
+        h.setText((collapsed ? "▸ " : "▾ ") + title);
+        h.setPadding(0, dp(8), 0, dp(4));
+        h.setClickable(true);
+        h.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                boolean now = box.getVisibility() == View.VISIBLE;
+                box.setVisibility(now ? View.GONE : View.VISIBLE);
+                h.setText((now ? "▸ " : "▾ ") + title);
+            }
+        });
+        pane.addView(h);
+        for (Strong.DChain ch : list) box.addView(chainCard(ch));
+        pane.addView(box);
     }
 
     View chainCard(Strong.DChain ch) {
@@ -461,14 +582,56 @@ public class StrongActivity extends Activity {
 
         Set<String> days = new HashSet<String>();
         for (Strong.DNode n : ch.nodes) days.add(n.d);
-        TextView h = mk(12, TX, true);
         String st = stateLabel(ch.state);
-        h.setText(ch.board + (st.isEmpty() ? "" : " · " + st) + "　"
-                + ch.nodes.size() + " 节点 / " + days.size() + " 天");
+        final int nodeN = ch.nodes.size();
+        final boolean open = nodeN < 4; // 长链（≥4 节点）默认收起降噪，短链直接展开
+        final String base = ch.board + (st.isEmpty() ? "" : " · " + st) + "　"
+                + nodeN + " 节点 / " + days.size() + " 天";
+        final TextView h = mk(12, TX, true);
+        h.setText((open ? "▾ " : "▸ ") + base);
+        h.setClickable(true);
+        final LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setVisibility(open ? View.VISIBLE : View.GONE);
+        h.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                boolean now = box.getVisibility() == View.VISIBLE;
+                box.setVisibility(now ? View.GONE : View.VISIBLE);
+                h.setText((now ? "▸ " : "▾ ") + base);
+            }
+        });
         card.addView(h);
 
-        for (Strong.DNode n : ch.nodes) card.addView(chainNode(n));
+        // 对齐 PC：节点先按日期升序，同日期按角色 rank（龙头→反包→补涨→新面孔→掉队）；不改口径，仅陈列排序。
+        List<Strong.DNode> ordered = new ArrayList<Strong.DNode>(ch.nodes);
+        ordered.sort(new Comparator<Strong.DNode>() {
+            @Override public int compare(Strong.DNode a, Strong.DNode b) {
+                String da = a.d == null ? "" : a.d, db = b.d == null ? "" : b.d;
+                int byDay = da.compareTo(db);
+                if (byDay != 0) return byDay;
+                return roleRank(a.actRole) - roleRank(b.actRole);
+            }
+        });
+        for (Strong.DNode n : ordered) box.addView(chainNode(n));
+        card.addView(box);
         return card;
+    }
+
+    /** 角色排序 rank，口径同 PC chainRoleRank：龙头 0 / 反包 1 / 补涨 2 / 新面孔 3 / 掉队 4，缺角色 5。 */
+    static int roleRank(List<String> roles) {
+        int r = 5;
+        if (roles == null) return r;
+        for (String x : roles) {
+            int o;
+            if ("龙头".equals(x)) o = 0;
+            else if ("反包".equals(x)) o = 1;
+            else if ("补涨".equals(x)) o = 2;
+            else if ("新面孔".equals(x)) o = 3;
+            else if ("掉队".equals(x)) o = 4;
+            else continue;
+            if (o < r) r = o;
+        }
+        return r;
     }
 
     View chainNode(final Strong.DNode n) {
@@ -485,19 +648,39 @@ public class StrongActivity extends Activity {
         TextView ch = mk(12, chColor(n.ch), true);
         ch.setText(signed(n.ch) + "%");
         row.addView(ch);
+
+        // 回溯行（量能偏离 + T+1/T+4，事后回溯）默认收起，角标切换；角标点击不进详情。
+        final LinearLayout back = new LinearLayout(this);
+        back.setOrientation(LinearLayout.VERTICAL);
+        back.setVisibility(View.GONE);
+        final TextView toggle = mk(10, BL, true);
+        toggle.setText("▸");
+        toggle.setClickable(true);
+        toggle.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                boolean now = back.getVisibility() == View.VISIBLE;
+                back.setVisibility(now ? View.GONE : View.VISIBLE);
+                toggle.setText(now ? "▸" : "▾");
+            }
+        });
+        row.addView(toggle);
         card.addView(row);
 
         StringBuilder s1 = new StringBuilder();
         if (!n.tierRole.isEmpty()) s1.append(n.tierRole);
+        if (n.lu > 0) s1.append(s1.length() > 0 ? " · " : "").append("昨").append(n.lu).append("板");
+        if (n.streak > 1) s1.append(s1.length() > 0 ? " · " : "").append("在榜 ").append(n.streak).append(" 批");
         if (!n.ovt.isEmpty()) s1.append(s1.length() > 0 ? " · " : "").append("承接 ").append(tierLabel(n.ovt));
         if (!n.prevNode.isEmpty()) {
-            String pv = "接自 " + n.prevNode + (n.edge.isEmpty() ? "" : "（" + edgeLabel(n.edge) + "）");
+            String pv = "接自 " + tagCode(n.prevNode) + (n.edge.isEmpty() ? "" : "（" + edgeLabel(n.edge) + "）");
             s1.append(s1.length() > 0 ? " · " : "").append(pv);
         }
-        TextView meta1 = mk(10, GY, false);
-        meta1.setText(s1.toString());
-        meta1.setPadding(0, dp(2), 0, 0);
-        card.addView(meta1);
+        if (s1.length() > 0) {
+            TextView meta1 = mk(10, GY, false);
+            meta1.setText(s1.toString());
+            meta1.setPadding(0, dp(2), 0, 0);
+            card.addView(meta1);
+        }
 
         StringBuilder s2 = new StringBuilder();
         s2.append("5日主力 ").append(Fmt.fmt(n.f5, 2)).append("亿");
@@ -508,10 +691,13 @@ public class StrongActivity extends Activity {
         }
         if (n.nx1 != null) s2.append(s2.length() > 0 ? " · " : "").append("T+1 ").append(signed(n.nx1)).append("%");
         if (n.nx4 != null) s2.append(s2.length() > 0 ? " · " : "").append("T+4 ").append(signed(n.nx4)).append("%");
-        TextView meta2 = mk(10, GY2, false);
-        meta2.setText(s2.toString());
-        meta2.setPadding(0, dp(2), 0, 0);
-        card.addView(meta2);
+        if (s2.length() > 0) {
+            TextView meta2 = mk(10, GY2, false);
+            meta2.setText("回溯 · " + s2.toString());
+            meta2.setPadding(0, dp(2), 0, 0);
+            back.addView(meta2);
+        }
+        card.addView(back);
 
         card.setClickable(true);
         card.setOnClickListener(new View.OnClickListener() {
@@ -583,19 +769,38 @@ public class StrongActivity extends Activity {
         TextView ch = mk(13, chColor(r.ch), true);
         ch.setText(signed(r.ch) + "%");
         l1.addView(ch);
+
+        // 回溯行（量能偏离 + T+1/T+4，事后回溯）默认收起，角标切换；角标点击不进详情。
+        final LinearLayout back = new LinearLayout(this);
+        back.setOrientation(LinearLayout.VERTICAL);
+        back.setVisibility(View.GONE);
+        final TextView toggle = mk(10, BL, true);
+        toggle.setText("▸");
+        toggle.setClickable(true);
+        toggle.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                boolean now = back.getVisibility() == View.VISIBLE;
+                back.setVisibility(now ? View.GONE : View.VISIBLE);
+                toggle.setText(now ? "▸" : "▾");
+            }
+        });
+        l1.addView(toggle);
         card.addView(l1);
 
         StringBuilder s1 = new StringBuilder();
         if (!r.tierRole.isEmpty()) s1.append(r.tierRole);
         if (!r.board.isEmpty()) s1.append(s1.length() > 0 ? " · " : "").append(r.board);
         if (r.lu > 0) s1.append(s1.length() > 0 ? " · " : "").append("昨").append(r.lu).append("板");
+        if (r.streak > 1) s1.append(s1.length() > 0 ? " · " : "").append("在榜 ").append(r.streak).append(" 批");
         if (!r.ovt.isEmpty()) s1.append(s1.length() > 0 ? " · " : "").append("承接 ").append(tierLabel(r.ovt));
         if (r.actRole.isEmpty() && !r.role.isEmpty())
             s1.append(s1.length() > 0 ? " · " : "").append(joinTags(r.role));
-        TextView meta1 = mk(11, GY, false);
-        meta1.setText(s1.toString());
-        meta1.setPadding(0, dp(3), 0, 0);
-        card.addView(meta1);
+        if (s1.length() > 0) {
+            TextView meta1 = mk(11, GY, false);
+            meta1.setText(s1.toString());
+            meta1.setPadding(0, dp(3), 0, 0);
+            card.addView(meta1);
+        }
 
         StringBuilder s2 = new StringBuilder();
         s2.append("5日主力 ").append(Fmt.fmt(r.f5, 2)).append("亿");
@@ -604,20 +809,15 @@ public class StrongActivity extends Activity {
             s2.append(" · 距MA5 ").append(Fmt.fmt(r.ma5d, 1)).append("%");
             s2.append(" · 距20高 ").append(Fmt.fmt(r.dd, 1)).append("%");
         }
-        TextView meta2 = mk(10, GY2, false);
-        meta2.setText(s2.toString());
-        meta2.setPadding(0, dp(2), 0, 0);
-        card.addView(meta2);
-
-        if (r.nx1 != null || r.nx4 != null) {
-            StringBuilder s3 = new StringBuilder();
-            if (r.nx1 != null) s3.append("T+1 ").append(signed(r.nx1)).append("%");
-            if (r.nx4 != null) s3.append(s3.length() > 0 ? " · " : "").append("T+4 ").append(signed(r.nx4)).append("%");
-            TextView meta3 = mk(10, GY2, false);
-            meta3.setText(s3.toString());
-            meta3.setPadding(0, dp(2), 0, 0);
-            card.addView(meta3);
+        if (r.nx1 != null) s2.append(s2.length() > 0 ? " · " : "").append("T+1 ").append(signed(r.nx1)).append("%");
+        if (r.nx4 != null) s2.append(s2.length() > 0 ? " · " : "").append("T+4 ").append(signed(r.nx4)).append("%");
+        if (s2.length() > 0) {
+            TextView meta2 = mk(10, GY2, false);
+            meta2.setText("回溯 · " + s2.toString());
+            meta2.setPadding(0, dp(2), 0, 0);
+            back.addView(meta2);
         }
+        card.addView(back);
 
         card.setClickable(true);
         card.setOnClickListener(new View.OnClickListener() {
@@ -634,21 +834,112 @@ public class StrongActivity extends Activity {
     }
 
     /** 顶部状态总览：按最新一批的档位/角色归类计数，一眼看出这批偏强还是偏弱。 */
+    /** P2 盘中异动事件流：触板 / 放量 / 破位按时间回看；只读浏览，不回改台账档位。scope=strong 只看回踩/首阴在册事件。 */
+    void renderEvents(LinearLayout pane, String scope) {
+        List<Strong.Evt> ev = Strong.events(scope);
+        TextView h = mk(13, TX, true);
+        String meta = (Strong.intradayLive() ? "交易时段" : "盘后") + " · 在册 " + Strong.intradayN() + " 只";
+        h.setText("盘中异动  " + meta);
+        h.setPadding(0, dp(8), 0, dp(4));
+        pane.addView(h);
+        if (ev.isEmpty()) {
+            TextView e = mk(11, GY2, false);
+            e.setText("盘中暂无异动（盘后或在册票未触发触板 / 放量 / 破位）");
+            e.setPadding(dp(2), dp(2), dp(2), dp(6));
+            pane.addView(e);
+            return;
+        }
+        for (Strong.Evt e : ev) pane.addView(evtCard(e));
+    }
+
+    View evtCard(final Strong.Evt e) {
+        LinearLayout card = new LinearLayout(this);
+        card.setOrientation(LinearLayout.VERTICAL);
+        card.setBackgroundColor(CARD);
+        card.setPadding(dp(10), dp(6), dp(10), dp(6));
+        LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        cp.bottomMargin = dp(5);
+        card.setLayoutParams(cp);
+
+        LinearLayout l1 = new LinearLayout(this);
+        l1.setOrientation(LinearLayout.HORIZONTAL);
+        l1.setGravity(Gravity.CENTER_VERTICAL);
+        TextView chip = mk(10, evtColor(e.type), true);
+        chip.setText(evtLabel(e.type));
+        chip.setPadding(dp(6), dp(1), dp(6), dp(1));
+        l1.addView(chip);
+        TextView nm = mk(13, TX, false);
+        nm.setText(e.nm + "  " + e.c);
+        nm.setLayoutParams(new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1));
+        l1.addView(nm);
+        TextView tm = mk(10, GY2, false);
+        tm.setText(evtTime(e));
+        tm.setPadding(0, 0, dp(6), 0);
+        l1.addView(tm);
+        TextView ch = mk(13, chColor(e.chgp), true);
+        ch.setText(signed(e.chgp) + "%");
+        l1.addView(ch);
+        card.addView(l1);
+
+        TextView m2 = mk(10, GY2, false);
+        m2.setText(e.vr > 0 ? "量比 " + Fmt.fmt(e.vr, 2) : "—");
+        m2.setPadding(0, dp(3), 0, 0);
+        card.addView(m2);
+
+        card.setClickable(true);
+        card.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                startActivity(Router.detail(StrongActivity.this, e.c));
+            }
+        });
+        return card;
+    }
+
+    static String evtLabel(String t) {
+        if ("limit".equals(t)) return "板";
+        if ("volume".equals(t)) return "量";
+        if ("break".equals(t)) return "破";
+        return t == null ? "" : t;
+    }
+
+    int evtColor(String t) {
+        if ("limit".equals(t)) return UP;
+        if ("volume".equals(t)) return KEY;
+        if ("break".equals(t)) return BL;
+        return GY2;
+    }
+
+    String evtTime(Strong.Evt e) {
+        if (e.qt != null && e.qt.length() >= 12) {
+            return e.qt.substring(8, 10) + ":" + e.qt.substring(10, 12);
+        }
+        if (e.ts > 0) {
+            java.util.Calendar cal = java.util.Calendar.getInstance();
+            cal.setTimeInMillis(e.ts);
+            return String.format(java.util.Locale.US, "%02d:%02d",
+                    cal.get(java.util.Calendar.HOUR_OF_DAY), cal.get(java.util.Calendar.MINUTE));
+        }
+        return "—";
+    }
+
     void renderOverview(LinearLayout pane) {
         List<Strong.DRow> latest = latestRows();
-        if (latest.isEmpty()) { addSummary(pane); return; }
-        int[] cnt = new int[5];
-        for (Strong.DRow d : latest) cnt[Strong.statusCode(d)]++;
-        StringBuilder b = new StringBuilder();
-        for (int st = 0; st < 5; st++) {
-            if (cnt[st] == 0) continue;
-            if (b.length() > 0) b.append(" · ");
-            b.append(ST_LABEL[st]).append(" ").append(cnt[st]);
+        if (!latest.isEmpty()) {
+            int[] cnt = new int[5];
+            for (Strong.DRow d : latest) cnt[Strong.statusCode(d)]++;
+            StringBuilder b = new StringBuilder();
+            for (int st = 0; st < 5; st++) {
+                if (cnt[st] == 0) continue;
+                if (b.length() > 0) b.append(" · ");
+                b.append(ST_LABEL[st]).append(" ").append(cnt[st]);
+            }
+            TextView s = mk(11, GY, false);
+            s.setText(b.toString());
+            s.setPadding(0, 0, 0, dp(6));
+            pane.addView(s);
         }
-        TextView s = mk(11, GY, false);
-        s.setText(b.toString());
-        s.setPadding(0, 0, 0, dp(6));
-        pane.addView(s);
+        addSummary(pane);
     }
 
     /** 今日观察按状态分堆：同一堆内紧凑排列，点击进个股详情；明细指标压在卡片后两行。 */
@@ -683,10 +974,10 @@ public class StrongActivity extends Activity {
         LinearLayout card = new LinearLayout(this);
         card.setOrientation(LinearLayout.VERTICAL);
         card.setBackgroundColor(CARD);
-        card.setPadding(dp(10), dp(8), dp(10), dp(8));
+        card.setPadding(dp(10), dp(6), dp(10), dp(6));
         LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-        cp.bottomMargin = dp(8);
+        cp.bottomMargin = dp(5);
         card.setLayoutParams(cp);
 
         LinearLayout l1 = new LinearLayout(this);
@@ -700,9 +991,38 @@ public class StrongActivity extends Activity {
         tag.setText(ST_LABEL[st]);
         tag.setPadding(dp(6), dp(1), dp(6), dp(1));
         l1.addView(tag);
+        if (r.ch >= 9.5) {
+            TextView hit = mk(10, KEY, true);
+            hit.setText("板");
+            hit.setPadding(dp(6), dp(1), dp(6), dp(1));
+            hit.setTooltipText("逼近涨停提示；沿用既有闸门，不追封板，非买点");
+            l1.addView(hit);
+        }
+        if (r.price > 0) {
+            TextView px = mk(12, GY, false);
+            px.setText(Fmt.fmt(r.price, 2));
+            px.setPadding(0, 0, dp(6), 0);
+            l1.addView(px);
+        }
         TextView ch = mk(13, chColor(r.ch), true);
         ch.setText(signed(r.ch) + "%");
         l1.addView(ch);
+
+        // 回溯行（量能偏离 + T+1 三档对照）默认收起，角标切换；角标点击不进详情。
+        final LinearLayout back = new LinearLayout(this);
+        back.setOrientation(LinearLayout.VERTICAL);
+        back.setVisibility(View.GONE);
+        final TextView toggle = mk(10, BL, true);
+        toggle.setText("▸");
+        toggle.setClickable(true);
+        toggle.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                boolean now = back.getVisibility() == View.VISIBLE;
+                back.setVisibility(now ? View.GONE : View.VISIBLE);
+                toggle.setText(now ? "▸" : "▾");
+            }
+        });
+        l1.addView(toggle);
         card.addView(l1);
 
         StringBuilder s1 = new StringBuilder();
@@ -715,6 +1035,8 @@ public class StrongActivity extends Activity {
         if (s1.length() > 0) {
             TextView m = mk(10, GY, false);
             m.setText(s1.toString());
+            m.setMaxLines(2);
+            m.setEllipsize(TextUtils.TruncateAt.END);
             m.setPadding(0, dp(3), 0, 0);
             card.addView(m);
         }
@@ -726,16 +1048,17 @@ public class StrongActivity extends Activity {
         if (r.ma5d != 0) s2.append(" · 距MA5 ").append(Fmt.fmt(r.ma5d, 1)).append("%");
         if (r.dd != 0) s2.append(" · 距20高 ").append(Fmt.fmt(r.dd, 1)).append("%");
         TextView m2 = mk(10, GY2, false);
-        m2.setText(s2.toString());
+        m2.setText("回溯 · " + s2.toString());
         m2.setPadding(0, dp(2), 0, 0);
-        card.addView(m2);
+        back.addView(m2);
 
         if (r.morning.set || r.noon.set || r.close.set) {
             TextView ov = mk(10, GY2, false);
             ov.setText(ovText(r));
             ov.setPadding(0, dp(3), 0, 0);
-            card.addView(ov);
+            back.addView(ov);
         }
+        card.addView(back);
 
         card.setClickable(true);
         card.setOnClickListener(new View.OnClickListener() {
@@ -756,24 +1079,43 @@ public class StrongActivity extends Activity {
         }
     }
 
-    /** P0 今日段速读汇总：上涨/下跌/量比>1/最强最弱，由今日 rows 现算，缺数不补 0。 */
+    /** P0 今日段速读汇总：由今日 rows 与最新批台账现算（涨跌/量比/最高板/角色计数/最强最弱）；只陈列事实计数与极值，不下强弱结论，缺数不显。 */
     void addSummary(LinearLayout pane) {
         List<Strong.Row> all = new ArrayList<Strong.Row>();
         all.addAll(Strong.pullback());
         all.addAll(Strong.shouyin());
-        if (all.isEmpty()) return;
+        List<Strong.DRow> latest = latestRows();
+        if (all.isEmpty() && latest.isEmpty()) return;
         int up = 0, dn = 0, vrHot = 0;
-        Strong.Row mx = all.get(0), mn = all.get(0);
+        Strong.Row mx = null, mn = null;
         for (Strong.Row r : all) {
             if (r.ch > 0) up++; else if (r.ch < 0) dn++;
             if (r.vr > 1) vrHot++;
-            if (r.ch > mx.ch) mx = r;
-            if (r.ch < mn.ch) mn = r;
+            if (mx == null || r.ch > mx.ch) mx = r;
+            if (mn == null || r.ch < mn.ch) mn = r;
         }
+        StringBuilder b = new StringBuilder();
+        if (!all.isEmpty()) {
+            b.append("涨 ").append(up).append(" · 跌 ").append(dn).append(" · 量比>1 ").append(vrHot);
+        }
+        if (!latest.isEmpty()) {
+            Strong.DRow hi = null; int strongN = 0, weakN = 0;
+            for (Strong.DRow d : latest) {
+                if (hi == null || d.lu > hi.lu) hi = d;
+                List<String> ar = d.actRole;
+                if (ar.contains("龙头") || ar.contains("补涨") || ar.contains("反包")) strongN++;
+                if (ar.contains("掉队")) weakN++;
+            }
+            if (hi != null && hi.lu > 0) {
+                b.append(b.length() > 0 ? " · " : "").append("高板 ").append(hi.nm).append(" ").append(hi.lu).append("板");
+            }
+            if (strongN > 0) b.append(b.length() > 0 ? " · " : "").append("强角色 ").append(strongN);
+            if (weakN > 0) b.append(b.length() > 0 ? " · " : "").append("掉队 ").append(weakN);
+        }
+        if (mx != null) b.append(b.length() > 0 ? " · " : "").append("最强 ").append(mx.name).append(" ").append(signed(mx.ch)).append("%");
+        if (mn != null) b.append(b.length() > 0 ? " · " : "").append("最弱 ").append(mn.name).append(" ").append(signed(mn.ch)).append("%");
         TextView s = mk(10, GY, false);
-        s.setText("上涨 " + up + " · 下跌 " + dn + " · 量比>1 " + vrHot
-            + " · 最强 " + mx.name + " " + signed(mx.ch) + "%"
-            + " · 最弱 " + mn.name + " " + signed(mn.ch) + "%");
+        s.setText(b.toString());
         s.setPadding(0, 0, 0, dp(6));
         pane.addView(s);
     }
@@ -840,6 +1182,21 @@ public class StrongActivity extends Activity {
         for (int i = 0; i < tags.size(); i++) {
             if (i > 0) b.append(" · ");
             b.append(tags.get(i));
+        }
+        return b.toString();
+    }
+
+    /** 接力/复现代码反查名称：命中显「名称(代码)」，未命中保留代码，不造名。 */
+    static String tagCode(String c) {
+        String nm = Strong.nameOf(c);
+        return nm.isEmpty() ? c : nm + "(" + c + ")";
+    }
+
+    static String joinCodes(List<String> cs) {
+        StringBuilder b = new StringBuilder();
+        for (int i = 0; i < cs.size(); i++) {
+            if (i > 0) b.append(" · ");
+            b.append(tagCode(cs.get(i)));
         }
         return b.toString();
     }

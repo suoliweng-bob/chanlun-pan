@@ -60,6 +60,8 @@ DEFAULT = [
     "strong_overlay.json",
     # 2026-12-16：强榜逐日走妖观察对比（台账派生，跨批关联与走妖分层，只读陈列）
     "strong_daily.json",
+    # 2026-12-18：妖股池派生台账（独立观察池：分层/连续在册/四态轨迹，只读陈列）
+    "demon_pool.json",
 ]
 
 
@@ -71,7 +73,8 @@ def caliber_of(name):
     if n == "regime.json":
         return "shared"
     # 强势观察榜：第三套独立口径，与稳健名单物理隔离
-    if n in ("pullback.json", "shouyin.json", "strong_overlay.json", "strong_daily.json"):
+    if n in ("pullback.json", "shouyin.json", "strong_overlay.json", "strong_daily.json",
+             "demon_pool.json"):
         return "strong"
     if "strict" in n:
         return "strict"

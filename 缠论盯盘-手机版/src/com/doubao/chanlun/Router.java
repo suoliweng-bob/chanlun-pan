@@ -90,6 +90,8 @@ class Router {
     static Intent tacTrack(Activity a) { return new Intent(a, StTacTrackActivity.class); }
     /** 2026-12-15：强势观察榜（回踩承接 / 首阴回调），第三套独立口径 */
     static Intent strong(Activity a) { return new Intent(a, StrongActivity.class); }
+    /** 2026-12-18：妖股池独立台账（分层 / 四态 / 轨迹，只读观察，与强榜三池隔离） */
+    static Intent demon(Activity a) { return new Intent(a, DemonActivity.class); }
     /** 首页自身实例（回首页/桌面小件/通知），不带参数，调用方自己加 flags 与 extras */
     static Intent main(Activity a) { return new Intent(a, StMainActivity.class); }
     static Intent mainFor(android.content.Context c) { return new Intent(c, StMainActivity.class); }

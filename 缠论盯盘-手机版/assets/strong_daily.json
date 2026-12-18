@@ -1,7 +1,7 @@
 {
  "ver": "1.1",
- "gen": "2026-12-17 19:35:03",
- "asof": "20261217",
+ "gen": "2026-12-18 19:28:59",
+ "asof": "20261218",
  "note": "强榜逐日观察对比：只做形态陈列，不进首选、不出买卖点、不承诺收益；走妖标记仅 T+4 到期后给出，未到期留空；分组 n<40 标 small 不下结论；历史表现非预测。",
  "days": [
   {
@@ -693,13 +693,9 @@
       "新面孔"
      ],
      "ovt": "",
-     "nx1": null,
+     "nx1": -3.05,
      "nx4": null,
-     "demon": null,
-     "vr": 1.08,
-     "ma5d": 8.21,
-     "dd": -2.4,
-     "hf": true
+     "demon": null
     },
     {
      "c": "002979",
@@ -720,13 +716,9 @@
       "新面孔"
      ],
      "ovt": "",
-     "nx1": null,
+     "nx1": -2.71,
      "nx4": null,
-     "demon": null,
-     "vr": 1.08,
-     "ma5d": 6.99,
-     "dd": -2.1,
-     "hf": true
+     "demon": null
     },
     {
      "c": "002212",
@@ -747,13 +739,9 @@
       "新面孔"
      ],
      "ovt": "",
-     "nx1": null,
+     "nx1": -3.24,
      "nx4": null,
-     "demon": null,
-     "vr": 2.21,
-     "ma5d": 5.73,
-     "dd": -6.7,
-     "hf": true
+     "demon": null
     },
     {
      "c": "000676",
@@ -774,13 +762,9 @@
       "新面孔"
      ],
      "ovt": "",
-     "nx1": null,
+     "nx1": 0.6,
      "nx4": null,
-     "demon": null,
-     "vr": 1.99,
-     "ma5d": 4.65,
-     "dd": -4.1,
-     "hf": false
+     "demon": null
     },
     {
      "c": "600592",
@@ -801,13 +785,9 @@
       "新面孔"
      ],
      "ovt": "",
-     "nx1": null,
+     "nx1": -3.91,
      "nx4": null,
-     "demon": null,
-     "vr": 2.31,
-     "ma5d": 8.31,
-     "dd": -2.3,
-     "hf": false
+     "demon": null
     },
     {
      "c": "603399",
@@ -828,13 +808,9 @@
       "新面孔"
      ],
      "ovt": "",
-     "nx1": null,
+     "nx1": 3.98,
      "nx4": null,
-     "demon": null,
-     "vr": 3.51,
-     "ma5d": 4.62,
-     "dd": -5.3,
-     "hf": false
+     "demon": null
     },
     {
      "c": "002009",
@@ -855,13 +831,9 @@
       "新面孔"
      ],
      "ovt": "",
-     "nx1": null,
+     "nx1": -3.21,
      "nx4": null,
-     "demon": null,
-     "vr": 2.47,
-     "ma5d": 8.74,
-     "dd": -5.6,
-     "hf": false
+     "demon": null
     },
     {
      "c": "000546",
@@ -882,13 +854,9 @@
       "新面孔"
      ],
      "ovt": "",
-     "nx1": null,
+     "nx1": 3.71,
      "nx4": null,
-     "demon": null,
-     "vr": 9.34,
-     "ma5d": 7.73,
-     "dd": -6.5,
-     "hf": false
+     "demon": null
     },
     {
      "c": "603040",
@@ -909,13 +877,9 @@
       "新面孔"
      ],
      "ovt": "",
-     "nx1": null,
+     "nx1": -4.27,
      "nx4": null,
-     "demon": null,
-     "vr": 0.64,
-     "ma5d": 3.69,
-     "dd": -4.9,
-     "hf": false
+     "demon": null
     },
     {
      "c": "603933",
@@ -936,13 +900,308 @@
       "新面孔"
      ],
      "ovt": "",
+     "nx1": 0.11,
+     "nx4": null,
+     "demon": null
+    }
+   ]
+  },
+  {
+   "d": "20261218",
+   "n": 11,
+   "pb": 10,
+   "sy": 1,
+   "rows": [
+    {
+     "c": "600877",
+     "nm": "电科芯片",
+     "pool": "pb",
+     "lu": 3,
+     "ch": 3.36,
+     "f5": 13.875,
+     "tier": 2,
+     "streak": 1,
+     "board": "模拟芯片设计",
+     "role": [
+      "高标回踩"
+     ],
+     "tier_role": "高标回踩",
+     "act_role": [],
+     "ovt": "",
      "nx1": null,
      "nx4": null,
      "demon": null,
-     "vr": 7.39,
-     "ma5d": 5.51,
-     "dd": -10.1,
+     "vr": 4.05,
+     "ma5d": 14.34,
+     "dd": -5.6,
+     "hf": true
+    },
+    {
+     "c": "000678",
+     "nm": "襄阳轴承",
+     "pool": "pb",
+     "lu": 1,
+     "ch": 1.19,
+     "f5": 8.053,
+     "tier": 4,
+     "streak": 1,
+     "board": "汽车零部件",
+     "role": [
+      "温和观察",
+      "新面孔"
+     ],
+     "tier_role": "温和观察",
+     "act_role": [
+      "新面孔"
+     ],
+     "ovt": "",
+     "nx1": null,
+     "nx4": null,
+     "demon": null,
+     "vr": 1.64,
+     "ma5d": 5.5,
+     "dd": -19.9,
+     "hf": true
+    },
+    {
+     "c": "600776",
+     "nm": "东方通信",
+     "pool": "pb",
+     "lu": 1,
+     "ch": 2.13,
+     "f5": 4.35,
+     "tier": 4,
+     "streak": 1,
+     "board": "通信设备",
+     "role": [
+      "温和观察",
+      "新面孔"
+     ],
+     "tier_role": "温和观察",
+     "act_role": [
+      "新面孔"
+     ],
+     "ovt": "",
+     "nx1": null,
+     "nx4": null,
+     "demon": null,
+     "vr": 2.7,
+     "ma5d": 6.91,
+     "dd": -1.7,
+     "hf": true
+    },
+    {
+     "c": "002235",
+     "nm": "安妮股份",
+     "pool": "pb",
+     "lu": 1,
+     "ch": -1.51,
+     "f5": 3.199,
+     "tier": 4,
+     "streak": 1,
+     "board": "特种纸",
+     "role": [
+      "温和观察",
+      "新面孔"
+     ],
+     "tier_role": "温和观察",
+     "act_role": [
+      "新面孔"
+     ],
+     "ovt": "",
+     "nx1": null,
+     "nx4": null,
+     "demon": null,
+     "vr": 2.05,
+     "ma5d": 3.23,
+     "dd": -4.0,
      "hf": false
+    },
+    {
+     "c": "600468",
+     "nm": "百利电气",
+     "pool": "pb",
+     "lu": 1,
+     "ch": 2.46,
+     "f5": 2.954,
+     "tier": 4,
+     "streak": 1,
+     "board": "配电设备",
+     "role": [
+      "温和观察",
+      "新面孔"
+     ],
+     "tier_role": "温和观察",
+     "act_role": [
+      "新面孔"
+     ],
+     "ovt": "",
+     "nx1": null,
+     "nx4": null,
+     "demon": null,
+     "vr": 4.92,
+     "ma5d": 6.93,
+     "dd": -2.8,
+     "hf": false
+    },
+    {
+     "c": "600850",
+     "nm": "电科数字",
+     "pool": "pb",
+     "lu": 1,
+     "ch": -1.3,
+     "f5": 1.566,
+     "tier": 4,
+     "streak": 1,
+     "board": "IT服务Ⅲ",
+     "role": [
+      "温和观察",
+      "新面孔"
+     ],
+     "tier_role": "温和观察",
+     "act_role": [
+      "新面孔"
+     ],
+     "ovt": "",
+     "nx1": null,
+     "nx4": null,
+     "demon": null,
+     "vr": 2.81,
+     "ma5d": 3.79,
+     "dd": -7.3,
+     "hf": false
+    },
+    {
+     "c": "600444",
+     "nm": "国机通用",
+     "pool": "pb",
+     "lu": 1,
+     "ch": 2.18,
+     "f5": 1.04,
+     "tier": 4,
+     "streak": 1,
+     "board": "其他专用设备",
+     "role": [
+      "温和观察",
+      "新面孔"
+     ],
+     "tier_role": "温和观察",
+     "act_role": [
+      "新面孔"
+     ],
+     "ovt": "",
+     "nx1": null,
+     "nx4": null,
+     "demon": null,
+     "vr": 3.2,
+     "ma5d": 7.69,
+     "dd": -6.7,
+     "hf": false
+    },
+    {
+     "c": "002969",
+     "nm": "嘉美包装",
+     "pool": "pb",
+     "lu": 1,
+     "ch": 0.0,
+     "f5": 0.981,
+     "tier": 4,
+     "streak": 1,
+     "board": "金属包装",
+     "role": [
+      "温和观察",
+      "新面孔"
+     ],
+     "tier_role": "温和观察",
+     "act_role": [
+      "新面孔"
+     ],
+     "ovt": "",
+     "nx1": null,
+     "nx4": null,
+     "demon": null,
+     "vr": 1.99,
+     "ma5d": 5.9,
+     "dd": -3.6,
+     "hf": false
+    },
+    {
+     "c": "002935",
+     "nm": "天奥电子",
+     "pool": "pb",
+     "lu": 1,
+     "ch": -1.14,
+     "f5": 0.727,
+     "tier": 4,
+     "streak": 1,
+     "board": "军工电子Ⅲ",
+     "role": [
+      "温和观察",
+      "新面孔"
+     ],
+     "tier_role": "温和观察",
+     "act_role": [
+      "新面孔"
+     ],
+     "ovt": "",
+     "nx1": null,
+     "nx4": null,
+     "demon": null,
+     "vr": 2.5,
+     "ma5d": 4.48,
+     "dd": -3.9,
+     "hf": false
+    },
+    {
+     "c": "001382",
+     "nm": "新亚电缆",
+     "pool": "pb",
+     "lu": 1,
+     "ch": -0.9,
+     "f5": 0.723,
+     "tier": 4,
+     "streak": 1,
+     "board": "线缆部件及其他",
+     "role": [
+      "温和观察",
+      "新面孔"
+     ],
+     "tier_role": "温和观察",
+     "act_role": [
+      "新面孔"
+     ],
+     "ovt": "",
+     "nx1": null,
+     "nx4": null,
+     "demon": null,
+     "vr": 2.7,
+     "ma5d": 3.26,
+     "dd": -8.3,
+     "hf": false
+    },
+    {
+     "c": "603728",
+     "nm": "鸣志电器",
+     "pool": "sy",
+     "lu": 2,
+     "ch": -4.11,
+     "f5": 15.177,
+     "tier": 3,
+     "streak": 1,
+     "board": "电机Ⅲ",
+     "role": [
+      "中等承接"
+     ],
+     "tier_role": "中等承接",
+     "act_role": [],
+     "ovt": "",
+     "nx1": null,
+     "nx4": null,
+     "demon": null,
+     "vr": 1.4,
+     "ma5d": 6.71,
+     "dd": -4.5,
+     "hf": true
     }
    ]
   }
@@ -1066,6 +1325,55 @@
      "win": 27.3
     }
    }
+  },
+  {
+   "dp": "20261217",
+   "dc": "20261218",
+   "n_prev": 10,
+   "n_cur": 11,
+   "repeat": [],
+   "relay": [
+    {
+     "board": "其他专用设备",
+     "prev": [
+      "002009"
+     ],
+     "cur": [
+      "600444"
+     ]
+    },
+    {
+     "board": "汽车零部件",
+     "prev": [
+      "002472"
+     ],
+     "cur": [
+      "000678"
+     ]
+    }
+   ],
+   "repeat_rate": 0.0,
+   "relay_rate": 0.1818,
+   "h_prev": {
+    "1": 10,
+    "2": 0,
+    "3": 0,
+    ">=4": 0
+   },
+   "h_cur": {
+    "1": 9,
+    "2": 1,
+    "3": 1,
+    ">=4": 0
+   },
+   "ovt_stat": {
+    "未分档": {
+     "n": 10,
+     "small": true,
+     "avg1": -1.2,
+     "win": 40.0
+    }
+   }
   }
  ],
  "chains": [
@@ -1155,10 +1463,35 @@
      "demon": null,
      "prev_node": "",
      "edge": ""
+    },
+    {
+     "d": "20261218",
+     "c": "600850",
+     "nm": "电科数字",
+     "pool": "pb",
+     "lu": 1,
+     "tier": 4,
+     "streak": 1,
+     "board": "IT服务Ⅲ",
+     "tier_role": "温和观察",
+     "act_role": [
+      "新面孔"
+     ],
+     "ovt": "",
+     "ch": -1.3,
+     "f5": 1.566,
+     "vr": 2.81,
+     "ma5d": 3.79,
+     "dd": -7.3,
+     "nx1": null,
+     "nx4": null,
+     "demon": null,
+     "prev_node": "",
+     "edge": ""
     }
    ],
    "edges": [],
-   "state": ""
+   "state": "relay"
   },
   {
    "chain_id": "电网设备",
@@ -1238,10 +1571,10 @@
      "ovt": "",
      "ch": 1.48,
      "f5": 3.511,
-     "vr": 2.31,
-     "ma5d": 8.31,
-     "dd": -2.3,
-     "nx1": null,
+     "vr": null,
+     "ma5d": null,
+     "dd": null,
+     "nx1": -3.91,
      "nx4": null,
      "demon": null,
      "prev_node": "",
@@ -1745,10 +2078,10 @@
      "ovt": "",
      "ch": 2.8,
      "f5": 2.033,
-     "vr": 9.34,
-     "ma5d": 7.73,
-     "dd": -6.5,
-     "nx1": null,
+     "vr": null,
+     "ma5d": null,
+     "dd": null,
+     "nx1": 3.71,
      "nx4": null,
      "demon": null,
      "prev_node": "",
@@ -1782,6 +2115,29 @@
      "ma5d": null,
      "dd": null,
      "nx1": 4.83,
+     "nx4": null,
+     "demon": null,
+     "prev_node": "",
+     "edge": ""
+    },
+    {
+     "d": "20261218",
+     "c": "603728",
+     "nm": "鸣志电器",
+     "pool": "sy",
+     "lu": 2,
+     "tier": 3,
+     "streak": 1,
+     "board": "电机Ⅲ",
+     "tier_role": "中等承接",
+     "act_role": [],
+     "ovt": "",
+     "ch": -4.11,
+     "f5": 15.177,
+     "vr": 1.4,
+     "ma5d": 6.71,
+     "dd": -4.5,
+     "nx1": null,
      "nx4": null,
      "demon": null,
      "prev_node": "",
@@ -1966,13 +2322,38 @@
      "ovt": "",
      "ch": 0.5,
      "f5": 18.975,
-     "vr": 1.08,
-     "ma5d": 8.21,
-     "dd": -2.4,
-     "nx1": null,
+     "vr": null,
+     "ma5d": null,
+     "dd": null,
+     "nx1": -3.05,
      "nx4": null,
      "demon": null,
      "prev_node": "000559",
+     "edge": "L2"
+    },
+    {
+     "d": "20261218",
+     "c": "000678",
+     "nm": "襄阳轴承",
+     "pool": "pb",
+     "lu": 1,
+     "tier": 4,
+     "streak": 1,
+     "board": "汽车零部件",
+     "tier_role": "温和观察",
+     "act_role": [
+      "新面孔"
+     ],
+     "ovt": "",
+     "ch": 1.19,
+     "f5": 8.053,
+     "vr": 1.64,
+     "ma5d": 5.5,
+     "dd": -19.9,
+     "nx1": null,
+     "nx4": null,
+     "demon": null,
+     "prev_node": "002472",
      "edge": "L2"
     }
    ],
@@ -1981,6 +2362,12 @@
      "type": "L2",
      "from": "000559",
      "to": "002472",
+     "board": "汽车零部件"
+    },
+    {
+     "type": "L2",
+     "from": "002472",
+     "to": "000678",
      "board": "汽车零部件"
     }
    ],
@@ -2105,10 +2492,10 @@
      "ovt": "",
      "ch": -0.12,
      "f5": 6.461,
-     "vr": 1.08,
-     "ma5d": 6.99,
-     "dd": -2.1,
-     "nx1": null,
+     "vr": null,
+     "ma5d": null,
+     "dd": null,
+     "nx1": -2.71,
      "nx4": null,
      "demon": null,
      "prev_node": "",
@@ -2138,10 +2525,10 @@
      "ovt": "",
      "ch": 2.15,
      "f5": 5.891,
-     "vr": 2.21,
-     "ma5d": 5.73,
-     "dd": -6.7,
-     "nx1": null,
+     "vr": null,
+     "ma5d": null,
+     "dd": null,
+     "nx1": -3.24,
      "nx4": null,
      "demon": null,
      "prev_node": "",
@@ -2171,10 +2558,10 @@
      "ovt": "",
      "ch": -1.18,
      "f5": 5.019,
-     "vr": 1.99,
-     "ma5d": 4.65,
-     "dd": -4.1,
-     "nx1": null,
+     "vr": null,
+     "ma5d": null,
+     "dd": null,
+     "nx1": 0.6,
      "nx4": null,
      "demon": null,
      "prev_node": "",
@@ -2204,10 +2591,10 @@
      "ovt": "",
      "ch": -1.68,
      "f5": 2.184,
-     "vr": 3.51,
-     "ma5d": 4.62,
-     "dd": -5.3,
-     "nx1": null,
+     "vr": null,
+     "ma5d": null,
+     "dd": null,
+     "nx1": 3.98,
      "nx4": null,
      "demon": null,
      "prev_node": "",
@@ -2237,18 +2624,50 @@
      "ovt": "",
      "ch": 2.3,
      "f5": 2.085,
-     "vr": 2.47,
-     "ma5d": 8.74,
-     "dd": -5.6,
-     "nx1": null,
+     "vr": null,
+     "ma5d": null,
+     "dd": null,
+     "nx1": -3.21,
      "nx4": null,
      "demon": null,
      "prev_node": "",
      "edge": ""
+    },
+    {
+     "d": "20261218",
+     "c": "600444",
+     "nm": "国机通用",
+     "pool": "pb",
+     "lu": 1,
+     "tier": 4,
+     "streak": 1,
+     "board": "其他专用设备",
+     "tier_role": "温和观察",
+     "act_role": [
+      "新面孔"
+     ],
+     "ovt": "",
+     "ch": 2.18,
+     "f5": 1.04,
+     "vr": 3.2,
+     "ma5d": 7.69,
+     "dd": -6.7,
+     "nx1": null,
+     "nx4": null,
+     "demon": null,
+     "prev_node": "002009",
+     "edge": "L2"
     }
    ],
-   "edges": [],
-   "state": ""
+   "edges": [
+    {
+     "type": "L2",
+     "from": "002009",
+     "to": "600444",
+     "board": "其他专用设备"
+    }
+   ],
+   "state": "relay"
   },
   {
    "chain_id": "底盘与发动机系统",
@@ -2270,10 +2689,10 @@
      "ovt": "",
      "ch": -1.93,
      "f5": 1.349,
-     "vr": 0.64,
-     "ma5d": 3.69,
-     "dd": -4.9,
-     "nx1": null,
+     "vr": null,
+     "ma5d": null,
+     "dd": null,
+     "nx1": -4.27,
      "nx4": null,
      "demon": null,
      "prev_node": "",
@@ -2303,9 +2722,238 @@
      "ovt": "",
      "ch": -1.06,
      "f5": 1.035,
-     "vr": 7.39,
-     "ma5d": 5.51,
-     "dd": -10.1,
+     "vr": null,
+     "ma5d": null,
+     "dd": null,
+     "nx1": 0.11,
+     "nx4": null,
+     "demon": null,
+     "prev_node": "",
+     "edge": ""
+    }
+   ],
+   "edges": [],
+   "state": ""
+  },
+  {
+   "chain_id": "模拟芯片设计",
+   "board": "模拟芯片设计",
+   "nodes": [
+    {
+     "d": "20261218",
+     "c": "600877",
+     "nm": "电科芯片",
+     "pool": "pb",
+     "lu": 3,
+     "tier": 2,
+     "streak": 1,
+     "board": "模拟芯片设计",
+     "tier_role": "高标回踩",
+     "act_role": [],
+     "ovt": "",
+     "ch": 3.36,
+     "f5": 13.875,
+     "vr": 4.05,
+     "ma5d": 14.34,
+     "dd": -5.6,
+     "nx1": null,
+     "nx4": null,
+     "demon": null,
+     "prev_node": "",
+     "edge": ""
+    }
+   ],
+   "edges": [],
+   "state": ""
+  },
+  {
+   "chain_id": "通信设备",
+   "board": "通信设备",
+   "nodes": [
+    {
+     "d": "20261218",
+     "c": "600776",
+     "nm": "东方通信",
+     "pool": "pb",
+     "lu": 1,
+     "tier": 4,
+     "streak": 1,
+     "board": "通信设备",
+     "tier_role": "温和观察",
+     "act_role": [
+      "新面孔"
+     ],
+     "ovt": "",
+     "ch": 2.13,
+     "f5": 4.35,
+     "vr": 2.7,
+     "ma5d": 6.91,
+     "dd": -1.7,
+     "nx1": null,
+     "nx4": null,
+     "demon": null,
+     "prev_node": "",
+     "edge": ""
+    }
+   ],
+   "edges": [],
+   "state": ""
+  },
+  {
+   "chain_id": "特种纸",
+   "board": "特种纸",
+   "nodes": [
+    {
+     "d": "20261218",
+     "c": "002235",
+     "nm": "安妮股份",
+     "pool": "pb",
+     "lu": 1,
+     "tier": 4,
+     "streak": 1,
+     "board": "特种纸",
+     "tier_role": "温和观察",
+     "act_role": [
+      "新面孔"
+     ],
+     "ovt": "",
+     "ch": -1.51,
+     "f5": 3.199,
+     "vr": 2.05,
+     "ma5d": 3.23,
+     "dd": -4.0,
+     "nx1": null,
+     "nx4": null,
+     "demon": null,
+     "prev_node": "",
+     "edge": ""
+    }
+   ],
+   "edges": [],
+   "state": ""
+  },
+  {
+   "chain_id": "配电设备",
+   "board": "配电设备",
+   "nodes": [
+    {
+     "d": "20261218",
+     "c": "600468",
+     "nm": "百利电气",
+     "pool": "pb",
+     "lu": 1,
+     "tier": 4,
+     "streak": 1,
+     "board": "配电设备",
+     "tier_role": "温和观察",
+     "act_role": [
+      "新面孔"
+     ],
+     "ovt": "",
+     "ch": 2.46,
+     "f5": 2.954,
+     "vr": 4.92,
+     "ma5d": 6.93,
+     "dd": -2.8,
+     "nx1": null,
+     "nx4": null,
+     "demon": null,
+     "prev_node": "",
+     "edge": ""
+    }
+   ],
+   "edges": [],
+   "state": ""
+  },
+  {
+   "chain_id": "金属包装",
+   "board": "金属包装",
+   "nodes": [
+    {
+     "d": "20261218",
+     "c": "002969",
+     "nm": "嘉美包装",
+     "pool": "pb",
+     "lu": 1,
+     "tier": 4,
+     "streak": 1,
+     "board": "金属包装",
+     "tier_role": "温和观察",
+     "act_role": [
+      "新面孔"
+     ],
+     "ovt": "",
+     "ch": 0.0,
+     "f5": 0.981,
+     "vr": 1.99,
+     "ma5d": 5.9,
+     "dd": -3.6,
+     "nx1": null,
+     "nx4": null,
+     "demon": null,
+     "prev_node": "",
+     "edge": ""
+    }
+   ],
+   "edges": [],
+   "state": ""
+  },
+  {
+   "chain_id": "军工电子Ⅲ",
+   "board": "军工电子Ⅲ",
+   "nodes": [
+    {
+     "d": "20261218",
+     "c": "002935",
+     "nm": "天奥电子",
+     "pool": "pb",
+     "lu": 1,
+     "tier": 4,
+     "streak": 1,
+     "board": "军工电子Ⅲ",
+     "tier_role": "温和观察",
+     "act_role": [
+      "新面孔"
+     ],
+     "ovt": "",
+     "ch": -1.14,
+     "f5": 0.727,
+     "vr": 2.5,
+     "ma5d": 4.48,
+     "dd": -3.9,
+     "nx1": null,
+     "nx4": null,
+     "demon": null,
+     "prev_node": "",
+     "edge": ""
+    }
+   ],
+   "edges": [],
+   "state": ""
+  },
+  {
+   "chain_id": "线缆部件及其他",
+   "board": "线缆部件及其他",
+   "nodes": [
+    {
+     "d": "20261218",
+     "c": "001382",
+     "nm": "新亚电缆",
+     "pool": "pb",
+     "lu": 1,
+     "tier": 4,
+     "streak": 1,
+     "board": "线缆部件及其他",
+     "tier_role": "温和观察",
+     "act_role": [
+      "新面孔"
+     ],
+     "ovt": "",
+     "ch": -0.9,
+     "f5": 0.723,
+     "vr": 2.7,
+     "ma5d": 3.26,
+     "dd": -8.3,
      "nx1": null,
      "nx4": null,
      "demon": null,

@@ -1,0 +1,130 @@
+{
+ "ver": 1,
+ "upd": "20261218",
+ "meta": {
+  "label": "妖股池只读观察；分层/成妖为 T+4 事后回溯，非成妖概率、非买点；n<40 small 不下结论",
+  "note": "core=重点跟踪(高标+资金支撑)；watch=观察苗子；avoid=不入池留档；stage: active观察中/strong走强中/warn预警/archived已归档；traj 逐日项 d/ch/close/vsMa5/vsHigh/volR/band/status；缺数留空",
+  "thresh": {
+   "dropFromHigh": 8.0,
+   "warnFromHigh": 5.0,
+   "breakVolR": 1.2
+  },
+  "small_n": 40
+ },
+ "items": [
+  {
+   "c": "002212",
+   "nm": "天融信",
+   "pool": "pb",
+   "d0": "20261217",
+   "tier": "watch",
+   "height": 1,
+   "netQ": "Q4",
+   "dayNo": 0,
+   "stage": "active",
+   "curStatus": "idle",
+   "nx1": null,
+   "traj": []
+  },
+  {
+   "c": "002472",
+   "nm": "双环传动",
+   "pool": "pb",
+   "d0": "20261217",
+   "tier": "watch",
+   "height": 1,
+   "netQ": "Q4",
+   "dayNo": 0,
+   "stage": "active",
+   "curStatus": "idle",
+   "nx1": null,
+   "traj": []
+  },
+  {
+   "c": "002979",
+   "nm": "雷赛智能",
+   "pool": "pb",
+   "d0": "20261217",
+   "tier": "watch",
+   "height": 1,
+   "netQ": "Q4",
+   "dayNo": 0,
+   "stage": "active",
+   "curStatus": "idle",
+   "nx1": null,
+   "traj": []
+  }
+ ],
+ "stat": {
+  "n": 3,
+  "small": true,
+  "byTier": {
+   "core": 0,
+   "watch": 3,
+   "avoid": 7
+  },
+  "byStage": {
+   "active": 3,
+   "strong": 0,
+   "warn": 0,
+   "archived": 0
+  },
+  "avoid": [
+   {
+    "c": "000676",
+    "nm": "智度股份",
+    "height": 1,
+    "netQ": "Q3",
+    "pool": "pb"
+   },
+   {
+    "c": "600592",
+    "nm": "龙溪股份",
+    "height": 1,
+    "netQ": "Q3",
+    "pool": "pb"
+   },
+   {
+    "c": "603399",
+    "nm": "永杉锂业",
+    "height": 1,
+    "netQ": "Q2",
+    "pool": "pb"
+   },
+   {
+    "c": "002009",
+    "nm": "天奇股份",
+    "height": 1,
+    "netQ": "Q2",
+    "pool": "pb"
+   },
+   {
+    "c": "000546",
+    "nm": "金圆股份",
+    "height": 1,
+    "netQ": "Q1",
+    "pool": "pb"
+   },
+   {
+    "c": "603040",
+    "nm": "新坐标",
+    "height": 1,
+    "netQ": "Q1",
+    "pool": "pb"
+   },
+   {
+    "c": "603933",
+    "nm": "睿能科技",
+    "height": 1,
+    "netQ": "Q1",
+    "pool": "pb"
+   }
+  ],
+  "booked": 10,
+  "settled": 0,
+  "pending": 3,
+  "cacheLatest": "20261217",
+  "missing": 0,
+  "stale": false
+ }
+}

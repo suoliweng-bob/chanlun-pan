@@ -1,0 +1,212 @@
+{
+ "ver": 1,
+ "upd": "20261218",
+ "meta": {
+  "label": "妖股池只读观察；分层/成妖为 T+4 事后回溯，非成妖概率、非买点；n<40 small 不下结论",
+  "note": "core=重点跟踪(高标+资金支撑)；watch=观察苗子；avoid=不入池留档；stage: active观察中/strong走强中/warn预警/archived已归档；traj 逐日项 d/ch/close/vsMa5/vsHigh/volR/band/status；缺数留空",
+  "thresh": {
+   "dropFromHigh": 8.0,
+   "warnFromHigh": 5.0,
+   "breakVolR": 1.2
+  },
+  "small_n": 40
+ },
+ "items": [
+  {
+   "c": "000678",
+   "nm": "襄阳轴承",
+   "pool": "pb",
+   "d0": "20261218",
+   "tier": "watch",
+   "height": 1,
+   "netQ": "Q4",
+   "dayNo": 0,
+   "stage": "active",
+   "curStatus": "idle",
+   "nx1": null,
+   "traj": []
+  },
+  {
+   "c": "002212",
+   "nm": "天融信",
+   "pool": "pb",
+   "d0": "20261217",
+   "tier": "watch",
+   "height": 1,
+   "netQ": "Q4",
+   "dayNo": 1,
+   "stage": "warn",
+   "curStatus": "weak",
+   "nx1": -3.24,
+   "traj": [
+    {
+     "d": "20261218",
+     "ch": -3.24,
+     "close": 6.86,
+     "vsMa5": 1.36,
+     "vsHigh": -3.24,
+     "volR": 1.44,
+     "band": "down",
+     "status": "weak"
+    }
+   ]
+  },
+  {
+   "c": "002472",
+   "nm": "双环传动",
+   "pool": "pb",
+   "d0": "20261217",
+   "tier": "watch",
+   "height": 1,
+   "netQ": "Q4",
+   "dayNo": 1,
+   "stage": "warn",
+   "curStatus": "weak",
+   "nx1": -3.05,
+   "traj": [
+    {
+     "d": "20261218",
+     "ch": -3.05,
+     "close": 47.66,
+     "vsMa5": 1.09,
+     "vsHigh": -3.05,
+     "volR": 0.82,
+     "band": "down",
+     "status": "weak"
+    }
+   ]
+  },
+  {
+   "c": "002979",
+   "nm": "雷赛智能",
+   "pool": "pb",
+   "d0": "20261217",
+   "tier": "watch",
+   "height": 1,
+   "netQ": "Q4",
+   "dayNo": 1,
+   "stage": "active",
+   "curStatus": "hold",
+   "nx1": -2.71,
+   "traj": [
+    {
+     "d": "20261218",
+     "ch": -2.71,
+     "close": 55.38,
+     "vsMa5": 0.94,
+     "vsHigh": -2.71,
+     "volR": 0.89,
+     "band": "flat",
+     "status": "hold"
+    }
+   ]
+  },
+  {
+   "c": "600877",
+   "nm": "电科芯片",
+   "pool": "pb",
+   "d0": "20261218",
+   "tier": "core",
+   "height": 3,
+   "netQ": "Q4",
+   "dayNo": 0,
+   "stage": "active",
+   "curStatus": "idle",
+   "nx1": null,
+   "traj": []
+  },
+  {
+   "c": "603728",
+   "nm": "鸣志电器",
+   "pool": "sy",
+   "d0": "20261218",
+   "tier": "watch",
+   "height": 2,
+   "netQ": "Q4",
+   "dayNo": 0,
+   "stage": "active",
+   "curStatus": "idle",
+   "nx1": null,
+   "traj": []
+  }
+ ],
+ "stat": {
+  "n": 6,
+  "small": true,
+  "byTier": {
+   "core": 1,
+   "watch": 5,
+   "avoid": 8
+  },
+  "byStage": {
+   "active": 4,
+   "strong": 0,
+   "warn": 2,
+   "archived": 0
+  },
+  "avoid": [
+   {
+    "c": "600776",
+    "nm": "东方通信",
+    "height": 1,
+    "netQ": "Q3",
+    "pool": "pb"
+   },
+   {
+    "c": "002235",
+    "nm": "安妮股份",
+    "height": 1,
+    "netQ": "Q3",
+    "pool": "pb"
+   },
+   {
+    "c": "600468",
+    "nm": "百利电气",
+    "height": 1,
+    "netQ": "Q2",
+    "pool": "pb"
+   },
+   {
+    "c": "600850",
+    "nm": "电科数字",
+    "height": 1,
+    "netQ": "Q2",
+    "pool": "pb"
+   },
+   {
+    "c": "600444",
+    "nm": "国机通用",
+    "height": 1,
+    "netQ": "Q2",
+    "pool": "pb"
+   },
+   {
+    "c": "002969",
+    "nm": "嘉美包装",
+    "height": 1,
+    "netQ": "Q1",
+    "pool": "pb"
+   },
+   {
+    "c": "002935",
+    "nm": "天奥电子",
+    "height": 1,
+    "netQ": "Q1",
+    "pool": "pb"
+   },
+   {
+    "c": "001382",
+    "nm": "新亚电缆",
+    "height": 1,
+    "netQ": "Q1",
+    "pool": "pb"
+   }
+  ],
+  "booked": 11,
+  "settled": 3,
+  "pending": 3,
+  "cacheLatest": "20261218",
+  "missing": 0,
+  "stale": false
+ }
+}

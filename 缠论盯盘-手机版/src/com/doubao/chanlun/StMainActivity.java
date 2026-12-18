@@ -2237,6 +2237,7 @@ public class StMainActivity extends Activity {
         box.addView(hubRow("追踪", "T+N 台账：昨天买的今天怎么处理", Router.track(this), d));
         box.addView(hubRow("战法库", "三段五槽，各战法实测胜率", Router.tac(this), d));
         box.addView(hubRow("强势观察", "断板承接 · 高标回踩 · 首阴回调（仅观察）", Router.strong(this), d));
+        box.addView(hubRow("妖股池", "高标 + 资金支撑分层 · 四态连续在册跟踪（仅观察）", Router.demon(this), d));
 
         box.addView(hubGroup("系统"));
         box.addView(hubRow("设置", "刷新 / 推送 / 权限 / 数据源 / 清单",

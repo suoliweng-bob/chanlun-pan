@@ -5,32 +5,36 @@
    "md5": "4f73e5179e588ebdbf8a920129e5f428"
   },
   "boardflow.json": {
-   "bytes": 19596,
-   "md5": "9042e12de2b48969de311798ccf00f23"
+   "bytes": 19661,
+   "md5": "aa0fee5ddfb5b5c73c0badbe9c617480"
   },
   "boardhot.json": {
-   "bytes": 57740,
-   "md5": "6224f49bb2330e0a3f5d6df73908465a"
+   "bytes": 57940,
+   "md5": "2d47d98c899a1d0c98216d07622425bc"
   },
   "bucket_alpha.json": {
-   "bytes": 12918,
-   "md5": "8b0ad429a75b0cc193aa4d0423cfd81f"
+   "bytes": 12919,
+   "md5": "55421606380338d19da74c641f13d5f6"
   },
   "bucket_alpha_strict.json": {
-   "bytes": 13049,
-   "md5": "7f2822c6370c402377dc99ab72c8a25e"
+   "bytes": 13060,
+   "md5": "8e30cdd262c70c6d545f38dc42b1ffa3"
   },
   "chain.json": {
    "bytes": 1221,
    "md5": "bc8d619ee049d03c7e1fb2c6dad30ad4"
   },
+  "demon_pool.json": {
+   "bytes": 3653,
+   "md5": "a1b1b4baf499a8446f4091a4d3a8bddf"
+  },
   "lhb.json": {
-   "bytes": 43554,
-   "md5": "6d2ff935ea5f3fc53eeddf94719b6398"
+   "bytes": 50038,
+   "md5": "8c526837aba48880461912f704c069ce"
   },
   "lhb5.json": {
-   "bytes": 105576,
-   "md5": "7bd637c02ea4c492662a407a238ffe13"
+   "bytes": 104675,
+   "md5": "1d34ee37f9432e38f8aa340713a52465"
   },
   "maxexp.json": {
    "bytes": 1461,
@@ -41,24 +45,24 @@
    "md5": "56e0edf63668ba0778d4fefa8caf082f"
   },
   "pick.json": {
-   "bytes": 35223,
-   "md5": "04d8b67463ab6fb725eebe1ddfe87d7a"
+   "bytes": 25412,
+   "md5": "9a8e43db5282cb2e848014ccdd23bf86"
   },
   "pick_strict.json": {
-   "bytes": 20485,
-   "md5": "802d01d636c1e55311fe9f61f6c09a2b"
+   "bytes": 17858,
+   "md5": "4fc7b5c2d29b2e6d10c46dc6a46b414f"
   },
   "prof.txt": {
    "bytes": 77835,
    "md5": "4c09bcf33b105c215b2dbd2db70a48cd"
   },
   "profiles_strict.json": {
-   "bytes": 2889658,
-   "md5": "89d1cc5bd91b679cc31c2857405d13ff"
+   "bytes": 2887334,
+   "md5": "6366185489aaae616074b75cb44613aa"
   },
   "profiles_zigzag.json": {
-   "bytes": 2838990,
-   "md5": "143b26ab4be413f9c5d7fcef11f96371"
+   "bytes": 2840644,
+   "md5": "bf060b8edbedcdfce1f95884bc9710ad"
   },
   "pullback.json": {
    "bytes": 3791,
@@ -66,27 +70,27 @@
   },
   "regime.json": {
    "bytes": 152,
-   "md5": "cd3299cb2fb67cbd1ae42088b6a6db98"
+   "md5": "a35d9370c3731b06422f4678ed3a8669"
   },
   "seats.json": {
-   "bytes": 22717,
-   "md5": "431a6dc43a7d8f8eecc4d338fec637fa"
+   "bytes": 22421,
+   "md5": "3412ee82ab5f960e533ddba07c21c550"
   },
   "shouyin.json": {
    "bytes": 3173,
    "md5": "dfe867deffbc2fb6be44ae1f1091ba97"
   },
   "stock_net_strict.json": {
-   "bytes": 1915778,
-   "md5": "61a4af26ce9f2e9b9357143d84f43886"
+   "bytes": 1906534,
+   "md5": "0c907a916fcb2262637c93db6439b0ae"
   },
   "stock_net_zigzag.json": {
-   "bytes": 1910043,
-   "md5": "d16a369660245561eb1ea0e92037da8d"
+   "bytes": 1905095,
+   "md5": "3cbc5f362503c9c0820e38823bee65d0"
   },
   "stockflow.json": {
-   "bytes": 114082,
-   "md5": "1ee4bc41b353779265825b144251cf67"
+   "bytes": 114913,
+   "md5": "ed8ce419bdcb4f42fe9f4c21c16ac9da"
   },
   "strong_daily.json": {
    "bytes": 30532,
@@ -97,30 +101,30 @@
    "md5": "7f3a6ed0a8c968c85a18544fd766622e"
   },
   "tactics.json": {
-   "bytes": 63294,
-   "md5": "2d04a773580705d8b02df6f878faca59"
+   "bytes": 63300,
+   "md5": "cd2559090b2c0ed3d4032e00ab60d071"
   },
   "tactics_strict.json": {
-   "bytes": 78660,
-   "md5": "33e130b5f7264b4df9686ff2bb2a8648"
+   "bytes": 78642,
+   "md5": "161b9a6d16fc02545eada5565d16921b"
   },
   "track.json": {
-   "bytes": 8510617,
-   "md5": "4a7c52e6608aaa6c31f711ee54289b47"
+   "bytes": 8520162,
+   "md5": "77317b98adacbacb3d13c974ea5bdd2f"
   },
   "track_strict.json": {
-   "bytes": 8489262,
-   "md5": "14b083234c2ccb1f6469cf0c91a5b075"
+   "bytes": 8495699,
+   "md5": "a6fb2f5191fc3b994c4b24681eee75f7"
   },
   "wr_strict.json": {
-   "bytes": 51936,
-   "md5": "23d3841a2e31ac236258ee7f1175d455"
+   "bytes": 51952,
+   "md5": "f4142eebfedbd522c1356d0882b00f6f"
   },
   "wr_zigzag.json": {
-   "bytes": 51802,
-   "md5": "591753ddb123f18e86814d6a29b55e47"
+   "bytes": 51841,
+   "md5": "c32be4ce7bf4d2870ff899f2486fa41c"
   }
  },
- "n": 30,
- "ver": "20261217-2004"
+ "n": 31,
+ "ver": "20261218-1945"
 }

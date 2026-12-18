@@ -45,8 +45,25 @@ public final class Strong {
         public String ovTier = "";   // 收盘档承接分层：strong/hold/flat/down/weak/broken；盘中档为空
     }
 
+    /**
+     * P2 盘中异动事件（intraday.json 的 events[]）：触板 limit / 放量 volume / 破位 break。
+     * 与 PC 端 /api/strong.events 同一口径；只读浏览，不回改台账 tier/stage/分层结论。
+     * 字段：ts 毫秒时点、qt 行情时间串、c 代码、nm 名称、pool 来源池（pullback/shouyin/demon）、
+     * type 事件类型、p 时点价、chgp 毛涨跌、vr 量比。缺数留空，不补 0、不造行情。
+     */
+    public static final class Evt {
+        public String c = "", nm = "", pool = "", type = "", qt = "";
+        public double p = 0, chgp = 0, vr = 0;
+        public long ts = 0;
+    }
+
     static String date = "", src = "", ovDate = "";
     static boolean ok = false;
+    // P2 盘中派生段（intraday.json）：events 当日累积事件流；intrN=在册轨迹只数，intrLive=是否交易时段。
+    static final List<Evt> EVENTS = new ArrayList<Evt>();
+    static String intrDate = "";
+    static boolean intrLive = false;
+    static int intrN = 0;
     static final List<Row> PB = new ArrayList<Row>();
     static final List<Row> SY = new ArrayList<Row>();
 
@@ -143,6 +160,23 @@ public final class Strong {
         public final List<TTraj> traj = new ArrayList<TTraj>();
     }
 
+    /** 妖股池独立台账条目（demon_pool.json）：tier=core 重点跟踪 / watch 观察苗子；四态 stage=active/strong/warn/archived。
+     *  与强榜三池物理隔离，只做形态观察；分层/成妖为 T+4 事后回溯，非成妖概率。 */
+    public static final class DmItem {
+        public String c = "", nm = "", pool = "", d0 = "", tier = "", stage = "", curStatus = "";
+        public int height, dayNo;
+        public String netQ = "";
+        public Double nx1;
+        public double price, chgp;            // P1 盘中快照（腾讯报价），缺数留 0 不显示
+        public final List<TTraj> traj = new ArrayList<TTraj>();
+    }
+
+    /** 不入池留档：高标/净额组合未达观察门槛，仅留档不进跟踪。 */
+    public static final class DmAvoid {
+        public String c = "", nm = "", netQ = "", pool = "";
+        public int height;
+    }
+
     /** 状态归类码：只读复用产线已有 ovt/act_role，不自造阈值、不反推档位。 */
     public static final int ST_STRONG = 0, ST_HOLD = 1, ST_WEAK = 2, ST_BAD = 3, ST_IDLE = 4;
 
@@ -158,8 +192,17 @@ public final class Strong {
     static int watchPending = 0, watchBooked = 0;
     static String trackAsof = "";
     static boolean tOk = false;
+
+    // ---- 妖股池独立台账（demon_pool.json，只读陈列，与强榜三池隔离）----
+    static final List<DmItem> DM_ITEMS = new ArrayList<DmItem>();
+    static final List<DmAvoid> DM_AVOID = new ArrayList<DmAvoid>();
+    static String dmAsof = "";
+    static boolean dmOk = false, dmSmall = false;
+    static int dmPending = 0, dmBooked = 0;
     /** 最新一批按代码索引，供当日名单 join 角色/承接档/连续天数。 */
     static final Map<String, DRow> LATEST = new HashMap<String, DRow>();
+    /** 跨全部批次/链节点按代码索引名称，供接力链、复现票代码反查名称（查不到留代码，不造名）。 */
+    static final Map<String, String> NAME_BY_CODE = new HashMap<String, String>();
 
     private Strong() { }
 
@@ -177,6 +220,8 @@ public final class Strong {
         mergeOverlay(c);
         loadDaily(c);
         loadTrack(c);
+        loadDemon(c);
+        loadIntraday(c);
         ok = !PB.isEmpty() || !SY.isEmpty();
         return ok;
     }
@@ -186,6 +231,7 @@ public final class Strong {
         DDAYS.clear();
         DLINKS.clear();
         DCHAINS.clear();
+        NAME_BY_CODE.clear();
         dAsof = "";
         dOk = false;
         String s = read(c, "strong_daily.json");
@@ -348,6 +394,10 @@ public final class Strong {
                 DDay last = DDAYS.get(DDAYS.size() - 1);
                 for (DRow r : last.rows) if (!r.c.isEmpty()) LATEST.put(r.c, r);
             }
+            for (DDay dd : DDAYS) for (DRow r : dd.rows)
+                if (!r.c.isEmpty() && !r.nm.isEmpty()) NAME_BY_CODE.put(r.c, r.nm);
+            for (DChain ch : DCHAINS) for (DNode n : ch.nodes)
+                if (!n.c.isEmpty() && !n.nm.isEmpty()) NAME_BY_CODE.put(n.c, n.nm);
         } catch (Throwable ignore) { }
     }
 
@@ -465,6 +515,75 @@ public final class Strong {
         } catch (Throwable ignore) { }
     }
 
+    /** 读妖股池独立台账（demon_pool.json）：在池条目 + 不入池留档 + 四态统计；缺表留空，不补 0、不造数。 */
+    static void loadDemon(Context c) {
+        DM_ITEMS.clear();
+        DM_AVOID.clear();
+        dmAsof = "";
+        dmOk = false;
+        dmSmall = false;
+        dmPending = 0;
+        dmBooked = 0;
+        String s = read(c, "demon_pool.json");
+        if (s == null || s.length() < 20) return;
+        try {
+            JSONObject j = new JSONObject(s);
+            dmAsof = j.optString("upd", "");
+            JSONObject st = j.optJSONObject("stat");
+            if (st != null) {
+                dmSmall = st.optBoolean("small", false);
+                dmPending = st.optInt("pending", 0);
+                dmBooked = st.optInt("booked", 0);
+                JSONArray av = st.optJSONArray("avoid");
+                for (int i = 0; av != null && i < av.length(); i++) {
+                    JSONObject ao = av.optJSONObject(i);
+                    if (ao == null) continue;
+                    DmAvoid a = new DmAvoid();
+                    a.c = ao.optString("c", "");
+                    a.nm = ao.optString("nm", "");
+                    a.height = ao.optInt("height", 0);
+                    a.netQ = ao.optString("netQ", "");
+                    a.pool = ao.optString("pool", "");
+                    DM_AVOID.add(a);
+                }
+            }
+            JSONArray ia = j.optJSONArray("items");
+            for (int i = 0; ia != null && i < ia.length(); i++) {
+                JSONObject io = ia.optJSONObject(i);
+                if (io == null) continue;
+                DmItem it = new DmItem();
+                it.c = io.optString("c", "");
+                it.nm = io.optString("nm", "");
+                it.pool = io.optString("pool", "");
+                it.d0 = io.optString("d0", "");
+                it.tier = io.optString("tier", "");
+                it.height = io.optInt("height", 0);
+                it.netQ = io.optString("netQ", "");
+                it.dayNo = io.optInt("dayNo", 0);
+                it.stage = io.optString("stage", "");
+                it.curStatus = io.optString("curStatus", "");
+                it.nx1 = optD(io, "nx1");
+                JSONArray ta = io.optJSONArray("traj");
+                for (int k = 0; ta != null && k < ta.length(); k++) {
+                    JSONObject to = ta.optJSONObject(k);
+                    if (to == null) continue;
+                    TTraj tr = new TTraj();
+                    tr.d = to.optString("d", "");
+                    tr.band = to.optString("band", "");
+                    tr.status = to.optString("status", "");
+                    tr.ch = optD(to, "ch");
+                    tr.close = optD(to, "close");
+                    tr.vsMa5 = optD(to, "vsMa5");
+                    tr.vsHigh = optD(to, "vsHigh");
+                    tr.volR = optD(to, "volR");
+                    it.traj.add(tr);
+                }
+                DM_ITEMS.add(it);
+            }
+            dmOk = !DM_ITEMS.isEmpty() || st != null;
+        } catch (Throwable ignore) { }
+    }
+
     /** 合并 T+1 三档对照快照（strong_overlay.json）；缺表/缺票留空，不补 0、不造数。 */
     static void mergeOverlay(Context c) {
         String s = read(c, "strong_overlay.json");
@@ -505,6 +624,44 @@ public final class Strong {
                     if ("null".equals(t)) t = "";
                     ov.ovTier = t;
                 }
+            }
+        } catch (Throwable ignore) { }
+    }
+
+    /**
+     * P2 读盘中派生表 intraday.json（后端 IntradayScan 落盘，静态版随 ptr/CDN 下发）。
+     * 解析当日 events 事件流与在册轨迹只数 / 交易时段标记；缺表给空壳，不补 0、不造行情。
+     * 旧数据无 pool 字段时沿用 PC 兜底口径：不进 demon 视图、归入 strong 视图。
+     */
+    static void loadIntraday(Context c) {
+        EVENTS.clear();
+        intrDate = "";
+        intrLive = false;
+        intrN = 0;
+        String s = read(c, "intraday.json");
+        if (s == null || s.length() < 5) return;
+        try {
+            JSONObject j = new JSONObject(s);
+            intrDate = j.optString("date", "");
+            intrLive = j.optBoolean("live", false);
+            JSONObject watch = j.optJSONObject("watch");
+            intrN = watch == null ? 0 : watch.length();
+            JSONArray ev = j.optJSONArray("events");
+            for (int i = 0; ev != null && i < ev.length(); i++) {
+                JSONObject o = ev.optJSONObject(i);
+                if (o == null) continue;
+                Evt e = new Evt();
+                e.c = o.optString("c", "");
+                e.nm = o.optString("nm", "");
+                e.pool = o.optString("pool", "");
+                e.type = o.optString("type", "");
+                e.qt = o.optString("qt", "");
+                e.p = o.optDouble("p", 0);
+                e.chgp = o.optDouble("chgp", 0);
+                e.vr = o.optDouble("vr", 0);
+                e.ts = o.optLong("ts", 0);
+                if (e.c.isEmpty()) continue;
+                EVENTS.add(e);
             }
         } catch (Throwable ignore) { }
     }
@@ -579,11 +736,44 @@ public final class Strong {
     public static int watchBooked() { return watchBooked; }
     public static boolean trackOk() { return tOk; }
 
+    public static List<DmItem> demonItems() { return DM_ITEMS; }
+    public static List<DmAvoid> demonAvoid() { return DM_AVOID; }
+    public static boolean demonOk() { return dmOk; }
+    public static boolean demonSmall() { return dmSmall; }
+    public static String demonAsof() { return dmAsof; }
+    public static int demonPending() { return dmPending; }
+    public static int demonBooked() { return dmBooked; }
+
+    /** P2 全量当日事件流（未分池）。 */
+    public static List<Evt> events() { return EVENTS; }
+
+    /**
+     * 按视图分池事件流，口径与 PC renderEventsInto 一致：
+     * scope=demon 只看妖股池在册事件（pool=="demon"）；scope=strong 只看回踩/首阴在册事件（pool!="demon"）。
+     */
+    public static List<Evt> events(String scope) {
+        List<Evt> out = new ArrayList<Evt>();
+        for (Evt e : EVENTS) {
+            if ("demon".equals(scope) ? "demon".equals(e.pool) : !"demon".equals(e.pool)) out.add(e);
+        }
+        return out;
+    }
+    public static boolean intradayLive() { return intrLive; }
+    public static int intradayN() { return intrN; }
+    public static String intradayDate() { return intrDate; }
+
     private static Double optD(JSONObject o, String k) {
         Object v = o.opt(k);
         return (v == null || v == JSONObject.NULL) ? null : o.optDouble(k, 0);
     }
     public static DRow latestByCode(String c) { return c == null ? null : LATEST.get(c); }
+
+    /** 按代码反查跨批次名称；查不到返回空串（端上保留代码，不造名）。 */
+    public static String nameOf(String c) {
+        if (c == null || c.isEmpty()) return "";
+        String nm = NAME_BY_CODE.get(c);
+        return nm == null ? "" : nm;
+    }
 
     /** 表头口径一行：哪天的、各榜几只、来源 */
     public static String head() {

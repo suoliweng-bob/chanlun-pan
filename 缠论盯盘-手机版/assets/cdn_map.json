@@ -28,5 +28,6 @@
  "pullback.json": "https://raw.githubusercontent.com/suoliweng-bob/chanlun-ptr/main/ptr/pullback.json",
  "shouyin.json": "https://raw.githubusercontent.com/suoliweng-bob/chanlun-ptr/main/ptr/shouyin.json",
  "strong_overlay.json": "https://raw.githubusercontent.com/suoliweng-bob/chanlun-ptr/main/ptr/strong_overlay.json",
- "strong_daily.json": "https://raw.githubusercontent.com/suoliweng-bob/chanlun-ptr/main/ptr/strong_daily.json"
+ "strong_daily.json": "https://raw.githubusercontent.com/suoliweng-bob/chanlun-ptr/main/ptr/strong_daily.json",
+ "demon_pool.json": "https://raw.githubusercontent.com/suoliweng-bob/chanlun-ptr/main/ptr/demon_pool.json"
 }

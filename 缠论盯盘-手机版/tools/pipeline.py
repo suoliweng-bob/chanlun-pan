@@ -254,12 +254,16 @@ LAYERS = [
        # 滚动统计各梯队命中率；台账性质，不进 CDN 分发清单（同 tomorrow_track）。
        ["strong_track.py"],
        # 2026-12-16：台账派生逐日走妖观察对比（跨批关联/接力/承接去向/走妖分层），端上只读陈列。
-       ["strong_daily.py"]],
+       ["strong_daily.py"],
+       # 2026-12-18：妖股池派生台账（独立于强榜三池）：core/watch/avoid 分层 + 连续在册 + 四态状态机，
+       # 回放标定口径见 tools/calib_demon_pool.md；端上只读观察陈列，不出买卖点。
+       ["demon_pool.py"]],
       ["../assets/lhb.json", "../assets/lhb5.json", "../assets/boardhot.json",
        "../assets/boardflow.json", "../assets/seats.json", "../assets/tomorrow_track.json",
        "../assets/pattern_stats.json",
        "../assets/pullback.json", "../assets/shouyin.json",
        "../assets/strong_track.json", "../assets/strong_daily.json",
+       "../assets/demon_pool.json",
        "ann_cov_all.json"],
       note="东财榜单 18:00 后才齐；本层只算不发，日期一致性由 L5 的发布校验把关。"
            "12-09 起依赖从 L4 改为 L0：本层六支脚本只读 tools/cache/_kl、静态 board.json（12-04 后无每日更新）"

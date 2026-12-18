@@ -92,6 +92,8 @@ public class Serve {
         LhbScan.start(assets, dataDir);
         // 强榜 T+1 三档对照（早盘 10:00 / 午盘 11:35 / 收盘 15:05），只读观察，自己转。
         StrongOverlay.start(assets, dataDir);
+        // P2-a：在册票盘中轨迹累积 + 异动事件流（10 分钟一轮，交易时段采集；只读观察，不回写台账分层）。
+        IntradayScan.start(assets, dataDir);
 
         String jh = System.getProperty("java.home");
         boolean win = System.getProperty("os.name", "").toLowerCase().contains("win");
@@ -2878,11 +2880,22 @@ public class Serve {
         org.json.JSONObject dl = assetDoc("strong_daily.json");
         o.put("track", tr != null ? tr : new org.json.JSONObject());
         o.put("daily", dl != null ? dl : new org.json.JSONObject());
+        // 妖股池独立观察台账（分层/连续在册/四态轨迹，只读陈列，与强榜三池物理隔离）；缺表给空壳，前端按空渲染。
+        org.json.JSONObject dm = assetDoc("demon_pool.json");
+        o.put("demon", dm != null ? dm : new org.json.JSONObject());
         // T+1 三档对照快照（早盘/午盘/收盘）；缺文件时为空壳，前端按 pending 渲染。
         try {
             o.put("overlay", StrongOverlay.read());
         } catch (Throwable ignore) {
             o.put("overlay", new org.json.JSONObject());
+        }
+        // P2-a 盘中派生：在册票当日轨迹（intraday.watch）与异动事件流（events）；只读快照，分层/成妖仍离线台账 T+4 回溯。
+        try {
+            o.put("intraday", IntradayScan.read());
+            o.put("events", IntradayScan.eventsJson());
+        } catch (Throwable ignore) {
+            o.put("intraday", new org.json.JSONObject());
+            o.put("events", new org.json.JSONArray());
         }
         return new String[]{"200 OK", o.toString()};
     }
