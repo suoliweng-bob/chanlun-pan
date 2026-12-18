@@ -2910,10 +2910,12 @@ public class Serve {
         // 跨批跟踪台账（streak 连续在榜 / 已结算 T+1/T+4 / 承接档）与逐日对比表（复现 / 同板接力 / 承接去向）；缺表给空壳，前端按空渲染，不补 0、不编造。
         org.json.JSONObject tr = assetDoc("strong_track.json");
         org.json.JSONObject dl = assetDoc("strong_daily.json");
+        attachBoardInd(tr);   // T11：在榜台账行按 code 反查所属板块，供前端板块回链
         o.put("track", tr != null ? tr : new org.json.JSONObject());
         o.put("daily", dl != null ? dl : new org.json.JSONObject());
         // 妖股池独立观察台账（分层/连续在册/四态轨迹，只读陈列，与强榜三池物理隔离）；缺表给空壳，前端按空渲染。
         org.json.JSONObject dm = assetDoc("demon_pool.json");
+        attachBoardInd(dm);   // T11：妖股池行同口径反查板块
         o.put("demon", dm != null ? dm : new org.json.JSONObject());
         // T+1 三档对照快照（早盘/午盘/收盘）；缺文件时为空壳，前端按 pending 渲染。
         try {
@@ -2930,6 +2932,27 @@ public class Serve {
             o.put("events", new org.json.JSONArray());
         }
         return new String[]{"200 OK", o.toString()};
+    }
+
+    /**
+     * T11：台账行 / 妖股池行按 code 反查所属板块注入 `ind`，供前端板块回链。
+     * 覆盖顶层 `items[]` 与 `watch.items[]`；取不到板块留空串，不编"其他"，不补 0。
+     */
+    static void attachBoardInd(org.json.JSONObject o) {
+        if (o == null) return;
+        java.util.List<org.json.JSONArray> arrs = new java.util.ArrayList<org.json.JSONArray>();
+        arrs.add(o.optJSONArray("items"));
+        org.json.JSONObject w = o.optJSONObject("watch");
+        if (w != null) arrs.add(w.optJSONArray("items"));
+        for (org.json.JSONArray a : arrs) {
+            if (a == null) continue;
+            for (int i = 0; i < a.length(); i++) {
+                org.json.JSONObject r = a.optJSONObject(i);
+                if (r == null) continue;
+                String c = r.optString("c", "");
+                if (c.length() == 6) r.put("ind", indOf(c));
+            }
+        }
     }
 
     /**

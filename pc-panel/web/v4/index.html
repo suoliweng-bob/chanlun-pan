@@ -1066,6 +1066,8 @@ html[data-theme="light"] .logbox .ln{color:#3C4A5A}
 .mrow .dstk{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .mrow .indlk{cursor:pointer;border-bottom:1px dotted transparent}
 .mrow .indlk:hover{color:var(--gold);border-bottom-color:var(--gold)}
+.std-meta .indlk,.dm-meta .indlk{cursor:pointer;border-bottom:1px dotted transparent}
+.std-meta .indlk:hover,.dm-meta .indlk:hover{color:var(--gold);border-bottom-color:var(--gold)}
 .madd{margin-left:8px;flex:0 0 auto;height:22px;padding:0 10px;font-size:11px;cursor:pointer;
   background:#1b2a1c;color:#9fe8b6;border:1px solid #2f6b43;border-radius:3px}
 .madd:hover{color:#c6ffd9;border-color:#4dd17b}
@@ -6660,6 +6662,7 @@ function dmRowHtml(it){
     + dmTrajHtml(it.traj) + "</div>"
     + '<div class="dm-meta"><span>入池 ' + esc(it.d0 || "—") + "</span><span>第 " + (it.dayNo || 0) + " 天</span>"
     + "<span>高 " + (it.height || 0) + "板</span><span>" + esc(it.netQ || "—") + "</span>"
+    + (it.ind ? '<span class="indlk" data-board="'+esc(it.ind)+'">'+esc(it.ind)+"</span>" : "")
     + '<span class="dm-px" data-k="price"><span class="dim">—</span></span>'
     + '<span data-k="chgp"></span>' + dmStagePill(it.stage) + "</div>"
     + "</div>";
@@ -6706,6 +6709,7 @@ function renderDemon(){
       var c = this.getAttribute("data-code");
       if (c){ select(c); DET = null; DETCODE = ""; switchView("detail"); }
     };
+    bindIndlk(rows[i]);
   }
   renderEvents();
   // 渲染后主动补一次取价，不等下一拍心跳（收盘态心跳 60s，避免切视图后价格暂显 —）
@@ -6896,7 +6900,7 @@ function stRowHtml(r, i){
     + '<div class="r num">' + (i + 1) + '</div>'
     + '<div class="code">' + esc(r.code) + '</div>'
     + '<div class="name" title="' + esc(r.name) + '">' + esc(r.name) + '</div>'
-    + '<div class="dim" title="' + esc(r.bname || "—") + '">' + esc(r.bname || "—") + '</div>'
+    + '<div class="dim" title="' + esc(r.bname || "—") + '">' + (r.bname ? '<span class="indlk" data-board="' + esc(r.bname) + '">' + esc(r.bname) + '</span>' : "—") + '</div>'
     + '<div class="r ' + cls(r.ch) + '" data-k="price">' + fmt2(r.price) + '</div>'
     + '<div class="r ' + cls(r.ch) + '" data-k="chgp">' + pct(r.ch) + '</div>'
     + '<div><span class="sttier ' + t[1] + '">' + t[0] + '</span></div>'
@@ -6981,6 +6985,7 @@ function stRenderSeg(rows, boxId, headId, title){
       var c = this.getAttribute("data-code");
       if (c && SH && SH.pool && SH.pool.indexOf(c) >= 0){ select(c); DET=null; DETCODE=""; switchView("detail"); }
     };
+    bindIndlk(tr);
   }
   stCollapseTags(box);
 }
@@ -7055,6 +7060,18 @@ function chainRoleRank(roles){
 }
 
 /* 行点击代理：池内进详情，池外提示；抽成函数供各分段复用 */
+/* T11：行内板块名 chip 点击跳板块视图（拦截行内详情跳转）；只读回链，不跨页带指令。 */
+function bindIndlk(row){
+  var el=row.querySelector(".indlk");
+  if(!el||!el.textContent||el.textContent==="—") return;
+  el.title="看「"+el.textContent+"」这个板块";
+  el.onclick=function(ev){
+    ev.stopPropagation();
+    var b=el.textContent;
+    switchView("board");
+    setTimeout(function(){ openBoardOf(b); }, 60);
+  };
+}
 function bindStdRows(box){
   if(!box) return;
   var rows=box.querySelectorAll(".std-row");
@@ -7074,6 +7091,7 @@ function bindStdRows(box){
       if(!c2) return;
       if(SH&&SH.pool&&SH.pool.indexOf(c2)>=0){ select(c2); DET=null; DETCODE=""; switchView("detail"); }
     };
+    bindIndlk(row);
   }
 }
 
@@ -7381,6 +7399,7 @@ function stdWatchRowHtml(it){
   meta.push('第 '+(it.dayNo||0)+' 天');
   if(it.d0) meta.push('入池 '+stdDay(it.d0));
   if(it.pool) meta.push(esc(it.pool));
+  if(it.ind) meta.push('<span class="indlk" data-board="'+esc(it.ind)+'">'+esc(it.ind)+'</span>');
   var title=(SH&&SH.pool&&SH.pool.indexOf(it.c)>=0)?"点进个股详情":"该票不在当前观察池，仅形态观察";
   return '<div class="std-row" data-code="'+esc(it.c||"")+'" title="'+esc(title)+'">'
     +'<div class="std-l1"><span class="std-nm">'+esc(it.nm||"")+'<span class="code">'+esc(it.c||"")+'</span></span>'
