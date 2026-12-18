@@ -37,10 +37,9 @@ ASSETS = os.path.join(ROOT, 'assets')
 # 这些不是「表」，是配置或自身产物：跟包走、不该投递
 # pattern_stats.json（11.29.0）是审计留档：它的内容已经并进 lhb.json 的 pat 段，
 # 单独投递只会把指针从 32 张推到 33 张，打乱手机端「按序取前 N 张」的位置，所以不投。
-SKIP_EXACT = {'cdn_map.json', 'ptr.txt', 'state.json', 'pattern_stats.json',
-               # intraday.json 是包内空态兜底，A 链路（可写托管）未打通前不纳入公网投递；
-               # 待第二步接入指针清单后再移除此排除。
-               'intraday.json'}
+# intraday.json：T4 起纳入 ptr 静态清单同源下发。口径=盘后/隔日快照同源（非盘中实时）；
+# 包内这份是盘后空态兜底，后端盘中派生表经固定地址指针覆盖，缺数留空不补 0、不造事件史。
+SKIP_EXACT = {'cdn_map.json', 'ptr.txt', 'state.json', 'pattern_stats.json'}
 SKIP_PREFIX = ('tbl_digest',)
 SKIP_SUFFIX = ('.md5',)
 

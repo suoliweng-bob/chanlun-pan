@@ -55,6 +55,8 @@ NEED = [
     "strong_daily.json",
     # 2026-12-18：妖股池派生台账（独立观察池：分层/连续在册/四态轨迹，只读陈列）
     "demon_pool.json",
+    # 2026-12-19：盘中观察事件流派生表（events/watch/live/date），盘后/隔日同源，包内空态兜底
+    "intraday.json",
 ]
 
 
