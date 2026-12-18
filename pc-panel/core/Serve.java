@@ -2869,6 +2869,9 @@ public class Serve {
                 ? pb.optJSONArray("rows") : new org.json.JSONArray();
         org.json.JSONArray syRows = sy != null && sy.optJSONArray("rows") != null
                 ? sy.optJSONArray("rows") : new org.json.JSONArray();
+        // T6/G4：按 code 对齐资金口径——当日净额 + 近 3/5 日主力方向；复用 StockFlow/FlowArch 既有口径，缺数留空不补 0。
+        attachStrongFund(pbRows);
+        attachStrongFund(syRows);
         String day = pb != null && !pb.optString("day", "").isEmpty()
                 ? pb.optString("day", "") : (sy != null ? sy.optString("day", "") : "");
         o.put("pullback", pb != null ? pb : new org.json.JSONObject().put("rows", pbRows));
@@ -2898,6 +2901,52 @@ public class Serve {
             o.put("events", new org.json.JSONArray());
         }
         return new String[]{"200 OK", o.toString()};
+    }
+
+    /**
+     * T6/G4：强榜行按 code 对齐资金口径。
+     *  ① sf 当日净额（亿，StockFlow，与资金视图同一明细；缺数 null，不当 0）；
+     *  ② n3/d3、n5/d5 近 3/5 日主力净额与方向（本机归档 FlowArch.main 序列，复用资金节奏口径：
+     *     缺档不补 0、窗口样本不足留空；方向 = 窗口累计净额符号，1 流入 / -1 流出 / 0 平）。
+     */
+    static void attachStrongFund(org.json.JSONArray rows) {
+        if (rows == null || rows.length() == 0) return;
+        try { StockFlow.load(octx()); } catch (Throwable ignore) { }
+        for (int i = 0; i < rows.length(); i++) {
+            org.json.JSONObject r = rows.optJSONObject(i);
+            if (r == null) continue;
+            String code = r.optString("code", "");
+            if (code.length() != 6) continue;
+            Double sf = StockFlow.of(code);
+            if (sf == null) r.put("sf", org.json.JSONObject.NULL);
+            else r.put("sf", r2(sf.doubleValue()));
+            try {
+                org.json.JSONObject fa = FlowArch.read(dataDir.toFile(), code, 5);
+                org.json.JSONArray days = fa.optJSONArray("days");
+                java.util.List<Double> main = new java.util.ArrayList<Double>();
+                for (int j = 0; days != null && j < days.length(); j++) {
+                    org.json.JSONObject x = days.optJSONObject(j);
+                    if (x == null || x.isNull("main")) continue;
+                    main.add(x.optDouble("main"));
+                }
+                putFundWindow(r, main, 3, "n3", "d3");
+                putFundWindow(r, main, 5, "n5", "d5");
+            } catch (Throwable ignore) { }
+        }
+    }
+
+    /** 窗口累计净额与方向；样本不足 w 天留空（净额 NULL、方向 0）。 */
+    static void putFundWindow(org.json.JSONObject r, java.util.List<Double> main, int w, String nk, String dk) {
+        int n = main.size();
+        if (n < w) {
+            r.put(nk, org.json.JSONObject.NULL);
+            r.put(dk, 0);
+            return;
+        }
+        double sum = 0;
+        for (int j = n - w; j < n; j++) sum += main.get(j);
+        r.put(nk, r2(sum));
+        r.put(dk, sum > 0 ? 1 : (sum < 0 ? -1 : 0));
     }
 
     static String[] moneyJson(String qs) {

@@ -6875,6 +6875,8 @@ function stRowHtml(r, i){
     + '<div>' + stCompareCell(r) + '</div></div>';
   var sub = '<div class="strow st-sub' + (pool ? " pool" : " nopool") + '" data-code="' + esc(r.code) + '">'
     + '<span class="sub">5日主力 ' + (r.f5 == null ? "—" : Number(r.f5).toFixed(2)) + '亿</span>'
+    + '<span class="sub">当日净额 <span class="' + cls(r.sf) + '">' + (r.sf == null ? "—" : Number(r.sf).toFixed(2) + "亿") + '</span></span>'
+    + '<span class="sub">3日 <span class="' + cls(r.n3) + '">' + (r.n3 == null ? "—" : Number(r.n3).toFixed(2)) + '</span> · 5日 <span class="' + cls(r.n5) + '">' + (r.n5 == null ? "—" : Number(r.n5).toFixed(2)) + '</span></span>'
     + '<span class="sub">量比 ' + (r.vr == null ? "—" : Number(r.vr).toFixed(2)) + '</span>'
     + '<span class="sub">20日均额 ' + (r.amt == null ? "—" : Number(r.amt).toFixed(2) + "亿") + '</span>'
     + '<span class="sub ' + cls(r.ma5d) + '">距MA5 ' + (r.ma5d == null ? "—" : pct(r.ma5d)) + '</span>'
