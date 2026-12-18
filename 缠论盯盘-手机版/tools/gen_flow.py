@@ -15,7 +15,7 @@
   取不到的票不计入、不补 0（补 0 会把「没数据」算成「资金持平」）
 
 用法：python3 gen_flow.py [YYYYMMDD]
-产物：assets/boardflow.json（当日板块净额）、assets/boardflow_hist.json（滚动 8 日板块净额快照）
+产物：assets/boardflow.json（当日板块净额）、assets/boardflow_hist.json（滚动 20 日板块净额快照）
 """
 import concurrent.futures as cf
 import io
@@ -30,7 +30,7 @@ ROOT = os.path.dirname(HERE)
 ASSETS = os.path.join(ROOT, "assets")
 
 MIN_N = 5            # 板块参评门槛（有数据成分数）
-HIST_KEEP = 8        # 板块滚动历史保留交易日数（供读取端算进退/节奏/连续）
+HIST_KEEP = 20       # 板块滚动历史保留交易日数（拍板3：统一 20 个交易日，供读取端算进退/节奏/连续）
 WORKERS = 8
 UA = ("Mozilla/5.0 (Linux; Android 12) AppleWebKit/537.36 (KHTML, like Gecko) "
       "Chrome/120.0 Mobile Safari/537.36")

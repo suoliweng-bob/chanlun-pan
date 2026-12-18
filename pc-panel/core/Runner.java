@@ -421,6 +421,8 @@ public class Runner {
      *  一天一份、同名覆盖：产线给的是收盘口径，同名就是同一份内容，盘中重跑也不会写坏。
      *  每行用数组不用对象——189 个板块 × 20 天，键名重复 189 遍纯属浪费。
      *  行序：名 / 热度 / 当日涨幅中位 / 5日 / 上涨占比 / 额环比 / 涨停 / 在榜 / 净额 */
+    private static final int BOARD_HIST_KEEP = 20;   // 拍板3：板块序列保留最近 20 个交易日
+
     private static void writeBoardHist(File base, String ymd, JSONArray bs) {
         if (ymd == null || ymd.length() != 8 || bs == null) return;
         try {
@@ -456,9 +458,32 @@ public class Runner {
             } finally { fo.close(); }
             java.nio.file.Files.move(tmp.toPath(), dst.toPath(),
                     java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+            pruneDailyDir(dir, BOARD_HIST_KEEP);
         } catch (Throwable e) {
             // 落盘失败不能连累当轮板面：页面照出，历史缺哪天由接口如实标缺失
             System.err.println("BOARDHIST 落盘失败: " + e);
+        }
+    }
+
+    /** 按日期文件名（YYYYMMDD.json）只保留最近 keep 份，其余最旧档删除；写历史失败不影响当日主产物。 */
+    private static void pruneDailyDir(File dir, int keep) {
+        try {
+            if (dir == null || !dir.isDirectory()) return;
+            java.util.TreeMap<String, File> fm = new java.util.TreeMap<String, File>();
+            File[] fs = dir.listFiles();
+            for (int i = 0; fs != null && i < fs.length; i++) {
+                String n = fs[i].getName();
+                if (!n.endsWith(".json") || n.length() != 13) continue;
+                String dd = n.substring(0, 8);
+                if (!dd.matches("[0-9]{8}")) continue;
+                fm.put(dd, fs[i]);
+            }
+            while (fm.size() > keep) {
+                File oldest = fm.remove(fm.firstKey());
+                if (oldest != null) oldest.delete();
+            }
+        } catch (Throwable e) {
+            System.err.println("历史档剔除失败: " + e);
         }
     }
 

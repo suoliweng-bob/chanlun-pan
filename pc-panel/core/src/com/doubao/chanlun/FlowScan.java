@@ -342,6 +342,7 @@ public final class FlowScan {
             Path tmp = dir.resolve(day + ".json.tmp");
             Files.write(tmp, out.toString().getBytes(StandardCharsets.UTF_8));
             Files.move(tmp, p, StandardCopyOption.REPLACE_EXISTING);
+            pruneDailyDir(dir, FLOW_HIST_KEEP);
             d = day;
             ok = got > 0;
             at = System.currentTimeMillis();
@@ -350,6 +351,31 @@ public final class FlowScan {
                     + " 用时 " + ((at - t0) / 1000) + "s -> " + p);
         } catch (Throwable e) {
             System.err.println("FLOW 落盘失败: " + e);
+        }
+    }
+
+    /** 板块扫描快照保留最近 20 个交易日（拍板3）；只认 YYYYMMDD.json 日期文件，个股 code.json 不动。 */
+    private static final int FLOW_HIST_KEEP = 20;
+
+    private static void pruneDailyDir(Path dir, int keep) {
+        try {
+            if (dir == null || !Files.isDirectory(dir)) return;
+            java.util.TreeMap<String, Path> fm = new java.util.TreeMap<String, Path>();
+            try (DirectoryStream<Path> ds = Files.newDirectoryStream(dir, "*.json")) {
+                for (Path p : ds) {
+                    String n = p.getFileName().toString();
+                    if (n.length() != 13) continue;
+                    String dd = n.substring(0, 8);
+                    if (!dd.matches("[0-9]{8}")) continue;
+                    fm.put(dd, p);
+                }
+            }
+            while (fm.size() > keep) {
+                Path oldest = fm.remove(fm.firstKey());
+                if (oldest != null) Files.deleteIfExists(oldest);
+            }
+        } catch (Throwable e) {
+            System.err.println("flow 历史档剔除失败: " + e);
         }
     }
 
