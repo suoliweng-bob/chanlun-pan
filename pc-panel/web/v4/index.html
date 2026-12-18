@@ -666,6 +666,8 @@ html[data-theme="light"] .logbox .ln{color:#3C4A5A}
 .th .nm{font-size:12px;color:var(--t1)}
 .th .sc{font-size:11.5px;color:var(--gold);font-variant-numeric:tabular-nums}
 .th .l2{font-size:10.5px;color:var(--t3);margin-top:2px;display:flex;gap:10px;flex-wrap:wrap}
+.th .bar{display:flex;gap:1px;margin-top:5px;height:5px;border-radius:3px;overflow:hidden}
+.th .bar i{flex:1 1 0;border-radius:2px;min-width:2px}
 .bdright{flex:1;min-width:0;overflow-y:auto;overflow-x:auto}
 .bdright::-webkit-scrollbar{width:8px}
 .bdright::-webkit-scrollbar-thumb{background:var(--line2);border-radius:4px}
@@ -2385,6 +2387,22 @@ function pct(v){
   return (n>0?"+":"") + n.toFixed(2) + "%";
 }
 function cls(v){ var n=Number(v); return n>0?"up":(n<0?"dn":"fl"); }
+// G15：主题内归属板块热度分布小条。list 调用方需已按 m1 降序（缺值沉底）；空数组返回空串不显条。
+function themeBarHtml(list){
+  if(!list || !list.length) return "";
+  var segs = list.map(function(b){
+    var v = b.m1, col, op, title;
+    if(v==null || v===""){ col="var(--t3)"; op=.35; title=esc(b.n||"")+" · 涨幅中位缺值"; }
+    else{
+      var n=Number(v), a=Math.abs(n);
+      col = n>=0 ? "var(--up)" : "var(--dn)";
+      op = a<1 ? .35 : (a<3 ? .6 : .9);
+      title = esc(b.n||"")+" · 涨幅中位 "+pct(v);
+    }
+    return '<i style="background:'+col+';opacity:'+op+'" title="'+title+'"></i>';
+  }).join("");
+  return '<div class="bar">'+segs+'</div>';
+}
 function esc(s){
   return String(s==null?"":s).replace(/[&<>"]/g, function(c){
     return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c];
@@ -12325,10 +12343,11 @@ function renderBoard(){
   var ts = (BD.themes || []).slice().sort(function(a,b){ return (b.s||0)-(a.s||0); });
   // B3：主题内领涨板块（现有板块字段前端归并，不改热度口径）；板块数优先用主题 nb，缺则按归属计数兜底。
   var bsAll = BD.boards || [];
-  var themeTop = {}, themeCnt = {};
+  var themeTop = {}, themeCnt = {}, themeBoards = {};
   bsAll.forEach(function(bb){
     if (bb.t == null) return;
     themeCnt[bb.t] = (themeCnt[bb.t] || 0) + 1;
+    (themeBoards[bb.t] = themeBoards[bb.t] || []).push(bb);
     var cur = themeTop[bb.t];
     if (cur == null || (bb.m1 != null && (cur.m1 == null || bb.m1 > cur.m1))) themeTop[bb.t] = bb;
   });
@@ -12340,6 +12359,14 @@ function renderBoard(){
     var t = ts[i], on = (BDT===t.id) ? " on" : "";
     var tp = themeTop[t.id];
     var nb = (t.nb != null) ? t.nb : (themeCnt[t.id] || 0);
+    // G15：归属板块按 m1 降序（缺值沉底），副本排序不污染原数据；归属为空则分布条不显。
+    var tb = (themeBoards[t.id]||[]).slice().sort(function(a,b){
+      var ax=a.m1, bx=b.m1;
+      if(ax==null && bx==null) return 0;
+      if(ax==null) return 1;
+      if(bx==null) return -1;
+      return Number(bx)-Number(ax);
+    });
     h += '<div class="th'+on+'" data-t="'+esc(t.id)+'">'
       + '<div class="l1"><span class="nm">'+esc(t.n||"")+'</span><span class="sc">'
       + (t.s==null?"—":Number(t.s).toFixed(1))+'</span></div>'
@@ -12350,6 +12377,7 @@ function renderBoard(){
       + '<div class="l2">板块 '+(nb||"—")+(tp&&tp.n?' · 领涨 '+esc(tp.n):'')+'</div>'
       + '<div class="l2"><span class="'+cls(t.mf)+'">资金 '+(t.mf==null?"—":(t.mf>0?"+":"")+Number(t.mf).toFixed(2)+"亿")+'</span>'
       + '<span>流入 '+(t.flow_in==null?"—":t.flow_in)+'/'+(t.flow_n==null?"—":t.flow_n)+'</span></div>'
+      + themeBarHtml(tb)
       + '</div>';
   }
   $("bd-themes").innerHTML = h;
