@@ -7281,12 +7281,33 @@ function renderLink(){
 }
 
 /* T4 台账跟踪：watch 分组 + 已结算样本 + 统计 */
+/* 强榜台账最新一日状态胶囊：口径与手机 statusLabel 对齐（走强/承接/走弱/破位/待观察） */
+function stdCurPill(st){
+  var m={strong:["走强","strong"],hold:["承接","hold"],weak:["走弱","weak"],bad:["破位","broken"]}[st];
+  if(!m) m=["待观察","flat"];
+  return '<span class="ovt '+m[1]+'">'+m[0]+'</span>';
+}
+/* 强榜在榜跟踪条目一行：四态分堆 + 逐日轨迹点条；字段口径见设计稿附录 A */
+function stdWatchRowHtml(it){
+  var nx1=it.nx1==null?'—':pct(it.nx1);
+  var meta=[dmStagePill(it.stage), stdCurPill(it.curStatus)];
+  meta.push('第 '+(it.dayNo||0)+' 天');
+  if(it.d0) meta.push('入池 '+stdDay(it.d0));
+  if(it.pool) meta.push(esc(it.pool));
+  var title=(SH&&SH.pool&&SH.pool.indexOf(it.c)>=0)?"点进个股详情":"该票不在当前观察池，仅形态观察";
+  return '<div class="std-row" data-code="'+esc(it.c||"")+'" title="'+esc(title)+'">'
+    +'<div class="std-l1"><span class="std-nm">'+esc(it.nm||"")+'<span class="code">'+esc(it.c||"")+'</span></span>'
+    +'<span class="std-ch '+(it.nx1!=null?cls(it.nx1):'')+'">'+nx1+'</span></div>'
+    +'<div class="std-meta">'+meta.join(' · ')+'</div>'
+    +((it.traj&&it.traj.length)?dmTrajHtml(it.traj):'')+'</div>';
+}
 function renderTrack(){
   var box=$("stp-track"); if(!box) return;
   var tr=(STRONG&&STRONG.track)||{};
   var w=tr.watch||{};
   var booked=w.booked||0, settledN=w.settled||0, pending=w.pending||0;
   var settled=tr.settled||[];
+  var items=w.items||[];
   var stat=tr.stat||{};
   if(!tr.ver&&!settled.length&&!Object.keys(w).length){
     box.innerHTML='<div class="std-empty">台账跟踪尚未生成（缺表留空，不补 0、不造数）</div>'; return;
@@ -7308,6 +7329,19 @@ function renderTrack(){
       +(ov.small?' · 样本小*（n&lt;'+smallN+' 不下结论）':'');
   }
   if(ovLine) h+='<div class="std-card" style="margin-top:8px"><div class="std-line">'+ovLine+'</div></div>';
+  /* G1：在榜跟踪四态分堆 + 逐日轨迹（对齐手机台账；只读陈列，入池走手动闸门） */
+  if(items.length){
+    var STAGE_ORDER=["active","strong","warn","archived"];
+    var STAGE_LABEL={active:"观察中",strong:"走强中",warn:"预警",archived:"已归档"};
+    var stacks={active:[],strong:[],warn:[],archived:[]};
+    items.forEach(function(it){ var k=stacks[it.stage]?it.stage:"active"; stacks[k].push(it); });
+    h+='<div class="std-day">在榜跟踪（'+items.length+'）</div>';
+    STAGE_ORDER.forEach(function(k){
+      var arr=stacks[k]; if(!arr.length) return;
+      h+='<div class="std-sub" style="padding:2px 0">'+STAGE_LABEL[k]+' · '+arr.length+' 只</div>';
+      arr.forEach(function(it){ h+=stdWatchRowHtml(it); });
+    });
+  }
   if(settled.length){
     h+='<div class="std-day">已结算样本（'+settled.length+'）</div>';
     settled.forEach(function(s){
