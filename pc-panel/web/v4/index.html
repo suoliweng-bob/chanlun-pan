@@ -1244,6 +1244,18 @@ html[data-theme="light"] .mbx{background:#F1F5FB}
 #d-x1 .x1-tag.up{color:var(--up)} #d-x1 .x1-tag.dn{color:var(--dn)}
 #d-x1 .x1-tag.fl{color:var(--t2)} #d-x1 .x1-tag.na{color:var(--t3)}
 #d-x1 .x1-foot{margin-top:5px;font-size:9px;line-height:1.5;color:var(--t3)}
+/* X2 同类历史样本卡：过滤条件 + T+1/T+4 两段统计；事后样本标签常驻；small 不下结论 */
+#d-x2 .x2-cond{font-size:10px;color:var(--t2);line-height:1.6;margin-bottom:4px}
+#d-x2 .x2-cond b{color:var(--t1);font-weight:500}
+#d-x2 .x2-seg{margin-top:4px;padding-top:3px;border-top:1px dashed var(--line)}
+#d-x2 .x2-seg-h{font-size:9.5px;color:var(--t3);letter-spacing:.4px;margin-bottom:2px}
+#d-x2 .x2-row{display:flex;align-items:baseline;justify-content:space-between;gap:8px;font-size:10.5px;line-height:1.6}
+#d-x2 .x2-row .k{color:var(--t2);flex:0 0 62px}
+#d-x2 .x2-row .v{color:var(--t1);flex:1;text-align:right;font-variant-numeric:tabular-nums}
+#d-x2 .x2-note{margin-top:4px;font-size:9px;line-height:1.5;color:var(--t3)}
+#d-x2 .x2-empty{font-size:10.5px;color:var(--t3);line-height:1.6}
+#d-x2 .x2-tag{font-size:10px;padding:0 6px;border-radius:3px;border:1px solid transparent}
+#d-x2 .x2-tag.na{color:var(--t3)}
 /* 4.5.21：成本带 / 历史同类结构 两张窄卡（右栏 218px 宽，只能放小字） */
 .dim2{font-size:9.5px;color:#5F6E7E;font-weight:400;margin-left:5px;letter-spacing:0}
 .cband{display:flex;flex-direction:column;gap:3px;font-size:11px;color:var(--t2);margin-top:2px}
@@ -2216,6 +2228,8 @@ html[data-theme="light"] .mbx{background:#F1F5FB}
           <div class="sec"><h4>判定</h4><div id="d-judge"></div></div>
           <!-- X1 四维倾向：板块热度 × 资金净额 × 承接档 × 妖股分层合成三态；只回显原值与取值日期，不出黑盒总分、不出综合评级 -->
           <div class="sec"><h4>四维倾向 <span class="mut" style="font-weight:400">参考 · 非评级</span></h4><div id="d-x1"></div></div>
+          <!-- X2 同类历史样本推演：同 tier/prev_lu/pool 过滤 settled 归档；T+1/T+4 区间·占比·均幅·样本量；标事后样本，不与在榜样本混算 -->
+          <div class="sec"><h4>同类历史样本 <span class="mut" style="font-weight:400">事后回溯</span></h4><div id="d-x2"></div></div>
           <div class="sec"><h4>三周期中枢</h4><div id="d-zs3"></div></div>
           <div class="sec"><h4>五价位</h4><div id="d-price5"></div></div>
           <div class="sec"><h4>今日资金</h4><div id="d-flow"></div></div>
@@ -9546,6 +9560,7 @@ function renderDetailLite(){
   $("d-zs3").innerHTML = ""; $("d-price5").innerHTML = "";
   $("d-ann").innerHTML = ""; $("d-dtx").textContent = "";
   $("d-x1").innerHTML = "";  // lite 态不在今日池，四维无档可判，清空避免残留上一只
+  $("d-x2").innerHTML = "";
   // 画图出错不该把页面打回"取 K 线失败"——数据和文案都已经就位，图只是缺一块
   try { drawDetail(); } catch (err) { console.warn("lite draw", err); }
 }
@@ -9580,6 +9595,7 @@ function renderDetail(){
   renderDAnn(r.ann, r.lhb);
   renderDPeer(r);          // A1：同板块可比
   renderX1(r);             // X1：四维倾向（板块×资金×承接×妖股），只读回显
+  renderX2(r);            // X2：同类历史样本推演（settled 归档，事后回溯）
   loadAux(r.code, DETSEQ); // 4.5.21：成本带 + 历史同类结构（异步，不挡K线）
   drawDetail();
 }
@@ -10351,6 +10367,103 @@ function renderX1(r){
   h += '<div class="x1-foot">口径：板块取均幅与上涨占比；资金取大单净额（±0.1 亿分界）；承接取强榜档位；妖股取在池分层。倾向为四维并列参考，非买卖指令、非综合评级。</div>';
   box.innerHTML = h;
 }
+
+/* ---------------- X2 同类历史样本推演卡（附录 D.2） ----------------
+   样本集仅 track.settled（已归档）；按同 tier / prev_lu / pool 过滤，在线在榜样本不混入。
+   T+1：nx1 净收益、o1/h1/l1 开高低、c1 收盘；T+4：nx4/hi4/dd4/ok4。
+   区间取样本最小 / 最大值，均幅算术平均；n<40 标 small；nx4 null 显 —；常驻"事后样本"标注。 */
+function x2PoolLabel(p){ return p==='pb'?'回踩':(p==='sy'?'首阴':(p||'—')); }
+function x2Keys(r){
+  var sr = x1StrongRow(r.code);
+  if (sr && sr.tier != null && sr.prev_lu != null){
+    var p = sr.pool;
+    var pool = p==='pullback'?'pb':(p==='shouyin'?'sy':p);
+    return {tier:Number(sr.tier), prevLu:Number(sr.prev_lu), pool:pool, from:'强榜'};
+  }
+  var dm = x1Demon(r.code);
+  if (dm) return {tier:null, prevLu:null, pool:dm.pool||'pb', from:'妖池'};
+  return null;
+}
+function x2Filter(keys){
+  var tr = (STRONG && STRONG.track) || {};
+  var sl = tr.settled || [];
+  return sl.filter(function(s){
+    if (keys.tier != null && Number(s.tier) !== keys.tier) return false;
+    if (keys.prevLu != null && Number(s.prev_lu) !== keys.prevLu) return false;
+    if (keys.pool && s.pool !== keys.pool) return false;
+    return true;
+  });
+}
+function x2Num(a){ return a.filter(function(v){ return v != null && !isNaN(v); }); }
+function x2Stat(F){
+  var nx1 = x2Num(F.map(function(s){ return s.nx1; }));
+  var n1 = nx1.length;
+  var avg1 = n1 ? nx1.reduce(function(a,b){ return a+b; },0)/n1 : null;
+  var up1 = n1 ? Math.round(nx1.filter(function(v){ return v>0; }).length/n1*1000)/10 : null;
+  var l1 = x2Num(F.map(function(s){ return s.l1; }));
+  var h1 = x2Num(F.map(function(s){ return s.h1; }));
+  var nx1min = nx1.length ? Math.min.apply(null,nx1) : null;
+  var nx1max = nx1.length ? Math.max.apply(null,nx1) : null;
+  var l1min = l1.length ? Math.min.apply(null,l1) : null;
+  var h1max = h1.length ? Math.max.apply(null,h1) : null;
+  var nx4 = x2Num(F.map(function(s){ return s.nx4; }));
+  var n4 = nx4.length;
+  var avg4 = n4 ? nx4.reduce(function(a,b){ return a+b; },0)/n4 : null;
+  var ok4 = F.filter(function(s){ return s.ok4===true; }).length;
+  var okRate = n4 ? Math.round(ok4/n4*1000)/10 : null;
+  var hi4 = x2Num(F.map(function(s){ return s.hi4; }));
+  var dd4 = x2Num(F.map(function(s){ return s.dd4; }));
+  var hi4max = hi4.length ? Math.max.apply(null,hi4) : null;
+  var dd4min = dd4.length ? Math.min.apply(null,dd4) : null;
+  var dates = F.map(function(s){ return s.d; }).filter(Boolean).sort();
+  return {n1:n1, avg1:avg1, up1:up1, nx1min:nx1min, nx1max:nx1max, l1min:l1min, h1max:h1max,
+          n4:n4, avg4:avg4, okRate:okRate, hi4max:hi4max, dd4min:dd4min,
+          win:dates[0]||"", lose:dates[dates.length-1]||""};
+}
+function renderX2(r){
+  var box = $("d-x2"); if (!box || !r) return;
+  var keys = x2Keys(r);
+  if (!keys || !STRONG || !STRONG.track || !STRONG.track.settled){
+    box.innerHTML = '<div class="x2-empty">当前票未进强榜 / 妖池，无同档历史样本。</div>';
+    return;
+  }
+  var F = x2Filter(keys);
+  if (!F.length){
+    box.innerHTML = '<div class="x2-empty">同档（第 ' + (keys.tier==null?"—":keys.tier) + ' 档 · 前档 '
+      + (keys.prevLu==null?"—":keys.prevLu) + ' · ' + x2PoolLabel(keys.pool) + '）历史归档样本不足。</div>';
+    return;
+  }
+  var s = x2Stat(F);
+  var small = s.n1 < 40;
+  var cond = '第 ' + (keys.tier==null?"—":keys.tier) + ' 档 · 前档 ' + (keys.prevLu==null?"—":keys.prevLu) + ' · ' + x2PoolLabel(keys.pool);
+  var h = '<div class="x2-cond">条件：<b>' + esc(cond) + '</b>'
+    + (small ? ' <span class="x2-tag na">small</span>' : '') + '</div>';
+  // T+1：次日收盘毛收益（未扣成本）
+  h += '<div class="x2-seg"><div class="x2-seg-h">T+1（次日 · 收盘毛收益）</div>'
+    + '<div class="x2-row"><span class="k">样本量</span><span class="v">' + s.n1 + ' 只</span></div>'
+    + '<div class="x2-row"><span class="k">上涨占比</span><span class="v">' + (s.up1==null?"—":s.up1+"%") + '</span></div>'
+    + '<div class="x2-row"><span class="k">均幅</span><span class="v">' + fmtPct(s.avg1) + '</span></div>'
+    + '<div class="x2-row"><span class="k">净收益区间</span><span class="v">[' + fmtPct(s.nx1min) + ', ' + fmtPct(s.nx1max) + ']</span></div>'
+    + '<div class="x2-row"><span class="k">次日振幅</span><span class="v">[' + fmtPct(s.l1min) + ', ' + fmtPct(s.h1max) + ']</span></div></div>';
+  // T+4：四日窗口；nx4 全 null 显 —
+  h += '<div class="x2-seg"><div class="x2-seg-h">T+4（四日窗口）</div>';
+  if (s.n4 === 0){
+    h += '<div class="x2-row"><span class="k">样本量</span><span class="v">—</span></div>'
+      + '<div class="x2-row"><span class="k">达标占比</span><span class="v">—</span></div>'
+      + '<div class="x2-row"><span class="k">净幅度区间</span><span class="v">—</span></div>';
+  } else {
+    h += '<div class="x2-row"><span class="k">样本量</span><span class="v">' + s.n4 + ' 只</span></div>'
+      + '<div class="x2-row"><span class="k">达标占比</span><span class="v">' + (s.okRate==null?"—":s.okRate+"%") + '</span></div>'
+      + '<div class="x2-row"><span class="k">均幅</span><span class="v">' + fmtPct(s.avg4) + '</span></div>'
+      + '<div class="x2-row"><span class="k">净幅度区间</span><span class="v">[' + fmtPct(s.dd4min) + ', ' + fmtPct(s.hi4max) + ']</span></div>';
+  }
+  h += '</div>';
+  var win = s.win ? mdate(s.win) : "", lose = s.lose ? mdate(s.lose) : "";
+  h += '<div class="x2-note">时间窗：' + (win||"—") + (lose && lose!==win ? ' ~ ' + lose : "")
+    + ' · 事后归档样本，历史表现非预测，不构成买卖建议。</div>';
+  box.innerHTML = h;
+}
+function fmtPct(v){ return v == null ? "—" : pct(v); }
 
 function peerRow(x, on){
   var nm = x.n || x.c;
