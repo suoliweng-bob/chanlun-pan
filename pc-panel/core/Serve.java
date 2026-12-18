@@ -2724,6 +2724,30 @@ public class Serve {
         if (!BOARD_DUP.isEmpty()) o.put("snap_dup", BOARD_DUP);   // 被丢掉的"同内容新日期"，页面要如实说
         if (ser == null || nd == 0 || bs == null) return;
         int tail = Math.min(8, nd);
+        // T8/G12：每日净额名次（净额降序）。缺档板块当日不参与排名；名次只在同一份快照内比，
+        // 不跨日插值。今=最后一日、昨=倒数第二日，只有 ≥2 份快照才算名次 Δ。
+        java.util.ArrayList<java.util.HashMap<String, Integer>> rankByDay =
+                new java.util.ArrayList<java.util.HashMap<String, Integer>>();
+        for (int k = 0; k < nd; k++) {
+            final int kk = k;
+            java.util.ArrayList<java.util.Map.Entry<String, java.util.ArrayList<Double>>> pk =
+                    new java.util.ArrayList<java.util.Map.Entry<String, java.util.ArrayList<Double>>>();
+            for (java.util.Map.Entry<String, java.util.ArrayList<Double>> e : ser.entrySet()) {
+                if (e.getValue().get(kk) != null) pk.add(e);
+            }
+            java.util.Collections.sort(pk, new java.util.Comparator<java.util.Map.Entry<String, java.util.ArrayList<Double>>>() {
+                @Override public int compare(java.util.Map.Entry<String, java.util.ArrayList<Double>> a,
+                                            java.util.Map.Entry<String, java.util.ArrayList<Double>> b) {
+                    return Double.compare(b.getValue().get(kk), a.getValue().get(kk));
+                }
+            });
+            java.util.HashMap<String, Integer> rk = new java.util.HashMap<String, Integer>();
+            for (int i = 0; i < pk.size(); i++) rk.put(pk.get(i).getKey(), i + 1);
+            rankByDay.add(rk);
+        }
+        java.util.HashMap<String, Integer> rkCur = rankByDay.get(nd - 1);
+        java.util.HashMap<String, Integer> rkPrev = nd >= 2 ? rankByDay.get(nd - 2) : null;
+        o.put("rankPool", rkCur == null ? 0 : rkCur.size());   // 名次基准：资金快照当日池（与净额同源），非热度榜行数
         for (int i = 0; i < bs.length(); i++) {
             org.json.JSONObject r = bs.optJSONObject(i);
             if (r == null) continue;
@@ -2748,6 +2772,11 @@ public class Serve {
             }
             r.put("st", st);
             r.put("sd", dir);
+            // T8/G12：名次 Δ（昨名次−今名次，正=上升、负=下滑）；缺一日则不挂，前端显 —。
+            // 行级只挂 Δ；背离由前端用既有 m1（涨幅中位）× mf（净额）符号对照现算，不下发以控体积。
+            Integer rc = rkCur == null ? null : rkCur.get(nm0);
+            Integer rp = rkPrev == null ? null : rkPrev.get(nm0);
+            if (rc != null && rp != null) r.put("dk", rp - rc);
             // 集中度：当日净额里最大那只票占多少。板块净流入 5 亿、最大的票 4.5 亿，
             // 那是"一只票在扛"，不是"这个行当在吸钱"——跟"连几天"是两个维度的问题。
             // 口径：取 StockFlow 里这个板块绝对值最大、且与板块净额**同向**的那只票。

@@ -221,7 +221,7 @@ eq "journal code 过滤生效" "$JCODE" "1"
 echo "== 5d 板块 /api/board（T-19）"
 BD=$(curl -s "$B/api/board")
 BEN=$(printf %s "$BD" | wc -c)
-[ "$BEN" -gt 5000 ] && [ "$BEN" -lt 60000 ] && ok "board 体积 ${BEN}B（<60KB 一次给全）" || bad "board 体积异常 ${BEN}B"
+[ "$BEN" -gt 5000 ] && [ "$BEN" -lt 64000 ] && ok "board 体积 ${BEN}B（<64KB 一次给全）" || bad "board 体积异常 ${BEN}B"
 printf %s "$BD" | python3 -c '
 import sys,json
 d=json.load(sys.stdin)

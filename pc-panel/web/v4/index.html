@@ -694,6 +694,7 @@ html[data-theme="light"] .logbox .ln{color:#3C4A5A}
 .bdgrid .rhy b{font-weight:500}
 .bdgrid .rhy s{display:block;font-size:10px;line-height:11px;color:var(--t3);text-decoration:none}
 .bdgrid .rhy s.warn{color:#C08A3E}
+.bdgrid .rhy s.up{color:var(--up)} .bdgrid .rhy s.dn{color:var(--dn)}
 .bdgrid .bc.lead{outline:1px solid #2A3B4C;background:#101A23}
 .bdgrid .bc .ld{font-style:normal;font-size:9.5px;color:#C08A3E;border:1px solid #3A2C18;border-radius:2px;padding:0 3px;margin-left:4px}
 .lvchip{font-size:10.5px;color:#8FA0B2;border:1px solid #1E2A36;border-radius:3px;padding:0 5px;white-space:nowrap}
@@ -12226,6 +12227,19 @@ function bdRhyNode(b){
   if (b.st == null || !b.st){ d.title = "本机还没有这个板块的资金快照"; d.textContent = "—"; return d; }
   var dir = b.sd > 0 ? "进" : "出";
   var t = "最近一天净额" + (b.sd > 0 ? "流入" : "流出") + "，连续 " + b.st + " 天同向（本机快照 " + (b.sn || 0) + " 天）";
+  // T8/G12：名次 Δ（昨名次−今名次，正=上升）；缺一日不显。
+  var pool = (BD && BD.rankPool) ? BD.rankPool : 0;
+  if (b.dk != null){
+    t += "；净额名次" + (pool ? "（资金快照 " + pool + " 只内）" : "") + (b.dk > 0 ? "较昨日上升 " + b.dk : (b.dk < 0 ? "较昨日下滑 " + Math.abs(b.dk) : "与昨日持平"));
+  }
+  // T8/G12：量价背离（只标方向，前端用既有 m1×mf 符号对照现算）。价涨钱出 / 价跌钱进；日期可能错位，仅作方向提示。
+  var div = 0;
+  if (b.m1 != null && b.mf != null && b.mf !== 0){
+    if (b.m1 > 0 && b.mf < 0) div = 1;
+    else if (b.m1 < 0 && b.mf > 0) div = -1;
+  }
+  if (div === 1) t += "；背离：价涨但净额流出";
+  else if (div === -1) t += "；背离：价跌但净额流入";
   var sub = "";
   if (b.conc != null){
     if (b.conc > 100){ sub = "单只超额"; t += "；" + (b.t1n || b.t1c) + " 一家就 " + b.conc + "%，超过板块合计，其余票反向"; }
@@ -12235,6 +12249,18 @@ function bdRhyNode(b){
   m.className = cls(b.mf);
   m.textContent = b.st >= 2 ? ("连" + b.st + dir) : ("单日" + dir);
   d.appendChild(m);
+  if (b.dk != null){
+    var ds = document.createElement("s");
+    ds.className = b.dk > 0 ? "up" : (b.dk < 0 ? "dn" : "");
+    ds.textContent = (b.dk > 0 ? "▲" : (b.dk < 0 ? "▼" : "持平")) + Math.abs(b.dk);
+    d.appendChild(ds);
+  }
+  if (div === 1 || div === -1){
+    var dv = document.createElement("s");
+    dv.className = "warn";
+    dv.textContent = div === 1 ? "价涨钱出" : "价跌钱进";
+    d.appendChild(dv);
+  }
   if (sub){
     var s2 = document.createElement("s");
     if (sub === "单只超额") s2.className = "warn";
