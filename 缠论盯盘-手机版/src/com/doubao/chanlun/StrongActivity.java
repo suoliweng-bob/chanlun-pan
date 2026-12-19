@@ -1045,8 +1045,8 @@ public class StrongActivity extends Activity {
         s2.append("5日主力 ").append(Fmt.fmt(r.f5, 2)).append("亿");
         s2.append(" · 量比 ").append(Fmt.fmt(r.vr, 2));
         s2.append(" · 20日均额 ").append(Fmt.fmt(r.amt, 2)).append("亿");
-        if (r.ma5d != 0) s2.append(" · 距MA5 ").append(Fmt.fmt(r.ma5d, 1)).append("%");
-        if (r.dd != 0) s2.append(" · 距20高 ").append(Fmt.fmt(r.dd, 1)).append("%");
+        String pos = posTagText(r.ma5d, r.dd);
+        if (!pos.isEmpty()) s2.append(" · ").append(pos);
         TextView m2 = mk(10, GY2, false);
         m2.setText("回溯 · " + s2.toString());
         m2.setPadding(0, dp(2), 0, 0);
@@ -1223,6 +1223,19 @@ public class StrongActivity extends Activity {
 
     static String signed(double v) {
         return (v >= 0 ? "+" : "") + String.format(java.util.Locale.US, "%.2f", v);
+    }
+
+    /** G2 位置标：MA5 上/下 + 距高远近档（|距高|≤3% 贴高 / ≤8% 回落 / >8% 远离）；仅描述距离，不下指令性价位；缺值（0）不补。口径同 PC stPosTags。 */
+    static String posTagText(double ma5d, double dd) {
+        StringBuilder sb = new StringBuilder();
+        if (ma5d != 0) sb.append("MA5").append(ma5d >= 0 ? "上" : "下").append(" ").append(Fmt.fmt(ma5d, 1)).append("%");
+        if (dd != 0) {
+            if (sb.length() > 0) sb.append(" · ");
+            double a = Math.abs(dd);
+            String near = a <= 3 ? "贴高" : (a <= 8 ? "回落" : "远离");
+            sb.append("距高 ").append(Fmt.fmt(dd, 1)).append("% · ").append(near);
+        }
+        return sb.toString();
     }
 
     /** 8 位日期 → MM-DD；格式不符原样返回。 */
