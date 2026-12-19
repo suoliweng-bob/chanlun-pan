@@ -1,12 +1,16 @@
 package com.doubao.chanlun;
 
 import android.app.Activity;
+import android.app.Dialog;
 import android.graphics.Typeface;
+import android.graphics.drawable.ColorDrawable;
+import android.graphics.drawable.GradientDrawable;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.view.Gravity;
 import android.view.View;
+import android.view.Window;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
@@ -98,6 +102,7 @@ public class DemonActivity extends Activity {
 
     void render() {
         Strong.load(this);
+        try { StockFlow.load(this); } catch (Throwable ignore) { }
         for (int i = 1; i < body.getChildCount(); i++) body.removeViews(1, body.getChildCount() - 1);
 
         List<Strong.DmItem> items = Strong.demonItems();
@@ -273,6 +278,9 @@ public class DemonActivity extends Activity {
     }
 
     View itemCard(final Strong.DmItem it) {
+        final Strong.DRow d = Strong.latestByCode(it.c);
+        final Strong.Row row = Strong.byCode(it.c);
+        final double net = StockFlow.net(it.c);
         LinearLayout card = new LinearLayout(this);
         card.setOrientation(LinearLayout.VERTICAL);
         card.setBackgroundColor(CARD);
@@ -301,6 +309,13 @@ public class DemonActivity extends Activity {
             pool.setText(pl);
             pool.setPadding(dp(6), dp(1), dp(6), dp(1));
             l1.addView(pool);
+        }
+
+        if (d != null && !d.actRole.isEmpty()) {
+            TextView role = mk(10, BL, true);
+            role.setText(d.actRole.get(0));
+            role.setPadding(dp(6), dp(1), dp(6), dp(1));
+            l1.addView(role);
         }
 
         TextView st = mk(10, stageColor(it.stage), true);
@@ -349,6 +364,23 @@ public class DemonActivity extends Activity {
         meta1.setPadding(0, dp(3), 0, 0);
         card.addView(meta1);
 
+        Flow fund = new Flow(this);
+        fund.setPadding(0, dp(2), 0, 0);
+        boolean hasFund = false;
+        if (row != null && row.f5 != 0) {
+            addFundSeg(fund, "5日主力 " + fundSigned(row.f5) + "亿", row.f5);
+            hasFund = true;
+        }
+        if (!Double.isNaN(net)) {
+            addFundSeg(fund, "当日净额 " + fundSigned(net) + "亿", net);
+            hasFund = true;
+        }
+        if (d != null && !ovtLabel(d.ovt).isEmpty()) {
+            addFundSeg(fund, ovtLabel(d.ovt), 0);
+            hasFund = true;
+        }
+        if (hasFund) card.addView(fund);
+
         if (!it.traj.isEmpty()) {
             // T10/D1：轨迹点收成迷你折线/点条；点击弹逐日明细（日期/涨幅/量比/距MA5），不标指令价位。
             TrajMini mini = new TrajMini(this, it.traj);
@@ -363,6 +395,12 @@ public class DemonActivity extends Activity {
         card.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) {
                 startActivity(Router.detail(DemonActivity.this, it.c));
+            }
+        });
+        card.setOnLongClickListener(new View.OnLongClickListener() {
+            @Override public boolean onLongClick(View v) {
+                showPreview(it);
+                return true;
             }
         });
         return card;
@@ -418,6 +456,157 @@ public class DemonActivity extends Activity {
             sb.append(p.get(i));
         }
         return sb.toString();
+    }
+
+    void addFundSeg(Flow f, String t, double v) {
+        TextView seg = mk(10, v > 0 ? UP : (v < 0 ? DN : GY2), false);
+        seg.setText(t);
+        seg.setPadding(dp(8), 0, 0, 0);
+        seg.setLayoutParams(new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT));
+        f.addView(seg);
+    }
+
+    static String fundSigned(double v) {
+        return (v >= 0 ? "+" : "") + Fmt.fmt(v, 2);
+    }
+
+    static String ovtLabel(String t) {
+        if ("strong".equals(t)) return "走强";
+        if ("hold".equals(t)) return "稳住";
+        if ("flat".equals(t)) return "小阴";
+        if ("down".equals(t)) return "偏弱";
+        if ("weak".equals(t)) return "破位";
+        if ("broken".equals(t)) return "走坏";
+        return "";
+    }
+
+    LinearLayout prevRow(String label, java.util.List<String> facts, String signal) {
+        LinearLayout r = new LinearLayout(this);
+        r.setOrientation(LinearLayout.VERTICAL);
+        StringBuilder sb = new StringBuilder(label).append("：")
+                .append(facts.isEmpty() ? "—" : android.text.TextUtils.join(" · ", facts));
+        TextView top = mk(12, TX, false);
+        top.setText(sb.toString());
+        r.addView(top);
+        TextView sig = mk(10, Palette.CODE, false);
+        sig.setText(signal);
+        sig.setPadding(0, dp(2), 0, dp(3));
+        r.addView(sig);
+        return r;
+    }
+
+    /** 长按半屏要点条：四行事实回查同源字段，条件陈列非指令；单击仍进详情。 */
+    void showPreview(final Strong.DmItem it) {
+        final Strong.DRow d = Strong.latestByCode(it.c);
+        final Strong.Row row = Strong.byCode(it.c);
+        final double net = StockFlow.net(it.c);
+
+        final Dialog dg = new Dialog(this, android.R.style.Theme_Translucent_NoTitleBar);
+        int sh = getResources().getDisplayMetrics().heightPixels;
+        int half = (int) (sh * 0.56);
+
+        LinearLayout root = new LinearLayout(this);
+        root.setOrientation(LinearLayout.VERTICAL);
+
+        View mask = new View(this);
+        mask.setBackgroundColor(Palette.MASK);
+        mask.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { dg.dismiss(); }
+        });
+        root.addView(mask, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, 0, 1));
+
+        LinearLayout panel = new LinearLayout(this);
+        panel.setOrientation(LinearLayout.VERTICAL);
+        GradientDrawable bg = new GradientDrawable();
+        bg.setColor(Palette.CARD);
+        float r = getResources().getDisplayMetrics().density * 14;
+        bg.setCornerRadii(new float[]{r, r, r, r, 0, 0, 0, 0});
+        panel.setBackground(bg);
+        panel.setLayoutParams(new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, half));
+        root.addView(panel);
+
+        LinearLayout head = new LinearLayout(this);
+        head.setOrientation(LinearLayout.HORIZONTAL);
+        head.setGravity(Gravity.CENTER_VERTICAL);
+        head.setPadding(dp(16), dp(10), dp(12), dp(6));
+        TextView title = mk(13, TX, true);
+        title.setText(it.nm + "  " + it.c);
+        title.setLayoutParams(new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1));
+        head.addView(title);
+        TextView go = mk(11, BL, false);
+        go.setText("看 K 线 ›");
+        go.setPadding(dp(8), dp(3), dp(8), dp(3));
+        go.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                startActivity(Router.detail(DemonActivity.this, it.c));
+                dg.dismiss();
+            }
+        });
+        head.addView(go);
+        TextView close = mk(16, GY2, false);
+        close.setText("✕");
+        close.setPadding(dp(10), dp(2), dp(2), dp(2));
+        close.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { dg.dismiss(); }
+        });
+        head.addView(close);
+        panel.addView(head);
+
+        TextView note = mk(10, GY2, false);
+        note.setText("观察信号为形态条件陈列，非买卖指令、非评级；缺档显 —，不补 0。");
+        note.setPadding(dp(16), 0, dp(16), dp(6));
+        panel.addView(note);
+
+        ScrollView sc = new ScrollView(this);
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setPadding(dp(16), 0, dp(16), dp(20));
+
+        java.util.List<String> pos = new java.util.ArrayList<String>();
+        if (d != null && d.hasVol) {
+            if (d.ma5d != 0) pos.add("MA5" + (d.ma5d >= 0 ? "上 " : "下 ") + Math.abs(d.ma5d) + "%");
+            if (d.dd != 0) pos.add("距高 " + (d.dd >= 0 ? "+" : "") + Fmt.fmt(d.dd, 1) + "%");
+        } else {
+            String pb = posBrief(it);
+            if (!pb.isEmpty()) pos.add(pb);
+        }
+        box.addView(prevRow("位置", pos, "站上 MA5 且缩量企稳→继续观察；跌破前低、放量下杀→留意走弱"));
+
+        java.util.List<String> fund = new java.util.ArrayList<String>();
+        if (row != null && row.f5 != 0) fund.add("5日主力 " + fundSigned(row.f5) + "亿");
+        if (!Double.isNaN(net)) fund.add("当日净额 " + fundSigned(net) + "亿");
+        box.addView(prevRow("资金", fund, "资金回流→观察承接；持续净流出→留意退潮"));
+
+        java.util.List<String> hold = new java.util.ArrayList<String>();
+        if (d != null && !ovtLabel(d.ovt).isEmpty()) hold.add(ovtLabel(d.ovt));
+        if (!it.curStatus.isEmpty()) hold.add(statusLabel(it.curStatus));
+        box.addView(prevRow("承接", hold, "稳住/走强→维持跟踪；走弱/走坏→降低关注"));
+
+        java.util.List<String> pace = new java.util.ArrayList<String>();
+        if (d != null) {
+            if (d.lu > 0) pace.add("昨 " + d.lu + " 板");
+            if (d.streak > 1) pace.add("连续 " + d.streak + " 天");
+            for (String ar : d.actRole) pace.add(ar);
+        }
+        pace.add("入池第 " + it.dayNo + " 天");
+        box.addView(prevRow("节奏", pace, "连板后首阴看承接，断板看能否收复"));
+
+        sc.addView(box);
+        panel.addView(sc, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, 0, 1));
+
+        dg.setContentView(root);
+        Window w = dg.getWindow();
+        if (w != null) {
+            w.setBackgroundDrawable(new ColorDrawable(Palette.CLEAR));
+            w.setLayout(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.MATCH_PARENT);
+            w.setGravity(Gravity.BOTTOM);
+        }
+        dg.setCanceledOnTouchOutside(true);
+        dg.show();
     }
 
     int chColor(double ch) { return ch > 0 ? UP : (ch < 0 ? DN : GY); }

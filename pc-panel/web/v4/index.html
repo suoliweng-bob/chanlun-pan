@@ -251,6 +251,7 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 .dm-nm{font-size:13px;color:var(--t1)}
 .dm-code{font-size:10px;color:var(--t3);margin-left:5px}
 .dm-meta{margin-left:auto;display:flex;align-items:center;gap:10px;font-size:10.5px;color:var(--t2)}
+.dm-meta .sub{font-size:10px;color:var(--t3)}
 .dm-traj{display:flex;gap:3px;margin-top:4px}
 .dm-traj i{width:20px;height:6px;border-radius:2px;display:block}
 .dm-traj-svg{margin-top:4px;display:block;overflow:visible}
@@ -4662,6 +4663,40 @@ function stipShow(code, x, y, rr){
   if (!r) return;
   stipOpen(stipBody(r), x, y, rr, code);
 }
+/* 妖股在册行查找（与 STRONG.demon.items 同源）；找不到返空对象。 */
+function dmItemOf(code){
+  var dm = STRONG && STRONG.demon && STRONG.demon.items;
+  if (dm) for (var i=0;i<dm.length;i++) if (dm[i].c === code) return dm[i];
+  return null;
+}
+/* 妖股行悬停要点卡：位置/资金/承接/节奏四行事实，回查强榜表同源字段；条件陈列非指令，缺档显 —。 */
+function stipDemonBody(code){
+  var it = dmItemOf(code) || {};
+  var w = stWatchRow(code) || {};
+  var h = '<div class="sh"><b>' + esc(it.nm || w.name || "") + '</b><i class="cd">' + esc(code) + '</i></div>';
+  var pos = [];
+  if (w.ma5d != null) pos.push("MA5"+(Number(w.ma5d)>=0?"上 ":"下 ")+Math.abs(Number(w.ma5d))+"%");
+  if (w.dd != null) pos.push("距高 "+(Number(w.dd)>=0?"+":"")+Number(w.dd)+"%");
+  if (!pos.length){ var pb = dmPosBrief(it); if (pb) pos.push(pb); }
+  h += '<div class="kv"><em>位置</em> ' + (pos.length?esc(pos.join(" · ")):"—") + '</div>';
+  var fund = [];
+  if (w.f5 != null) fund.push("5日主力 "+fmt2(w.f5)+"亿");
+  if (w.sf != null) fund.push("当日净额 "+(Number(w.sf)>=0?"+":"")+fmt2(w.sf)+"亿");
+  h += '<div class="kv"><em>资金</em> ' + (fund.length?esc(fund.join(" · ")):"—") + '</div>';
+  var ov = stOvRow(code, 'close'), ovLab = "—";
+  if (ov && ov.ovTier){ var m = stTierMeta(ov.ovTier); if (m) ovLab = m[0]; }
+  if (it.curStatus){ var cl = dmHoldLabel(it.curStatus); if (cl) ovLab = (ovLab==="—"?"":ovLab+" · ") + cl; }
+  h += '<div class="kv"><em>承接</em> ' + esc(ovLab) + '</div>';
+  var pace = [];
+  if (w.prev_lu != null && w.prev_lu > 0) pace.push("昨 "+w.prev_lu+" 板");
+  if (w.streak > 1) pace.push("在榜 "+w.streak+" 批");
+  var role = (w.act_role && w.act_role.length) ? w.act_role[0] : (w.role && w.role.length ? w.role[0] : "");
+  if (role) pace.push(role);
+  if (it.dayNo) pace.push("入池第 "+it.dayNo+" 天");
+  h += '<div class="kv"><em>节奏</em> ' + (pace.length?esc(pace.join(" · ")):"—") + '</div>';
+  h += '<div class="q1">观察信号为形态条件陈列，非买卖指令、非评级；缺档显 —，不补 0。<br>位置：站上 MA5 且缩量企稳→继续观察；跌破前低、放量下杀→留意走弱。<br>资金：资金回流→观察承接；持续净流出→留意退潮。<br>承接：稳住/走强→维持跟踪；走弱/走坏→降低关注。<br>节奏：连板后首阴看承接，断板看能否收复。</div>';
+  return h;
+}
 function candRowOf(code){
   var a = (CAND && CAND.rows) ? CAND.rows : [];
   for (var i=0;i<a.length;i++) if (a[i].code === code) return a[i];
@@ -5136,7 +5171,7 @@ function stipBind(){
     var rt = ev.relatedTarget;
     var box = $("stip");
     if (box && rt && box.contains && box.contains(rt)) return;
-    if (rt && rt.closest && rt.closest(".row,.prow,.chip,tr")) return;
+    if (rt && rt.closest && rt.closest(".row,.prow,.chip,tr,.dm-row")) return;
     stipHideSoon();
   }, true);
   // 候选表行：与盯盘行同一套字段，另加"为什么入选"（why）
@@ -6713,18 +6748,26 @@ function dmPosBrief(it){
   return p.join(" · ");
 }
 function dmRowHtml(it){
+  var w = stWatchRow(it.c);
+  var role = (w && w.act_role && w.act_role.length) ? w.act_role[0]
+           : (w && w.role && w.role.length) ? w.role[0] : "";
   var tierTag = it.tier === "core"
     ? '<span class="ovt strong">重点</span>' : '<span class="ovt hold">苗子</span>';
   var pl = dmPoolTag(it.pool);
   var poolTag = pl ? '<span class="ovt flat">'+esc(pl)+"</span>" : "";
+  var roleTag = role ? '<span class="ovt flat">'+esc(role)+"</span>" : "";
   var hl = dmHoldLabel(it.curStatus || "");
   var holdTag = hl ? '<span class="ovt '+dmHoldCls(it.curStatus)+'">'+esc(hl)+"</span>" : "";
   var pos = dmPosBrief(it);
+  var fund = [];
+  if (w && w.f5 != null) fund.push('<span class="sub">5日主力 ' + fmt2(w.f5) + '亿</span>');
+  if (w && w.sf != null) fund.push('<span class="sub">当日净额 <span class="' + cls(w.sf) + '">' + (Number(w.sf)>=0?"+":"") + fmt2(w.sf) + '亿</span></span>');
   return '<div class="dm-row" data-code="' + esc(it.c) + '">'
-    + '<div class="dm-main"><div><span class="dm-nm">' + esc(it.nm) + '</span><span class="dm-code">' + esc(it.c) + "</span> " + tierTag + poolTag + "</div>"
+    + '<div class="dm-main"><div><span class="dm-nm">' + esc(it.nm) + '</span><span class="dm-code">' + esc(it.c) + "</span> " + tierTag + poolTag + roleTag + "</div>"
     + dmTrajHtml(it.traj) + "</div>"
     + '<div class="dm-meta"><span>入池 ' + esc(it.d0 || "—") + "</span><span>第 " + (it.dayNo || 0) + " 天</span>"
     + "<span>高 " + (it.height || 0) + "板</span><span>" + esc(it.netQ || "—") + "</span>"
+    + (fund.length ? '<span class="dm-fund">' + fund.join("") + "</span>" : "")
     + (it.ind ? '<span class="indlk" data-board="'+esc(it.ind)+'">'+esc(it.ind)+"</span>" : "")
     + (pos ? '<span class="dim">'+esc(pos)+"</span>" : "")
     + '<span class="dm-px" data-k="price"><span class="dim">—</span></span>'
@@ -6772,6 +6815,13 @@ function renderDemon(){
     rows[i].onclick = function(){
       var c = this.getAttribute("data-code");
       if (c){ select(c); DET = null; DETCODE = ""; switchView("detail"); }
+    };
+    rows[i].onmouseover = function(ev){
+      if (!STIP.on) return;
+      var c = this.getAttribute("data-code"); if (!c) return;
+      var rr = this.getBoundingClientRect();
+      if (c === STIP.code && $("stip") && !$("stip").hidden){ stipPlace(ev.clientX, ev.clientY, rr); return; }
+      stipOpen(stipDemonBody(c), ev.clientX, ev.clientY, rr, c);
     };
     bindIndlk(rows[i]);
   }
