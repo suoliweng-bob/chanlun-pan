@@ -10167,16 +10167,54 @@ function histPosHtml(bars){
   return a.length ? esc(a.join(" · ")) : "—";
 }
 
+/* N1 客观位置参照位：bars 现算 MA5/MA20/20 日高/20 日低，上下参照位距离成对；
+   窗口门槛 n≥5 算 MA5，n≥20 算 MA20/20 日高低，不足对应项 null（显 —），不用更长窗口冒充；
+   距离 dx=(last/ref−1)×100。参照位为客观位置回显，非压力/支撑买卖位、非目标价。 */
+function posRefFromBars(bars){
+  if(!bars || !bars.length) return null;
+  var n = bars.length, last = Number(bars[n-1].c);
+  if(!(last > 0)) return null;
+  var closes = bars.map(function(b){ return Number(b.c); });
+  function ma(win){
+    if(n < win) return null;
+    var s = 0;
+    for(var i = n - win; i < n; i++){ var c = closes[i]; if(!(c > 0)) return null; s += c; }
+    return s / win;
+  }
+  var ma5 = ma(5), ma20 = ma(20), hi20 = null, lo20 = null;
+  if(n >= 20){
+    var hh = -1e9, ll = 1e9;
+    for(var j = n - 20; j < n; j++){ if(bars[j].h > hh) hh = bars[j].h; if(bars[j].l < ll) ll = bars[j].l; }
+    hi20 = hh > 0 ? hh : null; lo20 = ll > 0 ? ll : null;
+  }
+  function dx(ref){ return (ref > 0) ? (last/ref - 1) * 100 : null; }
+  return {ma5:ma5, ma20:ma20, hi20:hi20, lo20:lo20,
+    dMa5:dx(ma5), dMa20:dx(ma20), dHi20:dx(hi20), dLo20:dx(lo20)};
+}
+
 /* 观察要点：位置/资金/承接/节奏事实回显 + 条件式观察信号。条件陈列，非买卖指令、非评级、非目标价；缺档显 —，不补 0、不造数。 */
 function renderDWatch(r){
   var box = $("d-watch"); if(!box || !r) return;
   var w = stWatchRow(r.code) || r;
   var h = "";
   var pos = [];
-  if(w.ma5d != null) pos.push("MA5"+(Number(w.ma5d)>=0?"上 ":"下 ")+Math.abs(Number(w.ma5d))+"%");
-  if(w.dd != null) pos.push("距高 "+(Number(w.dd)>=0?"+":"")+Number(w.dd)+"%");
+  var posRef = posRefFromBars(K && K.bars);
+  if(posRef){
+    var f1 = function(v){ return v == null ? "—" : (v >= 0 ? "+" : "") + v.toFixed(1) + "%"; };
+    var upR = [], dnR = [];
+    if(posRef.dHi20 != null) upR.push("距20日高 " + f1(posRef.dHi20));
+    if(posRef.dMa5 != null) dnR.push("MA5 " + f1(posRef.dMa5));
+    if(posRef.dMa20 != null) dnR.push("MA20 " + f1(posRef.dMa20));
+    if(posRef.dLo20 != null) dnR.push("距20日低 " + f1(posRef.dLo20));
+    if(upR.length) pos.push("上方 " + upR.join(" · "));
+    if(dnR.length) pos.push("下方 " + dnR.join(" · "));
+  }
+  if(!pos.length){
+    if(w.ma5d != null) pos.push("MA5"+(Number(w.ma5d)>=0?"上 ":"下 ")+Math.abs(Number(w.ma5d))+"%");
+    if(w.dd != null) pos.push("距高 "+(Number(w.dd)>=0?"+":"")+Number(w.dd)+"%");
+  }
   h += kv("位置", (pos.length?esc(pos.join(" · ")):"—")
-    + '<div class="mut" style="font-size:9.5px;color:#5F6E7E;margin-top:2px">站上 MA5 且缩量企稳→继续观察；跌破前低、放量下杀→留意走弱</div>', true);
+    + '<div class="mut" style="font-size:9.5px;color:#5F6E7E;margin-top:2px">参照位为客观位置：跌破 MA20 / 20 日低则下方参照条件失效，站上 20 日高则上方参照失效；仅作观察条件说明，非买卖指令、非目标价</div>', true);
 
   h += kv("历史位置", histPosHtml(K && K.bars)
     + '<div class="mut" style="font-size:9.5px;color:#5F6E7E;margin-top:2px">入池前近 N 日走势与位置为截至当日事实回显，不推断后续；窗口不足显 —</div>', true);
@@ -10764,6 +10802,20 @@ function renderX1(r){
   var small = (nStrong + nDm) < 40;
   if (small) note = note ? note + " · 样本不足" : "样本不足（n=" + (nStrong+nDm) + "），不下结论";
 
+  // N2 价资背离：涨幅 × 当日净额交叉的结构对照；独立一行，不改四维三态合成，不排主力定性，不推断后续涨跌
+  var chgpV = (r.chgp == null) ? null : Number(r.chgp);
+  var sfV = (DFLOW && DFLOWC === code && DFLOW.sf != null) ? Number(DFLOW.sf) : null;
+  var divLabel, divCls, divTxt;
+  if(chgpV == null || sfV == null){ divLabel = "—"; divCls = "na"; divTxt = "缺数"; }
+  else{
+    var pu = chgpV >= 0, flw = sfV > 0.1 ? "in" : (sfV < -0.1 ? "out" : "flat");
+    if(flw === "flat"){ divLabel = "资金中性"; divCls = "fl"; divTxt = "中性"; }
+    else if(pu && flw === "out"){ divLabel = "背离·价强流出"; divCls = "fl"; divTxt = "背离"; }
+    else if(!pu && flw === "in"){ divLabel = "背离·价弱流入"; divCls = "fl"; divTxt = "背离"; }
+    else if(pu && flw === "in"){ divLabel = "一致·价强流入"; divCls = "up"; divTxt = "一致"; }
+    else { divLabel = "一致·价弱流出"; divCls = "dn"; divTxt = "一致"; }
+  }
+
   var tagTxt = {up:"偏强", dn:"偏弱", fl:"中性", na:"缺数"};
   var h = '<div class="x1-head"><span class="x1-concl ' + cCls + '">' + esc(concl) + '</span>'
     + (small ? '<span class="x1-tag na">small</span>' : '') + '</div>';
@@ -10773,8 +10825,11 @@ function renderX1(r){
       + (d.date ? '<span class="xd">' + esc(mdate(d.date)) + '</span>' : '<span class="xd"></span>')
       + '<span class="x1-tag ' + d.tag + '">' + tagTxt[d.tag] + '</span></div>';
   });
+  h += '<div class="x1-row"><span class="xn">价资</span>'
+    + '<span class="xv" title="' + esc(divLabel) + '">' + esc(divLabel) + '</span>'
+    + '<span class="xd"></span><span class="x1-tag ' + divCls + '">' + divTxt + '</span></div>';
   if (note) h += '<div class="x1-note">' + esc(note) + '</div>';
-  h += '<div class="x1-foot">口径：板块取均幅与上涨占比；资金取大单净额（±0.1 亿分界）；承接取强榜档位；妖股取在池分层。倾向为四维并列参考，非买卖指令、非综合评级。</div>';
+  h += '<div class="x1-foot">口径：板块取均幅与上涨占比；资金取大单净额（±0.1 亿分界）；承接取强榜档位；妖股取在池分层；价资为涨幅×净额结构对照。倾向为四维并列参考，非买卖指令、非综合评级。</div>';
   box.innerHTML = h;
 }
 

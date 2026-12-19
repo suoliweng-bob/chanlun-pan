@@ -1908,3 +1908,7 @@
 {"date": "2026-12-19", "id": "ALL", "action": "校验", "source": "自动", "note": "功能表驱动校验：805 项断言，FAIL 2，manual 511", "result": "fail"}
 {"date": "2026-12-19", "id": "ALL", "action": "校验", "source": "自动", "note": "功能表驱动校验：805 项断言，FAIL 0，manual 511", "result": "pass"}
 {"date": "2026-12-19", "id": "ALL", "action": "校验", "source": "自动", "note": "功能表驱动校验：805 项断言，FAIL 0，manual 511", "result": "pass"}
+{"date": "2026-12-19", "id": "ALL", "action": "校验", "source": "自动", "note": "功能表驱动校验：805 项断言，FAIL 2，manual 511", "result": "fail"}
+{"date": "2026-12-19", "id": "F-232", "action": "新增", "source": "自动", "note": "位置参照位收口（上方距20日高/下方MA5·MA20·距20日低成对现算，窗口不足显—）+ 价资背离四象限（涨幅×净额，背离/一致/资金中性单列，双端详情）", "result": "pass"}
+{"date": "2026-12-19", "id": "ALL", "action": "校验", "source": "自动", "note": "功能表驱动校验：810 项断言，FAIL 0，manual 516", "result": "pass"}
+{"date": "2026-12-19", "id": "ALL", "action": "校验", "source": "自动", "note": "功能表驱动校验：810 项断言，FAIL 0，manual 516", "result": "pass"}

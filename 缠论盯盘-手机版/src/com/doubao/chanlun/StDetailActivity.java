@@ -3218,6 +3218,22 @@ public class StDetailActivity extends Activity {
         boolean small = (nStrong + nDm) < 40;
         if (small) note = note.isEmpty() ? "样本不足（n=" + (nStrong + nDm) + "），不下结论" : note + " · 样本不足";
 
+        // N2 价资背离：涨幅 × 当日净额交叉结构对照；独立一行，不改四维三态合成，不排主力定性，不推断后续涨跌
+        boolean hasChgp = o != null && o.has("chgp");
+        double chgpV = hasChgp ? o.optDouble("chgp") : Double.NaN;
+        double sfV = StockFlow.net(c);
+        String divLabel, divCls, divTxt;
+        if (!hasChgp || Double.isNaN(sfV)) { divLabel = "—"; divCls = "na"; divTxt = "缺数"; }
+        else {
+            boolean pu = chgpV >= 0;
+            String flw = sfV > 0.1 ? "in" : (sfV < -0.1 ? "out" : "flat");
+            if ("flat".equals(flw)) { divLabel = "资金中性"; divCls = "fl"; divTxt = "中性"; }
+            else if (pu && "out".equals(flw)) { divLabel = "背离·价强流出"; divCls = "fl"; divTxt = "背离"; }
+            else if (!pu && "in".equals(flw)) { divLabel = "背离·价弱流入"; divCls = "fl"; divTxt = "背离"; }
+            else if (pu && "in".equals(flw)) { divLabel = "一致·价强流入"; divCls = "up"; divTxt = "一致"; }
+            else { divLabel = "一致·价弱流出"; divCls = "dn"; divTxt = "一致"; }
+        }
+
         LinearLayout card = new LinearLayout(this);
         card.setOrientation(LinearLayout.VERTICAL);
         card.setPadding(dp(10), dp(8), dp(10), dp(8));
@@ -3268,6 +3284,20 @@ public class StDetailActivity extends Activity {
             row.addView(tag(x1TagText(d.tag), x1Color(d.tag)));
             card.addView(row);
         }
+        LinearLayout divRow = new LinearLayout(this);
+        divRow.setOrientation(LinearLayout.HORIZONTAL);
+        divRow.setGravity(Gravity.CENTER_VERTICAL);
+        divRow.setPadding(0, dp(4), 0, 0);
+        TextView divNm = Ui.t(this, Ui.TS_BODY, Palette.TXT4);
+        divNm.setText("价资");
+        divNm.setLayoutParams(new LinearLayout.LayoutParams(dp(44), LinearLayout.LayoutParams.WRAP_CONTENT));
+        divRow.addView(divNm);
+        TextView divVal = Ui.t(this, Ui.TS_BODY, Palette.TXT1);
+        divVal.setText(divLabel);
+        divVal.setLayoutParams(new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+        divRow.addView(divVal);
+        divRow.addView(tag(divTxt, x1Color(divCls)));
+        card.addView(divRow);
         if (!note.isEmpty()) {
             TextView nt = Ui.t(this, Ui.TS_MICRO, Palette.WARN);
             nt.setText(note);
@@ -3275,7 +3305,7 @@ public class StDetailActivity extends Activity {
             card.addView(nt);
         }
         TextView foot = Ui.t(this, Ui.TS_MICRO, Palette.TXT5);
-        foot.setText("口径：板块取均幅与上涨占比；资金取大单净额（±0.1 亿分界）；承接取强榜档位；妖股取在池分层。倾向为四维并列参考，非买卖指令、非综合评级。");
+        foot.setText("口径：板块取均幅与上涨占比；资金取大单净额（±0.1 亿分界）；承接取强榜档位；妖股取在池分层；价资为涨幅×净额结构对照。倾向为四维并列参考，非买卖指令、非综合评级。");
         foot.setPadding(0, dp(4), 0, 0);
         card.addView(foot);
         root.addView(card);
@@ -3677,12 +3707,25 @@ public class StDetailActivity extends Activity {
         Strong.DRow d = Strong.latestByCode(code);
         Strong.Row row = Strong.byCode(code);
 
+        // N1 客观位置参照位：缓存 price/ma5/ma20/offHigh 现算上下参照位距离；缺参照位显 —，不补 0、不造数
         java.util.List<String> pos = new java.util.ArrayList<String>();
-        if (d != null && d.hasVol) {
+        JSONObject ho0 = cacheRow(code);
+        double px0 = ho0 != null ? ho0.optDouble("price", 0) : 0;
+        double m5 = ho0 != null ? ho0.optDouble("ma5", 0) : 0;
+        double m20 = ho0 != null ? ho0.optDouble("ma20", 0) : 0;
+        double oh = ho0 != null ? ho0.optDouble("offHigh", Double.NaN) : Double.NaN;
+        java.util.List<String> upR = new java.util.ArrayList<String>();
+        java.util.List<String> dnR = new java.util.ArrayList<String>();
+        if (!Double.isNaN(oh) && px0 > 0) upR.add("距20日高 " + hf(oh));
+        if (px0 > 0 && m5 > 0) dnR.add("MA5 " + hf((px0 / m5 - 1) * 100));
+        if (px0 > 0 && m20 > 0) dnR.add("MA20 " + hf((px0 / m20 - 1) * 100));
+        if (!upR.isEmpty()) pos.add("上方 " + String.join(" · ", upR));
+        if (!dnR.isEmpty()) pos.add("下方 " + String.join(" · ", dnR));
+        if (pos.isEmpty() && d != null && d.hasVol) {
             if (d.ma5d != 0) pos.add("MA5" + (d.ma5d >= 0 ? "上 " : "下 ") + Math.abs(d.ma5d) + "%");
             if (d.dd != 0) pos.add("距高 " + (d.dd >= 0 ? "+" : "") + Fmt.fmt(d.dd, 1) + "%");
         }
-        card.addView(watchRow("位置", pos, "站上 MA5 且缩量企稳→继续观察；跌破前低、放量下杀→留意走弱"));
+        card.addView(watchRow("位置", pos, "参照位为客观位置：跌破 MA20 / 20 日低则下方参照条件失效，站上 20 日高则上方参照失效；仅作观察条件说明，非买卖指令、非目标价"));
 
         java.util.List<String> hist = new java.util.ArrayList<String>();
         JSONObject ho = cacheRow(code);
