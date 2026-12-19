@@ -1179,7 +1179,8 @@ public class StrongActivity extends Activity {
             meta.addView(bk);
         }
         StringBuilder s1 = new StringBuilder();
-        if (r.prevLu > 0) s1.append("昨").append(r.prevLu).append("板");
+        if (!r.pool.isEmpty()) s1.append("pb".equals(r.pool) ? "回踩" : "首阴");
+        if (r.prevLu > 0) s1.append(s1.length() > 0 ? " · " : "").append("昨").append(r.prevLu).append("板");
         if (r.hotFund) s1.append(s1.length() > 0 ? " · " : "").append("资金确认");
         if (d != null && !d.actRole.isEmpty()) s1.append(s1.length() > 0 ? " · " : "").append(joinTags(d.actRole));
         if (d != null && d.streak > 1) s1.append(s1.length() > 0 ? " · " : "").append("连续").append(d.streak).append("天");

@@ -2232,7 +2232,9 @@ html[data-theme="light"] .mbx{background:#F1F5FB}
           </div>
         </div>
         <aside class="dright">
-          <div class="sec"><h4>判定</h4><div id="d-judge"></div></div>
+          <div class="sec"><h4>判定 <span class="mut" style="font-weight:400">结构扫描参考 · 旧体系口径</span></h4><div id="d-judge"></div></div>
+          <!-- 观察要点：位置/资金/承接/节奏事实回显 + 条件式观察信号；条件陈列，非买卖指令、非评级、非目标价 -->
+          <div class="sec"><h4>观察要点 <span class="mut" style="font-weight:400">条件陈列 · 非指令</span></h4><div id="d-watch"></div></div>
           <!-- X1 四维倾向：板块热度 × 资金净额 × 承接档 × 妖股分层合成三态；只回显原值与取值日期，不出黑盒总分、不出综合评级 -->
           <div class="sec"><h4>四维倾向 <span class="mut" style="font-weight:400">参考 · 非评级</span></h4><div id="d-x1"></div></div>
           <!-- X2 同类历史样本推演：同 tier/prev_lu/pool 过滤 settled 归档；T+1/T+4 区间·占比·均幅·样本量；标事后样本，不与在榜样本混算 -->
@@ -6692,17 +6694,41 @@ function dmTrajHtml(traj){
     +'<polyline points="'+poly+'" fill="none" stroke="var(--blue)" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="round"/>'
     +circles+'</svg>';
 }
+function dmPoolTag(p){ if(p==="pb") return "回踩"; if(p==="sy") return "首阴"; return ""; }
+function dmHoldLabel(s){
+  if(s==="strong") return "走强"; if(s==="hold") return "稳住";
+  if(s==="weak") return "走弱"; if(s==="bad") return "破位"; if(s==="idle") return "刚入池"; return "";
+}
+function dmHoldCls(s){
+  if(s==="strong") return "strong"; if(s==="hold") return "hold";
+  if(s==="weak"||s==="bad") return "broken"; return "flat";
+}
+/* 最新一条轨迹的位置/量比短串；缺档跳过，全缺返空串，不补 0、不造数。 */
+function dmPosBrief(it){
+  if(!it.traj || !it.traj.length) return "";
+  var t = it.traj[it.traj.length-1], p = [];
+  if(t.vsMa5 != null) p.push("MA5"+(t.vsMa5>=0?"上 ":"下 ")+Math.abs(Number(t.vsMa5))+"%");
+  if(t.vsHigh != null) p.push("距高 "+(Number(t.vsHigh)>=0?"+":"")+Number(t.vsHigh)+"%");
+  if(t.volR != null) p.push("量比 "+Number(t.volR).toFixed(2));
+  return p.join(" · ");
+}
 function dmRowHtml(it){
   var tierTag = it.tier === "core"
     ? '<span class="ovt strong">重点</span>' : '<span class="ovt hold">苗子</span>';
+  var pl = dmPoolTag(it.pool);
+  var poolTag = pl ? '<span class="ovt flat">'+esc(pl)+"</span>" : "";
+  var hl = dmHoldLabel(it.curStatus || "");
+  var holdTag = hl ? '<span class="ovt '+dmHoldCls(it.curStatus)+'">'+esc(hl)+"</span>" : "";
+  var pos = dmPosBrief(it);
   return '<div class="dm-row" data-code="' + esc(it.c) + '">'
-    + '<div class="dm-main"><div><span class="dm-nm">' + esc(it.nm) + '</span><span class="dm-code">' + esc(it.c) + "</span> " + tierTag + "</div>"
+    + '<div class="dm-main"><div><span class="dm-nm">' + esc(it.nm) + '</span><span class="dm-code">' + esc(it.c) + "</span> " + tierTag + poolTag + "</div>"
     + dmTrajHtml(it.traj) + "</div>"
     + '<div class="dm-meta"><span>入池 ' + esc(it.d0 || "—") + "</span><span>第 " + (it.dayNo || 0) + " 天</span>"
     + "<span>高 " + (it.height || 0) + "板</span><span>" + esc(it.netQ || "—") + "</span>"
     + (it.ind ? '<span class="indlk" data-board="'+esc(it.ind)+'">'+esc(it.ind)+"</span>" : "")
+    + (pos ? '<span class="dim">'+esc(pos)+"</span>" : "")
     + '<span class="dm-px" data-k="price"><span class="dim">—</span></span>'
-    + '<span data-k="chgp"></span>' + dmStagePill(it.stage) + "</div>"
+    + '<span data-k="chgp"></span>' + dmStagePill(it.stage) + holdTag + "</div>"
     + "</div>";
 }
 function renderDemon(){
@@ -6816,6 +6842,18 @@ function stTierMeta(t){
   var M = {strong:["走强","strong"],hold:["稳住","hold"],flat:["小阴","flat"],
            down:["偏弱","down"],weak:["破位","weak"],broken:["走坏","broken"]};
   return M[t] || null;
+}
+/* 按 code 回查强榜两桶 / 妖股在册行；详情观察要点优先取在榜行位置/资金/节奏字段，回查不到再退回 DET。只读回显，不改台账。 */
+function stWatchRow(code){
+  if(!STRONG || !code) return null;
+  var segs=[["pullback","rows","code"],["shouyin","rows","code"]];
+  for(var i=0;i<segs.length;i++){
+    var s=STRONG[segs[i][0]], arr=s&&s[segs[i][1]];
+    if(arr){ for(var j=0;j<arr.length;j++){ if(arr[j][segs[i][2]]===code) return arr[j]; } }
+  }
+  var dm=STRONG.demon&&STRONG.demon.items;
+  if(dm){ for(var k=0;k<dm.length;k++){ if(dm[k].c===code) return dm[k]; } }
+  return null;
 }
 /* 量比/换手行内小标：数值>0 才摆，缺值留空不补 0；只给客观量能，不下定性结论 */
 function stVol(vr, turn){
@@ -6942,6 +6980,7 @@ function stPosTags(r){
 function stRowHtml(r, i){
   var pool = (SH && SH.pool && SH.pool.indexOf(r.code) >= 0);
   var t = ST_TIER[r.tier] || ["—", "t4"];
+  var poolTag = dmPoolTag(r.pool) ? '<span class="sttag">'+esc(dmPoolTag(r.pool))+'</span>' : "";
   var tags = (r.tags || []).map(function(x){ return '<span class="sttag">'+esc(x)+'</span>'; }).join("");
   var fund = r.hot_fund ? '<span class="sttag" title="资金确认标记">资金</span>' : "";
   var closeOv = stOvRow(r.code, 'close');
@@ -6956,7 +6995,7 @@ function stRowHtml(r, i){
     + '<div class="r ' + cls(r.ch) + '" data-k="price">' + fmt2(r.price) + '</div>'
     + '<div class="r ' + cls(r.ch) + '" data-k="chgp">' + pct(r.ch) + '</div>'
     + '<div><span class="sttier ' + t[1] + '">' + t[0] + '</span></div>'
-    + '<div class="st-tags" title="' + esc((r.tags || []).join(' · ') + (r.hot_fund ? ' · 资金确认' : '')) + '">' + tags + fund + '</div>'
+    + '<div class="st-tags" title="' + esc((r.tags || []).join(' · ') + (r.hot_fund ? ' · 资金确认' : '')) + '">' + poolTag + tags + fund + '</div>'
     + '<div>' + (ovt ? '<span class="ovt '+ovt[1]+'">'+ovt[0]+'</span>' : '—') + '</div>'
     + '<div>' + stCompareCell(r) + '</div></div>';
   var sub = '<div class="strow st-sub' + (pool ? " pool" : " nopool") + '" data-code="' + esc(r.code) + '">'
@@ -6973,7 +7012,7 @@ function stRowHtml(r, i){
   return main + sub;
 }
 
-function stRenderSeg(rows, boxId, headId, title){
+function stRenderSeg(rows, boxId, headId, title, pool){
   var box = $(boxId);
   var hd = $(headId);
   rows = stApplyFilter(rows);
@@ -6991,6 +7030,7 @@ function stRenderSeg(rows, boxId, headId, title){
   order.forEach(function(k){ buckets[k] = []; });
   buckets["none"] = [];
   rows.forEach(function(r){
+    r.pool = pool || r.pool || "";
     var ov = stOvRow(r.code, 'close');
     var k = (ov && ov.ovTier) || "none";
     if (!buckets[k]) buckets[k] = [];
@@ -7045,8 +7085,8 @@ function stPaintToday(pb, sy){
   var all = pb.concat(sy);
   var sp = $("st-speed"); if (sp) sp.innerHTML = stSpeedHtml(all);
   var ft = $("st-filt"); if (ft) ft.innerHTML = stFiltHtml(all);
-  stRenderSeg(pb, "st-pb-rows", "st-pb-title", "回踩承接 / 高标回踩");
-  stRenderSeg(sy, "st-sy-rows", "st-sy-title", "首阴回调");
+  stRenderSeg(pb, "st-pb-rows", "st-pb-title", "回踩承接 / 高标回踩", "pb");
+  stRenderSeg(sy, "st-sy-rows", "st-sy-title", "首阴回调", "sy");
 }
 function rerenderToday(){
   if (!STRONG) return;
@@ -9613,6 +9653,7 @@ function renderDetailLite(){
   $("d-ann").innerHTML = ""; $("d-dtx").textContent = "";
   $("d-x1").innerHTML = "";  // lite 态不在今日池，四维无档可判，清空避免残留上一只
   $("d-x2").innerHTML = "";
+  $("d-watch").innerHTML = "";  // lite 态无池内档，观察要点一并清空
   // 画图出错不该把页面打回"取 K 线失败"——数据和文案都已经就位，图只是缺一块
   try { drawDetail(); } catch (err) { console.warn("lite draw", err); }
 }
@@ -9640,6 +9681,7 @@ function renderDetail(){
 
   renderSix(r.six);
   renderDJudge(r);
+  renderDWatch(r);
   renderDZs(r);
   renderDPrice5(r);
   renderDOv(r.code);
@@ -9841,6 +9883,37 @@ function renderDJudge(r){
   h += kv("ATR", r.atr==null?"—":Number(r.atr).toFixed(2));
   h += kv("评分构成", esc(r.score_det||"—"), true);
   $("d-judge").innerHTML = h;
+}
+
+/* 观察要点：位置/资金/承接/节奏事实回显 + 条件式观察信号。条件陈列，非买卖指令、非评级、非目标价；缺档显 —，不补 0、不造数。 */
+function renderDWatch(r){
+  var box = $("d-watch"); if(!box || !r) return;
+  var w = stWatchRow(r.code) || r;
+  var h = "";
+  var pos = [];
+  if(w.ma5d != null) pos.push("MA5"+(Number(w.ma5d)>=0?"上 ":"下 ")+Math.abs(Number(w.ma5d))+"%");
+  if(w.dd != null) pos.push("距高 "+(Number(w.dd)>=0?"+":"")+Number(w.dd)+"%");
+  h += kv("位置", (pos.length?esc(pos.join(" · ")):"—")
+    + '<div class="mut" style="font-size:9.5px;color:#5F6E7E;margin-top:2px">站上 MA5 且缩量企稳→继续观察；跌破前低、放量下杀→留意走弱</div>', true);
+
+  var fund = [];
+  if(w.f5 != null) fund.push("5日主力 "+fmt2(w.f5)+"亿");
+  if(w.sf != null) fund.push("当日净额 "+(Number(w.sf)>=0?"+":"")+fmt2(w.sf)+"亿");
+  h += kv("资金", (fund.length?esc(fund.join(" · ")):"—")
+    + '<div class="mut" style="font-size:9.5px;color:#5F6E7E;margin-top:2px">资金回流→观察承接；持续净流出→留意退潮</div>', true);
+
+  var ov = stOvRow(r.code, 'close'), ovLab = "—";
+  if(ov && ov.ovTier){ var m = stTierMeta(ov.ovTier); if(m) ovLab = m[0]; }
+  h += kv("承接", esc(ovLab)
+    + '<div class="mut" style="font-size:9.5px;color:#5F6E7E;margin-top:2px">稳住/走强→维持跟踪；走弱/走坏→降低关注</div>', true);
+
+  var pace = [];
+  if(w.prev_lu != null && w.prev_lu > 0) pace.push("昨 "+w.prev_lu+" 板");
+  if(w.tags && w.tags.length) pace.push(w.tags.join(" · "));
+  h += kv("节奏", (pace.length?esc(pace.join(" · ")):"—")
+    + '<div class="mut" style="font-size:9.5px;color:#5F6E7E;margin-top:2px">连板后首阴看承接，断板看能否收复</div>', true);
+
+  box.innerHTML = h;
 }
 
 function renderDZs(r){

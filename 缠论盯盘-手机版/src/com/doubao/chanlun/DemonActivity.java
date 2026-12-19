@@ -295,10 +295,25 @@ public class DemonActivity extends Activity {
         tier.setPadding(dp(6), dp(1), dp(6), dp(1));
         l1.addView(tier);
 
+        String pl = poolLabel(it.pool);
+        if (!pl.isEmpty()) {
+            TextView pool = mk(10, GY2, true);
+            pool.setText(pl);
+            pool.setPadding(dp(6), dp(1), dp(6), dp(1));
+            l1.addView(pool);
+        }
+
         TextView st = mk(10, stageColor(it.stage), true);
         st.setText(stageLabel(it.stage));
         st.setPadding(dp(6), dp(1), dp(6), dp(1));
         l1.addView(st);
+
+        if (!it.curStatus.isEmpty()) {
+            TextView hd = mk(10, holdColor(it.curStatus), true);
+            hd.setText(statusLabel(it.curStatus));
+            hd.setPadding(dp(6), dp(1), dp(6), dp(1));
+            l1.addView(hd);
+        }
 
         if (it.price > 0) {
             TextView px = mk(12, GY, false);
@@ -327,6 +342,8 @@ public class DemonActivity extends Activity {
         StringBuilder m1 = new StringBuilder();
         m1.append("高 ").append(it.height).append(" 板 · 净额 ").append(it.netQ)
                 .append(" · 第 ").append(it.dayNo).append(" 天 · 入池 ").append(fmtDay(it.d0));
+        String pos = posBrief(it);
+        if (!pos.isEmpty()) m1.append(" · ").append(pos);
         TextView meta1 = mk(10, GY, false);
         meta1.setText(m1.toString());
         meta1.setPadding(0, dp(3), 0, 0);
@@ -367,10 +384,40 @@ public class DemonActivity extends Activity {
 
     static String statusLabel(String st) {
         if ("strong".equals(st)) return "走强";
-        if ("hold".equals(st)) return "承接";
+        if ("hold".equals(st)) return "稳住";
         if ("weak".equals(st)) return "走弱";
         if ("bad".equals(st)) return "破位";
+        if ("idle".equals(st)) return "刚入池";
         return "待观察";
+    }
+
+    static String poolLabel(String p) {
+        if ("pb".equals(p)) return "回踩";
+        if ("sy".equals(p)) return "首阴";
+        return "";
+    }
+
+    int holdColor(String st) {
+        if ("strong".equals(st)) return KEY;
+        if ("hold".equals(st)) return BL;
+        if ("weak".equals(st) || "bad".equals(st)) return DN;
+        return GY2;
+    }
+
+    /** 最新一条轨迹的位置/量比短串；缺档跳过，全缺返空串，不补 0、不造数。 */
+    static String posBrief(Strong.DmItem it) {
+        if (it.traj == null || it.traj.isEmpty()) return "";
+        Strong.TTraj t = it.traj.get(it.traj.size() - 1);
+        List<String> p = new ArrayList<String>();
+        if (t.vsMa5 != null) p.add((t.vsMa5 >= 0 ? "MA5上 " : "MA5下 ") + Math.abs(t.vsMa5) + "%");
+        if (t.vsHigh != null) p.add("距高 " + signed(t.vsHigh) + "%");
+        if (t.volR != null) p.add("量比 " + String.format(java.util.Locale.US, "%.2f", t.volR));
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < p.size(); i++) {
+            if (i > 0) sb.append(" · ");
+            sb.append(p.get(i));
+        }
+        return sb.toString();
     }
 
     int chColor(double ch) { return ch > 0 ? UP : (ch < 0 ? DN : GY); }

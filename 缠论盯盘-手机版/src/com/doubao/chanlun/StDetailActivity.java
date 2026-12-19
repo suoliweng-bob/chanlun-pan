@@ -1162,6 +1162,8 @@ public class StDetailActivity extends Activity {
         }
         // 8.32.5：弱市闸门说明只在首页横幅显示，详情页不再重复（用户要求去掉）
         root.addView(vcard);
+        // 观察要点：位置/资金/承接/节奏事实回显 + 条件式观察信号；条件陈列，非买卖指令、非评级、非目标价。
+        root.addView(watchCard());
         // 8.46.12：三口径（净中值 / 踩雷率 / 四天上限）——这个格子的历史分布，不是这只票的结论。
         // 放在判定卡**外面**：判定卡里只有一个绝对收益数（主行净期望），这三个是分布量，
         // 混进色底块会让人以为又多了一个「这笔能赚多少」。缺表就整块不画，不留空。
@@ -3624,6 +3626,82 @@ public class StDetailActivity extends Activity {
         if (d.contains("向上")) return "向上笔未确认买点：等回踩 ZG/MA20 不破再看";
         if (d.contains("向下")) return "向下笔中：不接，等笔结束（柱抬+不破前低）";
         return "结构未成形：只观察";
+    }
+
+    static String ovWatchLabel(String t) {
+        if ("strong".equals(t)) return "走强";
+        if ("hold".equals(t)) return "稳住";
+        if ("flat".equals(t)) return "小阴";
+        if ("down".equals(t)) return "偏弱";
+        if ("weak".equals(t)) return "破位";
+        if ("broken".equals(t)) return "走坏";
+        return "";
+    }
+
+    /* 观察要点：位置/资金/承接/节奏事实回显 + 条件式观察信号。条件陈列，非买卖指令、非评级、非目标价；缺档显 —，不补 0、不造数。 */
+    private LinearLayout watchRow(String label, java.util.List<String> facts, String signal) {
+        LinearLayout r = new LinearLayout(this);
+        r.setOrientation(LinearLayout.VERTICAL);
+        TextView top = Ui.t(this, Ui.TS_BODY, Palette.TXT0);
+        StringBuilder sb = new StringBuilder(label).append("：")
+                .append(facts.isEmpty() ? "—" : android.text.TextUtils.join(" · ", facts));
+        top.setText(sb.toString());
+        r.addView(top);
+        TextView sig = Ui.t(this, Ui.TS_MICRO, Palette.CODE);
+        sig.setText(signal);
+        sig.setPadding(0, dp(2), 0, dp(3));
+        r.addView(sig);
+        return r;
+    }
+
+    private LinearLayout watchCard() {
+        LinearLayout card = new LinearLayout(this);
+        card.setOrientation(LinearLayout.VERTICAL);
+        card.setPadding(dp(12), dp(9), dp(12), dp(9));
+        GradientDrawable bg = new GradientDrawable();
+        bg.setColor(Palette.WHITE_4);
+        bg.setCornerRadius(dp(12));
+        bg.setStroke(dp(1), Palette.LINE);
+        card.setBackground(bg);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        lp.topMargin = dp(8);
+        card.setLayoutParams(lp);
+
+        TextView title = Ui.t(this, Ui.TS_MICRO, Palette.CODE);
+        title.setText("观察要点 · 条件陈列非指令");
+        title.setPadding(0, 0, 0, dp(6));
+        card.addView(title);
+
+        Strong.DRow d = Strong.latestByCode(code);
+        Strong.Row row = Strong.byCode(code);
+
+        java.util.List<String> pos = new java.util.ArrayList<String>();
+        if (d != null && d.hasVol) {
+            if (d.ma5d != 0) pos.add("MA5" + (d.ma5d >= 0 ? "上 " : "下 ") + Math.abs(d.ma5d) + "%");
+            if (d.dd != 0) pos.add("距高 " + (d.dd >= 0 ? "+" : "") + Fmt.fmt(d.dd, 1) + "%");
+        }
+        card.addView(watchRow("位置", pos, "站上 MA5 且缩量企稳→继续观察；跌破前低、放量下杀→留意走弱"));
+
+        java.util.List<String> fund = new java.util.ArrayList<String>();
+        if (row != null && row.f5 != 0) fund.add("5日主力 " + Fmt.fmt(row.f5, 2) + "亿");
+        double net = StockFlow.net(code);
+        if (!Double.isNaN(net)) fund.add("当日净额 " + (net >= 0 ? "+" : "") + Fmt.fmt(net, 2) + "亿");
+        card.addView(watchRow("资金", fund, "资金回流→观察承接；持续净流出→留意退潮"));
+
+        java.util.List<String> hold = new java.util.ArrayList<String>();
+        String ol = ovWatchLabel(d != null ? d.ovt : "");
+        if (!ol.isEmpty()) hold.add(ol);
+        card.addView(watchRow("承接", hold, "稳住/走强→维持跟踪；走弱/走坏→降低关注"));
+
+        java.util.List<String> pace = new java.util.ArrayList<String>();
+        if (d != null) {
+            if (d.lu > 0) pace.add("昨 " + d.lu + " 板");
+            if (d.streak > 1) pace.add("连续 " + d.streak + " 天");
+            for (String ar : d.actRole) pace.add(ar);
+        }
+        card.addView(watchRow("节奏", pace, "连板后首阴看承接，断板看能否收复"));
+        return card;
     }
 
     int dp(int v) { return (int) (v * getResources().getDisplayMetrics().density); }

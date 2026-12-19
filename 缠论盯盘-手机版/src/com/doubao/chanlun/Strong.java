@@ -25,7 +25,7 @@ import java.util.Map;
 public final class Strong {
 
     public static final class Row {
-        public String code = "", name = "", bname = "";
+        public String code = "", name = "", bname = "", pool = "";
         public double price, ch, vr, amt, f5, ma5d, dd;
         public int prevLu;
         public boolean lu;
@@ -221,8 +221,8 @@ public final class Strong {
         ovDate = "";
         String sp = read(c, "pullback.json");
         String ss = read(c, "shouyin.json");
-        if (sp != null && sp.length() > 20) parse(sp, PB);
-        if (ss != null && ss.length() > 20) parse(ss, SY);
+        if (sp != null && sp.length() > 20) parse(sp, PB, "pb");
+        if (ss != null && ss.length() > 20) parse(ss, SY, "sy");
         mergeOverlay(c);
         loadDaily(c);
         loadTrack(c);
@@ -686,7 +686,7 @@ public final class Strong {
         try { return WrSync.assetText(c, name); } catch (Throwable ignore) { return null; }
     }
 
-    static void parse(String s, List<Row> out) {
+    static void parse(String s, List<Row> out, String pool) {
         try {
             JSONObject j = new JSONObject(s);
             String d = j.optString("day", "");
@@ -699,6 +699,7 @@ public final class Strong {
                 r.code = o.optString("code", "");
                 r.name = o.optString("name", "");
                 r.bname = o.optString("bname", "");
+                r.pool = pool;
                 r.price = o.optDouble("price", 0);
                 r.ch = o.optDouble("ch", 0);
                 r.vr = o.optDouble("vr", 0);
