@@ -356,12 +356,6 @@ details.std-chain-fold[open]>summary::before{content:"▾"}
 .lk-funnel{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;font-size:10.5px;color:var(--t2)}
 .lk-funnel b{color:var(--t1);font-weight:600}
 .lk-arrow{color:var(--t3)}
-.lk-hgt{display:grid;grid-template-columns:52px repeat(4,minmax(0,1fr));gap:2px 8px;align-items:center;font-size:10px;color:var(--t3)}
-.lk-hgt .h-row{display:contents}
-.lk-hgt .h-lab{color:var(--t2)}
-.lk-hgt .h-cell{background:var(--panel3);border-radius:3px;text-align:center;padding:2px 0;color:var(--t1)}
-.lk-ovt{display:flex;flex-wrap:wrap;gap:4px 10px;font-size:10px;color:var(--t3)}
-.lk-ovt b{color:var(--t2);font-weight:600}
 .lk-legend{font-size:9.5px;color:var(--t3);line-height:1.5}
 .lk-mtx{display:grid;grid-template-columns:52px repeat(4,minmax(0,1fr)) 1.1fr;gap:2px 8px;align-items:center;font-size:10px;color:var(--t3);margin-top:5px}
 .lk-mtx .m-lab{color:var(--t2)}
@@ -382,6 +376,46 @@ details.std-chain-fold[open]>summary::before{content:"▾"}
 .lk-tag{display:inline-block;margin:0 3px 2px 0;padding:0 5px;border-radius:3px;background:var(--panel3);color:var(--t2);font-size:9.5px}
 .lk-det{margin-top:8px}
 .lk-det summary{font-size:10.5px;color:var(--t2);cursor:pointer;padding:2px 0}
+/* 跨批对照分层重排：摘要条 + 三分布卡 + 折叠对照 */
+.lk-card{background:var(--panel2);border:1px solid var(--line);border-radius:4px;padding:8px 10px;display:flex;flex-direction:column;gap:7px;margin-bottom:8px}
+.lk-head{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px}
+.lk-day{font-size:11px;font-weight:600;color:var(--t1)}
+.lk-pills{display:flex;flex-wrap:wrap;gap:4px 8px;align-items:center}
+.lk-pills .pill{font-size:10px;color:var(--t2);background:var(--panel3);border-radius:3px;padding:2px 7px}
+.lk-pills .pill b{color:var(--t1);font-weight:600}
+.lk-info{margin-left:auto;cursor:help;color:var(--t3);font-size:11px}
+.lk-fnote{font-size:10px;color:var(--t3)}
+.lk-fnote b{color:var(--t2)}
+.lk-panel{background:var(--panel3);border:1px solid var(--line);border-radius:4px;padding:7px 9px;display:flex;flex-direction:column;gap:6px}
+.lk-ptitle{font-size:10.5px;font-weight:600;color:var(--t1)}
+.lk-note{font-size:9px;color:var(--t3);font-weight:400;margin-left:4px}
+.lk-mtxlab{font-size:9.5px;color:var(--t3);margin-top:2px}
+.lk-tabs{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 8px}
+.lk-tab{font-size:10px;color:var(--t2);background:var(--panel3);border:1px solid var(--line);border-radius:3px;padding:3px 9px;cursor:pointer}
+.lk-tab:hover{color:var(--t1);border-color:var(--t2)}
+.lk-rest{margin-top:4px}
+.lk-rest summary{font-size:10px;color:var(--t3);cursor:pointer;padding:2px 0}
+.lk-rest[open] summary{color:var(--t2)}
+.lk-pline{display:flex;justify-content:space-between;gap:10px;font-size:10px;padding:1px 0}
+.lk-pnm{color:var(--t1)}
+.lk-pnm .code{color:var(--t3);margin-left:4px}
+.lk-tip{font-size:9.5px;color:var(--t3);padding:2px 0}
+/* 高度横条 */
+.lk-hgt{display:grid;grid-template-columns:52px repeat(4,minmax(0,1fr));gap:2px 8px;align-items:center;font-size:10px;color:var(--t3)}
+.lk-hgt .h-lab{color:var(--t2)}
+.lk-hgt .h-cell{background:var(--panel2);border-radius:3px;padding:3px 6px;display:flex;align-items:center;gap:6px}
+.lk-hgt .h-barwrap{flex:1;height:8px;background:var(--panel3);border-radius:2px;overflow:hidden}
+.lk-hgt .lk-bar{display:block;height:100%;background:var(--blue);border-radius:2px}
+.lk-hgt .h-num{font-size:10px;color:var(--t1);min-width:14px;text-align:right}
+/* T+1 档卡 */
+.lk-ovtgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:6px}
+.lk-ovtcell{background:var(--panel2);border:1px solid var(--line);border-radius:4px;padding:6px 8px;display:flex;flex-direction:column;gap:3px}
+.lk-ovtcell.small{opacity:.62}
+.ovt-top{display:flex;justify-content:space-between;align-items:center}
+.ovt-lab{font-size:10.5px;color:var(--t1);font-weight:600}
+.ovt-n{font-size:9.5px;color:var(--t3)}
+.ovt-mid{display:flex;gap:10px;font-size:10px}
+.ovt-note{font-size:9px;color:var(--t3)}
 /* ---------- T-95 候选票轻预览抽屉 ---------- */
 .pkdraw{
   position:fixed;top:56px;right:0;bottom:22px;width:372px;z-index:60;
@@ -7380,44 +7414,112 @@ function renderChains(){
   box.innerHTML=h; bindStdRows(box);
 }
 
-/* T3 跨批对照：相邻批 link 小结 + 逐日平铺 */
-/* C4：连板高度分布归一（键 >=4 → ≥4），缺档留 0 不补造 */
-function lkHgtRow(h){
-  h = h || {};
-  return [["1", h["1"]||0],["2", h["2"]||0],["3", h["3"]||0],[">=4", h[">=4"]||0]];
-}
-/* T9/G6：承接档迁移矩阵档位键（tier≥4 归一 ≥4，缺档按 ≥4 不造空） */
-var MTX_KEYS=["1","2","3",">=4"];
+/* ===== 跨批对照：分层重排（摘要条 + 三分布卡 + 个股对照折叠） ===== */
+var LK_KEYS=["1","2","3",">=4"];
+function lkHgtRow(h){ h=h||{}; return [["1",h["1"]||0],["2",h["2"]||0],["3",h["3"]||0],[">=4",h[">=4"]||0]]; }
 function tierKey(t){ t=(t==null?4:t); return t>=4?">=4":String(t); }
-/* T9/G6：昨档（纵）× 今档（横）计数矩阵。关联键=code；昨批在今批无档记「掉出榜」列。
-   格内只放计数 n；n<40 标 small 星；均幅/胜率沿用既有 T+1 去向段（ovt_stat），不跨矩阵格重复塞，避免小样本误导。 */
+
+/* 组内票名本地回查：by=tier/ovt；空返 []，不补 0、不造数 */
+function lkPick(rows, by, key){
+  var out=[];
+  (rows||[]).forEach(function(r){
+    if(by==="tier" && tierKey(r.tier)===key) out.push(r);
+    else if(by==="ovt" && r.ovt===key) out.push(r);
+  });
+  return out;
+}
+function lkPickHtml(rows){
+  if(!rows||!rows.length) return '<div class="lk-tip">本组无票（缺数显 —，不补 0）</div>';
+  return rows.map(function(r){
+    return '<div class="lk-pline"><span class="lk-pnm">'+esc(r.nm||"")+'<span class="code">'+esc(r.c||"")+'</span></span>'
+      +'<span class="'+cls(r.ch)+'">'+stdSigned(r.ch)+'%</span></div>';
+  }).join("");
+}
+/* 承接档迁移矩阵：昨档（纵）× 今档（横）计数；悬浮回查票名，格内不塞均幅/胜率（小样本纪律） */
 function lkMatrix(daysMap, lk){
   var prevRows=(daysMap&&daysMap[lk.dp])||[], curRows=(daysMap&&daysMap[lk.dc])||[];
   var cur={}; curRows.forEach(function(r){ cur[r.c]=r; });
-  var cols=MTX_KEYS.concat(["out"]), M={};
-  MTX_KEYS.forEach(function(pk){ M[pk]={}; cols.forEach(function(ck){ M[pk][ck]=0; }); });
+  var cols=LK_KEYS.concat(["out"]), M={};
+  LK_KEYS.forEach(function(pk){ M[pk]={}; cols.forEach(function(ck){ M[pk][ck]={n:0}; }); });
   var prevN=0, repeatN=0;
   prevRows.forEach(function(r){
     var pk=tierKey(r.tier), ck=cur[r.c]?tierKey(cur[r.c].tier):"out";
     if(!M[pk]) return;
-    M[pk][ck]++; prevN++;
+    M[pk][ck].n++; prevN++;
     if(ck!=="out") repeatN++;
   });
   var head='<div class="m-lab">昨＼今</div>'+cols.map(function(c){
-    return '<div class="m-cell m-lab">'+(c==="out"?"掉出榜":c+"板")+'</div>';
+    return '<div class="m-lab m-head">'+(c==="out"?"掉出":c+"板")+'</div>';
   }).join("");
   var body="";
-  MTX_KEYS.forEach(function(pk){
+  LK_KEYS.forEach(function(pk){
     body+='<div class="m-lab">'+pk+"板</div>";
     cols.forEach(function(ck){
-      var n=M[pk][ck], zero=n===0, small=n>0&&n<40;
-      body+='<div class="m-cell'+(zero?" zero":"")+(small?" small":"")+(ck==="out"?" out":"")+'">'+n+(small?"*":"")+'</div>';
+      var n=M[pk][ck].n, zero=n===0, small=n>0&&n<40;
+      body+='<div class="m-cell lk-hit'+(zero?" zero":"")+(small?" small":"")+(ck==="out"?" out":"")+'"'
+        +' data-by="mtx" data-pk="'+pk+'" data-ck="'+ck+'">'+n+(small?"*":"")+'</div>';
     });
   });
-  return '<div class="lk-mtx">'+head+body+'</div>'
-    +'<div class="m-cap">承接档迁移：昨批 '+prevN+' 只 → 今批在榜 '+repeatN+' 只、掉出榜 '+(prevN-repeatN)+' 只；* 格内 n&lt;40 为小样本只陈列不下结论。迁移为两批之间事后分布，非未来传导，不构成买卖建议。</div>';
+  return {html:'<div class="lk-mtx">'+head+body+'</div>', prevN:prevN, repeatN:repeatN, cur:cur};
 }
-/* C1：单票小行（复用 .std-row 绑定：data-code/.std-nm；池内进详情，池外仅形态观察） */
+/* 连板高度前后对比：昨/今两行横条，条长按占比，板数梯度靠列顺序 */
+function lkHgtCard(hP, hC){
+  var max=1; [].concat(hP,hC).forEach(function(x){ if(x[1]>max) max=x[1]; });
+  function row(lab, arr, src){
+    var cells=arr.map(function(x){
+      var n=x[1], w=Math.round(n/max*100);
+      var bar=n>0?'<span class="lk-bar" style="width:'+w+'%"></span>':'';
+      return '<div class="h-cell lk-hit" data-by="hgt" data-src="'+src+'" data-key="'+x[0]+'">'
+        +'<div class="h-barwrap">'+bar+'</div><span class="h-num">'+n+'</span></div>';
+    }).join("");
+    return '<div class="h-lab">'+lab+'</div>'+cells;
+  }
+  return '<div class="lk-hgt">'
+    +'<div class="h-lab"></div><div class="h-cell">1板</div><div class="h-cell">2板</div><div class="h-cell">3板</div><div class="h-cell">≥4板</div>'
+    +row("昨日",hP,"prev")+row("今日",hC,"cur")+'</div>';
+}
+/* T+1 去向档卡：六档条带，均幅红绿、胜率、只数；小样本置灰标 *，只陈列不下结论 */
+var LK_OVT_ORDER=["strong","hold","flat","down","weak","broken"];
+function lkOvtCard(os){
+  var keys=LK_OVT_ORDER.filter(function(k){ return os[k]; });
+  if(!keys.length) return "";
+  var cells=keys.map(function(k){
+    var st=os[k], m=stdOvt(k), lab=m[0]||k;
+    var avgCls=cls(st.avg1), winCls=(st.win>=50)?"up":"dn";
+    return '<div class="lk-ovtcell'+(st.small?" small":"")+'" data-by="ovt" data-key="'+k+'">'
+      +'<div class="ovt-top"><span class="ovt-lab">'+esc(lab)+'</span><span class="ovt-n">'+st.n+' 只</span></div>'
+      +'<div class="ovt-mid"><span class="'+avgCls+'">均 '+stdSigned(st.avg1)+'%</span>'
+      +'<span class="'+winCls+'">胜率 '+Math.round(st.win)+'%</span></div>'
+      +(st.small?'<div class="ovt-note">小样本 *</div>':'')+'</div>';
+  }).join("");
+  return '<div class="lk-panel"><div class="lk-ptitle">昨日票 T+1 去向 <span class="lk-note">事后回溯 · 非未来传导 · 观察参考非指令</span></div>'
+    +'<div class="lk-ovtgrid">'+cells+'</div></div>';
+}
+/* 总览：摘要条 + 漏斗 + 高度对比/迁移矩阵 + T+1 档卡 */
+function lkOverview(lk, daysMap){
+  var mt=lkMatrix(daysMap, lk);
+  var hP=lkHgtRow(lk.h_prev), hC=lkHgtRow(lk.h_cur);
+  var repN=(lk.repeat||[]).length, relN=(lk.relay||[]).length;
+  var outN=mt.prevN-mt.repeatN;
+  var tip='跨批对照为两批之间事后分布；格内 n&lt;40 为小样本只陈列不下结论；T+1 去向为事后回溯，非未来传导，不构成买卖建议。价位与信号均为观察参考，非指令、非目标价、不承诺收益。';
+  return '<div class="lk-card">'
+    +'<div class="lk-head"><span class="lk-day">'+stdDay(lk.dp)+' → '+stdDay(lk.dc)+'</span>'
+    +'<div class="lk-pills">'
+    +'<span class="pill">昨 <b>'+mt.prevN+'</b> → 今 <b>'+(lk.n_cur||0)+'</b></span>'
+    +'<span class="pill">复现率 <b>'+Math.round((lk.repeat_rate||0)*100)+'%</b></span>'
+    +'<span class="pill">接力 <b>'+relN+'</b> 组</span>'
+    +'<span class="pill">留存 <b>'+mt.repeatN+'</b> · 掉出 <b>'+outN+'</b></span>'
+    +'</div><span class="lk-info" data-tip="'+tip+'">ⓘ</span></div>'
+    +'<div class="lk-funnel">'
+    +'<span>昨批 <b>'+mt.prevN+'</b> 只</span><span class="lk-arrow">→</span><span>今批 <b>'+(lk.n_cur||0)+'</b> 只</span>'
+    +'<span class="lk-fnote">复现 <b>'+repN+'</b> · 同板接力 <b>'+relN+'</b> 组 · 掉出 <b>'+outN+'</b></span></div>'
+    +'<div class="lk-panel"><div class="lk-ptitle">连板高度前后对比</div>'
+    +lkHgtCard(hP,hC)
+    +'<div class="lk-mtxlab">承接档迁移（昨档 × 今档）</div>'+mt.html+'</div>'
+    +lkOvtCard(lk.ovt_stat||{})
+    +'</div>';
+}
+/* 单票小行（复用 .std-row 绑定：data-code/.std-nm；池内进详情，池外仅形态观察） */
 function lkRowHtml(r){
   if(!r) return '<div></div>';
   var dm=(r.demon==null||r.demon==="null")?"":r.demon;
@@ -7434,29 +7536,7 @@ function lkRowHtml(r){
     +'<span class="std-ch '+cls(r.ch)+'">'+stdSigned(r.ch)+'%</span></div>'
     +'<div class="std-meta">'+role+(meta.length?' · '+meta.join(' · '):'')+'</div></div>';
 }
-/* C4 关联总览看板：批次漏斗 + 高度分布前后对比 + 昨日票 T+1 去向汇总 */
-function lkOverview(lk, daysMap){
-  var repN=(lk.repeat||[]).length, relN=(lk.relay||[]).length;
-  var hP=lkHgtRow(lk.h_prev), hC=lkHgtRow(lk.h_cur);
-  var os=lk.ovt_stat||{}, ovParts=[];
-  Object.keys(os).forEach(function(k){
-    var st=os[k], m=stdOvt(k);
-    ovParts.push('<span><b>'+m[0]+'</b> '+st.n+' 只 均 '+stdSigned(st.avg1)+'% 胜率 '+Math.round(st.win||0)+'%'+(st.small?'*':'')+'</span>');
-  });
-  function hCells(arr){ return arr.map(function(x){ return '<div class="h-cell">'+x[1]+'</div>'; }).join(""); }
-  return '<div class="lk-ov">'
-    +'<div class="lk-funnel"><span>昨 <b>'+(lk.n_prev||0)+'</b> 只</span><span class="lk-arrow">→</span><span>今 <b>'+(lk.n_cur||0)+'</b> 只</span>'
-    +'<span>同票复现 <b>'+repN+'</b>（'+Math.round((lk.repeat_rate||0)*100)+'%）</span>'
-    +'<span>同板接力 <b>'+relN+'</b> 组（'+Math.round((lk.relay_rate||0)*100)+'%）</span></div>'
-    +'<div class="lk-hgt"><div class="h-lab"></div><div class="h-cell">1板</div><div class="h-cell">2板</div><div class="h-cell">3板</div><div class="h-cell">≥4板</div>'
-    +'<div class="h-lab">昨日</div>'+hCells(hP)
-    +'<div class="h-lab">今日</div>'+hCells(hC)+'</div>'
-    +lkMatrix(daysMap, lk)
-    +(ovParts.length?'<div class="lk-ovt">昨日票 T+1 去向：'+ovParts.join(' · ')+'</div>':'')
-    +'<div class="lk-legend">高度为昨板连板数分布；* 样本 n&lt;40 只陈列不下结论；T+1 去向为事后回溯，非未来传导，不构成买卖建议。</div>'
-    +'</div>';
-}
-/* C1 前后批并置接力对照：左昨日批 / 右今日批，中间标复现(↻)与同板接力(→) */
+/* 前后批并置对照：复现/接力展开；未配对票收进 <details> 默认折叠 */
 function lkDual(daysMap, lk){
   var prevRows=daysMap[lk.dp]||daysMap.__prev||[];
   var curRows=daysMap[lk.dc]||daysMap.__cur||[];
@@ -7465,11 +7545,9 @@ function lkDual(daysMap, lk){
   curRows.forEach(function(r){ byCur[r.c]=r; });
   var repSet={}; (lk.repeat||[]).forEach(function(c){ repSet[c]=1; });
   var prevPaid={}, curPaid={};
-  var h='<div class="std-card"><div class="std-line"><b>'+stdDay(lk.dp)+' → '+stdDay(lk.dc)+'</b> 前后批接力对照</div>'
-    +'<div class="lk-dual">'
+  var h='<div class="lk-dual">'
     +'<div class="lk-col-h">昨日批 <span class="std-sub">'+prevRows.length+' 只</span></div><div></div>'
     +'<div class="lk-col-h">今日批 <span class="std-sub">'+curRows.length+' 只</span></div>';
-  // 同票复现
   var reps=Object.keys(repSet).filter(function(c){ return byPrev[c]&&byCur[c]; });
   if(reps.length){
     h+='<div class="lk-group">同票复现（连续在榜）</div>';
@@ -7479,7 +7557,6 @@ function lkDual(daysMap, lk){
       h+=lkRowHtml(byPrev[c])+'<div class="lk-mid">↻'+st+'</div>'+lkRowHtml(byCur[c]);
     });
   }
-  // 同板接力：板内昨日票 → 今日票，板名挂中间
   var relRows=[];
   (lk.relay||[]).forEach(function(rl){
     (rl.prev||[]).forEach(function(p){ (rl.cur||[]).forEach(function(u){
@@ -7493,18 +7570,62 @@ function lkDual(daysMap, lk){
       h+=lkRowHtml(byPrev[x.p])+'<div class="lk-mid">→<br><span class="std-sub">'+esc(x.board||"")+'</span></div>'+lkRowHtml(byCur[x.u]);
     });
   }
-  // 其余未配对
   var restPrev=prevRows.filter(function(r){ return !prevPaid[r.c]; });
   var restCur=curRows.filter(function(r){ return !curPaid[r.c]; });
   if(restPrev.length){
-    h+='<div class="lk-group">其余昨日票</div>';
+    h+='<details class="lk-rest"><summary>其余昨日票（'+restPrev.length+'）</summary>';
     restPrev.forEach(function(r){ h+=lkRowHtml(r)+'<div class="lk-mid">—</div><div></div>'; });
+    h+='</details>';
   }
   if(restCur.length){
-    h+='<div class="lk-group">其余今日票</div>';
+    h+='<details class="lk-rest"><summary>其余今日票（'+restCur.length+'）</summary>';
     restCur.forEach(function(r){ h+='<div></div><div class="lk-mid">—</div>'+lkRowHtml(r); });
+    h+='</details>';
   }
-  return h+'</div></div>';
+  return h+'</div>';
+}
+/* 悬浮票名回查：高度条 / 迁移矩阵格 / T+1 档格；本地 daysMap 回查，不请求后端 */
+function lkHoverRows(el, daysMap, lk){
+  var by=el.getAttribute("data-by"), key=el.getAttribute("data-key");
+  var prevRows=(daysMap[lk.dp])||[], curRows=(daysMap[lk.dc])||[];
+  if(by==="hgt"){
+    var src=el.getAttribute("data-src");
+    return lkPick(src==="prev"?prevRows:curRows, "tier", key);
+  }
+  if(by==="ovt") return lkPick(prevRows, "ovt", key);
+  if(by==="mtx"){
+    var pk=el.getAttribute("data-pk"), ck=el.getAttribute("data-ck");
+    var cur={}; curRows.forEach(function(r){ cur[r.c]=r; });
+    return prevRows.filter(function(r){
+      if(tierKey(r.tier)!==pk) return false;
+      if(ck==="out") return !cur[r.c];
+      return cur[r.c]&&tierKey(cur[r.c].tier)===ck;
+    });
+  }
+  return [];
+}
+function bindLinkHover(box, daysMap, links){
+  box.addEventListener("mouseover", function(ev){
+    var el=ev.target.closest&&ev.target.closest(".lk-hit,.lk-info");
+    if(!el||!box.contains(el)) return;
+    var rr=el.getBoundingClientRect();
+    if(el.classList.contains("lk-info")){
+      stipOpen('<div class="sh"><b>口径说明</b></div><div class="kv">'+el.getAttribute("data-tip")+'</div>', ev.clientX, ev.clientY, rr, "");
+      return;
+    }
+    var gc=el.closest(".lk-groupcard");
+    if(!gc) return;
+    var gi=Number(gc.getAttribute("data-i")), lk=links[gi];
+    if(!lk) return;
+    var rows=lkHoverRows(el, daysMap, lk);
+    stipOpen('<div class="sh"><b>本组票名</b><i class="cd">'+el.getAttribute("data-by")+'</i></div>'+lkPickHtml(rows), ev.clientX, ev.clientY, rr, "");
+  });
+  box.addEventListener("click", function(ev){
+    var t=ev.target.closest&&ev.target.closest(".lk-tab");
+    if(!t) return;
+    var gi=Number(t.getAttribute("data-i")), g=box.querySelector("#lk-g"+gi);
+    if(g) g.scrollIntoView({behavior:"smooth", block:"start"});
+  });
 }
 function renderLink(){
   var box=$("stp-link"); if(!box) return;
@@ -7514,9 +7635,13 @@ function renderLink(){
   var daysMap={}; days.forEach(function(dd){ daysMap[dd.d]=dd.rows||[]; });
   if(days.length){ daysMap.__prev=days[0].rows||[]; daysMap.__cur=days[days.length-1].rows||[]; }
   var h='<div class="std-head">跨批对照 · 关联走势</div>';
-  links.forEach(function(lk){
-    h+=lkOverview(lk, daysMap);
-    h+=lkDual(daysMap, lk);
+  if(links.length>1){
+    h+='<div class="lk-tabs">';
+    links.forEach(function(lk,i){ h+='<a class="lk-tab" href="javascript:;" data-i="'+i+'">'+stdDay(lk.dp)+'→'+stdDay(lk.dc)+'</a>'; });
+    h+='</div>';
+  }
+  links.forEach(function(lk,i){
+    h+='<div class="lk-groupcard" data-i="'+i+'" id="lk-g'+i+'">'+lkOverview(lk,daysMap)+lkDual(daysMap,lk)+'</div>';
   });
   h+='<details class="lk-det"><summary>逐日明细（各批全量票）</summary>';
   for(var i=days.length-1;i>=0;i--){
@@ -7555,7 +7680,7 @@ function renderLink(){
     });
   }
   h+='</details>';
-  box.innerHTML=h; bindStdRows(box);
+  box.innerHTML=h; bindStdRows(box); bindLinkHover(box, daysMap, links);
 }
 
 /* T4 台账跟踪：watch 分组 + 已结算样本 + 统计 */

@@ -1,8 +1,10 @@
 package com.doubao.chanlun;
 
 import android.app.Activity;
+import android.app.Dialog;
 import android.content.Intent;
 import android.graphics.Typeface;
+import android.graphics.drawable.GradientDrawable;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
@@ -458,114 +460,252 @@ public class StrongActivity extends Activity {
         }
     };
 
+    /* ===== 跨批对照分层重排：摘要条 + 高度对比 + 矩阵 + T+1 档卡；点按格弹本组票名 ===== */
     void renderLink(Strong.DLink lk, Map<String, List<Strong.DRow>> daysMap) {
+        List<Strong.DRow> prevRows = daysMap.get(lk.dp);
+        List<Strong.DRow> curRows = daysMap.get(lk.dc);
+        if (prevRows == null) prevRows = new ArrayList<Strong.DRow>();
+        if (curRows == null) curRows = new ArrayList<Strong.DRow>();
+
+        Map<String, Strong.DRow> cur = new HashMap<String, Strong.DRow>();
+        for (Strong.DRow r : curRows) if (!r.c.isEmpty()) cur.put(r.c, r);
+        final String[] keys = {"1", "2", "3", ">=4"}, cols = {"1", "2", "3", ">=4", "out"};
+        Map<String, Map<String, Integer>> m = new HashMap<String, Map<String, Integer>>();
+        for (String pk : keys) { Map<String, Integer> row = new HashMap<String, Integer>(); for (String ck : cols) row.put(ck, 0); m.put(pk, row); }
+        int prevN = 0, repeatN = 0;
+        for (Strong.DRow r : prevRows) {
+            String pk = mtxTierKey(r.tier), ck = cur.containsKey(r.c) ? mtxTierKey(cur.get(r.c).tier) : "out";
+            Map<String, Integer> row = m.get(pk); if (row == null) continue;
+            row.put(ck, row.get(ck) + 1); prevN++; if (!"out".equals(ck)) repeatN++;
+        }
+        final int outN = prevN - repeatN;
+
         LinearLayout card = new LinearLayout(this);
         card.setOrientation(LinearLayout.VERTICAL);
         card.setBackgroundColor(CARD);
         card.setPadding(dp(10), dp(8), dp(10), dp(8));
         LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-        cp.bottomMargin = dp(8);
-        card.setLayoutParams(cp);
+        cp.bottomMargin = dp(8); card.setLayoutParams(cp);
 
-        TextView line = mk(11, GY, false);
-        line.setText(fmtDay(lk.dp) + " → " + fmtDay(lk.dc) + "：昨 " + lk.nPrev +
-                " 只 · 今 " + lk.nCur + " 只；同票复现 " + lk.repeat.size() +
-                "（" + Math.round(lk.repeatRate * 100) + "%），同板接力 " +
-                lk.relay.size() + " 组（" + Math.round(lk.relayRate * 100) + "%）");
-        card.addView(line);
+        TextView day = mk(11, TX, true);
+        day.setText(fmtDay(lk.dp) + " → " + fmtDay(lk.dc));
+        card.addView(day);
 
-        // T9/G6：昨档（纵）× 今档（横）承接档迁移计数矩阵；缺昨日批次不画，不造数。
-        View mtx = matrixBlock(lk, daysMap);
+        LinearLayout pills = new LinearLayout(this);
+        pills.setOrientation(LinearLayout.HORIZONTAL);
+        pills.addView(linkPill("昨 " + prevN + " → 今 " + lk.nCur));
+        pills.addView(linkPill("复现率 " + Math.round(lk.repeatRate * 100) + "%"));
+        pills.addView(linkPill("接力 " + lk.relay.size() + " 组"));
+        pills.addView(linkPill("留存 " + repeatN + " · 掉出 " + outN));
+        card.addView(pills);
+
+        TextView fn = mk(10, GY2, false);
+        fn.setText("复现 " + lk.repeat.size() + " · 同板接力 " + lk.relay.size() + " 组 · 掉出 " + outN);
+        fn.setPadding(0, dp(2), 0, 0); card.addView(fn);
+
+        card.addView(linkHgtCard(prevRows, curRows));
+
+        View mtx = matrixBlock(lk, daysMap, m, prevRows, cur, prevN, repeatN);
         if (mtx != null) card.addView(mtx);
 
         if (!lk.repeat.isEmpty()) {
             TextView rp = mk(10, BL, false);
             rp.setText("复现：" + joinCodes(lk.repeat));
-            rp.setPadding(0, dp(2), 0, 0);
-            card.addView(rp);
+            rp.setPadding(0, dp(3), 0, 0); card.addView(rp);
         }
         for (Strong.Relay rel : lk.relay) {
             TextView rl = mk(10, GY2, false);
             rl.setText("接力 · " + rel.board + "：" + joinCodes(rel.prev) + " → " + joinCodes(rel.cur));
-            rl.setPadding(0, dp(2), 0, 0);
-            card.addView(rl);
+            rl.setPadding(0, dp(2), 0, 0); card.addView(rl);
         }
-        if (!lk.ovtStat.isEmpty()) {
-            // 结论前置：先给 T+1 去向最强/最弱档（按均幅极值），六档明细置于次行。
-            String bestK = null, worstK = null; Double bestV = null, worstV = null;
-            for (Map.Entry<String, Strong.OvStat> e : lk.ovtStat.entrySet()) {
-                Strong.OvStat st = e.getValue();
-                if (bestV == null || st.avg1 > bestV) { bestV = st.avg1; bestK = e.getKey(); }
-                if (worstV == null || st.avg1 < worstV) { worstV = st.avg1; worstK = e.getKey(); }
-            }
-            if (bestK != null) {
-                StringBuilder hl = new StringBuilder("T+1 去向：最强 ").append(tierLabel(bestK))
-                        .append(" 均 ").append(signed(bestV)).append("%");
-                if (worstK != null && !worstK.equals(bestK)) {
-                    hl.append(" · 最弱 ").append(tierLabel(worstK)).append(" 均 ").append(signed(worstV)).append("%");
-                }
-                TextView hp = mk(10, BL, false);
-                hp.setText(hl.toString());
-                hp.setPadding(0, dp(2), 0, 0);
-                card.addView(hp);
-            }
-            TextView os = mk(10, GY2, false);
-            StringBuilder sb = new StringBuilder("六档明细：");
-            boolean first = true;
-            for (Map.Entry<String, Strong.OvStat> e : lk.ovtStat.entrySet()) {
-                Strong.OvStat st = e.getValue();
-                if (!first) sb.append(" · ");
-                first = false;
-                sb.append(tierLabel(e.getKey())).append(" ").append(st.n)
-                        .append(" 只 均 ").append(signed(st.avg1)).append("%")
-                        .append(" 胜率 ").append(Math.round(st.win)).append("%");
-                if (st.small) sb.append("*");
-            }
-            os.setText(sb.toString());
-            os.setPadding(0, dp(2), 0, 0);
-            card.addView(os);
-        }
+
+        View ov = linkOvtCard(lk.ovtStat, prevRows);
+        if (ov != null) card.addView(ov);
+
         paneLink.addView(card);
+    }
+
+    private TextView linkPill(String s) {
+        TextView t = mk(10, GY, false);
+        t.setText(s);
+        t.setBackgroundColor(Palette.CHIP_BG);
+        t.setPadding(dp(7), dp(2), dp(7), dp(2));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        lp.rightMargin = dp(6); lp.topMargin = dp(4);
+        t.setLayoutParams(lp);
+        return t;
+    }
+
+    /** 高度对比：昨/今两行 × 四档横条；点按格弹本组票名。 */
+    private View linkHgtCard(List<Strong.DRow> prevRows, List<Strong.DRow> curRows) {
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setPadding(dp(8), dp(6), dp(8), dp(6));
+        box.setBackgroundColor(Palette.CELL);
+        TextView title = mk(10, TX, true); title.setText("连板高度前后对比"); box.addView(title);
+
+        int[] pc = new int[4], cc = new int[4];
+        for (Strong.DRow r : prevRows) pc[Math.min(r.tier, 4) - 1]++;
+        for (Strong.DRow r : curRows) cc[Math.min(r.tier, 4) - 1]++;
+        int max = 1; for (int x : pc) if (x > max) max = x; for (int x : cc) if (x > max) max = x;
+        String[] lab = {"1板", "2板", "3板", "≥4板"};
+
+        LinearLayout head = new LinearLayout(this); head.setOrientation(LinearLayout.HORIZONTAL);
+        head.addView(mtxHead("昨＼今", 0f));
+        for (int k = 0; k < 4; k++) head.addView(mtxHead(lab[k], 1f));
+        box.addView(head);
+
+        box.addView(hgtRow("昨日", pc, prevRows, max));
+        box.addView(hgtRow("今日", cc, curRows, max));
+        return box;
+    }
+
+    private LinearLayout hgtRow(String lab, int[] cnt, List<Strong.DRow> rows, int max) {
+        LinearLayout rr = new LinearLayout(this); rr.setOrientation(LinearLayout.HORIZONTAL);
+        rr.addView(mtxHead(lab, 0f));
+        String[] keys = {"1", "2", "3", ">=4"};
+        for (int k = 0; k < 4; k++) {
+            final int n = cnt[k];
+            final String key = keys[k];
+            TextView cell = mtxCell(n, false);
+            cell.setClickable(true);
+            cell.setOnClickListener(new View.OnClickListener() {
+                @Override public void onClick(View v) {
+                    linkPickDialog(lab + " · " + key + "板", pickTier(rows, key));
+                }
+            });
+            rr.addView(cell);
+        }
+        return rr;
+    }
+
+    /** T+1 去向档卡：六档条带，均幅红绿、胜率、只数；小样本置灰标 *；点按弹本组票名。 */
+    private View linkOvtCard(Map<String, Strong.OvStat> ovt, List<Strong.DRow> prevRows) {
+        if (ovt == null || ovt.isEmpty()) return null;
+        String[] order = {"strong", "hold", "flat", "down", "weak", "broken"};
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setPadding(dp(8), dp(6), dp(8), dp(6));
+        box.setBackgroundColor(Palette.CELL);
+        LinearLayout th = new LinearLayout(this); th.setOrientation(LinearLayout.HORIZONTAL);
+        TextView title = mk(10, TX, true); title.setText("昨日票 T+1 去向");
+        TextView note = mk(9, GY2, false); note.setText("事后回溯 · 非未来传导 · 观察参考非指令");
+        th.addView(title); th.addView(note); box.addView(th);
+
+        for (String k : order) {
+            final Strong.OvStat st = ovt.get(k); if (st == null) continue;
+            final String kk = k;
+            TextView row = mk(10, st.small ? GY2 : TX, false);
+            row.setText(tierLabel(kk) + "  " + st.n + " 只  均 " + signed(st.avg1) + "%  胜率 "
+                    + Math.round(st.win) + "%" + (st.small ? " *" : ""));
+            row.setClickable(true);
+            row.setOnClickListener(new View.OnClickListener() {
+                @Override public void onClick(View v) {
+                    linkPickDialog(tierLabel(kk), pickOvt(prevRows, kk));
+                }
+            });
+            box.addView(row);
+        }
+        return box;
+    }
+
+    private List<Strong.DRow> pickTier(List<Strong.DRow> rows, String key) {
+        List<Strong.DRow> out = new ArrayList<Strong.DRow>();
+        for (Strong.DRow r : rows) if (mtxTierKey(r.tier).equals(key)) out.add(r);
+        return out;
+    }
+    private List<Strong.DRow> pickOvt(List<Strong.DRow> rows, String key) {
+        List<Strong.DRow> out = new ArrayList<Strong.DRow>();
+        for (Strong.DRow r : rows) if (key.equals(r.ovt)) out.add(r);
+        return out;
+    }
+    private List<Strong.DRow> pickMtx(List<Strong.DRow> prevRows, Map<String, Strong.DRow> cur, String pk, String ck) {
+        List<Strong.DRow> out = new ArrayList<Strong.DRow>();
+        for (Strong.DRow r : prevRows) {
+            if (!mtxTierKey(r.tier).equals(pk)) continue;
+            if ("out".equals(ck)) { if (!cur.containsKey(r.c)) out.add(r); }
+            else { Strong.DRow c = cur.get(r.c); if (c != null && mtxTierKey(c.tier).equals(ck)) out.add(r); }
+        }
+        return out;
+    }
+
+    /** 半屏票名列表：本地回查，空组显「无」；点票名进详情，不接下单链路。 */
+    private void linkPickDialog(String title, List<Strong.DRow> rows) {
+        final Dialog dg = new Dialog(this, android.R.style.Theme_Translucent_NoTitleBar);
+        int sh = getResources().getDisplayMetrics().heightPixels;
+        int half = (int) (sh * 0.56);
+        LinearLayout root = new LinearLayout(this); root.setOrientation(LinearLayout.VERTICAL);
+        View mask = new View(this); mask.setBackgroundColor(Palette.MASK);
+        mask.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { dg.dismiss(); } });
+        root.addView(mask, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1));
+
+        LinearLayout panel = new LinearLayout(this); panel.setOrientation(LinearLayout.VERTICAL);
+        GradientDrawable bg = new GradientDrawable(); bg.setColor(CARD);
+        float r = getResources().getDisplayMetrics().density * 14;
+        bg.setCornerRadii(new float[]{r, r, r, r, 0, 0, 0, 0});
+        panel.setBackground(bg);
+        panel.setLayoutParams(new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, half));
+        root.addView(panel);
+
+        LinearLayout head = new LinearLayout(this); head.setOrientation(LinearLayout.HORIZONTAL);
+        head.setPadding(dp(16), dp(10), dp(12), dp(6));
+        TextView t = mk(13, TX, true); t.setText(title);
+        t.setLayoutParams(new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1));
+        head.addView(t);
+        TextView close = mk(16, GY2, false); close.setText("✕");
+        close.setPadding(dp(10), dp(2), dp(2), dp(2));
+        close.setOnClickListener(new View.OnClickListener() { @Override public void onClick(View v) { dg.dismiss(); } });
+        head.addView(close); panel.addView(head);
+
+        TextView note = mk(9, GY2, false);
+        note.setText("本组票名为本地回查陈列；观察参考，非买卖指令、非目标价、不承诺收益。");
+        note.setPadding(dp(16), 0, dp(16), dp(6)); panel.addView(note);
+
+        ScrollView sv = new ScrollView(this);
+        LinearLayout list = new LinearLayout(this); list.setOrientation(LinearLayout.VERTICAL);
+        if (rows == null || rows.isEmpty()) {
+            TextView e = mk(10, GY2, false); e.setText("本组无票（缺数显 —，不补 0）");
+            e.setPadding(dp(16), dp(6), dp(16), dp(6)); list.addView(e);
+        } else {
+            for (final Strong.DRow x : rows) {
+                LinearLayout pl = new LinearLayout(this); pl.setOrientation(LinearLayout.HORIZONTAL);
+                pl.setPadding(dp(16), dp(6), dp(16), dp(6));
+                TextView nm = mk(12, TX, false); nm.setText(x.nm + "  " + x.c);
+                nm.setLayoutParams(new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1));
+                pl.addView(nm);
+                TextView ch = mk(12, chColor(x.ch), true); ch.setText(signed(x.ch) + "%");
+                pl.addView(ch);
+                pl.setClickable(true);
+                pl.setOnClickListener(new View.OnClickListener() {
+                    @Override public void onClick(View v) {
+                        startActivity(Router.detail(StrongActivity.this, x.c));
+                        dg.dismiss();
+                    }
+                });
+                list.addView(pl);
+            }
+        }
+        sv.addView(list); panel.addView(sv);
+
+        dg.setContentView(root); dg.show();
     }
 
     /** T9/G6 档位键：tier≥4 归一 ≥4，缺档按 ≥4（与 PC tierKey 同口径），不造空。 */
     static String mtxTierKey(int tier) { return tier >= 4 ? ">=4" : String.valueOf(tier); }
 
-    /** T9/G6：昨档（纵）× 今档（横）承接档迁移计数矩阵。关联键=code；昨批在今批无档记「掉出榜」列。
-     *  格内只放计数 n；0<n<40 标 small 星；均幅/胜率沿用既有 T+1 去向段，不跨矩阵格重复塞。昨批缺档返回 null 不画。 */
-    private View matrixBlock(Strong.DLink lk, Map<String, List<Strong.DRow>> daysMap) {
-        List<Strong.DRow> prevRows = daysMap == null ? null : daysMap.get(lk.dp);
-        if (prevRows == null || prevRows.isEmpty()) return null;
-        List<Strong.DRow> curRows = daysMap == null ? null : daysMap.get(lk.dc);
-        Map<String, Strong.DRow> cur = new HashMap<String, Strong.DRow>();
-        if (curRows != null) for (Strong.DRow r : curRows) if (!r.c.isEmpty()) cur.put(r.c, r);
-
-        final String[] keys = {"1", "2", "3", ">=4"};
-        final String[] cols = {"1", "2", "3", ">=4", "out"};
-        Map<String, Map<String, Integer>> m = new HashMap<String, Map<String, Integer>>();
-        for (String pk : keys) {
-            Map<String, Integer> row = new HashMap<String, Integer>();
-            for (String ck : cols) row.put(ck, 0);
-            m.put(pk, row);
-        }
-        int prevN = 0, repeatN = 0;
-        for (Strong.DRow r : prevRows) {
-            String pk = mtxTierKey(r.tier);
-            String ck = cur.containsKey(r.c) ? mtxTierKey(cur.get(r.c).tier) : "out";
-            Map<String, Integer> row = m.get(pk);
-            if (row == null) continue;
-            row.put(ck, row.get(ck) + 1);
-            prevN++;
-            if (!"out".equals(ck)) repeatN++;
-        }
-
+    /** 承接档迁移矩阵：昨档（纵）× 今档（横）计数；格内不塞均幅/胜率（小样本纪律）；点按格弹票名。 */
+    private View matrixBlock(Strong.DLink lk, Map<String, List<Strong.DRow>> daysMap,
+                             Map<String, Map<String, Integer>> m, List<Strong.DRow> prevRows,
+                             Map<String, Strong.DRow> cur, int prevN, int repeatN) {
+        if (prevRows.isEmpty()) return null;
+        final String[] keys = {"1", "2", "3", ">=4"}, cols = {"1", "2", "3", ">=4", "out"};
         LinearLayout box = new LinearLayout(this);
         box.setOrientation(LinearLayout.VERTICAL);
         LinearLayout.LayoutParams bp = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-        bp.topMargin = dp(4);
-        box.setLayoutParams(bp);
+        bp.topMargin = dp(4); box.setLayoutParams(bp);
 
         String[] headLab = {"1", "2", "3", "≥4", "掉出"};
         LinearLayout hr = mtxRow();
@@ -573,15 +713,23 @@ public class StrongActivity extends Activity {
         for (String h : headLab) hr.addView(mtxHead(h, 1f));
         box.addView(hr);
 
-        String[] rowLab = {"1", "2", "3", "≥4"};
         for (int i = 0; i < keys.length; i++) {
+            final String pk = keys[i];
             LinearLayout rr = mtxRow();
-            rr.addView(mtxHead(rowLab[i], 0f));
-            Map<String, Integer> row = m.get(keys[i]);
-            for (String ck : cols) {
-                int n = row == null ? 0 : row.get(ck);
+            rr.addView(mtxHead(pk + "板", 0f));
+            Map<String, Integer> row = m.get(pk);
+            for (final String ck : cols) {
+                final int n = row == null ? 0 : row.get(ck);
                 boolean out = "out".equals(ck);
-                rr.addView(mtxCell(n, out));
+                TextView cell = mtxCell(n, out);
+                cell.setClickable(true);
+                cell.setOnClickListener(new View.OnClickListener() {
+                    @Override public void onClick(View v) {
+                        linkPickDialog(pk + "板 → " + ("out".equals(ck) ? "掉出" : ck + "板"),
+                                pickMtx(prevRows, cur, pk, ck));
+                    }
+                });
+                rr.addView(cell);
             }
             box.addView(rr);
         }

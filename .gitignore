@@ -126,3 +126,6 @@ pc-panel/poc/**/out/
 # 预研实验副本（结论在结果.md，代码不重复入库）
 pc-panel/poc/**/_exp*/
 pc-panel/data/journal/.lock
+
+# 施工会话临时切片（结论进源码与 docs，切片不入）
+.sessions/
