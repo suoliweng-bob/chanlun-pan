@@ -6945,6 +6945,22 @@ function evTime(e){
   if (e.ts){ var d = new Date(e.ts); function z(x){ return String(x).padStart(2,"0"); } return z(d.getHours()) + ":" + z(d.getMinutes()); }
   return "—";
 }
+/* N7 去重时点戳：qt(YYYYMMDDHHmm) 字典序可比，其次 ts 毫秒；缺失留空串排最前 */
+function evtStamp(e){
+  if (e.qt && e.qt.length >= 12) return e.qt;
+  if (e.ts) return String(e.ts);
+  return "";
+}
+/* N7 同票同类当日去重：键 c+type，保留时点最新一条；不设分级阈值（待规则回测），仅降噪不刷屏 */
+function evtDedup(list){
+  var by = {}, order = [];
+  list.forEach(function(e){
+    var k = (e.c || "") + "|" + (e.type || "");
+    if (!by[k]){ by[k] = e; order.push(k); return; }
+    if (evtStamp(e) > evtStamp(by[k])) by[k] = e;
+  });
+  return order.map(function(k){ return by[k]; });
+}
 /* P2 盘中异动事件流（只读浏览）：触板 / 放量 / 破位按时间回看；时点与口径标注，不回改台账档位。
    scope=demon 只看妖股池在册事件；scope=strong 只看回踩/首阴在册事件（旧数据无 pool 字段兜底全显）。 */
 function renderEvents(){ renderEventsInto("dm-ev-meta", "dm-ev-rows", "demon"); }
@@ -6955,7 +6971,7 @@ function renderEventsInto(metaId, boxId, scope){
     var p = e.pool || "";
     return scope === "demon" ? p === "demon" : p !== "demon";
   }
-  ev = ev.filter(inScope);
+  ev = evtDedup(ev.filter(inScope));
   var meta = $(metaId);
   if (meta) meta.textContent = (intr.live ? "交易时段" : "盘后") + " · 在册 " + (intr.n || 0) + " 只";
   var box = $(boxId);

@@ -1918,3 +1918,9 @@
 {"date": "2026-12-19", "id": "ALL", "action": "校验", "source": "自动", "note": "功能表驱动校验：815 项断言，FAIL 0，manual 521", "result": "pass"}
 {"date": "2026-12-19", "id": "ALL", "action": "校验", "source": "自动", "note": "功能表驱动校验：815 项断言，FAIL 0，manual 521；verlog 0 问题；cdn 指纹 32 项一致；strong_daily 一致", "result": "pass"}
 {"date": "2026-12-19", "id": "ALL", "action": "校验", "source": "自动", "note": "功能表驱动校验：815 项断言，FAIL 0，manual 521", "result": "pass"}
+{"date": "2026-12-19", "id": "ALL", "action": "校验", "source": "自动", "note": "功能表驱动校验：815 项断言，FAIL 2，manual 521", "result": "fail"}
+{"date": "2026-12-19", "id": "F-234", "action": "新增", "source": "自动", "note": "N7 事件流同票同类当日去重：键 code+type，留时点最新一条（qt 优先其次 ts），双端同口径；仅前端降噪，未设分级阈值，不推成交", "result": "pass"}
+{"date": "2026-12-19", "id": "ALL", "action": "校验", "source": "自动", "note": "功能表驱动校验：819 项断言，FAIL 2，manual 525", "result": "fail"}
+{"date": "2026-12-19", "id": "ALL", "action": "校验", "source": "自动", "note": "功能表驱动校验：819 项断言，FAIL 0，manual 525", "result": "pass"}
+{"date": "2026-12-19", "id": "ALL", "action": "校验", "source": "自动", "note": "功能表驱动校验：819 项断言，FAIL 0，manual 525", "result": "pass"}
+{"date": "2026-12-19", "id": "ALL", "action": "校验", "source": "自动", "note": "功能表驱动校验：819 项断言，FAIL 0，manual 525", "result": "pass"}

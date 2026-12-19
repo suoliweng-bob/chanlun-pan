@@ -8,6 +8,7 @@ import org.json.JSONObject;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.Iterator;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -769,11 +770,20 @@ public final class Strong {
      * scope=demon 只看妖股池在册事件（pool=="demon"）；scope=strong 只看回踩/首阴在册事件（pool!="demon"）。
      */
     public static List<Evt> events(String scope) {
-        List<Evt> out = new ArrayList<Evt>();
+        // N7 同票同类当日去重：键 c+type，保留时点最新一条；不设分级阈值（待规则回测），仅降噪不刷屏
+        Map<String, Evt> by = new LinkedHashMap<String, Evt>();
         for (Evt e : EVENTS) {
-            if ("demon".equals(scope) ? "demon".equals(e.pool) : !"demon".equals(e.pool)) out.add(e);
+            if (!("demon".equals(scope) ? "demon".equals(e.pool) : !"demon".equals(e.pool))) continue;
+            String k = e.c + "|" + e.type;
+            Evt old = by.get(k);
+            if (old == null || evtStamp(e).compareTo(evtStamp(old)) > 0) by.put(k, e);
         }
-        return out;
+        return new ArrayList<Evt>(by.values());
+    }
+    /** N7 去重时点戳：qt(YYYYMMDDHHmm) 字典序可比，其次 ts 毫秒；缺失留空串排最前 */
+    private static String evtStamp(Evt e) {
+        if (e.qt != null && e.qt.length() >= 12) return e.qt;
+        return e.ts > 0 ? String.valueOf(e.ts) : "";
     }
     public static boolean intradayLive() { return intrLive; }
     public static int intradayN() { return intrN; }
