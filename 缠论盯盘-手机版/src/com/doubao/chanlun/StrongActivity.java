@@ -1,6 +1,7 @@
 package com.doubao.chanlun;
 
 import android.app.Activity;
+import android.content.Intent;
 import android.graphics.Typeface;
 import android.os.Bundle;
 import android.os.Handler;
@@ -53,6 +54,8 @@ public class StrongActivity extends Activity {
     protected void onCreate(Bundle b) {
         super.onCreate(b);
         WrSync.applyCache(this);
+        // T6：当日主力净额按 code 关联 stockflow.json（盘后收盘快照，只读）；缺表/缺票不显，不补 0。
+        try { StockFlow.load(this); } catch (Throwable ignore) { }
 
         LinearLayout outer = new LinearLayout(this);
         outer.setOrientation(LinearLayout.VERTICAL);
@@ -1154,9 +1157,29 @@ public class StrongActivity extends Activity {
         l1.addView(toggle);
         card.addView(l1);
 
+        LinearLayout meta = new LinearLayout(this);
+        meta.setOrientation(LinearLayout.HORIZONTAL);
+        meta.setGravity(Gravity.CENTER_VERTICAL);
+        meta.setPadding(0, dp(3), 0, 0);
+        // T11：板块名标签回链板块视图（BlockActivity 按 bname/code 定位）；只读定位，不跨页带指令。
+        if (!r.bname.isEmpty()) {
+            TextView bk = mk(10, BL, true);
+            bk.setText(r.bname);
+            bk.setPadding(dp(6), dp(1), dp(6), dp(1));
+            bk.setClickable(true);
+            bk.setOnClickListener(new View.OnClickListener() {
+                @Override public void onClick(View v) {
+                    Intent i = Router.block(StrongActivity.this);
+                    i.putExtra("bname", r.bname);
+                    i.putExtra("code", r.code);
+                    i.putExtra("nm", r.name);
+                    startActivity(i);
+                }
+            });
+            meta.addView(bk);
+        }
         StringBuilder s1 = new StringBuilder();
-        if (!r.bname.isEmpty()) s1.append(r.bname);
-        if (r.prevLu > 0) s1.append(s1.length() > 0 ? " · " : "").append("昨").append(r.prevLu).append("板");
+        if (r.prevLu > 0) s1.append("昨").append(r.prevLu).append("板");
         if (r.hotFund) s1.append(s1.length() > 0 ? " · " : "").append("资金确认");
         if (d != null && !d.actRole.isEmpty()) s1.append(s1.length() > 0 ? " · " : "").append(joinTags(d.actRole));
         if (d != null && d.streak > 1) s1.append(s1.length() > 0 ? " · " : "").append("连续").append(d.streak).append("天");
@@ -1166,9 +1189,10 @@ public class StrongActivity extends Activity {
             m.setText(s1.toString());
             m.setMaxLines(2);
             m.setEllipsize(TextUtils.TruncateAt.END);
-            m.setPadding(0, dp(3), 0, 0);
-            card.addView(m);
+            m.setPadding(dp(6), 0, 0, 0);
+            meta.addView(m);
         }
+        if (meta.getChildCount() > 0) card.addView(meta);
 
         StringBuilder s2 = new StringBuilder();
         s2.append("5日主力 ").append(Fmt.fmt(r.f5, 2)).append("亿");
@@ -1180,6 +1204,16 @@ public class StrongActivity extends Activity {
         m2.setText("回溯 · " + s2.toString());
         m2.setPadding(0, dp(2), 0, 0);
         back.addView(m2);
+
+        // T6：当日主力净额（盘后收盘快照，StockFlow 按 code 关联）。与上面 5 日主力分开标时点；
+        // 近 3/5 日净额方向序列表内缺失，留空不造；NaN＝缺数据不显，不补 0。
+        double net = StockFlow.net(r.code);
+        if (!Double.isNaN(net)) {
+            TextView mNet = mk(10, chColor(net), true);
+            mNet.setText("当日主力 " + signed(net) + "亿");
+            mNet.setPadding(0, dp(2), 0, 0);
+            back.addView(mNet);
+        }
 
         if (r.morning.set || r.noon.set || r.close.set) {
             TextView ov = mk(10, GY2, false);

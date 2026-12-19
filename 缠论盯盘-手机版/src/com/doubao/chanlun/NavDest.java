@@ -49,7 +49,7 @@ final class NavDest {
             {"compare", "StCompareActivity", "StScanActivity", "双口径对比"},
             {"scanLog", "ScanLogActivity", "StScanPoolActivity", "扫描日志", "StTrackActivity"},
             {"lhb", "LhbActivity", "StMainActivity", "龙虎榜", "BlockActivity", "StDetailActivity"},
-            {"block", "BlockActivity", "StMainActivity", "板块", "LhbActivity", "ThemeActivity"},
+            {"block", "BlockActivity", "StMainActivity", "板块", "LhbActivity", "ThemeActivity", "StrongActivity"},
             {"blockFor", "BlockActivity", "StMainActivity", "板块", "Ui"},
             {"index", "IndexActivity", "StMainActivity", "指数"},
             // 设置与说明
