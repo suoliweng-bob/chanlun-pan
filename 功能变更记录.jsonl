@@ -1925,3 +1925,11 @@
 {"date": "2026-12-19", "id": "ALL", "action": "校验", "source": "自动", "note": "功能表驱动校验：819 项断言，FAIL 0，manual 525", "result": "pass"}
 {"date": "2026-12-19", "id": "ALL", "action": "校验", "source": "自动", "note": "功能表驱动校验：819 项断言，FAIL 0，manual 525", "result": "pass"}
 {"date": "2026-12-19", "id": "ALL", "action": "校验", "source": "自动", "note": "功能表驱动校验：819 项断言，FAIL 0，manual 525", "result": "pass"}
+{"date": "2026-12-19", "id": "ALL", "action": "校验", "source": "自动", "note": "功能表驱动校验：819 项断言，FAIL 2，manual 525", "result": "fail"}
+{"date": "2026-12-19", "id": "F-235", "action": "新增", "source": "人工", "note": "妖股池入口补清单注册：DemonActivity 此前漏注册导致主页点不进去，补注册修复；台账页面本体与口径未改。"}
+{"date": "2026-12-19", "id": "ALL", "action": "校验", "source": "自动", "note": "功能表驱动校验：822 项断言，FAIL 3，manual 528", "result": "fail"}
+{"date": "2026-12-19", "id": "ALL", "action": "校验", "source": "自动", "note": "功能表驱动校验：822 项断言，FAIL 1，manual 528", "result": "fail"}
+{"date": "2026-12-19", "id": "ALL", "action": "校验", "source": "自动", "note": "功能表驱动校验：822 项断言，FAIL 1，manual 528", "result": "fail"}
+{"date": "2026-12-19", "id": "ALL", "action": "校验", "source": "自动", "note": "功能表驱动校验：822 项断言，FAIL 2，manual 528", "result": "fail"}
+{"date": "2026-12-19", "id": "ALL", "action": "校验", "source": "自动", "note": "功能表驱动校验：822 项断言，FAIL 0，manual 528", "result": "pass"}
+{"date": "2026-12-19", "id": "ALL", "action": "校验", "source": "自动", "note": "功能表驱动校验：822 项断言，FAIL 0，manual 528", "result": "pass"}
