@@ -244,6 +244,19 @@ public final class BoardHot {
         return null;
     }
 
+    /** X1 板块维：按个股板块名命中参评板块；先精确，再互为包含；未命中返回 null（不造名）。 */
+    public static B byName(String ind) {
+        if (ind == null || ind.isEmpty()) return null;
+        B best = null;
+        for (B b : BS) {
+            if (b.name == null) continue;
+            if (b.name.equals(ind)) return b;
+            if (ind.length() >= 2 && b.name.length() >= 2
+                    && (b.name.contains(ind) || ind.contains(b.name))) best = b;
+        }
+        return best;
+    }
+
     /** 11.9.4：格式收口到 Num（一位口径两处写，迟早会分叉） */
     public static String pct(double v) {
         return Num.pct(v);

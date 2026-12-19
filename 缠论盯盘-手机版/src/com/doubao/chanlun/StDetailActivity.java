@@ -509,6 +509,10 @@ public class StDetailActivity extends Activity {
 
     void render(JSONObject o, String temp, String upd) {
         Lhb.load(this);   // 11.11.0：龙虎榜包内表（只读，取不到就整张卡不出现）
+        // X1 四维倾向：板块热度 / 资金净额 / 承接档 / 妖股分层，只读包内表，取不到留空不造数
+        try { Strong.load(this); } catch (Throwable ignore) { }
+        try { BoardHot.load(this); } catch (Throwable ignore) { }
+        try { StockFlow.load(this); } catch (Throwable ignore) { }
         biPtsStr = o.optString("bps", "");
         buyStr = o.optString("buy", "");
         // 8.40.2：六块各包一张卡、标题可单独折叠——每块开始前记一次 root 子视图数，末尾统一按区间包装
@@ -1266,6 +1270,7 @@ public class StDetailActivity extends Activity {
             mcard.addView(mdd);
             root.addView(mcard);
         }
+        renderX1(root, o);   // X1：四维倾向（板块×资金×承接×妖股），只读回显，非评级
         // 8.46.19：净期望 · 样本窗口（可切换 + 全部窗口展开表）。纯展示。
         // 9.1.0：改成「本股六档」——cell 取不到也不影响，本股数据按代码直接查。
         // 三层画像与它共用同一个窗口：切换器一动，两块一起按新档重画。
@@ -3112,6 +3117,165 @@ public class StDetailActivity extends Activity {
         lp.rightMargin = dp(5);
         tv.setLayoutParams(lp);
         return tv;
+    }
+
+    /** X1 四维倾向（附录 D.1）：板块热度 × 资金净额 × 承接档 × 妖股分层；只回显原值与取值日期，不出黑盒总分、非综合评级。 */
+    static final class X1Dim {
+        final String name, val, date, tag;
+        X1Dim(String n, String v, String d, String t) { name = n; val = v; date = d; tag = t; }
+    }
+
+    private int x1Color(String tag) {
+        if ("up".equals(tag)) return Palette.KEY;
+        if ("dn".equals(tag)) return Palette.STOP;
+        if ("na".equals(tag)) return Palette.TXT5;
+        return Palette.TXT4;
+    }
+
+    private String x1TagText(String tag) {
+        if ("up".equals(tag)) return "偏强";
+        if ("dn".equals(tag)) return "偏弱";
+        if ("na".equals(tag)) return "缺数";
+        return "中性";
+    }
+
+    private String x1Day(String d) {
+        if (d == null || d.length() != 8) return d == null ? "" : d;
+        return d.substring(4, 6) + "-" + d.substring(6, 8);
+    }
+
+    void renderX1(LinearLayout root, JSONObject o) {
+        String ind = o == null ? "" : o.optString("ind", "");
+        String c = code;
+        java.util.List<X1Dim> dims = new java.util.ArrayList<X1Dim>();
+
+        // ① 板块热度：所属板块均幅 m1、上涨占比 up
+        BoardHot.B b = BoardHot.byName(ind);
+        if (b == null) {
+            dims.add(new X1Dim("板块", "—", "", "na"));
+        } else {
+            String t = (b.m1 >= 0 && b.up >= 50) ? "up" : (b.m1 <= 0 && b.up < 50) ? "dn" : "fl";
+            String val = "均幅 " + Num.pct(b.m1) + " · 上涨占比 " + Num.share(b.up);
+            dims.add(new X1Dim("板块", val, BoardHot.date(), t));
+        }
+
+        // ② 资金净额：今日大单净额（亿），±0.1 亿分界
+        double sf = StockFlow.net(c);
+        if (Double.isNaN(sf)) {
+            dims.add(new X1Dim("资金", "—", "", "na"));
+        } else {
+            String t = sf > 0.1 ? "up" : (sf < -0.1 ? "dn" : "fl");
+            dims.add(new X1Dim("资金", Num.amtSigned(sf), StockFlow.date(), t));
+        }
+
+        // ③ 承接档：强榜行 tier（1/2 承接好，4 偏弱，3 中性）；未进强榜无档可判
+        Strong.Row sr = Strong.byCode(c);
+        if (sr == null) {
+            dims.add(new X1Dim("承接", "未在强榜", "", "na"));
+        } else {
+            int t = sr.tier;
+            String tg = t <= 2 ? "up" : (t == 4 ? "dn" : "fl");
+            dims.add(new X1Dim("承接", "第 " + t + " 档", Strong.date(), tg));
+        }
+
+        // ④ 妖股分层：在池回显 tier/stage；未入池是有效中性（fl，不计缺数）；demon 未加载才 —
+        if (Strong.demonOk()) {
+            Strong.DmItem dm = null;
+            for (Strong.DmItem it : Strong.demonItems()) if (c.equals(it.c)) { dm = it; break; }
+            if (dm == null) {
+                dims.add(new X1Dim("妖股", "未入池", "", "fl"));
+            } else {
+                boolean high = dm.tier != null && dm.tier.matches(".*(run|lead|high|强|主).*");
+                String val = (dm.tier == null || dm.tier.isEmpty() ? "—" : dm.tier) + " · "
+                        + (dm.stage == null || dm.stage.isEmpty() ? "—" : dm.stage);
+                dims.add(new X1Dim("妖股", val, Strong.date(), high ? "up" : "fl"));
+            }
+        } else {
+            dims.add(new X1Dim("妖股", "—", "", "na"));
+        }
+
+        // 合成三态：任一维缺数 → 强制中性（参考）并标依据不足；齐四维再数强/弱
+        java.util.List<String> missing = new java.util.ArrayList<String>();
+        int up = 0, dn = 0;
+        for (X1Dim d : dims) {
+            if ("na".equals(d.tag)) missing.add(d.name);
+            else if ("up".equals(d.tag)) up++;
+            else if ("dn".equals(d.tag)) dn++;
+        }
+        String concl, cCls, note = "";
+        if (!missing.isEmpty()) {
+            concl = "中性（参考）"; cCls = "na";
+            note = "依据不足：" + String.join("、", missing) + " 维缺数";
+        } else if (up >= 2 && up > dn) { concl = "偏强"; cCls = "up"; }
+        else if (dn >= 2 && dn > up) { concl = "偏弱"; cCls = "dn"; }
+        else { concl = "中性（参考）"; cCls = "fl"; }
+
+        int nStrong = Strong.pullback().size() + Strong.shouyin().size();
+        int nDm = Strong.demonItems().size();
+        boolean small = (nStrong + nDm) < 40;
+        if (small) note = note.isEmpty() ? "样本不足（n=" + (nStrong + nDm) + "），不下结论" : note + " · 样本不足";
+
+        LinearLayout card = new LinearLayout(this);
+        card.setOrientation(LinearLayout.VERTICAL);
+        card.setPadding(dp(10), dp(8), dp(10), dp(8));
+        GradientDrawable g = new GradientDrawable();
+        g.setColor(Palette.SUB); g.setCornerRadius(dp(10)); g.setStroke(dp(1), Palette.STROKE_SOFT);
+        card.setBackground(g);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        lp.topMargin = dp(8); card.setLayoutParams(lp);
+
+        LinearLayout head = new LinearLayout(this);
+        head.setOrientation(LinearLayout.HORIZONTAL);
+        head.setGravity(Gravity.CENTER_VERTICAL);
+        TextView conclTv = Ui.t(this, Ui.TS_H1, x1Color(cCls));
+        conclTv.setText(concl);
+        conclTv.setTypeface(null, Typeface.BOLD);
+        head.addView(conclTv);
+        TextView title = Ui.t(this, Ui.TS_TITLE2, Palette.TXT5);
+        title.setText("  四维倾向 · 参考非评级");
+        title.setPadding(dp(6), 0, 0, 0);
+        head.addView(title);
+        if (small) {
+            TextView sm = Ui.t(this, Ui.TS_MICRO, Palette.TXT5);
+            sm.setText(" small");
+            head.addView(sm);
+        }
+        card.addView(head);
+
+        for (X1Dim d : dims) {
+            LinearLayout row = new LinearLayout(this);
+            row.setOrientation(LinearLayout.HORIZONTAL);
+            row.setGravity(Gravity.CENTER_VERTICAL);
+            row.setPadding(0, dp(4), 0, 0);
+            TextView nm = Ui.t(this, Ui.TS_BODY, Palette.TXT4);
+            nm.setText(d.name);
+            nm.setLayoutParams(new LinearLayout.LayoutParams(dp(44), LinearLayout.LayoutParams.WRAP_CONTENT));
+            row.addView(nm);
+            TextView val = Ui.t(this, Ui.TS_BODY, Palette.TXT1);
+            val.setText(d.val);
+            val.setLayoutParams(new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+            row.addView(val);
+            if (!d.date.isEmpty()) {
+                TextView dt = Ui.t(this, Ui.TS_MICRO, Palette.TXT5);
+                dt.setText(x1Day(d.date));
+                dt.setPadding(0, 0, dp(6), 0);
+                row.addView(dt);
+            }
+            row.addView(tag(x1TagText(d.tag), x1Color(d.tag)));
+            card.addView(row);
+        }
+        if (!note.isEmpty()) {
+            TextView nt = Ui.t(this, Ui.TS_MICRO, Palette.WARN);
+            nt.setText(note);
+            nt.setPadding(0, dp(4), 0, 0);
+            card.addView(nt);
+        }
+        TextView foot = Ui.t(this, Ui.TS_MICRO, Palette.TXT5);
+        foot.setText("口径：板块取均幅与上涨占比；资金取大单净额（±0.1 亿分界）；承接取强榜档位；妖股取在池分层。倾向为四维并列参考，非买卖指令、非综合评级。");
+        foot.setPadding(0, dp(4), 0, 0);
+        card.addView(foot);
+        root.addView(card);
     }
 
     /** 10.7.22：同一行里把关键词加粗上色——「中枢」这种结构词原来是灰字里的普通两字，扫过去看不见 */
