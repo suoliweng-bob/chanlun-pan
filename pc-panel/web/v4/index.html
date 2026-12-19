@@ -2468,10 +2468,11 @@ var sortKey = "chgp", sortDesc = true;
 var EV = null;   // EventSource
 
 /* ---------------- 工具 ---------------- */
-function fmt2(v){ return (v==null || v==="") ? "—" : Number(v).toFixed(2); }
+function fmt2(v){ return (v==null || v==="" || isNaN(Number(v))) ? "—" : Number(v).toFixed(2); }
 function pct(v){
   if (v==null || v==="") return "—";
   var n = Number(v);
+  if (isNaN(n)) return "—";
   return (n>0?"+":"") + n.toFixed(2) + "%";
 }
 function cls(v){ var n=Number(v); return n>0?"up":(n<0?"dn":"fl"); }
@@ -10192,11 +10193,14 @@ function posRefFromBars(bars){
     dMa5:dx(ma5), dMa20:dx(ma20), dHi20:dx(hi20), dLo20:dx(lo20)};
 }
 
-/* 观察要点：位置/资金/承接/节奏事实回显 + 条件式观察信号。条件陈列，非买卖指令、非评级、非目标价；缺档显 —，不补 0、不造数。 */
+/* 观察要点：事实回显（原值 + 时点）与条件观察分层陈列。条件为事实触发后的观察方向，非买卖指令、非评级、非目标价；缺档显 —，不补 0、不造数。 */
 function renderDWatch(r){
   var box = $("d-watch"); if(!box || !r) return;
   var w = stWatchRow(r.code) || r;
-  var h = "";
+  var day = (STRONG && STRONG.day) || "";
+  var fo = (DFLOW && DFLOW.fo) || "";
+  var facts = [], sigs = [];
+
   var pos = [];
   var posRef = posRefFromBars(K && K.bars);
   if(posRef){
@@ -10213,29 +10217,36 @@ function renderDWatch(r){
     if(w.ma5d != null) pos.push("MA5"+(Number(w.ma5d)>=0?"上 ":"下 ")+Math.abs(Number(w.ma5d))+"%");
     if(w.dd != null) pos.push("距高 "+(Number(w.dd)>=0?"+":"")+Number(w.dd)+"%");
   }
-  h += kv("位置", (pos.length?esc(pos.join(" · ")):"—")
-    + '<div class="mut" style="font-size:9.5px;color:#5F6E7E;margin-top:2px">参照位为客观位置：跌破 MA20 / 20 日低则下方参照条件失效，站上 20 日高则上方参照失效；仅作观察条件说明，非买卖指令、非目标价</div>', true);
+  facts.push({k:"位置", v:esc(pos.length?pos.join(" · "):"—"), date:day});
+  sigs.push("位置：参照位为客观位置；跌破 MA20 / 20 日低则下方参照失效，站上 20 日高则上方参照失效。");
 
-  h += kv("历史位置", histPosHtml(K && K.bars)
-    + '<div class="mut" style="font-size:9.5px;color:#5F6E7E;margin-top:2px">入池前近 N 日走势与位置为截至当日事实回显，不推断后续；窗口不足显 —</div>', true);
+  facts.push({k:"历史位置", v:histPosHtml(K && K.bars), date:day});
+  sigs.push("历史位置：入池前近 N 日走势与位置为截至当日事实回显，不推断后续；窗口不足显 —。");
 
   var fund = [];
   if(w.f5 != null) fund.push("5日主力 "+fmt2(w.f5)+"亿");
   if(w.sf != null) fund.push("当日净额 "+(Number(w.sf)>=0?"+":"")+fmt2(w.sf)+"亿");
-  h += kv("资金", (fund.length?esc(fund.join(" · ")):"—")
-    + '<div class="mut" style="font-size:9.5px;color:#5F6E7E;margin-top:2px">资金回流→观察承接；持续净流出→留意退潮</div>', true);
+  facts.push({k:"资金", v:esc(fund.length?fund.join(" · "):"—"), date:fo});
+  sigs.push("资金：净额回流→观察承接；持续净流出→留意退潮（对应上行净额原值与时点）。");
 
   var ov = stOvRow(r.code, 'close'), ovLab = "—";
   if(ov && ov.ovTier){ var m = stTierMeta(ov.ovTier); if(m) ovLab = m[0]; }
-  h += kv("承接", esc(ovLab)
-    + '<div class="mut" style="font-size:9.5px;color:#5F6E7E;margin-top:2px">稳住/走强→维持跟踪；走弱/走坏→降低关注</div>', true);
+  facts.push({k:"承接", v:esc(ovLab), date:day});
+  sigs.push("承接：稳住 / 走强→维持跟踪；走弱 / 走坏→降低关注。");
 
   var pace = [];
   if(w.prev_lu != null && w.prev_lu > 0) pace.push("昨 "+w.prev_lu+" 板");
   if(w.tags && w.tags.length) pace.push(w.tags.join(" · "));
-  h += kv("节奏", (pace.length?esc(pace.join(" · ")):"—")
-    + '<div class="mut" style="font-size:9.5px;color:#5F6E7E;margin-top:2px">连板后首阴看承接，断板看能否收复</div>', true);
+  facts.push({k:"节奏", v:esc(pace.length?pace.join(" · "):"—"), date:day});
+  sigs.push("节奏：连板后首阴看承接，断板看能否收复。");
 
+  var h = "";
+  facts.forEach(function(f){
+    var dt = f.date ? ' <span class="mut" style="font-size:9px;color:#6E7D8D">('+esc(f.date)+')</span>' : "";
+    h += '<div class="kv wrap"><span class="k">'+esc(f.k)+'</span><b class="v">'+f.v+dt+'</b></div>';
+  });
+  h += '<div class="mut" style="font-size:10px;color:#6E7D8D;margin:6px 0 2px">条件观察（下列为事实触发后的观察方向，非买卖指令、非目标价、非评级）</div>';
+  sigs.forEach(function(s){ h += '<div class="mut" style="font-size:10px;color:#5F6E7E;margin-top:2px">· '+esc(s)+'</div>'; });
   box.innerHTML = h;
 }
 
@@ -10860,6 +10871,15 @@ function x2Filter(keys){
   });
 }
 function x2Num(a){ return a.filter(function(v){ return v != null && !isNaN(v); }); }
+/* N3 分位：线性插值；样本不足 40 由调用方判 small，不返回分位 */
+function x2Pctile(arr, p){
+  var a = x2Num(arr).slice().sort(function(x,y){ return x-y; });
+  if(!a.length) return null;
+  if(a.length === 1) return a[0];
+  var idx = (a.length - 1) * p, lo = Math.floor(idx), hi = Math.ceil(idx);
+  if(lo === hi) return a[lo];
+  return a[lo] + (a[hi] - a[lo]) * (idx - lo);
+}
 function x2Stat(F){
   var nx1 = x2Num(F.map(function(s){ return s.nx1; }));
   var n1 = nx1.length;
@@ -10881,8 +10901,12 @@ function x2Stat(F){
   var hi4max = hi4.length ? Math.max.apply(null,hi4) : null;
   var dd4min = dd4.length ? Math.min.apply(null,dd4) : null;
   var dates = F.map(function(s){ return s.d; }).filter(Boolean).sort();
+  var p25_1 = n1 >= 40 ? x2Pctile(nx1, 0.25) : null, p75_1 = n1 >= 40 ? x2Pctile(nx1, 0.75) : null;
+  var p25_4 = n4 >= 40 ? x2Pctile(nx4, 0.25) : null, p75_4 = n4 >= 40 ? x2Pctile(nx4, 0.75) : null;
   return {n1:n1, avg1:avg1, up1:up1, nx1min:nx1min, nx1max:nx1max, l1min:l1min, h1max:h1max,
+          p25_1:p25_1, p75_1:p75_1,
           n4:n4, avg4:avg4, okRate:okRate, hi4max:hi4max, dd4min:dd4min,
+          p25_4:p25_4, p75_4:p75_4,
           win:dates[0]||"", lose:dates[dates.length-1]||""};
 }
 function renderX2(r){
@@ -10903,28 +10927,38 @@ function renderX2(r){
   var cond = '第 ' + (keys.tier==null?"—":keys.tier) + ' 档 · 前档 ' + (keys.prevLu==null?"—":keys.prevLu) + ' · ' + x2PoolLabel(keys.pool);
   var h = '<div class="x2-cond">条件：<b>' + esc(cond) + '</b>'
     + (small ? ' <span class="x2-tag na">small</span>' : '') + '</div>';
-  // T+1：次日收盘毛收益（未扣成本）
-  h += '<div class="x2-seg"><div class="x2-seg-h">T+1（次日 · 收盘毛收益）</div>'
+  // 当下对照：本股当前事实，与下方事后归档样本分区陈列
+  var px = (r.price == null) ? "—" : fmt2(r.price);
+  var ch = (r.chgp == null) ? "—" : pct(r.chgp);
+  h += '<div class="x2-seg"><div class="x2-seg-h">当下对照（本股事实）</div>'
+    + '<div class="x2-row"><span class="k">现价</span><span class="v">' + esc(px)
+    + ' <span class="' + cls(r.chgp) + '">' + esc(ch) + '</span></span></div></div>';
+  // T+1：次日收盘毛收益（未扣成本）；分位仅 n≥40 出
+  h += '<div class="x2-seg"><div class="x2-seg-h">历史归档样本 · T+1（次日 · 收盘毛收益）</div>'
     + '<div class="x2-row"><span class="k">样本量</span><span class="v">' + s.n1 + ' 只</span></div>'
     + '<div class="x2-row"><span class="k">上涨占比</span><span class="v">' + (s.up1==null?"—":s.up1+"%") + '</span></div>'
     + '<div class="x2-row"><span class="k">均幅</span><span class="v">' + fmtPct(s.avg1) + '</span></div>'
+    + '<div class="x2-row"><span class="k">四分位</span><span class="v">[' + fmtPct(s.p25_1) + ', ' + fmtPct(s.p75_1) + ']</span></div>'
     + '<div class="x2-row"><span class="k">净收益区间</span><span class="v">[' + fmtPct(s.nx1min) + ', ' + fmtPct(s.nx1max) + ']</span></div>'
     + '<div class="x2-row"><span class="k">次日振幅</span><span class="v">[' + fmtPct(s.l1min) + ', ' + fmtPct(s.h1max) + ']</span></div></div>';
   // T+4：四日窗口；nx4 全 null 显 —
-  h += '<div class="x2-seg"><div class="x2-seg-h">T+4（四日窗口）</div>';
+  h += '<div class="x2-seg"><div class="x2-seg-h">历史归档样本 · T+4（四日窗口）</div>';
   if (s.n4 === 0){
     h += '<div class="x2-row"><span class="k">样本量</span><span class="v">—</span></div>'
       + '<div class="x2-row"><span class="k">达标占比</span><span class="v">—</span></div>'
+      + '<div class="x2-row"><span class="k">四分位</span><span class="v">—</span></div>'
       + '<div class="x2-row"><span class="k">净幅度区间</span><span class="v">—</span></div>';
   } else {
     h += '<div class="x2-row"><span class="k">样本量</span><span class="v">' + s.n4 + ' 只</span></div>'
       + '<div class="x2-row"><span class="k">达标占比</span><span class="v">' + (s.okRate==null?"—":s.okRate+"%") + '</span></div>'
       + '<div class="x2-row"><span class="k">均幅</span><span class="v">' + fmtPct(s.avg4) + '</span></div>'
+      + '<div class="x2-row"><span class="k">四分位</span><span class="v">[' + fmtPct(s.p25_4) + ', ' + fmtPct(s.p75_4) + ']</span></div>'
       + '<div class="x2-row"><span class="k">净幅度区间</span><span class="v">[' + fmtPct(s.dd4min) + ', ' + fmtPct(s.hi4max) + ']</span></div>';
   }
   h += '</div>';
   var win = s.win ? mdate(s.win) : "", lose = s.lose ? mdate(s.lose) : "";
-  h += '<div class="x2-note">时间窗：' + (win||"—") + (lose && lose!==win ? ' ~ ' + lose : "")
+  h += '<div class="x2-note">口径：同档（第 N 档 · 前档 N 板 · 池型）归档样本；T+1 为次日收盘毛收益，T+4 为四日窗口；在线在榜样本不混入；n&lt;40 标 small 不下结论。时间窗：'
+    + (win||"—") + (lose && lose!==win ? ' ~ ' + lose : "")
     + ' · 事后归档样本，历史表现非预测，不构成买卖建议。</div>';
   box.innerHTML = h;
 }

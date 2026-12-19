@@ -1912,3 +1912,9 @@
 {"date": "2026-12-19", "id": "F-232", "action": "新增", "source": "自动", "note": "位置参照位收口（上方距20日高/下方MA5·MA20·距20日低成对现算，窗口不足显—）+ 价资背离四象限（涨幅×净额，背离/一致/资金中性单列，双端详情）", "result": "pass"}
 {"date": "2026-12-19", "id": "ALL", "action": "校验", "source": "自动", "note": "功能表驱动校验：810 项断言，FAIL 0，manual 516", "result": "pass"}
 {"date": "2026-12-19", "id": "ALL", "action": "校验", "source": "自动", "note": "功能表驱动校验：810 项断言，FAIL 0，manual 516", "result": "pass"}
+{"date": "2026-12-19", "id": "ALL", "action": "校验", "source": "自动", "note": "功能表驱动校验：810 项断言，FAIL 2，manual 516", "result": "fail"}
+{"date": "2026-12-19", "id": "F-233", "action": "新增", "source": "自动", "note": "P1 详情观察辅助双端：N3 样本卡 P25/P75 分位(n≥40)+口径脚注+事后/当下分区；N4 观察卡事实(原值+时点)/条件分层；N5 缺数兜底统一(NaN/Inf/空显—)与时点分层", "result": "pass"}
+{"date": "2026-12-19", "id": "ALL", "action": "校验", "source": "自动", "note": "功能表驱动校验：815 项断言，FAIL 2，manual 521", "result": "fail"}
+{"date": "2026-12-19", "id": "ALL", "action": "校验", "source": "自动", "note": "功能表驱动校验：815 项断言，FAIL 0，manual 521", "result": "pass"}
+{"date": "2026-12-19", "id": "ALL", "action": "校验", "source": "自动", "note": "功能表驱动校验：815 项断言，FAIL 0，manual 521；verlog 0 问题；cdn 指纹 32 项一致；strong_daily 一致", "result": "pass"}
+{"date": "2026-12-19", "id": "ALL", "action": "校验", "source": "自动", "note": "功能表驱动校验：815 项断言，FAIL 0，manual 521", "result": "pass"}

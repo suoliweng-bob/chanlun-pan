@@ -3319,6 +3319,19 @@ public class StDetailActivity extends Activity {
 
     private String x2Pct(Double v) { return v == null ? "—" : Num.pct(v); }
 
+    /** N3 分位：线性插值；样本不足 40 由调用方判 small，不传分位 */
+    private Double x2Pctile(java.util.List<Double> a, double p) {
+        java.util.List<Double> b = new java.util.ArrayList<Double>();
+        for (Double v : a) if (v != null && !Double.isNaN(v)) b.add(v);
+        if (b.isEmpty()) return null;
+        java.util.Collections.sort(b);
+        if (b.size() == 1) return b.get(0);
+        double idx = (b.size() - 1) * p;
+        int lo = (int) Math.floor(idx), hi = (int) Math.ceil(idx);
+        if (lo == hi) return b.get(lo);
+        return b.get(lo) + (b.get(hi) - b.get(lo)) * (idx - lo);
+    }
+
     private LinearLayout x2Card() {
         LinearLayout card = new LinearLayout(this);
         card.setOrientation(LinearLayout.VERTICAL);
@@ -3413,6 +3426,7 @@ public class StDetailActivity extends Activity {
         Double upRate1 = n1 > 0 ? Math.round(1000.0 * up1 / n1) / 10.0 : null;
         Double l1min = l1.isEmpty() ? null : java.util.Collections.min(l1);
         Double h1max = h1.isEmpty() ? null : java.util.Collections.max(h1);
+        Double p25_1 = n1 >= 40 ? x2Pctile(nx1, 0.25) : null, p75_1 = n1 >= 40 ? x2Pctile(nx1, 0.75) : null;
 
         // T+4：nx4 净幅度、hi4/dd4 区间、ok4 达标；nx4 全 null 显 —
         java.util.List<Double> nx4 = new java.util.ArrayList<Double>(), hi4 = new java.util.ArrayList<Double>(), dd4 = new java.util.ArrayList<Double>();
@@ -3428,6 +3442,7 @@ public class StDetailActivity extends Activity {
         Double okRate = n4 > 0 ? Math.round(1000.0 * ok4 / n4) / 10.0 : null;
         Double hi4max = hi4.isEmpty() ? null : java.util.Collections.max(hi4);
         Double dd4min = dd4.isEmpty() ? null : java.util.Collections.min(dd4);
+        Double p25_4 = n4 >= 40 ? x2Pctile(nx4, 0.25) : null, p75_4 = n4 >= 40 ? x2Pctile(nx4, 0.75) : null;
 
         java.util.List<String> dates = new java.util.ArrayList<String>();
         for (Strong.TSettled s : F) if (s.d != null && !s.d.isEmpty()) dates.add(s.d);
@@ -3441,35 +3456,50 @@ public class StDetailActivity extends Activity {
         condTv.setPadding(0, dp(3), 0, 0);
         card.addView(condTv);
 
+        // 当下对照：本股当前事实，与下方事后归档样本分区陈列
+        TextView nowSeg = Ui.t(this, Ui.TS_MICRO, Palette.TXT3);
+        nowSeg.setText("当下对照（本股事实）");
+        nowSeg.setPadding(0, dp(6), 0, 0);
+        card.addView(nowSeg);
+        double pxNow = o != null ? o.optDouble("price", 0) : 0;
+        double chNow = (o != null && o.has("chgp")) ? o.optDouble("chgp", Double.NaN) : Double.NaN;
+        String nowPrice = pxNow > 0 ? Fmt.fmt(pxNow, 2) : "—";
+        if (!Double.isNaN(chNow)) nowPrice = nowPrice + "  " + Num.pct(chNow);
+        x2StatRow(card, "现价", nowPrice);
+
         TextView seg1 = Ui.t(this, Ui.TS_MICRO, Palette.TXT3);
-        seg1.setText("T+1（次日 · 收盘毛收益）");
+        seg1.setText("历史归档样本 · T+1（次日 · 收盘毛收益）");
         seg1.setPadding(0, dp(6), 0, 0);
         card.addView(seg1);
         x2StatRow(card, "样本量", n1 + " 只");
         x2StatRow(card, "上涨占比", upRate1 == null ? "—" : Fmt.fmt(upRate1, 1) + "%");
         x2StatRow(card, "均幅", x2Pct(avg1));
+        x2StatRow(card, "四分位", "[" + x2Pct(p25_1) + ", " + x2Pct(p75_1) + "]");
         x2StatRow(card, "净收益区间", "[" + x2Pct(nx1min) + ", " + x2Pct(nx1max) + "]");
         x2StatRow(card, "次日振幅", "[" + x2Pct(l1min) + ", " + x2Pct(h1max) + "]");
 
         TextView seg4 = Ui.t(this, Ui.TS_MICRO, Palette.TXT3);
-        seg4.setText("T+4（四日窗口）");
+        seg4.setText("历史归档样本 · T+4（四日窗口）");
         seg4.setPadding(0, dp(6), 0, 0);
         card.addView(seg4);
         if (n4 == 0) {
             x2StatRow(card, "样本量", "—");
             x2StatRow(card, "达标占比", "—");
+            x2StatRow(card, "四分位", "—");
             x2StatRow(card, "净幅度区间", "—");
         } else {
             x2StatRow(card, "样本量", n4 + " 只");
             x2StatRow(card, "达标占比", okRate == null ? "—" : Fmt.fmt(okRate, 1) + "%");
             x2StatRow(card, "均幅", x2Pct(avg4));
+            x2StatRow(card, "四分位", "[" + x2Pct(p25_4) + ", " + x2Pct(p75_4) + "]");
             x2StatRow(card, "净幅度区间", "[" + x2Pct(dd4min) + ", " + x2Pct(hi4max) + "]");
         }
 
         String win = dates.isEmpty() ? "" : x1Day(dates.get(0));
         String lose = dates.isEmpty() ? "" : x1Day(dates.get(dates.size() - 1));
         TextView note = Ui.t(this, Ui.TS_MICRO, Palette.TXT5);
-        note.setText("时间窗：" + (win.isEmpty() ? "—" : win) + (lose.isEmpty() || lose.equals(win) ? "" : " ~ " + lose)
+        note.setText("口径：同档（第 N 档 · 前档 N 板 · 池型）归档样本；T+1 为次日收盘毛收益，T+4 为四日窗口；在线在榜样本不混入；n<40 标 small 不下结论。时间窗："
+                + (win.isEmpty() ? "—" : win) + (lose.isEmpty() || lose.equals(win) ? "" : " ~ " + lose)
                 + " · 事后归档样本，历史表现非预测，不构成买卖建议。");
         note.setPadding(0, dp(4), 0, 0);
         card.addView(note);
@@ -3670,18 +3700,32 @@ public class StDetailActivity extends Activity {
     }
 
     /* 观察要点：位置/资金/承接/节奏事实回显 + 条件式观察信号。条件陈列，非买卖指令、非评级、非目标价；缺档显 —，不补 0、不造数。 */
-    private LinearLayout watchRow(String label, java.util.List<String> facts, String signal) {
+    /** N4 事实行：原值 + 时点；条件信号另由 watchSigBlock 集中陈列，事实与条件分层 */
+    private LinearLayout watchFactRow(String label, java.util.List<String> facts, String date) {
         LinearLayout r = new LinearLayout(this);
         r.setOrientation(LinearLayout.VERTICAL);
         TextView top = Ui.t(this, Ui.TS_BODY, Palette.TXT0);
         StringBuilder sb = new StringBuilder(label).append("：")
                 .append(facts.isEmpty() ? "—" : android.text.TextUtils.join(" · ", facts));
+        if (date != null && !date.isEmpty()) sb.append("  (").append(date).append(")");
         top.setText(sb.toString());
         r.addView(top);
-        TextView sig = Ui.t(this, Ui.TS_MICRO, Palette.CODE);
-        sig.setText(signal);
-        sig.setPadding(0, dp(2), 0, dp(3));
-        r.addView(sig);
+        return r;
+    }
+
+    private LinearLayout watchSigBlock(java.util.List<String> sigs) {
+        LinearLayout r = new LinearLayout(this);
+        r.setOrientation(LinearLayout.VERTICAL);
+        TextView h = Ui.t(this, Ui.TS_MICRO, Palette.CODE);
+        h.setText("条件观察（事实触发后的观察方向，非买卖指令、非目标价、非评级）");
+        h.setPadding(0, dp(4), 0, dp(2));
+        r.addView(h);
+        for (String s : sigs) {
+            TextView t = Ui.t(this, Ui.TS_MICRO, Palette.TXT4);
+            t.setText("· " + s);
+            t.setPadding(0, dp(2), 0, dp(2));
+            r.addView(t);
+        }
         return r;
     }
 
@@ -3706,6 +3750,9 @@ public class StDetailActivity extends Activity {
 
         Strong.DRow d = Strong.latestByCode(code);
         Strong.Row row = Strong.byCode(code);
+        String day = Strong.date();
+        String fo = StockFlow.date();
+        java.util.List<String> sigs = new java.util.ArrayList<String>();
 
         // N1 客观位置参照位：缓存 price/ma5/ma20/offHigh 现算上下参照位距离；缺参照位显 —，不补 0、不造数
         java.util.List<String> pos = new java.util.ArrayList<String>();
@@ -3725,7 +3772,8 @@ public class StDetailActivity extends Activity {
             if (d.ma5d != 0) pos.add("MA5" + (d.ma5d >= 0 ? "上 " : "下 ") + Math.abs(d.ma5d) + "%");
             if (d.dd != 0) pos.add("距高 " + (d.dd >= 0 ? "+" : "") + Fmt.fmt(d.dd, 1) + "%");
         }
-        card.addView(watchRow("位置", pos, "参照位为客观位置：跌破 MA20 / 20 日低则下方参照条件失效，站上 20 日高则上方参照失效；仅作观察条件说明，非买卖指令、非目标价"));
+        card.addView(watchFactRow("位置", pos, day));
+        sigs.add("位置：参照位为客观位置；跌破 MA20 / 20 日低则下方参照失效，站上 20 日高则上方参照失效。");
 
         java.util.List<String> hist = new java.util.ArrayList<String>();
         JSONObject ho = cacheRow(code);
@@ -3737,18 +3785,21 @@ public class StDetailActivity extends Activity {
             if (!Double.isNaN(hc20)) hist.add("近20日 " + hf(hc20));
             if (!Double.isNaN(hoh)) hist.add("距前高 " + hf(hoh));
         }
-        card.addView(watchRow("历史位置", hist, "入池前近 N 日走势与位置为截至当日事实回显，不推断后续；窗口不足显 —"));
+        card.addView(watchFactRow("历史位置", hist, day));
+        sigs.add("历史位置：入池前近 N 日走势与位置为截至当日事实回显，不推断后续；窗口不足显 —。");
 
         java.util.List<String> fund = new java.util.ArrayList<String>();
         if (row != null && row.f5 != 0) fund.add("5日主力 " + Fmt.fmt(row.f5, 2) + "亿");
         double net = StockFlow.net(code);
         if (!Double.isNaN(net)) fund.add("当日净额 " + (net >= 0 ? "+" : "") + Fmt.fmt(net, 2) + "亿");
-        card.addView(watchRow("资金", fund, "资金回流→观察承接；持续净流出→留意退潮"));
+        card.addView(watchFactRow("资金", fund, fo));
+        sigs.add("资金：净额回流→观察承接；持续净流出→留意退潮（对应上行净额原值与时点）。");
 
         java.util.List<String> hold = new java.util.ArrayList<String>();
         String ol = ovWatchLabel(d != null ? d.ovt : "");
         if (!ol.isEmpty()) hold.add(ol);
-        card.addView(watchRow("承接", hold, "稳住/走强→维持跟踪；走弱/走坏→降低关注"));
+        card.addView(watchFactRow("承接", hold, day));
+        sigs.add("承接：稳住 / 走强→维持跟踪；走弱 / 走坏→降低关注。");
 
         java.util.List<String> pace = new java.util.ArrayList<String>();
         if (d != null) {
@@ -3756,7 +3807,10 @@ public class StDetailActivity extends Activity {
             if (d.streak > 1) pace.add("连续 " + d.streak + " 天");
             for (String ar : d.actRole) pace.add(ar);
         }
-        card.addView(watchRow("节奏", pace, "连板后首阴看承接，断板看能否收复"));
+        card.addView(watchFactRow("节奏", pace, day));
+        sigs.add("节奏：连板后首阴看承接，断板看能否收复。");
+
+        card.addView(watchSigBlock(sigs));
         return card;
     }
 

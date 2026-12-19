@@ -15,8 +15,8 @@ final class Fmt {
 
 
     public static String fmt(double v, int d) {
-        // 9.2.2：旧实现写死 d==2?"0.00":"0.0"，传 3 也只显示一位。改为按 d 动态补零；
-        // d<=1 仍用 "0.0"、d==2 仍用 "0.00"，老调用行为不变，d>=3 才真正给到对应位数。
+        // N5 缺数兜底：NaN/Inf 不落到 DecimalFormat 出 "NaN"，显 --，与 Num.bad 口径一致
+        if (Double.isNaN(v) || Double.isInfinite(v)) return "--";
         String pattern;
         // 11.9.8：d<=0 原来落进 "0.0"，于是「涨停 3 家」被印成「3.0 家」、「成分 43」成「43.0」、
         // 热度 85 成 85.4——整屏都是 x.0。整数就该是整数：d<1 用 "0"。
