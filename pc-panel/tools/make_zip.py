@@ -18,11 +18,36 @@
 import argparse
 import datetime
 import os
+import subprocess
 import sys
 import zipfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))   # pc-panel
 NAME = "pc-panel"
+
+
+def refresh_ledger():
+    """打包前用最新产线台账 track.json 重压 PC 内置台账表 track_bt.json。
+
+    台账源早期读 track_full.json（11-29 全量合并的冻结副本），那份之后不再回灌，
+    会让 PC 台账停在 20261127；gen_bt.py 默认源已切到 track.json（每日 track.py 重算、
+    连续到最近交易日）。这里在每次出包前重压一次，避免台账表冻结在旧副本。
+    源表缺失或压表失败时保留现有 track_bt.json，只告警，不阻断打包。
+    """
+    gen = os.path.join(ROOT, "tools", "gen_bt.py")
+    if not os.path.exists(gen):
+        print("  台账刷新跳过：缺 tools/gen_bt.py")
+        return
+    try:
+        p = subprocess.run([sys.executable, gen], cwd=ROOT, capture_output=True,
+                           text=True, timeout=120)
+        if p.returncode == 0:
+            print("  台账表已重压：assets/track_bt.json")
+        else:
+            tail = (p.stderr or p.stdout or "").strip()[-200:]
+            print("  警告：台账重压失败 rc=%s，保留现有表；%s" % (p.returncode, tail))
+    except Exception as e:
+        print("  警告：台账重压异常 %s，保留现有表" % e)
 
 SKIP_DIRS = {"__pycache__", ".git", "jre", "legacy", "test", "poc"}
 SKIP_EXT = {".pyc", ".bak", ".log", ".err", ".class~"}
@@ -65,6 +90,7 @@ def main():
 
     os.makedirs(a.out, exist_ok=True)
     out = os.path.join(a.out, "chanlun-pc-%s.zip" % a.date)
+    refresh_ledger()
     n_file = n_skip = 0
     with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as z:
         for base, dirs, files in os.walk(ROOT):

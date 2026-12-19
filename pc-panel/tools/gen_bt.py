@@ -1,12 +1,16 @@
 #!/usr/bin/env python3
-"""把手机端产线的 track_full.json 压成 PC 端回测工坊能用的 assets/track_bt.json。
+"""把手机端产线的台账压成 PC 端回测工坊能用的 assets/track_bt.json。
 只留 do（入选）/ dip 的行；watch（观察区）每天几百行，对结论没增量，丢掉。
+
+源口径：默认读 track.json（zigzag 实时台账，由 track.py 每日从 pick_hist.jsonl 重算，
+连续到最近交易日）。早期曾用 track_full.json（11-29 全量合并的冻结副本），那份之后
+不再回灌，会让 PC 台账停在 20261127，故已切到 track.json。strict 口径 PC 台账未用，不动。
 用法：python3 tools/gen_bt.py [源文件]
 """
 import json, os, sys
 
 SRC = sys.argv[1] if len(sys.argv) > 1 else \
-    "/home/user/Doubao/chats/38454381042666754/缠论盯盘-手机版/tools/track_full.json"
+    "/home/user/Doubao/chats/38454381042666754/缠论盯盘-手机版/tools/track.json"
 DST = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "assets", "track_bt.json")
 
 d = json.load(open(SRC, encoding="utf-8"))
