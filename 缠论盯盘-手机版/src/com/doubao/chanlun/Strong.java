@@ -134,8 +134,9 @@ public final class Strong {
     public static final class TSettled {
         public String d = "", d1 = "", c = "", nm = "", pool = "", ovt = "", demon = "";
         public int tier, prevLu, streak;
-        public double ch, f5, c0, nx1, hi4, dd4;
-        public Double nx4;
+        public double ch, f5, c0, nx1;
+        public Double nx4, hi4, dd4;   // T+4 净幅度区间上/下沿，缺档 null 不补 0
+        public Double o1, c1, l1, h1;   // T+1 开 / 收 / 最低 / 最高（%），缺档 null 不补 0
         public boolean ok4;
     }
 
@@ -504,9 +505,13 @@ public final class Strong {
                 t.f5 = o.optDouble("f5", 0);
                 t.c0 = o.optDouble("c0", 0);
                 t.nx1 = o.optDouble("nx1", 0);
+                t.o1 = optD(o, "o1");
+                t.c1 = optD(o, "c1");
+                t.l1 = optD(o, "l1");
+                t.h1 = optD(o, "h1");
                 t.ok4 = o.optBoolean("ok4", false);
-                t.hi4 = o.optDouble("hi4", 0);
-                t.dd4 = o.optDouble("dd4", 0);
+                t.hi4 = optD(o, "hi4");
+                t.dd4 = optD(o, "dd4");
                 Object v4 = o.opt("nx4");
                 t.nx4 = (v4 == null || v4 == JSONObject.NULL) ? null : o.optDouble("nx4", 0);
                 SETTLED.add(t);

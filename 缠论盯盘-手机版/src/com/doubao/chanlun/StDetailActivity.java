@@ -1271,6 +1271,7 @@ public class StDetailActivity extends Activity {
             root.addView(mcard);
         }
         renderX1(root, o);   // X1：四维倾向（板块×资金×承接×妖股），只读回显，非评级
+        renderX2(root, o);   // X2：同类历史样本推演（settled 归档，事后回溯）
         // 8.46.19：净期望 · 样本窗口（可切换 + 全部窗口展开表）。纯展示。
         // 9.1.0：改成「本股六档」——cell 取不到也不影响，本股数据按代码直接查。
         // 三层画像与它共用同一个窗口：切换器一动，两块一起按新档重画。
@@ -3276,6 +3277,175 @@ public class StDetailActivity extends Activity {
         foot.setPadding(0, dp(4), 0, 0);
         card.addView(foot);
         root.addView(card);
+    }
+
+    private String x2PoolLabel(String p) {
+        if ("pb".equals(p)) return "回踩";
+        if ("sy".equals(p)) return "首阴";
+        return p == null || p.isEmpty() ? "—" : p;
+    }
+
+    private String x2Pct(Double v) { return v == null ? "—" : Num.pct(v); }
+
+    private LinearLayout x2Card() {
+        LinearLayout card = new LinearLayout(this);
+        card.setOrientation(LinearLayout.VERTICAL);
+        card.setPadding(dp(10), dp(8), dp(10), dp(8));
+        GradientDrawable g = new GradientDrawable();
+        g.setColor(Palette.SUB); g.setCornerRadius(dp(10)); g.setStroke(dp(1), Palette.STROKE_SOFT);
+        card.setBackground(g);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        lp.topMargin = dp(8); card.setLayoutParams(lp);
+        return card;
+    }
+
+    private void x2StatRow(LinearLayout card, String k, String v) {
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setPadding(0, dp(2), 0, 0);
+        TextView kk = Ui.t(this, Ui.TS_BODY, Palette.TXT4);
+        kk.setText(k);
+        kk.setLayoutParams(new LinearLayout.LayoutParams(dp(64), LinearLayout.LayoutParams.WRAP_CONTENT));
+        row.addView(kk);
+        TextView vv = Ui.t(this, Ui.TS_BODY, Palette.TXT1);
+        vv.setText(v);
+        vv.setLayoutParams(new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+        row.addView(vv);
+        card.addView(row);
+    }
+
+    /** X2 同类历史样本推演（附录 D.2）：样本仅 track.settled 归档；同 tier/prev_lu/pool 过滤；在线在榜样本不混入。 */
+    void renderX2(LinearLayout root, JSONObject o) {
+        String c = code;
+        Strong.Row sr = null; String poolKey = "";
+        for (Strong.Row r : Strong.pullback()) if (c.equals(r.code)) { sr = r; poolKey = "pb"; break; }
+        if (sr == null) for (Strong.Row r : Strong.shouyin()) if (c.equals(r.code)) { sr = r; poolKey = "sy"; break; }
+        Strong.DmItem dm = null;
+        for (Strong.DmItem it : Strong.demonItems()) if (c.equals(it.c)) { dm = it; break; }
+
+        Integer tier = null, prevLu = null; String pool = ""; boolean hasKey = false;
+        if (sr != null) { tier = sr.tier; prevLu = sr.prevLu; pool = poolKey; hasKey = true; }
+        else if (dm != null) { pool = dm.pool == null || dm.pool.isEmpty() ? "pb" : dm.pool; hasKey = true; }
+
+        java.util.List<Strong.TSettled> settled = Strong.settled();
+        LinearLayout card = x2Card();
+        TextView title = Ui.t(this, Ui.TS_TITLE2, Palette.CODE);
+        title.setText("同类历史样本 · 事后回溯");
+        card.addView(title);
+
+        if (!hasKey || settled.isEmpty()) {
+            TextView empty = Ui.t(this, Ui.TS_BODY, Palette.TXT5);
+            empty.setText("当前票未进强榜 / 妖池，无同档历史样本。");
+            empty.setPadding(0, dp(4), 0, 0);
+            card.addView(empty);
+            root.addView(card);
+            return;
+        }
+
+        java.util.List<Strong.TSettled> F = new java.util.ArrayList<Strong.TSettled>();
+        for (Strong.TSettled s : settled) {
+            if (tier != null && s.tier != tier.intValue()) continue;
+            if (prevLu != null && s.prevLu != prevLu.intValue()) continue;
+            if (!pool.isEmpty() && !pool.equals(s.pool)) continue;
+            F.add(s);
+        }
+        if (F.isEmpty()) {
+            String cond = "第 " + (tier == null ? "—" : tier) + " 档 · 前档 " + (prevLu == null ? "—" : prevLu)
+                    + " · " + x2PoolLabel(pool);
+            TextView empty = Ui.t(this, Ui.TS_BODY, Palette.TXT5);
+            empty.setText("同档（" + cond + "）历史归档样本不足。");
+            empty.setPadding(0, dp(4), 0, 0);
+            card.addView(empty);
+            root.addView(card);
+            return;
+        }
+
+        // T+1：nx1 净收益、l1/h1 最低最高；均幅算术平均，区间取样本最小/最大
+        java.util.List<Double> nx1 = new java.util.ArrayList<Double>(), l1 = new java.util.ArrayList<Double>(), h1 = new java.util.ArrayList<Double>();
+        for (Strong.TSettled s : F) {
+            nx1.add(s.nx1);
+            if (s.l1 != null) l1.add(s.l1);
+            if (s.h1 != null) h1.add(s.h1);
+        }
+        int n1 = nx1.size();
+        double sum1 = 0; int up1 = 0; Double nx1min = null, nx1max = null;
+        for (int i = 0; i < n1; i++) {
+            double v = nx1.get(i); sum1 += v;
+            if (v > 0) up1++;
+            if (nx1min == null || v < nx1min) nx1min = v;
+            if (nx1max == null || v > nx1max) nx1max = v;
+        }
+        Double avg1 = n1 > 0 ? sum1 / n1 : null;
+        Double upRate1 = n1 > 0 ? Math.round(1000.0 * up1 / n1) / 10.0 : null;
+        Double l1min = l1.isEmpty() ? null : java.util.Collections.min(l1);
+        Double h1max = h1.isEmpty() ? null : java.util.Collections.max(h1);
+
+        // T+4：nx4 净幅度、hi4/dd4 区间、ok4 达标；nx4 全 null 显 —
+        java.util.List<Double> nx4 = new java.util.ArrayList<Double>(), hi4 = new java.util.ArrayList<Double>(), dd4 = new java.util.ArrayList<Double>();
+        int ok4 = 0;
+        for (Strong.TSettled s : F) {
+            if (s.nx4 != null) nx4.add(s.nx4);
+            if (s.ok4) ok4++;
+            if (s.hi4 != null) hi4.add(s.hi4);
+            if (s.dd4 != null) dd4.add(s.dd4);
+        }
+        int n4 = nx4.size();
+        Double avg4 = n4 > 0 ? sum(nx4) / n4 : null;
+        Double okRate = n4 > 0 ? Math.round(1000.0 * ok4 / n4) / 10.0 : null;
+        Double hi4max = hi4.isEmpty() ? null : java.util.Collections.max(hi4);
+        Double dd4min = dd4.isEmpty() ? null : java.util.Collections.min(dd4);
+
+        java.util.List<String> dates = new java.util.ArrayList<String>();
+        for (Strong.TSettled s : F) if (s.d != null && !s.d.isEmpty()) dates.add(s.d);
+        java.util.Collections.sort(dates);
+
+        boolean small = n1 < 40;
+        String cond = "第 " + (tier == null ? "—" : tier) + " 档 · 前档 " + (prevLu == null ? "—" : prevLu)
+                + " · " + x2PoolLabel(pool);
+        TextView condTv = Ui.t(this, Ui.TS_MICRO, Palette.TXT4);
+        condTv.setText("条件：" + cond + (small ? "  small" : ""));
+        condTv.setPadding(0, dp(3), 0, 0);
+        card.addView(condTv);
+
+        TextView seg1 = Ui.t(this, Ui.TS_MICRO, Palette.TXT3);
+        seg1.setText("T+1（次日 · 收盘毛收益）");
+        seg1.setPadding(0, dp(6), 0, 0);
+        card.addView(seg1);
+        x2StatRow(card, "样本量", n1 + " 只");
+        x2StatRow(card, "上涨占比", upRate1 == null ? "—" : Fmt.fmt(upRate1, 1) + "%");
+        x2StatRow(card, "均幅", x2Pct(avg1));
+        x2StatRow(card, "净收益区间", "[" + x2Pct(nx1min) + ", " + x2Pct(nx1max) + "]");
+        x2StatRow(card, "次日振幅", "[" + x2Pct(l1min) + ", " + x2Pct(h1max) + "]");
+
+        TextView seg4 = Ui.t(this, Ui.TS_MICRO, Palette.TXT3);
+        seg4.setText("T+4（四日窗口）");
+        seg4.setPadding(0, dp(6), 0, 0);
+        card.addView(seg4);
+        if (n4 == 0) {
+            x2StatRow(card, "样本量", "—");
+            x2StatRow(card, "达标占比", "—");
+            x2StatRow(card, "净幅度区间", "—");
+        } else {
+            x2StatRow(card, "样本量", n4 + " 只");
+            x2StatRow(card, "达标占比", okRate == null ? "—" : Fmt.fmt(okRate, 1) + "%");
+            x2StatRow(card, "均幅", x2Pct(avg4));
+            x2StatRow(card, "净幅度区间", "[" + x2Pct(dd4min) + ", " + x2Pct(hi4max) + "]");
+        }
+
+        String win = dates.isEmpty() ? "" : x1Day(dates.get(0));
+        String lose = dates.isEmpty() ? "" : x1Day(dates.get(dates.size() - 1));
+        TextView note = Ui.t(this, Ui.TS_MICRO, Palette.TXT5);
+        note.setText("时间窗：" + (win.isEmpty() ? "—" : win) + (lose.isEmpty() || lose.equals(win) ? "" : " ~ " + lose)
+                + " · 事后归档样本，历史表现非预测，不构成买卖建议。");
+        note.setPadding(0, dp(4), 0, 0);
+        card.addView(note);
+        root.addView(card);
+    }
+
+    private double sum(java.util.List<Double> a) {
+        double s = 0; for (Double v : a) s += v; return s;
     }
 
     /** 10.7.22：同一行里把关键词加粗上色——「中枢」这种结构词原来是灰字里的普通两字，扫过去看不见 */
