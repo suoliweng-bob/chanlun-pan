@@ -17,6 +17,7 @@ import android.widget.TextView;
 
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -408,7 +409,13 @@ public class StrongActivity extends Activity {
 
     /** T3 跨批对照：上半 DLink 小结卡，下半按日折叠分组；日组内按梯队→板数→涨幅排序；不进选型、不出买卖点。 */
     void renderDaily() {
-        for (Strong.DLink lk : Strong.dailyLinks()) renderLink(lk);
+        // T9/G6：按日期建批次索引，供承接档迁移矩阵昨×今计数（关联键=code）。
+        Map<String, List<Strong.DRow>> daysMap = new HashMap<String, List<Strong.DRow>>();
+        for (Strong.DDay dd : Strong.dailyDays()) {
+            List<Strong.DRow> rs = new ArrayList<Strong.DRow>(dd.rows);
+            daysMap.put(dd.d, rs);
+        }
+        for (Strong.DLink lk : Strong.dailyLinks()) renderLink(lk, daysMap);
 
         List<Strong.DDay> days = Strong.dailyDays();
         for (int i = days.size() - 1; i >= 0; i--) {
@@ -448,7 +455,7 @@ public class StrongActivity extends Activity {
         }
     };
 
-    void renderLink(Strong.DLink lk) {
+    void renderLink(Strong.DLink lk, Map<String, List<Strong.DRow>> daysMap) {
         LinearLayout card = new LinearLayout(this);
         card.setOrientation(LinearLayout.VERTICAL);
         card.setBackgroundColor(CARD);
@@ -464,6 +471,10 @@ public class StrongActivity extends Activity {
                 "（" + Math.round(lk.repeatRate * 100) + "%），同板接力 " +
                 lk.relay.size() + " 组（" + Math.round(lk.relayRate * 100) + "%）");
         card.addView(line);
+
+        // T9/G6：昨档（纵）× 今档（横）承接档迁移计数矩阵；缺昨日批次不画，不造数。
+        View mtx = matrixBlock(lk, daysMap);
+        if (mtx != null) card.addView(mtx);
 
         if (!lk.repeat.isEmpty()) {
             TextView rp = mk(10, BL, false);
@@ -513,6 +524,101 @@ public class StrongActivity extends Activity {
             card.addView(os);
         }
         paneLink.addView(card);
+    }
+
+    /** T9/G6 档位键：tier≥4 归一 ≥4，缺档按 ≥4（与 PC tierKey 同口径），不造空。 */
+    static String mtxTierKey(int tier) { return tier >= 4 ? ">=4" : String.valueOf(tier); }
+
+    /** T9/G6：昨档（纵）× 今档（横）承接档迁移计数矩阵。关联键=code；昨批在今批无档记「掉出榜」列。
+     *  格内只放计数 n；0<n<40 标 small 星；均幅/胜率沿用既有 T+1 去向段，不跨矩阵格重复塞。昨批缺档返回 null 不画。 */
+    private View matrixBlock(Strong.DLink lk, Map<String, List<Strong.DRow>> daysMap) {
+        List<Strong.DRow> prevRows = daysMap == null ? null : daysMap.get(lk.dp);
+        if (prevRows == null || prevRows.isEmpty()) return null;
+        List<Strong.DRow> curRows = daysMap == null ? null : daysMap.get(lk.dc);
+        Map<String, Strong.DRow> cur = new HashMap<String, Strong.DRow>();
+        if (curRows != null) for (Strong.DRow r : curRows) if (!r.c.isEmpty()) cur.put(r.c, r);
+
+        final String[] keys = {"1", "2", "3", ">=4"};
+        final String[] cols = {"1", "2", "3", ">=4", "out"};
+        Map<String, Map<String, Integer>> m = new HashMap<String, Map<String, Integer>>();
+        for (String pk : keys) {
+            Map<String, Integer> row = new HashMap<String, Integer>();
+            for (String ck : cols) row.put(ck, 0);
+            m.put(pk, row);
+        }
+        int prevN = 0, repeatN = 0;
+        for (Strong.DRow r : prevRows) {
+            String pk = mtxTierKey(r.tier);
+            String ck = cur.containsKey(r.c) ? mtxTierKey(cur.get(r.c).tier) : "out";
+            Map<String, Integer> row = m.get(pk);
+            if (row == null) continue;
+            row.put(ck, row.get(ck) + 1);
+            prevN++;
+            if (!"out".equals(ck)) repeatN++;
+        }
+
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        LinearLayout.LayoutParams bp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        bp.topMargin = dp(4);
+        box.setLayoutParams(bp);
+
+        String[] headLab = {"1", "2", "3", "≥4", "掉出"};
+        LinearLayout hr = mtxRow();
+        hr.addView(mtxHead("昨＼今", 0f));
+        for (String h : headLab) hr.addView(mtxHead(h, 1f));
+        box.addView(hr);
+
+        String[] rowLab = {"1", "2", "3", "≥4"};
+        for (int i = 0; i < keys.length; i++) {
+            LinearLayout rr = mtxRow();
+            rr.addView(mtxHead(rowLab[i], 0f));
+            Map<String, Integer> row = m.get(keys[i]);
+            for (String ck : cols) {
+                int n = row == null ? 0 : row.get(ck);
+                boolean out = "out".equals(ck);
+                rr.addView(mtxCell(n, out));
+            }
+            box.addView(rr);
+        }
+
+        TextView cap = mk(9, GY2, false);
+        cap.setPadding(0, dp(3), 0, 0);
+        cap.setText("承接档迁移：昨批 " + prevN + " 只 → 今批在榜 " + repeatN +
+                " 只、掉出 " + (prevN - repeatN) + " 只；* 格内 n<40 为小样本只陈列不下结论。"
+                + "迁移为两批之间事后分布，非未来传导，不构成买卖建议。");
+        box.addView(cap);
+        return box;
+    }
+
+    private LinearLayout mtxRow() {
+        LinearLayout r = new LinearLayout(this);
+        r.setOrientation(LinearLayout.HORIZONTAL);
+        r.setGravity(Gravity.CENTER_VERTICAL);
+        return r;
+    }
+
+    private TextView mtxHead(String text, float weight) {
+        TextView t = mk(9, GY2, false);
+        t.setGravity(Gravity.CENTER);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, dp(20), weight);
+        if (weight == 0f) lp.width = dp(34);
+        t.setLayoutParams(lp);
+        t.setText(text);
+        return t;
+    }
+
+    private TextView mtxCell(int n, boolean out) {
+        TextView t = mk(10, n == 0 ? GY2 : (n < 40 ? GY : TX), n >= 40);
+        t.setGravity(Gravity.CENTER);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, dp(20), 1f);
+        t.setLayoutParams(lp);
+        String txt = String.valueOf(n);
+        if (n > 0 && n < 40) txt = n + "*";
+        if (out && n > 0) t.setTextColor(STOP);
+        t.setText(txt);
+        return t;
     }
 
     /** T2 题材链纵向流：按板块归并，链头标状态，节点按日串联；只读观察，弱 edge 不进选型。 */
