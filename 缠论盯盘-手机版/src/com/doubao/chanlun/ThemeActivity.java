@@ -635,6 +635,10 @@ public class ThemeActivity extends Activity {
         m.setSingleLine(false);
         m.setMaxLines(2);
         box.addView(m);
+
+        // T8/G12：资金节奏（连续同向）+ 名次 Δ + 量价背离；序列缺档不显，样本不足不称连续。
+        View rhy = rhyRow(b);
+        if (rhy != null) box.addView(rhy);
         r.addView(box, new LinearLayout.LayoutParams(0,
                 LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
 
@@ -654,6 +658,41 @@ public class ThemeActivity extends Activity {
             }
         });
         return r;
+    }
+
+    /** T8/G12：板块资金节奏次行。连续同向天数 / 名次 Δ（昨−今，正=上升）/ 量价背离；缺档返回 null 不画。 */
+    private View rhyRow(final BoardHot.B b) {
+        BoardFlow.F bf = BoardFlow.of(b.name);
+        BoardFlow.Rhy rh = BoardFlow.rhy(b.name);
+        ArrayList<String> parts = new ArrayList<String>();
+        if (rh.sn > 0) {
+            if (rh.st == 0) parts.add("—");
+            else if (rh.sd == 0) parts.add("净额持平");
+            else if (rh.st >= 2 && rh.sn >= 3) parts.add("连" + rh.st + (rh.sd > 0 ? "日净流入" : "日净流出"));
+            else parts.add("单日" + (rh.sd > 0 ? "净流入" : "净流出"));
+        }
+        if (rh.dk != null) {
+            if (rh.dk > 0) parts.add("名次 ▲" + rh.dk);
+            else if (rh.dk < 0) parts.add("名次 ▼" + Math.abs(rh.dk));
+            else parts.add("名次持平");
+        }
+        boolean div = false;
+        if (bf != null && !Double.isNaN(bf.mf) && bf.mf != 0) {
+            if (b.m1 > 0 && bf.mf < 0) { parts.add("⚠ 价涨钱出"); div = true; }
+            else if (b.m1 < 0 && bf.mf > 0) { parts.add("⚠ 价跌钱进"); div = true; }
+        }
+        if (parts.isEmpty()) return null;
+        TextView t = new TextView(this);
+        t.setTextSize(9.5f);
+        t.setTextColor(div ? Palette.WARN : Palette.TXT5);
+        t.setPadding(0, dp(1), 0, 0);
+        StringBuilder sb = new StringBuilder();
+        for (String p : parts) {
+            if (sb.length() > 0) sb.append(" ｜ ");
+            sb.append(p);
+        }
+        t.setText(sb.toString());
+        return t;
     }
 
     /**

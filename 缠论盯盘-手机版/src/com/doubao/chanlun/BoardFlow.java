@@ -2,6 +2,7 @@ package com.doubao.chanlun;
 
 import android.content.Context;
 
+import org.json.JSONArray;
 import org.json.JSONObject;
 
 import java.util.ArrayList;
@@ -9,6 +10,8 @@ import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.Iterator;
+import java.util.List;
+import java.util.Map;
 
 /**
  * 11.10.0：板块当日主力净额（assets/boardflow.json，产线 tools/gen_flow.py 生成）。
@@ -52,6 +55,18 @@ public final class BoardFlow {
     static final HashMap<String, F> TM = new HashMap<String, F>();   // 主题 id → F
     static final HashMap<String, Integer> RK = new HashMap<String, Integer>();  // 板块名 → 净额名次
     static int ranked = 0;
+
+    /** T8/G12：板块净额历史序列（boardflow_hist.json，按日期顺序；缺档位 null，不插值）。 */
+    static final List<String> histDates = new ArrayList<String>();
+    static final HashMap<String, ArrayList<Double>> SER = new HashMap<String, ArrayList<Double>>();
+    /** 每日净额名次（1 = 净流入最多），与 SER 日期对齐；供名次 Δ 现算。 */
+    static final List<HashMap<String, Integer>> RANK_DAY = new ArrayList<HashMap<String, Integer>>();
+
+    /** T8/G12 节奏派生结果：st 连续同向天数 / sd 方向 1/-1/0 / sn 样本天数 / pool 当日排名池 / dk 名次 Δ（昨−今，正=上升）。 */
+    public static final class Rhy {
+        public int st = 0, sd = 0, sn = 0, pool = 0;
+        public Integer dk = null;
+    }
 
     public static boolean ok() {
         return ok;
@@ -133,11 +148,103 @@ public final class BoardFlow {
             RK.clear();
             for (int i = 0; i < ks.size(); i++) RK.put(ks.get(i), Integer.valueOf(i + 1));
             ranked = ks.size();
+            loadHist(c);
             ok = !BM.isEmpty();
             return ok;
         } catch (Throwable t) {
             ok = false;
             return false;
         }
+    }
+
+    /** 解析 boardflow_hist.json：板块 → 逐日净额序列；缺档位 null，不缺位插值、不补 0。 */
+    private static void loadHist(Context c) {
+        histDates.clear();
+        SER.clear();
+        RANK_DAY.clear();
+        String hs = null;
+        try { hs = WrSync.assetText(c, "boardflow_hist.json"); } catch (Throwable ignore) { }
+        if (hs == null || hs.length() < 20) return;
+        try {
+            JSONObject hj = new JSONObject(hs);
+            JSONArray da = hj.optJSONArray("days");
+            if (da == null) return;
+            for (int k = 0; k < da.length(); k++) {
+                JSONObject dj = da.optJSONObject(k);
+                if (dj == null) continue;
+                histDates.add(dj.optString("date", ""));
+                JSONObject bs = dj.optJSONObject("boards");
+                Iterator<String> it = bs == null ? null : bs.keys();
+                while (it != null && it.hasNext()) {
+                    String bk = it.next();
+                    double v = bs.optDouble(bk, Double.NaN);
+                    ArrayList<Double> seq = SER.get(bk);
+                    if (seq == null) {
+                        seq = new ArrayList<Double>();
+                        for (int q = 0; q < k; q++) seq.add(null);
+                        SER.put(bk, seq);
+                    }
+                    while (seq.size() < k) seq.add(null);
+                    seq.add(Double.isNaN(v) ? null : v);
+                }
+            }
+            for (ArrayList<Double> seq : SER.values()) {
+                while (seq.size() < histDates.size()) seq.add(null);
+            }
+            for (int k = 0; k < histDates.size(); k++) RANK_DAY.add(rankOfDay(k));
+        } catch (Throwable ignore) { }
+    }
+
+    /** 第 k 日净额降序名次（1 起）；当日缺档板块不参与排名，不跨日插值。 */
+    private static HashMap<String, Integer> rankOfDay(int k) {
+        final int kk = k;
+        ArrayList<Map.Entry<String, ArrayList<Double>>> pk =
+                new ArrayList<Map.Entry<String, ArrayList<Double>>>();
+        for (Map.Entry<String, ArrayList<Double>> e : SER.entrySet()) {
+            ArrayList<Double> seq = e.getValue();
+            Double v = seq.size() > kk ? seq.get(kk) : null;
+            if (v != null) pk.add(e);
+        }
+        Collections.sort(pk, new Comparator<Map.Entry<String, ArrayList<Double>>>() {
+            @Override public int compare(Map.Entry<String, ArrayList<Double>> a, Map.Entry<String, ArrayList<Double>> b) {
+                int r = Double.compare(b.getValue().get(kk), a.getValue().get(kk));
+                return r != 0 ? r : a.getKey().compareTo(b.getKey());
+            }
+        });
+        HashMap<String, Integer> rk = new HashMap<String, Integer>();
+        for (int i = 0; i < pk.size(); i++) rk.put(pk.get(i).getKey(), i + 1);
+        return rk;
+    }
+
+    /** T8/G12：现算板块资金节奏与名次 Δ。序列缺档返回空 Rhy；dk 仅在今昨两日均在榜时挂。 */
+    public static Rhy rhy(String board) {
+        Rhy r = new Rhy();
+        if (board == null) return r;
+        ArrayList<Double> seq = SER.get(board);
+        r.sn = histDates.size();
+        if (seq == null || seq.isEmpty()) return r;
+        int n = seq.size();
+        int st = 0, dir = 0;
+        for (int k = n - 1; k >= 0; k--) {
+            Double v = seq.get(k);
+            if (v == null || v == 0) break;          // 缺档 / 平盘：连续性到此为止
+            int s1 = v > 0 ? 1 : -1;
+            if (dir == 0) { dir = s1; st = 1; }
+            else if (s1 == dir) st++;
+            else break;
+        }
+        r.st = st;
+        r.sd = dir;
+        if (!RANK_DAY.isEmpty()) {
+            HashMap<String, Integer> rkCur = RANK_DAY.get(RANK_DAY.size() - 1);
+            r.pool = rkCur == null ? 0 : rkCur.size();
+            Integer rc = rkCur == null ? null : rkCur.get(board);
+            if (RANK_DAY.size() >= 2) {
+                HashMap<String, Integer> rkPrev = RANK_DAY.get(RANK_DAY.size() - 2);
+                Integer rp = rkPrev == null ? null : rkPrev.get(board);
+                if (rc != null && rp != null) r.dk = rp - rc;
+            }
+        }
+        return r;
     }
 }
