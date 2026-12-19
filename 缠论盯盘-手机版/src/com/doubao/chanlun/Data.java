@@ -112,6 +112,9 @@ public class Data {
         public int hihold, hin;           // 建议持有交易日数（3=持到 T+4 收盘卖）/ 该档历史事件数
         public double vol20;              // 近 20 日涨跌幅标准差（波动度）
         public double pos60 = -1;         // 60 日区间位置 0~1（π 分档用；-1=数据不足）
+        // 11.37.23：近线位置事实快照（截至当日事后回显，%；NaN=窗口不足/缺数，不补 0）
+        public double c5 = Double.NaN, c10 = Double.NaN, c20 = Double.NaN;
+        public double offHigh = Double.NaN;
         public double divr = 1;           // 力度比（后段柱面积均值/前段），9.5.7 起按跨度归一
         public String lim = "", gap = "", lb = "";  // 涨停跌停 / 跳空 / 连板
         public String warn = "";          // A股避雷
@@ -3063,6 +3066,13 @@ public class Data {
 
     static double[] closes;
 
+    /** 末根收盘相对 win 根前收盘的涨幅（%）；窗口不足或基准价非正返回 NaN，不补 0。 */
+    static double lineChg(double[] cl, int m, int win) {
+        if (cl == null || m <= win) return Double.NaN;
+        double base = cl[m - 1 - win];
+        return base > 0 ? (cl[m - 1] / base - 1) * 100 : Double.NaN;
+    }
+
     static void kline(Row r) throws Exception {
         Object[] ck = KCACHE.get(r.code);
         if (ck != null && System.currentTimeMillis() - (Long) ck[0] < 120000) {
@@ -3217,6 +3227,18 @@ public class Data {
                 }
                 r.pos60 = mx60 > mn60 ? (c[m - 1] - mn60) / (mx60 - mn60) : -1;
             }
+        } catch (Throwable ignore) { }
+
+        // 近线位置事实快照：近 5/10/20 日涨幅、距近 20 日高点；窗口不足留 NaN，不补 0、不造数。
+        // 属截至当日的事后回显，不据此推断后续涨跌。
+        try {
+            r.c5 = lineChg(closes, m, 5);
+            r.c10 = lineChg(closes, m, 10);
+            r.c20 = lineChg(closes, m, 20);
+            int lo20 = Math.max(0, m - 20);
+            double hi20 = -1e18;
+            for (int i = lo20; i < m; i++) if (h[i] > hi20) hi20 = h[i];
+            r.offHigh = (hi20 > 0) ? (c[m - 1] / hi20 - 1) * 100 : Double.NaN;
         } catch (Throwable ignore) { }
 
         // —— 超跌反弹档（口径见 tools/wrhi.json：不复权重建样本，事件按 40 交易日去重）——
@@ -6367,6 +6389,10 @@ public class Data {
         o.put("ma10", r.ma10);
         o.put("ma20", r.ma20);
         if (r.pos60 >= 0) o.put("p60", r.pos60);   // 11.7.2：60 日区间位置，板块页要算分位中位
+        if (!Double.isNaN(r.c5)) o.put("c5", Tech.round2(r.c5));
+        if (!Double.isNaN(r.c10)) o.put("c10", Tech.round2(r.c10));
+        if (!Double.isNaN(r.c20)) o.put("c20", Tech.round2(r.c20));
+        if (!Double.isNaN(r.offHigh)) o.put("offHigh", Tech.round2(r.offHigh));
         o.put("dif", r.dif);
         o.put("hist", r.hist);
         o.put("hist_prev", r.histPrev);

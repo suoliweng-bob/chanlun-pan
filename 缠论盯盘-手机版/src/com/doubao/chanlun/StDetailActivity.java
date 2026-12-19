@@ -3593,6 +3593,7 @@ public class StDetailActivity extends Activity {
     }
 
     String pct(double v) { return (v >= 0 ? "+" : "") + String.format("%.2f", v) + "%"; }
+    String hf(double v) { return (v >= 0 ? "+" : "") + String.format("%.1f", v) + "%"; }
 
     String pc(double target, double price) {
         if (price == 0) return "--";
@@ -3682,6 +3683,18 @@ public class StDetailActivity extends Activity {
             if (d.dd != 0) pos.add("距高 " + (d.dd >= 0 ? "+" : "") + Fmt.fmt(d.dd, 1) + "%");
         }
         card.addView(watchRow("位置", pos, "站上 MA5 且缩量企稳→继续观察；跌破前低、放量下杀→留意走弱"));
+
+        java.util.List<String> hist = new java.util.ArrayList<String>();
+        JSONObject ho = cacheRow(code);
+        if (ho != null) {
+            double hc5 = ho.optDouble("c5", Double.NaN), hc10 = ho.optDouble("c10", Double.NaN),
+                   hc20 = ho.optDouble("c20", Double.NaN), hoh = ho.optDouble("offHigh", Double.NaN);
+            if (!Double.isNaN(hc5)) hist.add("近5日 " + hf(hc5));
+            if (!Double.isNaN(hc10)) hist.add("近10日 " + hf(hc10));
+            if (!Double.isNaN(hc20)) hist.add("近20日 " + hf(hc20));
+            if (!Double.isNaN(hoh)) hist.add("距前高 " + hf(hoh));
+        }
+        card.addView(watchRow("历史位置", hist, "入池前近 N 日走势与位置为截至当日事实回显，不推断后续；窗口不足显 —"));
 
         java.util.List<String> fund = new java.util.ArrayList<String>();
         if (row != null && row.f5 != 0) fund.add("5日主力 " + Fmt.fmt(row.f5, 2) + "亿");

@@ -15,6 +15,8 @@ import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
 
+import org.json.JSONObject;
+
 import java.util.ArrayList;
 import java.util.List;
 
@@ -496,6 +498,23 @@ public class DemonActivity extends Activity {
         return r;
     }
 
+    private static String hf1(double v) { return (v >= 0 ? "+" : "") + String.format(java.util.Locale.US, "%.1f", v) + "%"; }
+
+    /** 从扫描缓存取本票那一行；取不到返回 null——宁可不显示，也不发网络、不造数。 */
+    private JSONObject cacheRow(String code) {
+        try {
+            String s = Store.cache(this);
+            if (s == null || s.length() < 2) return null;
+            org.json.JSONArray ra = new JSONObject(s).optJSONArray("rows");
+            if (ra == null) return null;
+            for (int i = 0; i < ra.length(); i++) {
+                JSONObject o = ra.getJSONObject(i);
+                if (o != null && code.equals(o.optString("code", ""))) return o;
+            }
+        } catch (Throwable ignore) { }
+        return null;
+    }
+
     /** 长按半屏要点条：四行事实回查同源字段，条件陈列非指令；单击仍进详情。 */
     void showPreview(final Strong.DmItem it) {
         final Strong.DRow d = Strong.latestByCode(it.c);
@@ -574,6 +593,18 @@ public class DemonActivity extends Activity {
             if (!pb.isEmpty()) pos.add(pb);
         }
         box.addView(prevRow("位置", pos, "站上 MA5 且缩量企稳→继续观察；跌破前低、放量下杀→留意走弱"));
+
+        java.util.List<String> hist = new java.util.ArrayList<String>();
+        JSONObject ho = cacheRow(it.c);
+        if (ho != null) {
+            double hc5 = ho.optDouble("c5", Double.NaN), hc10 = ho.optDouble("c10", Double.NaN),
+                   hc20 = ho.optDouble("c20", Double.NaN), hoh = ho.optDouble("offHigh", Double.NaN);
+            if (!Double.isNaN(hc5)) hist.add("近5日 " + hf1(hc5));
+            if (!Double.isNaN(hc10)) hist.add("近10日 " + hf1(hc10));
+            if (!Double.isNaN(hc20)) hist.add("近20日 " + hf1(hc20));
+            if (!Double.isNaN(hoh)) hist.add("距前高 " + hf1(hoh));
+        }
+        box.addView(prevRow("历史位置", hist, "入池前近 N 日走势与位置为截至当日事实回显，不推断后续；窗口不足显 —"));
 
         java.util.List<String> fund = new java.util.ArrayList<String>();
         if (row != null && row.f5 != 0) fund.add("5日主力 " + fundSigned(row.f5) + "亿");

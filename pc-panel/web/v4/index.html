@@ -255,6 +255,8 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 .dm-traj{display:flex;gap:3px;margin-top:4px}
 .dm-traj i{width:20px;height:6px;border-radius:2px;display:block}
 .dm-traj-svg{margin-top:4px;display:block;overflow:visible}
+.dm-hist{margin-top:6px;padding-top:6px;border-top:1px solid var(--line2)}
+.dm-hist .mut{color:var(--t3)}
 .dm-avoid-row{display:flex;gap:10px;padding:5px 6px;font-size:11px;color:var(--t2)}
 .dm-avoid-row .code{color:var(--t3)}
 /* 留档默认折叠：summary 去原生三角，标题挂只数；点开才展开列表 */
@@ -3279,6 +3281,7 @@ function renderRight(r){
 var QN = Number((location.search.match(/[?&]n=(\d+)/) || [])[1]) || 250;   // 主图取多少根
 var QBENCH = /[?&]bench=1/.test(location.search);
 var KCACHE = null, KKEY = "", KVIEW = null;   // 离屏缓存 / 缓存键 / 本帧坐标映射
+var KP_D0 = "";   // 当前票入池日（YYYYMMDD，归一化），主 K 线画入池日竖线用；空则不画
 
 /* ---------------- 量能副图（T-69） ----------------
    为什么高度给死、不给比例：这套图在 1425×522 的小窗里主图只剩 358px，
@@ -3356,7 +3359,7 @@ function drawK(force){
   // KVOL 必须进键：开关不改画布尺寸，键里不带它就点了按钮画面不动（这个坑踩过一次）
   var key = [SEL, K.bars.length, K.etag || "", K.from == null ? "" : K.from,
              pw, ph, (K.zs || []).length, (K.bi || []).length,
-             KVOL ? "v1" : "v0", volH(H)].join("|");
+             KVOL ? "v1" : "v0", volH(H), KP_D0].join("|");
   if (force || key !== KKEY || !KCACHE){
     KCACHE = renderStatic(W, H, dpr);
     KKEY = key;
@@ -3449,6 +3452,21 @@ function renderStatic(W, H, dpr){
       g.beginPath(); g.moveTo(cx, Y(k.h)); g.lineTo(cx, Y(k.l)); g.stroke();
       var y1 = Y(Math.max(k.o,k.c)), y2 = Y(Math.min(k.o,k.c));
       g.fillRect(cx-bw/2, y1, bw, Math.max(1, y2-y1));
+    }
+  }
+
+  // 入池日竖线：按 KP_D0 定位对应 bar，金色虚线 + 顶部「入池」小标；d0 缺失或落在窗口外不画。
+  if (KP_D0){
+    var d0i = -1;
+    for (var di=0; di<n; di++){
+      if (String(bars[di].d || "").replace(/-/g, "").slice(0, 8) === KP_D0){ d0i = di; break; }
+    }
+    if (d0i >= 0){
+      var x0 = X(d0i);
+      g.strokeStyle = "rgba(212,175,55,.85)"; g.lineWidth = 1; g.setLineDash([4, 3]);
+      g.beginPath(); g.moveTo(x0, padT); g.lineTo(x0, padT + ih); g.stroke(); g.setLineDash([]);
+      g.font = "9px 'Microsoft YaHei',sans-serif"; g.textAlign = "center";
+      g.fillStyle = "#D4AF37"; g.fillText("入池", x0, padT + 9);
     }
   }
 
@@ -3802,12 +3820,16 @@ function select(code, force){
   var r = currentRow();
   if (r) $("rname").textContent = r.name || "—";
 
+  var w0 = (typeof stWatchRow === "function") ? stWatchRow(code) : null;
+  KP_D0 = (w0 && w0.d0) ? String(w0.d0).replace(/-/g, "") : "";
+
   K = null; drawK();
   loadAux(code, null);          // 4.5.21：盯盘台右栏也复用详情 aside，选中就把两张附卡填上
   var tk = performance.now();   // 量到"右栏真的换了张图"，不是量到"行变蓝"
   get("/api/kline/" + code + "?n=" + QN).then(function(d){
     if (SEL !== code) return;
     K = d; drawK();
+    if (DET && DET.code === code && typeof renderDWatch === "function") renderDWatch(DET);
     PERF.row = Math.round((performance.now() - tk) * 10) / 10;
   }).catch(function(e){
     console.warn("kline", e);
@@ -4690,6 +4712,7 @@ function stipOpen(html, x, y, rr, q1code){
   stipPlace(x, y, rr);
   clearTimeout(STIP.timer);
   if (q1code) STIP.timer = setTimeout(function(){ stipQ1(q1code); }, 800);
+  if (q1code && typeof histFill === "function") setTimeout(function(){ histFill(q1code); }, 0);
 }
 function stipShow(code, x, y, rr){
   if (!STIP.on || !code) return;
@@ -4702,6 +4725,48 @@ function dmItemOf(code){
   var dm = STRONG && STRONG.demon && STRONG.demon.items;
   if (dm) for (var i=0;i<dm.length;i++) if (dm[i].c === code) return dm[i];
   return null;
+}
+/* 近 20 日历史走势：按 code 内存缓存 120s，hover 按需拉 /api/kline?n=20；失败/缺数显「历史走势待取」，不阻塞事实行。
+   折线为截至当日的收盘走势事实回显，不推断后续；入池日金色虚线标记。 */
+var HIST_CACHE = {};
+function ensureHistBars(code){
+  var now = Date.now(), hit = HIST_CACHE[code];
+  if (hit && now - hit.ts < 120000) return Promise.resolve(hit.bars);
+  return get("/api/kline/" + code + "?n=20").then(function(d){
+    var bars = (d && d.bars) || null;
+    HIST_CACHE[code] = { ts: now, bars: bars };
+    return bars;
+  }).catch(function(){ return null; });
+}
+function histMiniSvg(bars, d0){
+  if (!bars || bars.length < 2) return '<span class="mut">历史走势待取</span>';
+  var W = 180, H = 34, pad = 3, n = bars.length;
+  var closes = bars.map(function(b){ return Number(b.c); });
+  var min = Math.min.apply(null, closes), max = Math.max.apply(null, closes);
+  var rng = (max - min) === 0 ? 1 : (max - min);
+  var X = function(i){ return pad + (W - 2*pad) * i / (n - 1); };
+  var Y = function(v){ return H - pad - (H - 2*pad) * (v - min) / rng; };
+  var poly = bars.map(function(b,i){ return X(i).toFixed(1) + "," + Y(Number(b.c)).toFixed(1); }).join(" ");
+  var d0i = -1;
+  if (d0) for (var k=0;k<n;k++){ if (String(bars[k].d||"").replace(/-/g,"").slice(0,8) === d0){ d0i = k; break; } }
+  var vline = d0i >= 0 ? '<line x1="'+X(d0i)+'" y1="'+pad+'" x2="'+X(d0i)+'" y2="'+(H-pad)+'" stroke="#D4AF37" stroke-width="1" stroke-dasharray="3,2"/>' : "";
+  var col = closes[n-1] >= closes[n-2] ? "#F04A4F" : "#1FBF87";
+  return '<svg class="dm-traj-svg" viewBox="0 0 '+W+' '+H+'" width="'+W+'" height="'+H+'">'
+    + vline
+    + '<polyline points="'+poly+'" fill="none" stroke="'+col+'" stroke-width="1.3" stroke-linejoin="round" stroke-linecap="round"/>'
+    + '<circle cx="'+X(n-1)+'" cy="'+Y(closes[n-1])+'" r="2.6" fill="'+col+'"/></svg>';
+}
+function histFill(code){
+  var el = document.querySelector("#stip .dm-hist[data-hist='"+code+"']");
+  if (!el) return;
+  var it = dmItemOf(code), d0 = it ? String(it.d0||"").replace(/-/g,"") : "";
+  ensureHistBars(code).then(function(bars){
+    var el2 = document.querySelector("#stip .dm-hist[data-hist='"+code+"']");
+    if (!el2) return;
+    if (!bars || !bars.length){ el2.innerHTML = '<div class="mut">历史走势待取</div>'; return; }
+    el2.innerHTML = histMiniSvg(bars, d0)
+      + '<div class="mut" style="font-size:9.5px;margin-top:2px">' + histPosHtml(bars) + '</div>';
+  });
 }
 /* 妖股行悬停要点卡：位置/资金/承接/节奏四行事实，回查强榜表同源字段；条件陈列非指令，缺档显 —。 */
 function stipDemonBody(code){
@@ -4728,6 +4793,7 @@ function stipDemonBody(code){
   if (role) pace.push(role);
   if (it.dayNo) pace.push("入池第 "+it.dayNo+" 天");
   h += '<div class="kv"><em>节奏</em> ' + (pace.length?esc(pace.join(" · ")):"—") + '</div>';
+  h += '<div class="dm-hist" data-hist="' + esc(code) + '"><div class="mut">历史走势取数中…</div></div>';
   h += '<div class="q1">观察信号为形态条件陈列，非买卖指令、非评级；缺档显 —，不补 0。<br>位置：站上 MA5 且缩量企稳→继续观察；跌破前低、放量下杀→留意走弱。<br>资金：资金回流→观察承接；持续净流出→留意退潮。<br>承接：稳住/走强→维持跟踪；走弱/走坏→降低关注。<br>节奏：连板后首阴看承接，断板看能否收复。</div>';
   return h;
 }
@@ -6774,11 +6840,21 @@ function dmHoldCls(s){
 }
 /* 最新一条轨迹的位置/量比短串；缺档跳过，全缺返空串，不补 0、不造数。 */
 function dmPosBrief(it){
-  if(!it.traj || !it.traj.length) return "";
-  var t = it.traj[it.traj.length-1], p = [];
-  if(t.vsMa5 != null) p.push("MA5"+(t.vsMa5>=0?"上 ":"下 ")+Math.abs(Number(t.vsMa5))+"%");
-  if(t.vsHigh != null) p.push("距高 "+(Number(t.vsHigh)>=0?"+":"")+Number(t.vsHigh)+"%");
-  if(t.volR != null) p.push("量比 "+Number(t.volR).toFixed(2));
+  var p = [];
+  if(it.traj && it.traj.length){
+    var t = it.traj[it.traj.length-1];
+    if(t.vsMa5 != null) p.push("MA5"+(t.vsMa5>=0?"上 ":"下 ")+Math.abs(Number(t.vsMa5))+"%");
+    if(t.vsHigh != null) p.push("距高 "+(Number(t.vsHigh)>=0?"+":"")+Number(t.vsHigh)+"%");
+    if(t.volR != null) p.push("量比 "+Number(t.volR).toFixed(2));
+  }
+  /* 刚入池/位置字段缺失时，若 hover 已缓存近线，补近5日涨幅与距前高快照；未缓存留空，行渲染阶段不批量拉取。 */
+  if(!p.length && typeof HIST_CACHE !== "undefined" && HIST_CACHE[it.c] && HIST_CACHE[it.c].bars){
+    var hp = histPosFromBars(HIST_CACHE[it.c].bars);
+    if(hp){
+      if(hp.c5 != null) p.push("近5日 "+(hp.c5>=0?"+":"")+hp.c5.toFixed(1)+"%");
+      if(hp.offHigh != null) p.push("距前高 "+(hp.offHigh>=0?"+":"")+hp.offHigh.toFixed(1)+"%");
+    }
+  }
   return p.join(" · ");
 }
 function dmRowHtml(it){
@@ -10060,6 +10136,37 @@ function renderDJudge(r){
   $("d-judge").innerHTML = h;
 }
 
+/* 历史位置：从已加载日线 bars 现算近 N 日涨幅 / 距前高 / 20 日低点起涨段；窗口不足或缺数返回 null，不补 0。
+   属入池前/截至当日的事后事实回显，不据此推断后续涨跌。 */
+function histPosFromBars(bars){
+  if(!bars || !bars.length) return null;
+  var n = bars.length, last = Number(bars[n-1].c);
+  if(!(last > 0)) return null;
+  function chg(win){
+    if(n <= win) return null;
+    var base = Number(bars[n-1-win].c);
+    return (base > 0) ? (last/base - 1) * 100 : null;
+  }
+  var c5 = chg(5), c10 = chg(10), c20 = chg(20);
+  var lo = Math.min(n, 20), hi = -1e9, lo2 = 1e9;
+  for(var i = n - lo; i < n; i++){ var b = bars[i]; if(b.h > hi) hi = b.h; if(b.l < lo2) lo2 = b.l; }
+  var offHigh = (hi > 0) ? (last/hi - 1) * 100 : null;
+  var rise = (lo2 > 0) ? (last/lo2 - 1) * 100 : null;
+  if(c5 == null && c10 == null && c20 == null && offHigh == null) return null;
+  return {c5:c5, c10:c10, c20:c20, offHigh:offHigh, rise:rise};
+}
+function histPosHtml(bars){
+  var p = histPosFromBars(bars); if(!p) return "—";
+  function f(v){ return v == null ? "—" : (v >= 0 ? "+" : "") + v.toFixed(1) + "%"; }
+  var a = [];
+  if(p.c5 != null) a.push("近5日 " + f(p.c5));
+  if(p.c10 != null) a.push("近10日 " + f(p.c10));
+  if(p.c20 != null) a.push("近20日 " + f(p.c20));
+  if(p.offHigh != null) a.push("距前高 " + f(p.offHigh));
+  if(p.rise != null) a.push("20日低点起 " + f(p.rise));
+  return a.length ? esc(a.join(" · ")) : "—";
+}
+
 /* 观察要点：位置/资金/承接/节奏事实回显 + 条件式观察信号。条件陈列，非买卖指令、非评级、非目标价；缺档显 —，不补 0、不造数。 */
 function renderDWatch(r){
   var box = $("d-watch"); if(!box || !r) return;
@@ -10070,6 +10177,9 @@ function renderDWatch(r){
   if(w.dd != null) pos.push("距高 "+(Number(w.dd)>=0?"+":"")+Number(w.dd)+"%");
   h += kv("位置", (pos.length?esc(pos.join(" · ")):"—")
     + '<div class="mut" style="font-size:9.5px;color:#5F6E7E;margin-top:2px">站上 MA5 且缩量企稳→继续观察；跌破前低、放量下杀→留意走弱</div>', true);
+
+  h += kv("历史位置", histPosHtml(K && K.bars)
+    + '<div class="mut" style="font-size:9.5px;color:#5F6E7E;margin-top:2px">入池前近 N 日走势与位置为截至当日事实回显，不推断后续；窗口不足显 —</div>', true);
 
   var fund = [];
   if(w.f5 != null) fund.push("5日主力 "+fmt2(w.f5)+"亿");
