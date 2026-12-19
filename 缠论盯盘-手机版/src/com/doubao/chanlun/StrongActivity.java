@@ -633,21 +633,39 @@ public class StrongActivity extends Activity {
         head.setPadding(0, dp(10), 0, dp(4));
         paneChain.addView(head);
         TextView leg = mk(10, GY2, false);
-        leg.setText("角色：龙头 / 补涨 / 反包 / 新面孔 / 掉队；灰色梯队为背景档。按传导价值分桶：接力延续 / 退潮分歧 / 孤立新面孔，孤立桶默认收起。");
+        leg.setText("角色：龙头 / 补涨 / 反包 / 新面孔 / 掉队；灰色梯队为背景档。按妖股四态 / 台账三档分桶：接力延续 / 预警走弱 / 观察单点 / 已归档，后两桶默认收起。");
         leg.setPadding(0, dp(2), 0, dp(4));
         paneChain.addView(leg);
 
-        List<Strong.DChain> relay = new ArrayList<Strong.DChain>(), ebb = new ArrayList<Strong.DChain>(), solo = new ArrayList<Strong.DChain>();
+        List<Strong.DChain> relay = new ArrayList<Strong.DChain>(), ebb = new ArrayList<Strong.DChain>(),
+                solo = new ArrayList<Strong.DChain>(), arch = new ArrayList<Strong.DChain>();
         for (Strong.DChain ch : chains) {
-            String st = ch.state == null ? "" : ch.state;
-            boolean multi = ch.nodes.size() >= 2;
-            if ("ebb".equals(st) || "diverge".equals(st)) ebb.add(ch);
-            else if (multi || "relay".equals(st) || "continue".equals(st) || "reversal".equals(st)) relay.add(ch);
+            String st = ch.stage == null ? "" : ch.stage;
+            String gd = ch.grade == null ? "" : ch.grade;
+            if ("archived".equals(st)) arch.add(ch);
+            else if ("warn".equals(st) || "ST_BAD".equals(gd)) ebb.add(ch);
+            else if ("strong".equals(st) || "ST_STRONG".equals(gd)) relay.add(ch);
             else solo.add(ch);
         }
         chainBucket(paneChain, "接力 / 延续 · " + relay.size() + " 条", relay, TX, false);
-        chainBucket(paneChain, "退潮 / 分歧 · " + ebb.size() + " 条", ebb, GY, false);
-        chainBucket(paneChain, "孤立新面孔 · " + solo.size() + " 条", solo, GY2, true);
+        chainBucket(paneChain, "预警 / 走弱 · " + ebb.size() + " 条", ebb, GY, false);
+        chainBucket(paneChain, "观察中 / 单点 · " + solo.size() + " 条", solo, GY2, true);
+        chainBucket(paneChain, "已归档 · " + arch.size() + " 条", arch, GY2, true);
+    }
+
+    /** 四态文案/配色，复用妖股池口径：active 观察中 / strong 走强中 / warn 预警 / archived 已归档。 */
+    static String stageLabel(String st) {
+        if ("strong".equals(st)) return "走强中";
+        if ("warn".equals(st)) return "预警";
+        if ("archived".equals(st)) return "已归档";
+        return "观察中";
+    }
+
+    int stageColor(String st) {
+        if ("strong".equals(st)) return KEY;
+        if ("warn".equals(st)) return DN;
+        if ("archived".equals(st)) return GY2;
+        return GY;
     }
 
     /** 题材链分桶：桶头 + 容器；collapsed 时整桶默认收起（孤立新面孔降噪），点开展开。 */
@@ -687,8 +705,12 @@ public class StrongActivity extends Activity {
         String st = stateLabel(ch.state);
         final int nodeN = ch.nodes.size();
         final boolean open = nodeN < 4; // 长链（≥4 节点）默认收起降噪，短链直接展开
-        final String base = ch.board + (st.isEmpty() ? "" : " · " + st) + "　"
-                + nodeN + " 节点 / " + days.size() + " 天";
+        StringBuilder baseB = new StringBuilder(ch.board);
+        if (!"active".equals(ch.stage) && !ch.stage.isEmpty()) baseB.append(" · ").append(stageLabel(ch.stage));
+        if (ch.single) baseB.append(" · 单点观察");
+        if (!st.isEmpty()) baseB.append(" · ").append(st);
+        baseB.append("　").append(nodeN).append(" 节点 / ").append(days.size()).append(" 天");
+        final String base = baseB.toString();
         final TextView h = mk(12, TX, true);
         h.setText((open ? "▾ " : "▸ ") + base);
         h.setClickable(true);
@@ -742,14 +764,18 @@ public class StrongActivity extends Activity {
         LinearLayout row = new LinearLayout(this);
         row.setOrientation(LinearLayout.HORIZONTAL);
         row.setGravity(Gravity.CENTER_VERTICAL);
-        TextView nm = mk(12, TX, false);
-        nm.setText(fmtDay(n.d) + " " + n.nm + " " + n.c);
+        int mainColor = n.alive ? TX : GY2;
+        TextView nm = mk(12, mainColor, false);
+        nm.setText(fmtDay(n.d) + " " + n.nm + " " + n.c + (n.alive ? "" : " 离榜"));
         nm.setLayoutParams(new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1));
         row.addView(nm);
-        for (String a : n.actRole) row.addView(roleTag(a, actColor(a)));
-        TextView ch = mk(12, chColor(n.ch), true);
+        for (String a : n.actRole) row.addView(roleTag(a, n.alive ? actColor(a) : GY2));
+        TextView ch = mk(12, n.alive ? chColor(n.ch) : GY2, true);
         ch.setText(signed(n.ch) + "%");
         row.addView(ch);
+        TextView dayTag = mk(9, GY2, false);
+        dayTag.setText("当日");
+        row.addView(dayTag);
 
         // 回溯行（量能偏离 + T+1/T+4，事后回溯）默认收起，角标切换；角标点击不进详情。
         final LinearLayout back = new LinearLayout(this);
@@ -773,12 +799,13 @@ public class StrongActivity extends Activity {
         if (n.lu > 0) s1.append(s1.length() > 0 ? " · " : "").append("昨").append(n.lu).append("板");
         if (n.streak > 1) s1.append(s1.length() > 0 ? " · " : "").append("在榜 ").append(n.streak).append(" 批");
         if (!n.ovt.isEmpty()) s1.append(s1.length() > 0 ? " · " : "").append("承接 ").append(tierLabel(n.ovt));
+        if (!n.stage.isEmpty()) s1.append(s1.length() > 0 ? " · " : "").append(stageLabel(n.stage));
         if (!n.prevNode.isEmpty()) {
             String pv = "接自 " + tagCode(n.prevNode) + (n.edge.isEmpty() ? "" : "（" + edgeLabel(n.edge) + "）");
             s1.append(s1.length() > 0 ? " · " : "").append(pv);
         }
         if (s1.length() > 0) {
-            TextView meta1 = mk(10, GY, false);
+            TextView meta1 = mk(10, n.alive ? GY : GY2, false);
             meta1.setText(s1.toString());
             meta1.setPadding(0, dp(2), 0, 0);
             card.addView(meta1);

@@ -1,6 +1,6 @@
 {
  "ver": "1.1",
- "gen": "2026-12-18 19:28:59",
+ "gen": "2026-12-19 10:40:26",
  "asof": "20261218",
  "note": "强榜逐日观察对比：只做形态陈列，不进首选、不出买卖点、不承诺收益；走妖标记仅 T+4 到期后给出，未到期留空；分组 n<40 标 small 不下结论；历史表现非预测。",
  "days": [
@@ -1405,11 +1405,16 @@
      "nx4": null,
      "demon": null,
      "prev_node": "",
-     "edge": ""
+     "edge": "",
+     "alive": false
     }
    ],
    "edges": [],
-   "state": "ebb"
+   "n_alive": 0,
+   "single": true,
+   "stage": "archived",
+   "grade": "ST_IDLE",
+   "state": ""
   },
   {
    "chain_id": "IT服务Ⅲ",
@@ -1436,7 +1441,8 @@
      "nx4": null,
      "demon": null,
      "prev_node": "",
-     "edge": ""
+     "edge": "",
+     "alive": false
     },
     {
      "d": "20261215",
@@ -1462,7 +1468,8 @@
      "nx4": null,
      "demon": null,
      "prev_node": "",
-     "edge": ""
+     "edge": "",
+     "alive": false
     },
     {
      "d": "20261218",
@@ -1487,11 +1494,16 @@
      "nx4": null,
      "demon": null,
      "prev_node": "",
-     "edge": ""
+     "edge": "",
+     "alive": true
     }
    ],
    "edges": [],
-   "state": "relay"
+   "n_alive": 1,
+   "single": false,
+   "stage": "active",
+   "grade": "ST_IDLE",
+   "state": ""
   },
   {
    "chain_id": "电网设备",
@@ -1520,11 +1532,16 @@
      "nx4": null,
      "demon": null,
      "prev_node": "",
-     "edge": ""
+     "edge": "",
+     "alive": false
     }
    ],
    "edges": [],
-   "state": "ebb"
+   "n_alive": 0,
+   "single": true,
+   "stage": "archived",
+   "grade": "ST_IDLE",
+   "state": ""
   },
   {
    "chain_id": "通用设备",
@@ -1553,7 +1570,8 @@
      "nx4": null,
      "demon": null,
      "prev_node": "",
-     "edge": ""
+     "edge": "",
+     "alive": false
     },
     {
      "d": "20261217",
@@ -1578,11 +1596,16 @@
      "nx4": null,
      "demon": null,
      "prev_node": "",
-     "edge": ""
+     "edge": "",
+     "alive": false
     }
    ],
    "edges": [],
-   "state": "relay"
+   "n_alive": 0,
+   "single": false,
+   "stage": "archived",
+   "grade": "ST_IDLE",
+   "state": "ebb"
   },
   {
    "chain_id": "农林牧渔",
@@ -1611,11 +1634,16 @@
      "nx4": null,
      "demon": null,
      "prev_node": "",
-     "edge": ""
+     "edge": "",
+     "alive": false
     }
    ],
    "edges": [],
-   "state": "continue"
+   "n_alive": 0,
+   "single": true,
+   "stage": "archived",
+   "grade": "ST_IDLE",
+   "state": ""
   },
   {
    "chain_id": "综合乘用车",
@@ -1644,7 +1672,8 @@
      "nx4": null,
      "demon": null,
      "prev_node": "",
-     "edge": ""
+     "edge": "",
+     "alive": false
     },
     {
      "d": "20261216",
@@ -1667,7 +1696,8 @@
      "nx4": null,
      "demon": null,
      "prev_node": "601633",
-     "edge": "L2"
+     "edge": "L2",
+     "alive": false
     }
    ],
    "edges": [
@@ -1678,7 +1708,11 @@
      "board": "综合乘用车"
     }
    ],
-   "state": ""
+   "n_alive": 0,
+   "single": false,
+   "stage": "archived",
+   "grade": "ST_IDLE",
+   "state": "ebb"
   },
   {
    "chain_id": "物流",
@@ -1707,11 +1741,16 @@
      "nx4": null,
      "demon": null,
      "prev_node": "",
-     "edge": ""
+     "edge": "",
+     "alive": false
     }
    ],
    "edges": [],
-   "state": "diverge"
+   "n_alive": 0,
+   "single": true,
+   "stage": "archived",
+   "grade": "ST_IDLE",
+   "state": ""
   },
   {
    "chain_id": "输变电设备",
@@ -1741,11 +1780,16 @@
      "nx4": null,
      "demon": null,
      "prev_node": "",
-     "edge": ""
+     "edge": "",
+     "alive": false
     }
    ],
    "edges": [],
-   "state": "diverge"
+   "n_alive": 0,
+   "single": true,
+   "stage": "archived",
+   "grade": "ST_IDLE",
+   "state": ""
   },
   {
    "chain_id": "公用事业",
@@ -1775,11 +1819,16 @@
      "nx4": null,
      "demon": null,
      "prev_node": "",
-     "edge": ""
+     "edge": "",
+     "alive": false
     }
    ],
    "edges": [],
-   "state": "diverge"
+   "n_alive": 0,
+   "single": true,
+   "stage": "archived",
+   "grade": "ST_IDLE",
+   "state": ""
   },
   {
    "chain_id": "房地产开发",
@@ -1809,10 +1858,15 @@
      "nx4": null,
      "demon": null,
      "prev_node": "",
-     "edge": ""
+     "edge": "",
+     "alive": false
     }
    ],
    "edges": [],
+   "n_alive": 0,
+   "single": true,
+   "stage": "archived",
+   "grade": "ST_IDLE",
    "state": ""
   },
   {
@@ -1840,11 +1894,16 @@
      "nx4": null,
      "demon": null,
      "prev_node": "",
-     "edge": ""
+     "edge": "",
+     "alive": false
     }
    ],
    "edges": [],
-   "state": "continue"
+   "n_alive": 0,
+   "single": true,
+   "stage": "archived",
+   "grade": "ST_IDLE",
+   "state": ""
   },
   {
    "chain_id": "钢铁",
@@ -1871,11 +1930,16 @@
      "nx4": null,
      "demon": null,
      "prev_node": "",
-     "edge": ""
+     "edge": "",
+     "alive": false
     }
    ],
    "edges": [],
-   "state": "continue"
+   "n_alive": 0,
+   "single": true,
+   "stage": "archived",
+   "grade": "ST_IDLE",
+   "state": ""
   },
   {
    "chain_id": "娱乐用品",
@@ -1902,11 +1966,16 @@
      "nx4": null,
      "demon": null,
      "prev_node": "",
-     "edge": ""
+     "edge": "",
+     "alive": false
     }
    ],
    "edges": [],
-   "state": "continue"
+   "n_alive": 0,
+   "single": true,
+   "stage": "archived",
+   "grade": "ST_IDLE",
+   "state": ""
   },
   {
    "chain_id": "水务及水治理",
@@ -1933,7 +2002,8 @@
      "nx4": null,
      "demon": null,
      "prev_node": "",
-     "edge": ""
+     "edge": "",
+     "alive": false
     },
     {
      "d": "20261216",
@@ -1958,7 +2028,8 @@
      "nx4": null,
      "demon": null,
      "prev_node": "003039",
-     "edge": "L2"
+     "edge": "L2",
+     "alive": false
     }
    ],
    "edges": [
@@ -1969,7 +2040,11 @@
      "board": "水务及水治理"
     }
    ],
-   "state": "relay"
+   "n_alive": 0,
+   "single": false,
+   "stage": "archived",
+   "grade": "ST_IDLE",
+   "state": "ebb"
   },
   {
    "chain_id": "乳品",
@@ -1998,11 +2073,16 @@
      "nx4": null,
      "demon": null,
      "prev_node": "",
-     "edge": ""
+     "edge": "",
+     "alive": false
     }
    ],
    "edges": [],
-   "state": "ebb"
+   "n_alive": 0,
+   "single": true,
+   "stage": "archived",
+   "grade": "ST_IDLE",
+   "state": ""
   },
   {
    "chain_id": "化学原料",
@@ -2029,11 +2109,16 @@
      "nx4": null,
      "demon": null,
      "prev_node": "",
-     "edge": ""
+     "edge": "",
+     "alive": false
     }
    ],
    "edges": [],
-   "state": "continue"
+   "n_alive": 0,
+   "single": true,
+   "stage": "archived",
+   "grade": "ST_IDLE",
+   "state": ""
   },
   {
    "chain_id": "环保",
@@ -2060,7 +2145,8 @@
      "nx4": null,
      "demon": null,
      "prev_node": "",
-     "edge": ""
+     "edge": "",
+     "alive": false
     },
     {
      "d": "20261217",
@@ -2085,11 +2171,16 @@
      "nx4": null,
      "demon": null,
      "prev_node": "",
-     "edge": ""
+     "edge": "",
+     "alive": false
     }
    ],
    "edges": [],
-   "state": "relay"
+   "n_alive": 0,
+   "single": false,
+   "stage": "archived",
+   "grade": "ST_IDLE",
+   "state": "ebb"
   },
   {
    "chain_id": "电机Ⅲ",
@@ -2118,7 +2209,8 @@
      "nx4": null,
      "demon": null,
      "prev_node": "",
-     "edge": ""
+     "edge": "",
+     "alive": false
     },
     {
      "d": "20261218",
@@ -2141,10 +2233,16 @@
      "nx4": null,
      "demon": null,
      "prev_node": "",
-     "edge": ""
+     "edge": "",
+     "alive": true,
+     "stage": "active"
     }
    ],
    "edges": [],
+   "n_alive": 1,
+   "single": false,
+   "stage": "active",
+   "grade": "ST_IDLE",
    "state": ""
   },
   {
@@ -2172,10 +2270,15 @@
      "nx4": null,
      "demon": null,
      "prev_node": "",
-     "edge": ""
+     "edge": "",
+     "alive": false
     }
    ],
    "edges": [],
+   "n_alive": 0,
+   "single": true,
+   "stage": "archived",
+   "grade": "ST_IDLE",
    "state": ""
   },
   {
@@ -2205,10 +2308,15 @@
      "nx4": null,
      "demon": null,
      "prev_node": "",
-     "edge": ""
+     "edge": "",
+     "alive": false
     }
    ],
    "edges": [],
+   "n_alive": 0,
+   "single": true,
+   "stage": "archived",
+   "grade": "ST_IDLE",
    "state": ""
   },
   {
@@ -2238,10 +2346,15 @@
      "nx4": null,
      "demon": null,
      "prev_node": "",
-     "edge": ""
+     "edge": "",
+     "alive": false
     }
    ],
    "edges": [],
+   "n_alive": 0,
+   "single": true,
+   "stage": "archived",
+   "grade": "ST_IDLE",
    "state": ""
   },
   {
@@ -2271,10 +2384,15 @@
      "nx4": null,
      "demon": null,
      "prev_node": "",
-     "edge": ""
+     "edge": "",
+     "alive": false
     }
    ],
    "edges": [],
+   "n_alive": 0,
+   "single": true,
+   "stage": "archived",
+   "grade": "ST_IDLE",
    "state": ""
   },
   {
@@ -2304,7 +2422,8 @@
      "nx4": null,
      "demon": null,
      "prev_node": "",
-     "edge": ""
+     "edge": "",
+     "alive": false
     },
     {
      "d": "20261217",
@@ -2329,7 +2448,9 @@
      "nx4": null,
      "demon": null,
      "prev_node": "000559",
-     "edge": "L2"
+     "edge": "L2",
+     "alive": false,
+     "stage": "warn"
     },
     {
      "d": "20261218",
@@ -2354,7 +2475,9 @@
      "nx4": null,
      "demon": null,
      "prev_node": "002472",
-     "edge": "L2"
+     "edge": "L2",
+     "alive": true,
+     "stage": "active"
     }
    ],
    "edges": [
@@ -2371,7 +2494,11 @@
      "board": "汽车零部件"
     }
    ],
-   "state": "relay"
+   "n_alive": 1,
+   "single": false,
+   "stage": "active",
+   "grade": "ST_IDLE",
+   "state": ""
   },
   {
    "chain_id": "电池化学品",
@@ -2400,10 +2527,15 @@
      "nx4": null,
      "demon": null,
      "prev_node": "",
-     "edge": ""
+     "edge": "",
+     "alive": false
     }
    ],
    "edges": [],
+   "n_alive": 0,
+   "single": true,
+   "stage": "archived",
+   "grade": "ST_IDLE",
    "state": ""
   },
   {
@@ -2433,10 +2565,15 @@
      "nx4": null,
      "demon": null,
      "prev_node": "",
-     "edge": ""
+     "edge": "",
+     "alive": false
     }
    ],
    "edges": [],
+   "n_alive": 0,
+   "single": true,
+   "stage": "archived",
+   "grade": "ST_IDLE",
    "state": ""
   },
   {
@@ -2466,10 +2603,15 @@
      "nx4": null,
      "demon": null,
      "prev_node": "",
-     "edge": ""
+     "edge": "",
+     "alive": false
     }
    ],
    "edges": [],
+   "n_alive": 0,
+   "single": true,
+   "stage": "archived",
+   "grade": "ST_IDLE",
    "state": ""
   },
   {
@@ -2499,10 +2641,16 @@
      "nx4": null,
      "demon": null,
      "prev_node": "",
-     "edge": ""
+     "edge": "",
+     "alive": false,
+     "stage": "active"
     }
    ],
    "edges": [],
+   "n_alive": 0,
+   "single": true,
+   "stage": "archived",
+   "grade": "ST_IDLE",
    "state": ""
   },
   {
@@ -2532,10 +2680,16 @@
      "nx4": null,
      "demon": null,
      "prev_node": "",
-     "edge": ""
+     "edge": "",
+     "alive": false,
+     "stage": "warn"
     }
    ],
    "edges": [],
+   "n_alive": 0,
+   "single": true,
+   "stage": "archived",
+   "grade": "ST_IDLE",
    "state": ""
   },
   {
@@ -2565,10 +2719,15 @@
      "nx4": null,
      "demon": null,
      "prev_node": "",
-     "edge": ""
+     "edge": "",
+     "alive": false
     }
    ],
    "edges": [],
+   "n_alive": 0,
+   "single": true,
+   "stage": "archived",
+   "grade": "ST_IDLE",
    "state": ""
   },
   {
@@ -2598,10 +2757,15 @@
      "nx4": null,
      "demon": null,
      "prev_node": "",
-     "edge": ""
+     "edge": "",
+     "alive": false
     }
    ],
    "edges": [],
+   "n_alive": 0,
+   "single": true,
+   "stage": "archived",
+   "grade": "ST_IDLE",
    "state": ""
   },
   {
@@ -2631,7 +2795,8 @@
      "nx4": null,
      "demon": null,
      "prev_node": "",
-     "edge": ""
+     "edge": "",
+     "alive": false
     },
     {
      "d": "20261218",
@@ -2656,7 +2821,8 @@
      "nx4": null,
      "demon": null,
      "prev_node": "002009",
-     "edge": "L2"
+     "edge": "L2",
+     "alive": true
     }
    ],
    "edges": [
@@ -2667,7 +2833,11 @@
      "board": "其他专用设备"
     }
    ],
-   "state": "relay"
+   "n_alive": 1,
+   "single": false,
+   "stage": "active",
+   "grade": "ST_IDLE",
+   "state": ""
   },
   {
    "chain_id": "底盘与发动机系统",
@@ -2696,10 +2866,15 @@
      "nx4": null,
      "demon": null,
      "prev_node": "",
-     "edge": ""
+     "edge": "",
+     "alive": false
     }
    ],
    "edges": [],
+   "n_alive": 0,
+   "single": true,
+   "stage": "archived",
+   "grade": "ST_IDLE",
    "state": ""
   },
   {
@@ -2729,10 +2904,15 @@
      "nx4": null,
      "demon": null,
      "prev_node": "",
-     "edge": ""
+     "edge": "",
+     "alive": false
     }
    ],
    "edges": [],
+   "n_alive": 0,
+   "single": true,
+   "stage": "archived",
+   "grade": "ST_IDLE",
    "state": ""
   },
   {
@@ -2760,10 +2940,16 @@
      "nx4": null,
      "demon": null,
      "prev_node": "",
-     "edge": ""
+     "edge": "",
+     "alive": true,
+     "stage": "active"
     }
    ],
    "edges": [],
+   "n_alive": 1,
+   "single": true,
+   "stage": "active",
+   "grade": "ST_IDLE",
    "state": ""
   },
   {
@@ -2793,10 +2979,15 @@
      "nx4": null,
      "demon": null,
      "prev_node": "",
-     "edge": ""
+     "edge": "",
+     "alive": true
     }
    ],
    "edges": [],
+   "n_alive": 1,
+   "single": true,
+   "stage": "active",
+   "grade": "ST_IDLE",
    "state": ""
   },
   {
@@ -2826,10 +3017,15 @@
      "nx4": null,
      "demon": null,
      "prev_node": "",
-     "edge": ""
+     "edge": "",
+     "alive": true
     }
    ],
    "edges": [],
+   "n_alive": 1,
+   "single": true,
+   "stage": "active",
+   "grade": "ST_IDLE",
    "state": ""
   },
   {
@@ -2859,10 +3055,15 @@
      "nx4": null,
      "demon": null,
      "prev_node": "",
-     "edge": ""
+     "edge": "",
+     "alive": true
     }
    ],
    "edges": [],
+   "n_alive": 1,
+   "single": true,
+   "stage": "active",
+   "grade": "ST_IDLE",
    "state": ""
   },
   {
@@ -2892,10 +3093,15 @@
      "nx4": null,
      "demon": null,
      "prev_node": "",
-     "edge": ""
+     "edge": "",
+     "alive": true
     }
    ],
    "edges": [],
+   "n_alive": 1,
+   "single": true,
+   "stage": "active",
+   "grade": "ST_IDLE",
    "state": ""
   },
   {
@@ -2925,10 +3131,15 @@
      "nx4": null,
      "demon": null,
      "prev_node": "",
-     "edge": ""
+     "edge": "",
+     "alive": true
     }
    ],
    "edges": [],
+   "n_alive": 1,
+   "single": true,
+   "stage": "active",
+   "grade": "ST_IDLE",
    "state": ""
   },
   {
@@ -2958,10 +3169,15 @@
      "nx4": null,
      "demon": null,
      "prev_node": "",
-     "edge": ""
+     "edge": "",
+     "alive": true
     }
    ],
    "edges": [],
+   "n_alive": 1,
+   "single": true,
+   "stage": "active",
+   "grade": "ST_IDLE",
    "state": ""
   }
  ]

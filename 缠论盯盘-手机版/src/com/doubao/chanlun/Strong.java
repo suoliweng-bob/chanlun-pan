@@ -111,10 +111,11 @@ public final class Strong {
     /** 题材链节点（与批次行同源）；prevNode 指向昨批同链节点，edge 标 L1 同票 / L2 同板接力。 */
     public static final class DNode {
         public String d = "", c = "", nm = "", board = "";
-        public String tierRole = "", ovt = "", demon = "", prevNode = "", edge = "";
+        public String tierRole = "", ovt = "", demon = "", prevNode = "", edge = "", stage = "";
         public int lu, streak, tier;
         public double ch, f5, vr, ma5d, dd;
         public Double nx1, nx4;
+        public boolean alive;
         public final List<String> actRole = new ArrayList<String>();
     }
 
@@ -122,9 +123,13 @@ public final class Strong {
         public String type = "", from = "", to = "", board = "";
     }
 
-    /** 按板块归并的题材链；state: continue/diverge/reversal/relay/ebb，空串＝缺档留空。 */
+    /** 按板块归并的题材链；state: continue/diverge/reversal/relay/ebb，空串＝缺档留空。
+     *  stage 复用妖股四态 active/strong/warn/archived；grade 复用台账三档 ST_STRONG/ST_BAD/ST_IDLE。 */
     public static final class DChain {
         public String chainId = "", board = "", state = "";
+        public String stage = "", grade = "";
+        public int nAlive;
+        public boolean single;
         public final List<DNode> nodes = new ArrayList<DNode>();
         public final List<DEdge> edges = new ArrayList<DEdge>();
     }
@@ -342,6 +347,10 @@ public final class Strong {
                 ch.chainId = cj.optString("chain_id", "");
                 ch.board = cj.optString("board", "");
                 ch.state = cj.optString("state", "");
+                ch.stage = cj.optString("stage", "");
+                ch.grade = cj.optString("grade", "");
+                ch.nAlive = cj.optInt("n_alive", 0);
+                ch.single = cj.optBoolean("single", false);
                 JSONArray ns = cj.optJSONArray("nodes");
                 for (int k = 0; ns != null && k < ns.length(); k++) {
                     JSONObject no = ns.optJSONObject(k);
@@ -357,6 +366,8 @@ public final class Strong {
                     n.demon = ("null".equals(dm) || dm == null) ? "" : dm;
                     n.prevNode = no.optString("prev_node", "");
                     n.edge = no.optString("edge", "");
+                    n.stage = no.optString("stage", "");
+                    n.alive = no.optBoolean("alive", false);
                     n.lu = no.optInt("lu", 0);
                     n.streak = no.optInt("streak", 1);
                     n.tier = no.optInt("tier", 4);

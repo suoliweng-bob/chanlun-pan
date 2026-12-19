@@ -13,10 +13,10 @@
  },
  "items": [
   {
-   "c": "002212",
-   "nm": "天融信",
+   "c": "000678",
+   "nm": "襄阳轴承",
    "pool": "pb",
-   "d0": "20261217",
+   "d0": "20261218",
    "tier": "watch",
    "height": 1,
    "netQ": "Q4",
@@ -25,6 +25,31 @@
    "curStatus": "idle",
    "nx1": null,
    "traj": []
+  },
+  {
+   "c": "002212",
+   "nm": "天融信",
+   "pool": "pb",
+   "d0": "20261217",
+   "tier": "watch",
+   "height": 1,
+   "netQ": "Q4",
+   "dayNo": 1,
+   "stage": "warn",
+   "curStatus": "weak",
+   "nx1": -3.24,
+   "traj": [
+    {
+     "d": "20261218",
+     "ch": -3.24,
+     "close": 6.86,
+     "vsMa5": 1.36,
+     "vsHigh": -3.24,
+     "volR": 1.44,
+     "band": "down",
+     "status": "weak"
+    }
+   ]
   },
   {
    "c": "002472",
@@ -34,11 +59,22 @@
    "tier": "watch",
    "height": 1,
    "netQ": "Q4",
-   "dayNo": 0,
-   "stage": "active",
-   "curStatus": "idle",
-   "nx1": null,
-   "traj": []
+   "dayNo": 1,
+   "stage": "warn",
+   "curStatus": "weak",
+   "nx1": -3.05,
+   "traj": [
+    {
+     "d": "20261218",
+     "ch": -3.05,
+     "close": 47.66,
+     "vsMa5": 1.09,
+     "vsHigh": -3.05,
+     "volR": 0.82,
+     "band": "down",
+     "status": "weak"
+    }
+   ]
   },
   {
    "c": "002979",
@@ -48,6 +84,45 @@
    "tier": "watch",
    "height": 1,
    "netQ": "Q4",
+   "dayNo": 1,
+   "stage": "active",
+   "curStatus": "hold",
+   "nx1": -2.71,
+   "traj": [
+    {
+     "d": "20261218",
+     "ch": -2.71,
+     "close": 55.38,
+     "vsMa5": 0.94,
+     "vsHigh": -2.71,
+     "volR": 0.89,
+     "band": "flat",
+     "status": "hold"
+    }
+   ]
+  },
+  {
+   "c": "600877",
+   "nm": "电科芯片",
+   "pool": "pb",
+   "d0": "20261218",
+   "tier": "core",
+   "height": 3,
+   "netQ": "Q4",
+   "dayNo": 0,
+   "stage": "active",
+   "curStatus": "idle",
+   "nx1": null,
+   "traj": []
+  },
+  {
+   "c": "603728",
+   "nm": "鸣志电器",
+   "pool": "sy",
+   "d0": "20261218",
+   "tier": "watch",
+   "height": 2,
+   "netQ": "Q4",
    "dayNo": 0,
    "stage": "active",
    "curStatus": "idle",
@@ -56,74 +131,81 @@
   }
  ],
  "stat": {
-  "n": 3,
+  "n": 6,
   "small": true,
   "byTier": {
-   "core": 0,
-   "watch": 3,
-   "avoid": 7
+   "core": 1,
+   "watch": 5,
+   "avoid": 8
   },
   "byStage": {
-   "active": 3,
+   "active": 4,
    "strong": 0,
-   "warn": 0,
+   "warn": 2,
    "archived": 0
   },
   "avoid": [
    {
-    "c": "000676",
-    "nm": "智度股份",
+    "c": "600776",
+    "nm": "东方通信",
     "height": 1,
     "netQ": "Q3",
     "pool": "pb"
    },
    {
-    "c": "600592",
-    "nm": "龙溪股份",
+    "c": "002235",
+    "nm": "安妮股份",
     "height": 1,
     "netQ": "Q3",
     "pool": "pb"
    },
    {
-    "c": "603399",
-    "nm": "永杉锂业",
+    "c": "600468",
+    "nm": "百利电气",
     "height": 1,
     "netQ": "Q2",
     "pool": "pb"
    },
    {
-    "c": "002009",
-    "nm": "天奇股份",
+    "c": "600850",
+    "nm": "电科数字",
     "height": 1,
     "netQ": "Q2",
     "pool": "pb"
    },
    {
-    "c": "000546",
-    "nm": "金圆股份",
+    "c": "600444",
+    "nm": "国机通用",
+    "height": 1,
+    "netQ": "Q2",
+    "pool": "pb"
+   },
+   {
+    "c": "002969",
+    "nm": "嘉美包装",
     "height": 1,
     "netQ": "Q1",
     "pool": "pb"
    },
    {
-    "c": "603040",
-    "nm": "新坐标",
+    "c": "002935",
+    "nm": "天奥电子",
     "height": 1,
     "netQ": "Q1",
     "pool": "pb"
    },
    {
-    "c": "603933",
-    "nm": "睿能科技",
+    "c": "001382",
+    "nm": "新亚电缆",
     "height": 1,
     "netQ": "Q1",
     "pool": "pb"
    }
   ],
-  "booked": 10,
-  "settled": 0,
+  "booked": 11,
+  "settled": 3,
   "pending": 3,
-  "cacheLatest": "20261217",
+  "cacheLatest": "20261218",
   "missing": 0,
   "stale": false
  }

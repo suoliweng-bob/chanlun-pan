@@ -313,6 +313,228 @@
      "streak": 1
     }
    ]
+  },
+  {
+   "d": "20261217",
+   "ts": "2026-12-17 19:27",
+   "rows": [
+    {
+     "c": "002472",
+     "nm": "双环传动",
+     "pool": "pb",
+     "tier": 4,
+     "prev_lu": 1,
+     "f5": 18.975,
+     "ch": 0.5,
+     "streak": 1
+    },
+    {
+     "c": "002979",
+     "nm": "雷赛智能",
+     "pool": "pb",
+     "tier": 4,
+     "prev_lu": 1,
+     "f5": 6.461,
+     "ch": -0.12,
+     "streak": 1
+    },
+    {
+     "c": "002212",
+     "nm": "天融信",
+     "pool": "pb",
+     "tier": 4,
+     "prev_lu": 1,
+     "f5": 5.891,
+     "ch": 2.15,
+     "streak": 1
+    },
+    {
+     "c": "000676",
+     "nm": "智度股份",
+     "pool": "pb",
+     "tier": 4,
+     "prev_lu": 1,
+     "f5": 5.019,
+     "ch": -1.18,
+     "streak": 1
+    },
+    {
+     "c": "600592",
+     "nm": "龙溪股份",
+     "pool": "pb",
+     "tier": 4,
+     "prev_lu": 1,
+     "f5": 3.511,
+     "ch": 1.48,
+     "streak": 1
+    },
+    {
+     "c": "603399",
+     "nm": "永杉锂业",
+     "pool": "pb",
+     "tier": 4,
+     "prev_lu": 1,
+     "f5": 2.184,
+     "ch": -1.68,
+     "streak": 1
+    },
+    {
+     "c": "002009",
+     "nm": "天奇股份",
+     "pool": "pb",
+     "tier": 4,
+     "prev_lu": 1,
+     "f5": 2.085,
+     "ch": 2.3,
+     "streak": 1
+    },
+    {
+     "c": "000546",
+     "nm": "金圆股份",
+     "pool": "pb",
+     "tier": 4,
+     "prev_lu": 1,
+     "f5": 2.033,
+     "ch": 2.8,
+     "streak": 1
+    },
+    {
+     "c": "603040",
+     "nm": "新坐标",
+     "pool": "pb",
+     "tier": 4,
+     "prev_lu": 1,
+     "f5": 1.349,
+     "ch": -1.93,
+     "streak": 1
+    },
+    {
+     "c": "603933",
+     "nm": "睿能科技",
+     "pool": "pb",
+     "tier": 4,
+     "prev_lu": 1,
+     "f5": 1.035,
+     "ch": -1.06,
+     "streak": 1
+    }
+   ]
+  },
+  {
+   "d": "20261218",
+   "ts": "2026-12-18 19:23",
+   "rows": [
+    {
+     "c": "600877",
+     "nm": "电科芯片",
+     "pool": "pb",
+     "tier": 2,
+     "prev_lu": 3,
+     "f5": 13.875,
+     "ch": 3.36,
+     "streak": 1
+    },
+    {
+     "c": "000678",
+     "nm": "襄阳轴承",
+     "pool": "pb",
+     "tier": 4,
+     "prev_lu": 1,
+     "f5": 8.053,
+     "ch": 1.19,
+     "streak": 1
+    },
+    {
+     "c": "600776",
+     "nm": "东方通信",
+     "pool": "pb",
+     "tier": 4,
+     "prev_lu": 1,
+     "f5": 4.35,
+     "ch": 2.13,
+     "streak": 1
+    },
+    {
+     "c": "002235",
+     "nm": "安妮股份",
+     "pool": "pb",
+     "tier": 4,
+     "prev_lu": 1,
+     "f5": 3.199,
+     "ch": -1.51,
+     "streak": 1
+    },
+    {
+     "c": "600468",
+     "nm": "百利电气",
+     "pool": "pb",
+     "tier": 4,
+     "prev_lu": 1,
+     "f5": 2.954,
+     "ch": 2.46,
+     "streak": 1
+    },
+    {
+     "c": "600850",
+     "nm": "电科数字",
+     "pool": "pb",
+     "tier": 4,
+     "prev_lu": 1,
+     "f5": 1.566,
+     "ch": -1.3,
+     "streak": 1
+    },
+    {
+     "c": "600444",
+     "nm": "国机通用",
+     "pool": "pb",
+     "tier": 4,
+     "prev_lu": 1,
+     "f5": 1.04,
+     "ch": 2.18,
+     "streak": 1
+    },
+    {
+     "c": "002969",
+     "nm": "嘉美包装",
+     "pool": "pb",
+     "tier": 4,
+     "prev_lu": 1,
+     "f5": 0.981,
+     "ch": 0.0,
+     "streak": 1
+    },
+    {
+     "c": "002935",
+     "nm": "天奥电子",
+     "pool": "pb",
+     "tier": 4,
+     "prev_lu": 1,
+     "f5": 0.727,
+     "ch": -1.14,
+     "streak": 1
+    },
+    {
+     "c": "001382",
+     "nm": "新亚电缆",
+     "pool": "pb",
+     "tier": 4,
+     "prev_lu": 1,
+     "f5": 0.723,
+     "ch": -0.9,
+     "streak": 1
+    },
+    {
+     "c": "603728",
+     "nm": "鸣志电器",
+     "pool": "sy",
+     "tier": 3,
+     "prev_lu": 2,
+     "f5": 15.177,
+     "ch": -4.11,
+     "streak": 1
+    }
+   ]
   }
  ],
  "settled": [
@@ -340,7 +562,29 @@
    "y15": null,
    "y20": null,
    "ovt": "broken",
-   "streak": 1
+   "streak": 1,
+   "traj": [
+    {
+     "d": "20261216",
+     "ch": -10.03,
+     "close": 8.97,
+     "vsMa5": -3.42,
+     "vsHigh": -10.03,
+     "volR": 0.52,
+     "band": "broken",
+     "status": "bad"
+    },
+    {
+     "d": "20261217",
+     "ch": -3.46,
+     "close": 8.66,
+     "vsMa5": -7.46,
+     "vsHigh": -13.14,
+     "volR": 1.5,
+     "band": "weak",
+     "status": "bad"
+    }
+   ]
   },
   {
    "d": "20261215",
@@ -366,7 +610,29 @@
    "y15": null,
    "y20": null,
    "ovt": "hold",
-   "streak": 1
+   "streak": 1,
+   "traj": [
+    {
+     "d": "20261216",
+     "ch": 1.31,
+     "close": 9.26,
+     "vsMa5": 8.03,
+     "vsHigh": 0.0,
+     "volR": 2.59,
+     "band": "hold",
+     "status": "hold"
+    },
+    {
+     "d": "20261217",
+     "ch": -10.04,
+     "close": 8.33,
+     "vsMa5": -4.91,
+     "vsHigh": -10.04,
+     "volR": 1.46,
+     "band": "broken",
+     "status": "bad"
+    }
+   ]
   },
   {
    "d": "20261215",
@@ -392,7 +658,29 @@
    "y15": null,
    "y20": null,
    "ovt": "broken",
-   "streak": 1
+   "streak": 1,
+   "traj": [
+    {
+     "d": "20261216",
+     "ch": -9.96,
+     "close": 12.11,
+     "vsMa5": -3.23,
+     "vsHigh": -9.96,
+     "volR": 1.36,
+     "band": "broken",
+     "status": "bad"
+    },
+    {
+     "d": "20261217",
+     "ch": -2.48,
+     "close": 11.81,
+     "vsMa5": -6.57,
+     "vsHigh": -12.19,
+     "volR": 0.92,
+     "band": "weak",
+     "status": "bad"
+    }
+   ]
   },
   {
    "d": "20261215",
@@ -418,7 +706,29 @@
    "y15": null,
    "y20": null,
    "ovt": "strong",
-   "streak": 1
+   "streak": 1,
+   "traj": [
+    {
+     "d": "20261216",
+     "ch": 4.9,
+     "close": 64.6,
+     "vsMa5": 9.37,
+     "vsHigh": 0.0,
+     "volR": 1.71,
+     "band": "strong",
+     "status": "strong"
+    },
+    {
+     "d": "20261217",
+     "ch": -0.45,
+     "close": 64.31,
+     "vsMa5": 4.73,
+     "vsHigh": -0.45,
+     "volR": 1.32,
+     "band": "flat",
+     "status": "hold"
+    }
+   ]
   },
   {
    "d": "20261215",
@@ -444,7 +754,29 @@
    "y15": null,
    "y20": null,
    "ovt": "strong",
-   "streak": 1
+   "streak": 1,
+   "traj": [
+    {
+     "d": "20261216",
+     "ch": 4.49,
+     "close": 6.98,
+     "vsMa5": 6.21,
+     "vsHigh": 0.0,
+     "volR": 1.02,
+     "band": "strong",
+     "status": "strong"
+    },
+    {
+     "d": "20261217",
+     "ch": -3.15,
+     "close": 6.76,
+     "vsMa5": 2.49,
+     "vsHigh": -3.15,
+     "volR": 0.91,
+     "band": "down",
+     "status": "weak"
+    }
+   ]
   },
   {
    "d": "20261215",
@@ -470,7 +802,29 @@
    "y15": null,
    "y20": null,
    "ovt": "flat",
-   "streak": 1
+   "streak": 1,
+   "traj": [
+    {
+     "d": "20261216",
+     "ch": -2.21,
+     "close": 12.37,
+     "vsMa5": 1.49,
+     "vsHigh": -2.21,
+     "volR": 0.94,
+     "band": "flat",
+     "status": "hold"
+    },
+    {
+     "d": "20261217",
+     "ch": -2.59,
+     "close": 12.05,
+     "vsMa5": -1.98,
+     "vsHigh": -4.74,
+     "volR": 0.54,
+     "band": "weak",
+     "status": "bad"
+    }
+   ]
   },
   {
    "d": "20261215",
@@ -496,7 +850,29 @@
    "y15": null,
    "y20": null,
    "ovt": "flat",
-   "streak": 1
+   "streak": 1,
+   "traj": [
+    {
+     "d": "20261216",
+     "ch": -1.28,
+     "close": 4.64,
+     "vsMa5": 2.97,
+     "vsHigh": -1.28,
+     "volR": 1.38,
+     "band": "flat",
+     "status": "hold"
+    },
+    {
+     "d": "20261217",
+     "ch": 0.0,
+     "close": 4.64,
+     "vsMa5": 0.83,
+     "vsHigh": -1.28,
+     "volR": 0.73,
+     "band": "hold",
+     "status": "hold"
+    }
+   ]
   },
   {
    "d": "20261215",
@@ -522,7 +898,29 @@
    "y15": null,
    "y20": null,
    "ovt": "down",
-   "streak": 1
+   "streak": 1,
+   "traj": [
+    {
+     "d": "20261216",
+     "ch": -3.48,
+     "close": 13.3,
+     "vsMa5": 2.73,
+     "vsHigh": -3.48,
+     "volR": 0.99,
+     "band": "down",
+     "status": "weak"
+    },
+    {
+     "d": "20261217",
+     "ch": 0.15,
+     "close": 13.32,
+     "vsMa5": 0.83,
+     "vsHigh": -3.34,
+     "volR": 0.62,
+     "band": "hold",
+     "status": "hold"
+    }
+   ]
   },
   {
    "d": "20261215",
@@ -548,7 +946,29 @@
    "y15": null,
    "y20": null,
    "ovt": "down",
-   "streak": 1
+   "streak": 1,
+   "traj": [
+    {
+     "d": "20261216",
+     "ch": -5.04,
+     "close": 12.44,
+     "vsMa5": 0.23,
+     "vsHigh": -5.04,
+     "volR": 1.14,
+     "band": "down",
+     "status": "weak"
+    },
+    {
+     "d": "20261217",
+     "ch": -0.32,
+     "close": 12.4,
+     "vsMa5": -1.6,
+     "vsHigh": -5.34,
+     "volR": 0.69,
+     "band": "weak",
+     "status": "bad"
+    }
+   ]
   },
   {
    "d": "20261215",
@@ -574,7 +994,29 @@
    "y15": null,
    "y20": null,
    "ovt": "broken",
-   "streak": 1
+   "streak": 1,
+   "traj": [
+    {
+     "d": "20261216",
+     "ch": -9.98,
+     "close": 4.96,
+     "vsMa5": -5.27,
+     "vsHigh": -9.98,
+     "volR": 0.41,
+     "band": "broken",
+     "status": "bad"
+    },
+    {
+     "d": "20261217",
+     "ch": -3.23,
+     "close": 4.8,
+     "vsMa5": -7.01,
+     "vsHigh": -12.89,
+     "volR": 1.04,
+     "band": "weak",
+     "status": "bad"
+    }
+   ]
   },
   {
    "d": "20261215",
@@ -600,7 +1042,29 @@
    "y15": null,
    "y20": null,
    "ovt": "hold",
-   "streak": 1
+   "streak": 1,
+   "traj": [
+    {
+     "d": "20261216",
+     "ch": 1.12,
+     "close": 56.91,
+     "vsMa5": 2.09,
+     "vsHigh": 0.0,
+     "volR": 1.78,
+     "band": "hold",
+     "status": "hold"
+    },
+    {
+     "d": "20261217",
+     "ch": 9.45,
+     "close": 62.29,
+     "vsMa5": 7.03,
+     "vsHigh": 0.0,
+     "volR": 1.5,
+     "band": "strong",
+     "status": "strong"
+    }
+   ]
   },
   {
    "d": "20261215",
@@ -626,7 +1090,29 @@
    "y15": null,
    "y20": null,
    "ovt": "strong",
-   "streak": 1
+   "streak": 1,
+   "traj": [
+    {
+     "d": "20261216",
+     "ch": 5.03,
+     "close": 6.27,
+     "vsMa5": 4.33,
+     "vsHigh": 0.0,
+     "volR": 2.36,
+     "band": "strong",
+     "status": "strong"
+    },
+    {
+     "d": "20261217",
+     "ch": -6.06,
+     "close": 5.89,
+     "vsMa5": -3.63,
+     "vsHigh": -6.06,
+     "volR": 1.33,
+     "band": "weak",
+     "status": "bad"
+    }
+   ]
   },
   {
    "d": "20261215",
@@ -652,7 +1138,29 @@
    "y15": null,
    "y20": null,
    "ovt": "strong",
-   "streak": 1
+   "streak": 1,
+   "traj": [
+    {
+     "d": "20261216",
+     "ch": 8.08,
+     "close": 54.58,
+     "vsMa5": 14.18,
+     "vsHigh": 0.0,
+     "volR": 1.52,
+     "band": "strong",
+     "status": "strong"
+    },
+    {
+     "d": "20261217",
+     "ch": 1.32,
+     "close": 55.3,
+     "vsMa5": 7.37,
+     "vsHigh": 0.0,
+     "volR": 0.96,
+     "band": "hold",
+     "status": "hold"
+    }
+   ]
   },
   {
    "d": "20261215",
@@ -678,7 +1186,29 @@
    "y15": null,
    "y20": null,
    "ovt": "flat",
-   "streak": 1
+   "streak": 1,
+   "traj": [
+    {
+     "d": "20261216",
+     "ch": -0.56,
+     "close": 12.53,
+     "vsMa5": 2.35,
+     "vsHigh": -0.56,
+     "volR": 1.87,
+     "band": "flat",
+     "status": "hold"
+    },
+    {
+     "d": "20261217",
+     "ch": -1.12,
+     "close": 12.39,
+     "vsMa5": -1.2,
+     "vsHigh": -1.67,
+     "volR": 1.06,
+     "band": "weak",
+     "status": "bad"
+    }
+   ]
   },
   {
    "d": "20261215",
@@ -704,7 +1234,29 @@
    "y15": null,
    "y20": null,
    "ovt": "weak",
-   "streak": 1
+   "streak": 1,
+   "traj": [
+    {
+     "d": "20261216",
+     "ch": -6.65,
+     "close": 21.91,
+     "vsMa5": -6.14,
+     "vsHigh": -6.65,
+     "volR": 1.03,
+     "band": "weak",
+     "status": "bad"
+    },
+    {
+     "d": "20261217",
+     "ch": 4.06,
+     "close": 22.8,
+     "vsMa5": -3.37,
+     "vsHigh": -2.85,
+     "volR": 0.72,
+     "band": "weak",
+     "status": "bad"
+    }
+   ]
   },
   {
    "d": "20261215",
@@ -730,7 +1282,29 @@
    "y15": null,
    "y20": null,
    "ovt": "weak",
-   "streak": 1
+   "streak": 1,
+   "traj": [
+    {
+     "d": "20261216",
+     "ch": -1.9,
+     "close": 9.83,
+     "vsMa5": -2.29,
+     "vsHigh": -1.9,
+     "volR": 1.36,
+     "band": "weak",
+     "status": "bad"
+    },
+    {
+     "d": "20261217",
+     "ch": -3.87,
+     "close": 9.45,
+     "vsMa5": -6.53,
+     "vsHigh": -5.69,
+     "volR": 0.81,
+     "band": "weak",
+     "status": "bad"
+    }
+   ]
   },
   {
    "d": "20261215",
@@ -756,7 +1330,29 @@
    "y15": null,
    "y20": null,
    "ovt": "strong",
-   "streak": 1
+   "streak": 1,
+   "traj": [
+    {
+     "d": "20261216",
+     "ch": 10.0,
+     "close": 11.33,
+     "vsMa5": 7.54,
+     "vsHigh": 0.0,
+     "volR": 1.94,
+     "band": "strong",
+     "status": "strong"
+    },
+    {
+     "d": "20261217",
+     "ch": 7.15,
+     "close": 12.14,
+     "vsMa5": 9.49,
+     "vsHigh": 0.0,
+     "volR": 2.74,
+     "band": "strong",
+     "status": "strong"
+    }
+   ]
   },
   {
    "d": "20261215",
@@ -782,62 +1378,868 @@
    "y15": null,
    "y20": null,
    "ovt": "hold",
-   "streak": 1
+   "streak": 1,
+   "traj": [
+    {
+     "d": "20261216",
+     "ch": 0.75,
+     "close": 14.7,
+     "vsMa5": -0.19,
+     "vsHigh": 0.0,
+     "volR": 1.79,
+     "band": "hold",
+     "status": "hold"
+    },
+    {
+     "d": "20261217",
+     "ch": -3.2,
+     "close": 14.23,
+     "vsMa5": -4.46,
+     "vsHigh": -3.2,
+     "volR": 0.9,
+     "band": "weak",
+     "status": "bad"
+    }
+   ]
+  },
+  {
+   "d": "20261216",
+   "c": "603370",
+   "nm": "华新精科",
+   "pool": "pb+sy",
+   "tier": 1,
+   "prev_lu": 5,
+   "f5": 5.065,
+   "ch": -4.43,
+   "streak": 1,
+   "c0": 34.96,
+   "d1": "20261217",
+   "o1": -1.06,
+   "h1": 7.27,
+   "l1": -5.03,
+   "c1": 36.65,
+   "nx1": 4.83,
+   "ok4": false,
+   "nx4": null,
+   "hi4": null,
+   "dd4": null,
+   "y10": null,
+   "y15": null,
+   "y20": null,
+   "traj": [
+    {
+     "d": "20261217",
+     "ch": 4.83,
+     "close": 36.65,
+     "vsMa5": 6.75,
+     "vsHigh": 0.0,
+     "volR": 1.59,
+     "band": "strong",
+     "status": "strong"
+    }
+   ]
+  },
+  {
+   "d": "20261216",
+   "c": "600719",
+   "nm": "大连热电",
+   "pool": "pb",
+   "tier": 2,
+   "prev_lu": 3,
+   "f5": 3.237,
+   "ch": 3.75,
+   "streak": 1,
+   "c0": 7.74,
+   "d1": "20261217",
+   "o1": -9.95,
+   "h1": 3.36,
+   "l1": -9.95,
+   "c1": 7.45,
+   "nx1": -3.75,
+   "ok4": false,
+   "nx4": null,
+   "hi4": null,
+   "dd4": null,
+   "y10": null,
+   "y15": null,
+   "y20": null,
+   "traj": [
+    {
+     "d": "20261217",
+     "ch": -3.75,
+     "close": 7.45,
+     "vsMa5": 4.66,
+     "vsHigh": -3.75,
+     "volR": 3.53,
+     "band": "down",
+     "status": "weak"
+    }
+   ]
+  },
+  {
+   "d": "20261216",
+   "c": "600641",
+   "nm": "先导基电",
+   "pool": "pb",
+   "tier": 4,
+   "prev_lu": 1,
+   "f5": 14.155,
+   "ch": -1.93,
+   "streak": 1,
+   "c0": 32.57,
+   "d1": "20261217",
+   "o1": 1.26,
+   "h1": 1.38,
+   "l1": -2.98,
+   "c1": 31.88,
+   "nx1": -2.12,
+   "ok4": false,
+   "nx4": null,
+   "hi4": null,
+   "dd4": null,
+   "y10": null,
+   "y15": null,
+   "y20": null,
+   "traj": [
+    {
+     "d": "20261217",
+     "ch": -2.12,
+     "close": 31.88,
+     "vsMa5": 0.35,
+     "vsHigh": -2.12,
+     "volR": 0.83,
+     "band": "flat",
+     "status": "hold"
+    }
+   ]
+  },
+  {
+   "d": "20261216",
+   "c": "002031",
+   "nm": "巨轮智能",
+   "pool": "pb",
+   "tier": 4,
+   "prev_lu": 1,
+   "f5": 12.209,
+   "ch": 1.76,
+   "streak": 1,
+   "c0": 5.19,
+   "d1": "20261217",
+   "o1": -2.31,
+   "h1": 1.73,
+   "l1": -3.28,
+   "c1": 5.18,
+   "nx1": -0.19,
+   "ok4": false,
+   "nx4": null,
+   "hi4": null,
+   "dd4": null,
+   "y10": null,
+   "y15": null,
+   "y20": null,
+   "traj": [
+    {
+     "d": "20261217",
+     "ch": -0.19,
+     "close": 5.18,
+     "vsMa5": 4.86,
+     "vsHigh": -0.19,
+     "volR": 1.31,
+     "band": "flat",
+     "status": "hold"
+    }
+   ]
+  },
+  {
+   "d": "20261216",
+   "c": "600171",
+   "nm": "上海贝岭",
+   "pool": "pb",
+   "tier": 4,
+   "prev_lu": 1,
+   "f5": 10.224,
+   "ch": -1.14,
+   "streak": 1,
+   "c0": 25.25,
+   "d1": "20261217",
+   "o1": 0.36,
+   "h1": 3.05,
+   "l1": -4.95,
+   "c1": 24.09,
+   "nx1": -4.59,
+   "ok4": false,
+   "nx4": null,
+   "hi4": null,
+   "dd4": null,
+   "y10": null,
+   "y15": null,
+   "y20": null,
+   "traj": [
+    {
+     "d": "20261217",
+     "ch": -4.59,
+     "close": 24.09,
+     "vsMa5": 0.05,
+     "vsHigh": -4.59,
+     "volR": 1.03,
+     "band": "down",
+     "status": "weak"
+    }
+   ]
+  },
+  {
+   "d": "20261216",
+   "c": "000559",
+   "nm": "万向钱潮",
+   "pool": "pb",
+   "tier": 4,
+   "prev_lu": 1,
+   "f5": 7.827,
+   "ch": -1.24,
+   "streak": 1,
+   "c0": 11.94,
+   "d1": "20261217",
+   "o1": 0.34,
+   "h1": 5.44,
+   "l1": -0.25,
+   "c1": 12.25,
+   "nx1": 2.6,
+   "ok4": false,
+   "nx4": null,
+   "hi4": null,
+   "dd4": null,
+   "y10": null,
+   "y15": null,
+   "y20": null,
+   "traj": [
+    {
+     "d": "20261217",
+     "ch": 2.6,
+     "close": 12.25,
+     "vsMa5": 5.93,
+     "vsHigh": 0.0,
+     "volR": 1.48,
+     "band": "hold",
+     "status": "hold"
+    }
+   ]
+  },
+  {
+   "d": "20261216",
+   "c": "603200",
+   "nm": "上海洗霸",
+   "pool": "pb",
+   "tier": 4,
+   "prev_lu": 1,
+   "f5": 4.555,
+   "ch": -1.93,
+   "streak": 1,
+   "c0": 45.27,
+   "d1": "20261217",
+   "o1": 0.27,
+   "h1": 2.45,
+   "l1": -0.6,
+   "c1": 45.46,
+   "nx1": 0.42,
+   "ok4": false,
+   "nx4": null,
+   "hi4": null,
+   "dd4": null,
+   "y10": null,
+   "y15": null,
+   "y20": null,
+   "traj": [
+    {
+     "d": "20261217",
+     "ch": 0.42,
+     "close": 45.46,
+     "vsMa5": 3.2,
+     "vsHigh": 0.0,
+     "volR": 0.68,
+     "band": "hold",
+     "status": "hold"
+    }
+   ]
+  },
+  {
+   "d": "20261216",
+   "c": "002058",
+   "nm": "紫竹高科",
+   "pool": "pb",
+   "tier": 4,
+   "prev_lu": 1,
+   "f5": 3.669,
+   "ch": 2.46,
+   "streak": 1,
+   "c0": 22.04,
+   "d1": "20261217",
+   "o1": -3.86,
+   "h1": 1.81,
+   "l1": -4.49,
+   "c1": 21.9,
+   "nx1": -0.64,
+   "ok4": false,
+   "nx4": null,
+   "hi4": null,
+   "dd4": null,
+   "y10": null,
+   "y15": null,
+   "y20": null,
+   "traj": [
+    {
+     "d": "20261217",
+     "ch": -0.64,
+     "close": 21.9,
+     "vsMa5": 4.38,
+     "vsHigh": -0.64,
+     "volR": 1.35,
+     "band": "flat",
+     "status": "hold"
+    }
+   ]
+  },
+  {
+   "d": "20261216",
+   "c": "603203",
+   "nm": "快克智能",
+   "pool": "pb",
+   "tier": 4,
+   "prev_lu": 1,
+   "f5": 3.082,
+   "ch": -0.89,
+   "streak": 1,
+   "c0": 41.05,
+   "d1": "20261217",
+   "o1": 0.39,
+   "h1": 0.8,
+   "l1": -4.36,
+   "c1": 39.33,
+   "nx1": -4.19,
+   "ok4": false,
+   "nx4": null,
+   "hi4": null,
+   "dd4": null,
+   "y10": null,
+   "y15": null,
+   "y20": null,
+   "traj": [
+    {
+     "d": "20261217",
+     "ch": -4.19,
+     "close": 39.33,
+     "vsMa5": -1.35,
+     "vsHigh": -4.19,
+     "volR": 0.86,
+     "band": "weak",
+     "status": "bad"
+    }
+   ]
+  },
+  {
+   "d": "20261216",
+   "c": "600903",
+   "nm": "贵州燃气",
+   "pool": "pb",
+   "tier": 4,
+   "prev_lu": 1,
+   "f5": 3.044,
+   "ch": 1.63,
+   "streak": 1,
+   "c0": 6.25,
+   "d1": "20261217",
+   "o1": -4.0,
+   "h1": -0.96,
+   "l1": -5.6,
+   "c1": 6.04,
+   "nx1": -3.36,
+   "ok4": false,
+   "nx4": null,
+   "hi4": null,
+   "dd4": null,
+   "y10": null,
+   "y15": null,
+   "y20": null,
+   "traj": [
+    {
+     "d": "20261217",
+     "ch": -3.36,
+     "close": 6.04,
+     "vsMa5": 2.55,
+     "vsHigh": -3.36,
+     "volR": 1.7,
+     "band": "down",
+     "status": "weak"
+    }
+   ]
+  },
+  {
+   "d": "20261216",
+   "c": "000572",
+   "nm": "海马汽车",
+   "pool": "sy",
+   "tier": 3,
+   "prev_lu": 2,
+   "f5": 6.344,
+   "ch": -5.57,
+   "streak": 1,
+   "c0": 3.22,
+   "d1": "20261217",
+   "o1": -0.93,
+   "h1": 3.11,
+   "l1": -2.17,
+   "c1": 3.18,
+   "nx1": -1.24,
+   "ok4": false,
+   "nx4": null,
+   "hi4": null,
+   "dd4": null,
+   "y10": null,
+   "y15": null,
+   "y20": null,
+   "traj": [
+    {
+     "d": "20261217",
+     "ch": -1.24,
+     "close": 3.18,
+     "vsMa5": 1.08,
+     "vsHigh": -1.24,
+     "volR": 1.45,
+     "band": "flat",
+     "status": "hold"
+    }
+   ]
+  },
+  {
+   "d": "20261217",
+   "c": "002472",
+   "nm": "双环传动",
+   "pool": "pb",
+   "tier": 4,
+   "prev_lu": 1,
+   "f5": 18.975,
+   "ch": 0.5,
+   "streak": 1,
+   "c0": 49.16,
+   "d1": "20261218",
+   "o1": 1.36,
+   "h1": 1.81,
+   "l1": -3.78,
+   "c1": 47.66,
+   "nx1": -3.05,
+   "traj": [
+    {
+     "d": "20261218",
+     "ch": -3.05,
+     "close": 47.66,
+     "vsMa5": 1.09,
+     "vsHigh": -3.05,
+     "volR": 0.82,
+     "band": "down",
+     "status": "weak"
+    }
+   ],
+   "ok4": false,
+   "nx4": null,
+   "hi4": null,
+   "dd4": null,
+   "y10": null,
+   "y15": null,
+   "y20": null
+  },
+  {
+   "d": "20261217",
+   "c": "002979",
+   "nm": "雷赛智能",
+   "pool": "pb",
+   "tier": 4,
+   "prev_lu": 1,
+   "f5": 6.461,
+   "ch": -0.12,
+   "streak": 1,
+   "c0": 56.92,
+   "d1": "20261218",
+   "o1": 0.46,
+   "h1": 1.88,
+   "l1": -3.71,
+   "c1": 55.38,
+   "nx1": -2.71,
+   "traj": [
+    {
+     "d": "20261218",
+     "ch": -2.71,
+     "close": 55.38,
+     "vsMa5": 0.94,
+     "vsHigh": -2.71,
+     "volR": 0.89,
+     "band": "flat",
+     "status": "hold"
+    }
+   ],
+   "ok4": false,
+   "nx4": null,
+   "hi4": null,
+   "dd4": null,
+   "y10": null,
+   "y15": null,
+   "y20": null
+  },
+  {
+   "d": "20261217",
+   "c": "002212",
+   "nm": "天融信",
+   "pool": "pb",
+   "tier": 4,
+   "prev_lu": 1,
+   "f5": 5.891,
+   "ch": 2.15,
+   "streak": 1,
+   "c0": 7.09,
+   "d1": "20261218",
+   "o1": -0.14,
+   "h1": 0.56,
+   "l1": -4.09,
+   "c1": 6.86,
+   "nx1": -3.24,
+   "traj": [
+    {
+     "d": "20261218",
+     "ch": -3.24,
+     "close": 6.86,
+     "vsMa5": 1.36,
+     "vsHigh": -3.24,
+     "volR": 1.44,
+     "band": "down",
+     "status": "weak"
+    }
+   ],
+   "ok4": false,
+   "nx4": null,
+   "hi4": null,
+   "dd4": null,
+   "y10": null,
+   "y15": null,
+   "y20": null
+  },
+  {
+   "d": "20261217",
+   "c": "000676",
+   "nm": "智度股份",
+   "pool": "pb",
+   "tier": 4,
+   "prev_lu": 1,
+   "f5": 5.019,
+   "ch": -1.18,
+   "streak": 1,
+   "c0": 6.71,
+   "d1": "20261218",
+   "o1": 1.64,
+   "h1": 3.13,
+   "l1": -0.15,
+   "c1": 6.75,
+   "nx1": 0.6,
+   "traj": [
+    {
+     "d": "20261218",
+     "ch": 0.6,
+     "close": 6.75,
+     "vsMa5": 3.5,
+     "vsHigh": 0.0,
+     "volR": 1.27,
+     "band": "hold",
+     "status": "hold"
+    }
+   ],
+   "ok4": false,
+   "nx4": null,
+   "hi4": null,
+   "dd4": null,
+   "y10": null,
+   "y15": null,
+   "y20": null
+  },
+  {
+   "d": "20261217",
+   "c": "600592",
+   "nm": "龙溪股份",
+   "pool": "pb",
+   "tier": 4,
+   "prev_lu": 1,
+   "f5": 3.511,
+   "ch": 1.48,
+   "streak": 1,
+   "c0": 17.12,
+   "d1": "20261218",
+   "o1": 1.34,
+   "h1": 2.75,
+   "l1": -4.5,
+   "c1": 16.45,
+   "nx1": -3.91,
+   "traj": [
+    {
+     "d": "20261218",
+     "ch": -3.91,
+     "close": 16.45,
+     "vsMa5": 1.91,
+     "vsHigh": -3.91,
+     "volR": 1.48,
+     "band": "down",
+     "status": "weak"
+    }
+   ],
+   "ok4": false,
+   "nx4": null,
+   "hi4": null,
+   "dd4": null,
+   "y10": null,
+   "y15": null,
+   "y20": null
+  },
+  {
+   "d": "20261217",
+   "c": "603399",
+   "nm": "永杉锂业",
+   "pool": "pb",
+   "tier": 4,
+   "prev_lu": 1,
+   "f5": 2.184,
+   "ch": -1.68,
+   "streak": 1,
+   "c0": 10.56,
+   "d1": "20261218",
+   "o1": 1.8,
+   "h1": 6.25,
+   "l1": -1.61,
+   "c1": 10.98,
+   "nx1": 3.98,
+   "traj": [
+    {
+     "d": "20261218",
+     "ch": 3.98,
+     "close": 10.98,
+     "vsMa5": 5.84,
+     "vsHigh": 0.0,
+     "volR": 2.19,
+     "band": "strong",
+     "status": "strong"
+    }
+   ],
+   "ok4": false,
+   "nx4": null,
+   "hi4": null,
+   "dd4": null,
+   "y10": null,
+   "y15": null,
+   "y20": null
+  },
+  {
+   "d": "20261217",
+   "c": "002009",
+   "nm": "天奇股份",
+   "pool": "pb",
+   "tier": 4,
+   "prev_lu": 1,
+   "f5": 2.085,
+   "ch": 2.3,
+   "streak": 1,
+   "c0": 17.46,
+   "d1": "20261218",
+   "o1": -0.57,
+   "h1": 2.12,
+   "l1": -3.72,
+   "c1": 16.9,
+   "nx1": -3.21,
+   "traj": [
+    {
+     "d": "20261218",
+     "ch": -3.21,
+     "close": 16.9,
+     "vsMa5": 1.56,
+     "vsHigh": -3.21,
+     "volR": 1.45,
+     "band": "down",
+     "status": "weak"
+    }
+   ],
+   "ok4": false,
+   "nx4": null,
+   "hi4": null,
+   "dd4": null,
+   "y10": null,
+   "y15": null,
+   "y20": null
+  },
+  {
+   "d": "20261217",
+   "c": "000546",
+   "nm": "金圆股份",
+   "pool": "pb",
+   "tier": 4,
+   "prev_lu": 1,
+   "f5": 2.033,
+   "ch": 2.8,
+   "streak": 1,
+   "c0": 4.04,
+   "d1": "20261218",
+   "o1": -1.73,
+   "h1": 9.41,
+   "l1": -4.46,
+   "c1": 4.19,
+   "nx1": 3.71,
+   "traj": [
+    {
+     "d": "20261218",
+     "ch": 3.71,
+     "close": 4.19,
+     "vsMa5": 8.27,
+     "vsHigh": 0.0,
+     "volR": 3.62,
+     "band": "strong",
+     "status": "strong"
+    }
+   ],
+   "ok4": false,
+   "nx4": null,
+   "hi4": null,
+   "dd4": null,
+   "y10": null,
+   "y15": null,
+   "y20": null
+  },
+  {
+   "d": "20261217",
+   "c": "603040",
+   "nm": "新坐标",
+   "pool": "pb",
+   "tier": 4,
+   "prev_lu": 1,
+   "f5": 1.349,
+   "ch": -1.93,
+   "streak": 1,
+   "c0": 52.93,
+   "d1": "20261218",
+   "o1": -0.49,
+   "h1": 0.06,
+   "l1": -4.69,
+   "c1": 50.67,
+   "nx1": -4.27,
+   "traj": [
+    {
+     "d": "20261218",
+     "ch": -4.27,
+     "close": 50.67,
+     "vsMa5": -1.18,
+     "vsHigh": -4.27,
+     "volR": 0.44,
+     "band": "weak",
+     "status": "bad"
+    }
+   ],
+   "ok4": false,
+   "nx4": null,
+   "hi4": null,
+   "dd4": null,
+   "y10": null,
+   "y15": null,
+   "y20": null
+  },
+  {
+   "d": "20261217",
+   "c": "603933",
+   "nm": "睿能科技",
+   "pool": "pb",
+   "tier": 4,
+   "prev_lu": 1,
+   "f5": 1.035,
+   "ch": -1.06,
+   "streak": 1,
+   "c0": 17.78,
+   "d1": "20261218",
+   "o1": -1.8,
+   "h1": 2.81,
+   "l1": -1.8,
+   "c1": 17.8,
+   "nx1": 0.11,
+   "traj": [
+    {
+     "d": "20261218",
+     "ch": 0.11,
+     "close": 17.8,
+     "vsMa5": 3.5,
+     "vsHigh": 0.0,
+     "volR": 1.64,
+     "band": "hold",
+     "status": "hold"
+    }
+   ],
+   "ok4": false,
+   "nx4": null,
+   "hi4": null,
+   "dd4": null,
+   "y10": null,
+   "y15": null,
+   "y20": null
   }
  ],
  "stat": {
   "overall": {
-   "n1": 18,
+   "n1": 39,
    "n4": 0,
    "small": true,
-   "avgNx1": -0.86,
-   "upRate1": 44.4,
+   "avgNx1": -1.02,
+   "upRate1": 38.5,
    "ovtN": 18
   },
   "byTier": {
    "1": {
-    "n1": 1,
+    "n1": 2,
     "n4": 0,
     "small": true,
-    "avgNx1": -10.03,
-    "upRate1": 0.0
+    "avgNx1": -2.6,
+    "upRate1": 50.0
    },
    "2": {
-    "n1": 3,
+    "n1": 4,
     "n4": 0,
     "small": true,
-    "avgNx1": -5.1,
-    "upRate1": 33.3
+    "avgNx1": -4.76,
+    "upRate1": 25.0
    },
    "3": {
-    "n1": 7,
+    "n1": 8,
     "n4": 0,
     "small": true,
-    "avgNx1": 3.22,
-    "upRate1": 71.4
+    "avgNx1": 2.66,
+    "upRate1": 62.5
    },
    "4": {
-    "n1": 7,
+    "n1": 25,
     "n4": 0,
     "small": true,
-    "avgNx1": -1.8,
-    "upRate1": 28.6
+    "avgNx1": -1.47,
+    "upRate1": 32.0
    }
   },
   "byPool": {
    "pb": {
-    "n1": 10,
+    "n1": 29,
     "n4": 0,
     "small": true,
-    "avgNx1": -3.13,
-    "upRate1": 30.0
+    "avgNx1": -2.04,
+    "upRate1": 31.0
+   },
+   "pb+sy": {
+    "n1": 1,
+    "n4": 0,
+    "small": true,
+    "avgNx1": 4.83,
+    "upRate1": 100.0
    },
    "sy": {
-    "n1": 8,
+    "n1": 9,
     "n4": 0,
     "small": true,
-    "avgNx1": 1.98,
-    "upRate1": 62.5
+    "avgNx1": 1.63,
+    "upRate1": 55.6
    }
   },
   "byOvTier": {
@@ -886,11 +2288,1172 @@
   }
  },
  "watch": {
-  "booked": 29,
-  "settled": 18,
+  "booked": 50,
+  "settled": 39,
   "pending": 11,
-  "cacheLatest": "20261216",
+  "cacheLatest": "20261218",
   "missing": 0,
-  "stale": false
+  "stale": false,
+  "items": [
+   {
+    "c": "000721",
+    "nm": "西安饮食",
+    "pool": "pb",
+    "d0": "20261215",
+    "dayNo": 2,
+    "stage": "archived",
+    "curStatus": "bad",
+    "nx1": -10.03,
+    "traj": [
+     {
+      "d": "20261216",
+      "ch": -10.03,
+      "close": 8.97,
+      "vsMa5": -3.42,
+      "vsHigh": -10.03,
+      "volR": 0.52,
+      "band": "broken",
+      "status": "bad"
+     },
+     {
+      "d": "20261217",
+      "ch": -3.46,
+      "close": 8.66,
+      "vsMa5": -7.46,
+      "vsHigh": -13.14,
+      "volR": 1.5,
+      "band": "weak",
+      "status": "bad"
+     }
+    ]
+   },
+   {
+    "c": "600797",
+    "nm": "浙大网新",
+    "pool": "pb",
+    "d0": "20261215",
+    "dayNo": 2,
+    "stage": "archived",
+    "curStatus": "bad",
+    "nx1": 1.31,
+    "traj": [
+     {
+      "d": "20261216",
+      "ch": 1.31,
+      "close": 9.26,
+      "vsMa5": 8.03,
+      "vsHigh": 0.0,
+      "volR": 2.59,
+      "band": "hold",
+      "status": "hold"
+     },
+     {
+      "d": "20261217",
+      "ch": -10.04,
+      "close": 8.33,
+      "vsMa5": -4.91,
+      "vsHigh": -10.04,
+      "volR": 1.46,
+      "band": "broken",
+      "status": "bad"
+     }
+    ]
+   },
+   {
+    "c": "603191",
+    "nm": "望变电气",
+    "pool": "pb",
+    "d0": "20261215",
+    "dayNo": 2,
+    "stage": "archived",
+    "curStatus": "bad",
+    "nx1": -9.96,
+    "traj": [
+     {
+      "d": "20261216",
+      "ch": -9.96,
+      "close": 12.11,
+      "vsMa5": -3.23,
+      "vsHigh": -9.96,
+      "volR": 1.36,
+      "band": "broken",
+      "status": "bad"
+     },
+     {
+      "d": "20261217",
+      "ch": -2.48,
+      "close": 11.81,
+      "vsMa5": -6.57,
+      "vsHigh": -12.19,
+      "volR": 0.92,
+      "band": "weak",
+      "status": "bad"
+     }
+    ]
+   },
+   {
+    "c": "603667",
+    "nm": "五洲新春",
+    "pool": "pb",
+    "d0": "20261215",
+    "dayNo": 2,
+    "stage": "active",
+    "curStatus": "hold",
+    "nx1": 4.9,
+    "traj": [
+     {
+      "d": "20261216",
+      "ch": 4.9,
+      "close": 64.6,
+      "vsMa5": 9.37,
+      "vsHigh": 0.0,
+      "volR": 1.71,
+      "band": "strong",
+      "status": "strong"
+     },
+     {
+      "d": "20261217",
+      "ch": -0.45,
+      "close": 64.31,
+      "vsMa5": 4.73,
+      "vsHigh": -0.45,
+      "volR": 1.32,
+      "band": "flat",
+      "status": "hold"
+     }
+    ]
+   },
+   {
+    "c": "002086",
+    "nm": "东方海洋",
+    "pool": "pb",
+    "d0": "20261215",
+    "dayNo": 2,
+    "stage": "warn",
+    "curStatus": "weak",
+    "nx1": 4.49,
+    "traj": [
+     {
+      "d": "20261216",
+      "ch": 4.49,
+      "close": 6.98,
+      "vsMa5": 6.21,
+      "vsHigh": 0.0,
+      "volR": 1.02,
+      "band": "strong",
+      "status": "strong"
+     },
+     {
+      "d": "20261217",
+      "ch": -3.15,
+      "close": 6.76,
+      "vsMa5": 2.49,
+      "vsHigh": -3.15,
+      "volR": 0.91,
+      "band": "down",
+      "status": "weak"
+     }
+    ]
+   },
+   {
+    "c": "601633",
+    "nm": "长城汽车",
+    "pool": "pb",
+    "d0": "20261215",
+    "dayNo": 2,
+    "stage": "warn",
+    "curStatus": "bad",
+    "nx1": -2.21,
+    "traj": [
+     {
+      "d": "20261216",
+      "ch": -2.21,
+      "close": 12.37,
+      "vsMa5": 1.49,
+      "vsHigh": -2.21,
+      "volR": 0.94,
+      "band": "flat",
+      "status": "hold"
+     },
+     {
+      "d": "20261217",
+      "ch": -2.59,
+      "close": 12.05,
+      "vsMa5": -1.98,
+      "vsHigh": -4.74,
+      "volR": 0.54,
+      "band": "weak",
+      "status": "bad"
+     }
+    ]
+   },
+   {
+    "c": "002010",
+    "nm": "传化智联",
+    "pool": "pb",
+    "d0": "20261215",
+    "dayNo": 2,
+    "stage": "active",
+    "curStatus": "hold",
+    "nx1": -1.28,
+    "traj": [
+     {
+      "d": "20261216",
+      "ch": -1.28,
+      "close": 4.64,
+      "vsMa5": 2.97,
+      "vsHigh": -1.28,
+      "volR": 1.38,
+      "band": "flat",
+      "status": "hold"
+     },
+     {
+      "d": "20261217",
+      "ch": 0.0,
+      "close": 4.64,
+      "vsMa5": 0.83,
+      "vsHigh": -1.28,
+      "volR": 0.73,
+      "band": "hold",
+      "status": "hold"
+     }
+    ]
+   },
+   {
+    "c": "301120",
+    "nm": "新特电气",
+    "pool": "pb",
+    "d0": "20261215",
+    "dayNo": 2,
+    "stage": "active",
+    "curStatus": "hold",
+    "nx1": -3.48,
+    "traj": [
+     {
+      "d": "20261216",
+      "ch": -3.48,
+      "close": 13.3,
+      "vsMa5": 2.73,
+      "vsHigh": -3.48,
+      "volR": 0.99,
+      "band": "down",
+      "status": "weak"
+     },
+     {
+      "d": "20261217",
+      "ch": 0.15,
+      "close": 13.32,
+      "vsMa5": 0.83,
+      "vsHigh": -3.34,
+      "volR": 0.62,
+      "band": "hold",
+      "status": "hold"
+     }
+    ]
+   },
+   {
+    "c": "000993",
+    "nm": "闽东电力",
+    "pool": "pb",
+    "d0": "20261215",
+    "dayNo": 2,
+    "stage": "warn",
+    "curStatus": "bad",
+    "nx1": -5.04,
+    "traj": [
+     {
+      "d": "20261216",
+      "ch": -5.04,
+      "close": 12.44,
+      "vsMa5": 0.23,
+      "vsHigh": -5.04,
+      "volR": 1.14,
+      "band": "down",
+      "status": "weak"
+     },
+     {
+      "d": "20261217",
+      "ch": -0.32,
+      "close": 12.4,
+      "vsMa5": -1.6,
+      "vsHigh": -5.34,
+      "volR": 0.69,
+      "band": "weak",
+      "status": "bad"
+     }
+    ]
+   },
+   {
+    "c": "600173",
+    "nm": "卧龙新能",
+    "pool": "pb",
+    "d0": "20261215",
+    "dayNo": 2,
+    "stage": "archived",
+    "curStatus": "bad",
+    "nx1": -9.98,
+    "traj": [
+     {
+      "d": "20261216",
+      "ch": -9.98,
+      "close": 4.96,
+      "vsMa5": -5.27,
+      "vsHigh": -9.98,
+      "volR": 0.41,
+      "band": "broken",
+      "status": "bad"
+     },
+     {
+      "d": "20261217",
+      "ch": -3.23,
+      "close": 4.8,
+      "vsMa5": -7.01,
+      "vsHigh": -12.89,
+      "volR": 1.04,
+      "band": "weak",
+      "status": "bad"
+     }
+    ]
+   },
+   {
+    "c": "002432",
+    "nm": "九安医疗",
+    "pool": "sy",
+    "d0": "20261215",
+    "dayNo": 2,
+    "stage": "active",
+    "curStatus": "strong",
+    "nx1": 1.12,
+    "traj": [
+     {
+      "d": "20261216",
+      "ch": 1.12,
+      "close": 56.91,
+      "vsMa5": 2.09,
+      "vsHigh": 0.0,
+      "volR": 1.78,
+      "band": "hold",
+      "status": "hold"
+     },
+     {
+      "d": "20261217",
+      "ch": 9.45,
+      "close": 62.29,
+      "vsMa5": 7.03,
+      "vsHigh": 0.0,
+      "volR": 1.5,
+      "band": "strong",
+      "status": "strong"
+     }
+    ]
+   },
+   {
+    "c": "600126",
+    "nm": "杭钢股份",
+    "pool": "sy",
+    "d0": "20261215",
+    "dayNo": 2,
+    "stage": "warn",
+    "curStatus": "bad",
+    "nx1": 5.03,
+    "traj": [
+     {
+      "d": "20261216",
+      "ch": 5.03,
+      "close": 6.27,
+      "vsMa5": 4.33,
+      "vsHigh": 0.0,
+      "volR": 2.36,
+      "band": "strong",
+      "status": "strong"
+     },
+     {
+      "d": "20261217",
+      "ch": -6.06,
+      "close": 5.89,
+      "vsMa5": -3.63,
+      "vsHigh": -6.06,
+      "volR": 1.33,
+      "band": "weak",
+      "status": "bad"
+     }
+    ]
+   },
+   {
+    "c": "301287",
+    "nm": "康力源",
+    "pool": "sy",
+    "d0": "20261215",
+    "dayNo": 2,
+    "stage": "active",
+    "curStatus": "hold",
+    "nx1": 8.08,
+    "traj": [
+     {
+      "d": "20261216",
+      "ch": 8.08,
+      "close": 54.58,
+      "vsMa5": 14.18,
+      "vsHigh": 0.0,
+      "volR": 1.52,
+      "band": "strong",
+      "status": "strong"
+     },
+     {
+      "d": "20261217",
+      "ch": 1.32,
+      "close": 55.3,
+      "vsMa5": 7.37,
+      "vsHigh": 0.0,
+      "volR": 0.96,
+      "band": "hold",
+      "status": "hold"
+     }
+    ]
+   },
+   {
+    "c": "003039",
+    "nm": "顺控发展",
+    "pool": "sy",
+    "d0": "20261215",
+    "dayNo": 2,
+    "stage": "warn",
+    "curStatus": "bad",
+    "nx1": -0.56,
+    "traj": [
+     {
+      "d": "20261216",
+      "ch": -0.56,
+      "close": 12.53,
+      "vsMa5": 2.35,
+      "vsHigh": -0.56,
+      "volR": 1.87,
+      "band": "flat",
+      "status": "hold"
+     },
+     {
+      "d": "20261217",
+      "ch": -1.12,
+      "close": 12.39,
+      "vsMa5": -1.2,
+      "vsHigh": -1.67,
+      "volR": 1.06,
+      "band": "weak",
+      "status": "bad"
+     }
+    ]
+   },
+   {
+    "c": "605179",
+    "nm": "一鸣食品",
+    "pool": "sy",
+    "d0": "20261215",
+    "dayNo": 2,
+    "stage": "archived",
+    "curStatus": "bad",
+    "nx1": -6.65,
+    "traj": [
+     {
+      "d": "20261216",
+      "ch": -6.65,
+      "close": 21.91,
+      "vsMa5": -6.14,
+      "vsHigh": -6.65,
+      "volR": 1.03,
+      "band": "weak",
+      "status": "bad"
+     },
+     {
+      "d": "20261217",
+      "ch": 4.06,
+      "close": 22.8,
+      "vsMa5": -3.37,
+      "vsHigh": -2.85,
+      "volR": 0.72,
+      "band": "weak",
+      "status": "bad"
+     }
+    ]
+   },
+   {
+    "c": "000409",
+    "nm": "云鼎科技",
+    "pool": "sy",
+    "d0": "20261215",
+    "dayNo": 2,
+    "stage": "archived",
+    "curStatus": "bad",
+    "nx1": -1.9,
+    "traj": [
+     {
+      "d": "20261216",
+      "ch": -1.9,
+      "close": 9.83,
+      "vsMa5": -2.29,
+      "vsHigh": -1.9,
+      "volR": 1.36,
+      "band": "weak",
+      "status": "bad"
+     },
+     {
+      "d": "20261217",
+      "ch": -3.87,
+      "close": 9.45,
+      "vsMa5": -6.53,
+      "vsHigh": -5.69,
+      "volR": 0.81,
+      "band": "weak",
+      "status": "bad"
+     }
+    ]
+   },
+   {
+    "c": "000818",
+    "nm": "航锦科技",
+    "pool": "sy",
+    "d0": "20261215",
+    "dayNo": 2,
+    "stage": "active",
+    "curStatus": "strong",
+    "nx1": 10.0,
+    "traj": [
+     {
+      "d": "20261216",
+      "ch": 10.0,
+      "close": 11.33,
+      "vsMa5": 7.54,
+      "vsHigh": 0.0,
+      "volR": 1.94,
+      "band": "strong",
+      "status": "strong"
+     },
+     {
+      "d": "20261217",
+      "ch": 7.15,
+      "close": 12.14,
+      "vsMa5": 9.49,
+      "vsHigh": 0.0,
+      "volR": 2.74,
+      "band": "strong",
+      "status": "strong"
+     }
+    ]
+   },
+   {
+    "c": "001230",
+    "nm": "劲旅环境",
+    "pool": "sy",
+    "d0": "20261215",
+    "dayNo": 2,
+    "stage": "warn",
+    "curStatus": "bad",
+    "nx1": 0.75,
+    "traj": [
+     {
+      "d": "20261216",
+      "ch": 0.75,
+      "close": 14.7,
+      "vsMa5": -0.19,
+      "vsHigh": 0.0,
+      "volR": 1.79,
+      "band": "hold",
+      "status": "hold"
+     },
+     {
+      "d": "20261217",
+      "ch": -3.2,
+      "close": 14.23,
+      "vsMa5": -4.46,
+      "vsHigh": -3.2,
+      "volR": 0.9,
+      "band": "weak",
+      "status": "bad"
+     }
+    ]
+   },
+   {
+    "c": "603370",
+    "nm": "华新精科",
+    "pool": "pb+sy",
+    "d0": "20261216",
+    "dayNo": 1,
+    "stage": "active",
+    "curStatus": "strong",
+    "nx1": 4.83,
+    "traj": [
+     {
+      "d": "20261217",
+      "ch": 4.83,
+      "close": 36.65,
+      "vsMa5": 6.75,
+      "vsHigh": 0.0,
+      "volR": 1.59,
+      "band": "strong",
+      "status": "strong"
+     }
+    ]
+   },
+   {
+    "c": "600719",
+    "nm": "大连热电",
+    "pool": "pb",
+    "d0": "20261216",
+    "dayNo": 1,
+    "stage": "warn",
+    "curStatus": "weak",
+    "nx1": -3.75,
+    "traj": [
+     {
+      "d": "20261217",
+      "ch": -3.75,
+      "close": 7.45,
+      "vsMa5": 4.66,
+      "vsHigh": -3.75,
+      "volR": 3.53,
+      "band": "down",
+      "status": "weak"
+     }
+    ]
+   },
+   {
+    "c": "600641",
+    "nm": "先导基电",
+    "pool": "pb",
+    "d0": "20261216",
+    "dayNo": 1,
+    "stage": "active",
+    "curStatus": "hold",
+    "nx1": -2.12,
+    "traj": [
+     {
+      "d": "20261217",
+      "ch": -2.12,
+      "close": 31.88,
+      "vsMa5": 0.35,
+      "vsHigh": -2.12,
+      "volR": 0.83,
+      "band": "flat",
+      "status": "hold"
+     }
+    ]
+   },
+   {
+    "c": "002031",
+    "nm": "巨轮智能",
+    "pool": "pb",
+    "d0": "20261216",
+    "dayNo": 1,
+    "stage": "active",
+    "curStatus": "hold",
+    "nx1": -0.19,
+    "traj": [
+     {
+      "d": "20261217",
+      "ch": -0.19,
+      "close": 5.18,
+      "vsMa5": 4.86,
+      "vsHigh": -0.19,
+      "volR": 1.31,
+      "band": "flat",
+      "status": "hold"
+     }
+    ]
+   },
+   {
+    "c": "600171",
+    "nm": "上海贝岭",
+    "pool": "pb",
+    "d0": "20261216",
+    "dayNo": 1,
+    "stage": "warn",
+    "curStatus": "weak",
+    "nx1": -4.59,
+    "traj": [
+     {
+      "d": "20261217",
+      "ch": -4.59,
+      "close": 24.09,
+      "vsMa5": 0.05,
+      "vsHigh": -4.59,
+      "volR": 1.03,
+      "band": "down",
+      "status": "weak"
+     }
+    ]
+   },
+   {
+    "c": "000559",
+    "nm": "万向钱潮",
+    "pool": "pb",
+    "d0": "20261216",
+    "dayNo": 1,
+    "stage": "active",
+    "curStatus": "hold",
+    "nx1": 2.6,
+    "traj": [
+     {
+      "d": "20261217",
+      "ch": 2.6,
+      "close": 12.25,
+      "vsMa5": 5.93,
+      "vsHigh": 0.0,
+      "volR": 1.48,
+      "band": "hold",
+      "status": "hold"
+     }
+    ]
+   },
+   {
+    "c": "603200",
+    "nm": "上海洗霸",
+    "pool": "pb",
+    "d0": "20261216",
+    "dayNo": 1,
+    "stage": "active",
+    "curStatus": "hold",
+    "nx1": 0.42,
+    "traj": [
+     {
+      "d": "20261217",
+      "ch": 0.42,
+      "close": 45.46,
+      "vsMa5": 3.2,
+      "vsHigh": 0.0,
+      "volR": 0.68,
+      "band": "hold",
+      "status": "hold"
+     }
+    ]
+   },
+   {
+    "c": "002058",
+    "nm": "紫竹高科",
+    "pool": "pb",
+    "d0": "20261216",
+    "dayNo": 1,
+    "stage": "active",
+    "curStatus": "hold",
+    "nx1": -0.64,
+    "traj": [
+     {
+      "d": "20261217",
+      "ch": -0.64,
+      "close": 21.9,
+      "vsMa5": 4.38,
+      "vsHigh": -0.64,
+      "volR": 1.35,
+      "band": "flat",
+      "status": "hold"
+     }
+    ]
+   },
+   {
+    "c": "603203",
+    "nm": "快克智能",
+    "pool": "pb",
+    "d0": "20261216",
+    "dayNo": 1,
+    "stage": "warn",
+    "curStatus": "bad",
+    "nx1": -4.19,
+    "traj": [
+     {
+      "d": "20261217",
+      "ch": -4.19,
+      "close": 39.33,
+      "vsMa5": -1.35,
+      "vsHigh": -4.19,
+      "volR": 0.86,
+      "band": "weak",
+      "status": "bad"
+     }
+    ]
+   },
+   {
+    "c": "600903",
+    "nm": "贵州燃气",
+    "pool": "pb",
+    "d0": "20261216",
+    "dayNo": 1,
+    "stage": "warn",
+    "curStatus": "weak",
+    "nx1": -3.36,
+    "traj": [
+     {
+      "d": "20261217",
+      "ch": -3.36,
+      "close": 6.04,
+      "vsMa5": 2.55,
+      "vsHigh": -3.36,
+      "volR": 1.7,
+      "band": "down",
+      "status": "weak"
+     }
+    ]
+   },
+   {
+    "c": "000572",
+    "nm": "海马汽车",
+    "pool": "sy",
+    "d0": "20261216",
+    "dayNo": 1,
+    "stage": "active",
+    "curStatus": "hold",
+    "nx1": -1.24,
+    "traj": [
+     {
+      "d": "20261217",
+      "ch": -1.24,
+      "close": 3.18,
+      "vsMa5": 1.08,
+      "vsHigh": -1.24,
+      "volR": 1.45,
+      "band": "flat",
+      "status": "hold"
+     }
+    ]
+   },
+   {
+    "c": "002472",
+    "nm": "双环传动",
+    "pool": "pb",
+    "d0": "20261217",
+    "dayNo": 1,
+    "stage": "warn",
+    "curStatus": "weak",
+    "nx1": -3.05,
+    "traj": [
+     {
+      "d": "20261218",
+      "ch": -3.05,
+      "close": 47.66,
+      "vsMa5": 1.09,
+      "vsHigh": -3.05,
+      "volR": 0.82,
+      "band": "down",
+      "status": "weak"
+     }
+    ]
+   },
+   {
+    "c": "002979",
+    "nm": "雷赛智能",
+    "pool": "pb",
+    "d0": "20261217",
+    "dayNo": 1,
+    "stage": "active",
+    "curStatus": "hold",
+    "nx1": -2.71,
+    "traj": [
+     {
+      "d": "20261218",
+      "ch": -2.71,
+      "close": 55.38,
+      "vsMa5": 0.94,
+      "vsHigh": -2.71,
+      "volR": 0.89,
+      "band": "flat",
+      "status": "hold"
+     }
+    ]
+   },
+   {
+    "c": "002212",
+    "nm": "天融信",
+    "pool": "pb",
+    "d0": "20261217",
+    "dayNo": 1,
+    "stage": "warn",
+    "curStatus": "weak",
+    "nx1": -3.24,
+    "traj": [
+     {
+      "d": "20261218",
+      "ch": -3.24,
+      "close": 6.86,
+      "vsMa5": 1.36,
+      "vsHigh": -3.24,
+      "volR": 1.44,
+      "band": "down",
+      "status": "weak"
+     }
+    ]
+   },
+   {
+    "c": "000676",
+    "nm": "智度股份",
+    "pool": "pb",
+    "d0": "20261217",
+    "dayNo": 1,
+    "stage": "active",
+    "curStatus": "hold",
+    "nx1": 0.6,
+    "traj": [
+     {
+      "d": "20261218",
+      "ch": 0.6,
+      "close": 6.75,
+      "vsMa5": 3.5,
+      "vsHigh": 0.0,
+      "volR": 1.27,
+      "band": "hold",
+      "status": "hold"
+     }
+    ]
+   },
+   {
+    "c": "600592",
+    "nm": "龙溪股份",
+    "pool": "pb",
+    "d0": "20261217",
+    "dayNo": 1,
+    "stage": "warn",
+    "curStatus": "weak",
+    "nx1": -3.91,
+    "traj": [
+     {
+      "d": "20261218",
+      "ch": -3.91,
+      "close": 16.45,
+      "vsMa5": 1.91,
+      "vsHigh": -3.91,
+      "volR": 1.48,
+      "band": "down",
+      "status": "weak"
+     }
+    ]
+   },
+   {
+    "c": "603399",
+    "nm": "永杉锂业",
+    "pool": "pb",
+    "d0": "20261217",
+    "dayNo": 1,
+    "stage": "active",
+    "curStatus": "strong",
+    "nx1": 3.98,
+    "traj": [
+     {
+      "d": "20261218",
+      "ch": 3.98,
+      "close": 10.98,
+      "vsMa5": 5.84,
+      "vsHigh": 0.0,
+      "volR": 2.19,
+      "band": "strong",
+      "status": "strong"
+     }
+    ]
+   },
+   {
+    "c": "002009",
+    "nm": "天奇股份",
+    "pool": "pb",
+    "d0": "20261217",
+    "dayNo": 1,
+    "stage": "warn",
+    "curStatus": "weak",
+    "nx1": -3.21,
+    "traj": [
+     {
+      "d": "20261218",
+      "ch": -3.21,
+      "close": 16.9,
+      "vsMa5": 1.56,
+      "vsHigh": -3.21,
+      "volR": 1.45,
+      "band": "down",
+      "status": "weak"
+     }
+    ]
+   },
+   {
+    "c": "000546",
+    "nm": "金圆股份",
+    "pool": "pb",
+    "d0": "20261217",
+    "dayNo": 1,
+    "stage": "active",
+    "curStatus": "strong",
+    "nx1": 3.71,
+    "traj": [
+     {
+      "d": "20261218",
+      "ch": 3.71,
+      "close": 4.19,
+      "vsMa5": 8.27,
+      "vsHigh": 0.0,
+      "volR": 3.62,
+      "band": "strong",
+      "status": "strong"
+     }
+    ]
+   },
+   {
+    "c": "603040",
+    "nm": "新坐标",
+    "pool": "pb",
+    "d0": "20261217",
+    "dayNo": 1,
+    "stage": "warn",
+    "curStatus": "bad",
+    "nx1": -4.27,
+    "traj": [
+     {
+      "d": "20261218",
+      "ch": -4.27,
+      "close": 50.67,
+      "vsMa5": -1.18,
+      "vsHigh": -4.27,
+      "volR": 0.44,
+      "band": "weak",
+      "status": "bad"
+     }
+    ]
+   },
+   {
+    "c": "603933",
+    "nm": "睿能科技",
+    "pool": "pb",
+    "d0": "20261217",
+    "dayNo": 1,
+    "stage": "active",
+    "curStatus": "hold",
+    "nx1": 0.11,
+    "traj": [
+     {
+      "d": "20261218",
+      "ch": 0.11,
+      "close": 17.8,
+      "vsMa5": 3.5,
+      "vsHigh": 0.0,
+      "volR": 1.64,
+      "band": "hold",
+      "status": "hold"
+     }
+    ]
+   },
+   {
+    "c": "600877",
+    "nm": "电科芯片",
+    "pool": "pb",
+    "d0": "20261218",
+    "dayNo": 0,
+    "stage": "active",
+    "curStatus": "idle",
+    "nx1": null,
+    "traj": []
+   },
+   {
+    "c": "000678",
+    "nm": "襄阳轴承",
+    "pool": "pb",
+    "d0": "20261218",
+    "dayNo": 0,
+    "stage": "active",
+    "curStatus": "idle",
+    "nx1": null,
+    "traj": []
+   },
+   {
+    "c": "600776",
+    "nm": "东方通信",
+    "pool": "pb",
+    "d0": "20261218",
+    "dayNo": 0,
+    "stage": "active",
+    "curStatus": "idle",
+    "nx1": null,
+    "traj": []
+   },
+   {
+    "c": "002235",
+    "nm": "安妮股份",
+    "pool": "pb",
+    "d0": "20261218",
+    "dayNo": 0,
+    "stage": "active",
+    "curStatus": "idle",
+    "nx1": null,
+    "traj": []
+   },
+   {
+    "c": "600468",
+    "nm": "百利电气",
+    "pool": "pb",
+    "d0": "20261218",
+    "dayNo": 0,
+    "stage": "active",
+    "curStatus": "idle",
+    "nx1": null,
+    "traj": []
+   },
+   {
+    "c": "600850",
+    "nm": "电科数字",
+    "pool": "pb",
+    "d0": "20261218",
+    "dayNo": 0,
+    "stage": "active",
+    "curStatus": "idle",
+    "nx1": null,
+    "traj": []
+   },
+   {
+    "c": "600444",
+    "nm": "国机通用",
+    "pool": "pb",
+    "d0": "20261218",
+    "dayNo": 0,
+    "stage": "active",
+    "curStatus": "idle",
+    "nx1": null,
+    "traj": []
+   },
+   {
+    "c": "002969",
+    "nm": "嘉美包装",
+    "pool": "pb",
+    "d0": "20261218",
+    "dayNo": 0,
+    "stage": "active",
+    "curStatus": "idle",
+    "nx1": null,
+    "traj": []
+   },
+   {
+    "c": "002935",
+    "nm": "天奥电子",
+    "pool": "pb",
+    "d0": "20261218",
+    "dayNo": 0,
+    "stage": "active",
+    "curStatus": "idle",
+    "nx1": null,
+    "traj": []
+   },
+   {
+    "c": "001382",
+    "nm": "新亚电缆",
+    "pool": "pb",
+    "d0": "20261218",
+    "dayNo": 0,
+    "stage": "active",
+    "curStatus": "idle",
+    "nx1": null,
+    "traj": []
+   },
+   {
+    "c": "603728",
+    "nm": "鸣志电器",
+    "pool": "sy",
+    "d0": "20261218",
+    "dayNo": 0,
+    "stage": "active",
+    "curStatus": "idle",
+    "nx1": null,
+    "traj": []
+   }
+  ]
  }
 }

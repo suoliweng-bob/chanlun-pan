@@ -28,6 +28,7 @@ ROOT = os.path.dirname(HERE)
 A = os.path.join(ROOT, "assets")
 CACHE = os.path.join(HERE, "cache", "bars_nfq")
 TRACK = os.path.join(A, "strong_track.json")
+DEMON = os.path.join(A, "demon_pool.json")
 BOARD = os.path.join(HERE, "cache", "board.json")
 OUT = os.path.join(A, "strong_daily.json")
 
@@ -210,38 +211,73 @@ def build_links(days, settled_by_code, board):
     return links
 
 
-# 链状态判定优先级（陈列标签，小样本不下结论）：退潮 > 反包 > 接力 > 分歧 > 延续
+# 链分级复用妖股池四态（active/strong/warn/archived），分档复用台账承接三档（ST_STRONG/ST_BAD/ST_IDLE）；
+# 陈列标签，小样本不下结论。阈值 BREAK_CH 为建议初值，落地按样本回放复核并留痕。
+BREAK_CH = -7.0
 _EBB_OVT = {"weak", "broken"}
 _DIVERGE_OVT = {"flat", "down"}
 _CONTINUE_OVT = {"strong", "hold"}
 _RELAY_ACT = {"新面孔", "补涨"}
+_POS_ROLE = {"龙头", "反包", "补涨", "新面孔"}
 
 
-def _chain_state(nodes):
-    """按链内最新批节点的承接档 / 接力角色派生链状态；缺档留空，不补 0。"""
-    if not nodes:
+def _act_roles(n):
+    return n.get("act_role") or []
+
+
+def _chain_metrics(nodes, latest_codes, demon_by_code):
+    """派生在榜集合、四态 stage、三档 grade 与陈列 state；缺档留空，不补 0、不造数。"""
+    alive = [n for n in nodes if n["c"] in latest_codes]
+    n_alive = len(alive)
+    single = len(nodes) == 1 and not any(n.get("edge") for n in nodes)
+
+    def weak_hit(n):
+        return n.get("ovt") in FAIL_OVT or (
+            n.get("ch") is not None and n.get("ch") <= BREAK_CH)
+
+    if n_alive == 0:
+        stage = "archived"
+    elif any(weak_hit(n) for n in alive):
+        stage = "warn"
+    elif any(n.get("ovt") in _CONTINUE_OVT for n in alive):
+        stage = "strong"
+    else:
+        stage = "active"
+
+    bad = any(n.get("ovt") in FAIL_OVT for n in alive)
+    pos = any(n.get("ovt") in _CONTINUE_OVT for n in alive)
+    grade = "ST_BAD" if (bad and not pos) else ("ST_STRONG" if (pos and not bad) else "ST_IDLE")
+
+    state = _chain_state_v2(nodes, alive, stage, grade, single)
+    return alive, n_alive, single, stage, grade, state
+
+
+def _chain_state_v2(nodes, alive, stage, grade, single):
+    """旧枚举 state 供双端分桶；单节点无关联链清状态，不挂延续/接力。"""
+    if single:
         return ""
     last_d = nodes[-1]["d"]
     last = [n for n in nodes if n["d"] == last_d]
     distinct_d = sorted({n["d"] for n in nodes if n["d"]})
     multi_batch = len(distinct_d) >= 2
     has_reversal = any(n.get("edge") == "L1" for n in nodes)
-    has_relay = any(a in _RELAY_ACT for n in last for a in (n.get("act_role") or []))
-    last_ovt = last[-1].get("ovt") or ""
-    if last_ovt in _EBB_OVT and not has_relay:
+    has_relay = any(a in _RELAY_ACT for n in last for a in _act_roles(n))
+    has_pos = any(a in _POS_ROLE for n in alive for a in _act_roles(n))
+
+    if stage == "archived":
         return "ebb"
-    if has_reversal:
-        return "reversal"
-    if has_relay and multi_batch:
-        return "relay"
-    if last_ovt in _DIVERGE_OVT:
-        return "diverge"
-    if last_ovt in _CONTINUE_OVT:
+    if stage == "warn" or grade == "ST_BAD":
+        return "ebb" if not has_pos else "diverge"
+    if stage == "strong" or grade == "ST_STRONG":
+        if has_reversal:
+            return "reversal"
+        if multi_batch and has_relay:
+            return "relay"
         return "continue"
     return ""
 
 
-def build_chains(out_days):
+def build_chains(out_days, latest_codes, demon_by_code):
     """按板块跨批归并题材链：节点按日串联，连边标 L1 同票 / L2 同板接力。
 
     节点字段与逐日批次行同源；prev_node 指向昨批同链节点，edge 标关联类型。
@@ -268,13 +304,22 @@ def build_chains(out_days):
             node["d"] = day["d"]
             node["prev_node"] = prev_node
             node["edge"] = edge
+            node["alive"] = r["c"] in latest_codes
+            if r["c"] in demon_by_code:
+                node["stage"] = demon_by_code[r["c"]].get("stage", "")
             ch["nodes"].append(node)
             if prev_node:
                 ch["edges"].append({"type": edge, "from": prev_node, "to": r["c"], "board": b})
         prev_by_board = {b: [x["c"] for x in rs] for b, rs in cur_by_board.items()}
     out = []
     for b, ch in chains.items():
-        ch["state"] = _chain_state(ch["nodes"])
+        alive, n_alive, single, stage, grade, state = _chain_metrics(
+            ch["nodes"], latest_codes, demon_by_code)
+        ch["n_alive"] = n_alive
+        ch["single"] = single
+        ch["stage"] = stage
+        ch["grade"] = grade
+        ch["state"] = state
         out.append(ch)
     return out
 
@@ -282,11 +327,16 @@ def build_chains(out_days):
 def build():
     track = load_json(TRACK, {"days": [], "settled": []})
     board = load_json(BOARD, {})
+    demon = load_json(DEMON, {"items": []})
     days = track.get("days", []) or []
     settled = track.get("settled", []) or []
     settled_by_code = {}
     for s in settled:
         settled_by_code.setdefault(s["c"], s)
+    demon_by_code = {}
+    for it in demon.get("items", []) or []:
+        if it.get("c"):
+            demon_by_code[it["c"]] = it
 
     cand = candidate_lookup()
     board_by_code = {}
@@ -319,7 +369,8 @@ def build():
         })
 
     links = build_links(days, settled_by_code, board)
-    chains = build_chains(out_days)
+    latest_codes = {r["c"] for r in out_days[-1]["rows"]} if out_days else set()
+    chains = build_chains(out_days, latest_codes, demon_by_code)
 
     result = {
         "ver": "1.1",

@@ -342,6 +342,13 @@ details.dm-avoid[open]>summary::before{content:"▾"}
 .std-chain-h .std-sub{margin-left:8px;font-weight:400}
 .std-row.fall{opacity:.5}
 .std-row.relay-node{padding-left:20px}
+.std-row.off{opacity:.5;color:var(--t3)}
+.std-chain.arch{border-style:dashed}
+details.std-chain-fold{margin-bottom:8px}
+details.std-chain-fold>summary{cursor:pointer;list-style:none;padding:2px 0;font-size:11.5px;font-weight:600;color:var(--t1)}
+details.std-chain-fold>summary::-webkit-details-marker{display:none}
+details.std-chain-fold>summary::before{content:"▸";color:var(--t3);font-size:10px;margin-right:4px}
+details.std-chain-fold[open]>summary::before{content:"▾"}
 .std-empty{font-size:10.5px;color:var(--t3);padding:4px 0}
 /* ---------- C4 关联总览 / C1 前后批并置接力 ---------- */
 .lk-ov{background:var(--panel2);border:1px solid var(--line);border-radius:4px;padding:8px 10px;display:flex;flex-direction:column;gap:6px}
@@ -7199,7 +7206,55 @@ function openTimeline(code){
 }
 function closeTimeline(){ var m=$("tlmask"); if(m) m.hidden=true; }
 
-/* T2 题材链：按板块归并的链卡流 */
+/* T2 题材链：按板块归并的链卡流；四态/三档复用妖股池与台账口径，旧链归档折叠。 */
+function chainStagePill(st){
+  var m=DM_STAGE[st]||DM_STAGE.active;
+  return '<span class="ovt '+m.cls+'">'+m.t+'</span>';
+}
+function chainCardHtml(ch, codeMap){
+  var cd=[]; (ch.nodes||[]).forEach(function(n){ if(cd.indexOf(n.d)<0) cd.push(n.d); });
+  var st=stdState(ch.state);
+  var head=[];
+  if(ch.stage && ch.stage!=="active") head.push(chainStagePill(ch.stage));
+  if(ch.single) head.push('<span class="std-sub">单点观察</span>');
+  if(st) head.push('<span class="std-sub">'+st+'</span>');
+  head.push('<span class="std-sub">'+ch.nodes.length+' 节点 / '+cd.length+' 天 · 弱 edge 不进选型</span>');
+  var hh='<div class="std-chain'+(ch.stage==="archived"?" arch":"")+'">'
+    +'<div class="std-chain-h">'+esc(ch.board||"")+head.join("")+'</div>';
+  var nodes=(ch.nodes||[]).slice().sort(function(a,b){
+    var da=(a.d||"").localeCompare(b.d||""); if(da) return da;
+    return chainRoleRank(a.act_role)-chainRoleRank(b.act_role);
+  });
+  nodes.forEach(function(n){
+    var dm=(n.demon==null||n.demon==="null")?"":n.demon;
+    var roles=(n.act_role||[]).map(stdRoleTag).join("");
+    var meta=[];
+    if(n.tier_role) meta.push(esc(n.tier_role));
+    if(n.lu>0) meta.push("昨"+n.lu+"板");
+    if(n.streak>1) meta.push("在榜 "+n.streak+" 批");
+    if(n.ovt){ var m=stdOvt(n.ovt); meta.push("承接 "+m[0]); }
+    if(n.stage) meta.push(chainStagePill(n.stage));
+    if(n.prev_node){
+      var pvName=codeMap[n.prev_node];
+      var pvTxt=pvName?esc(pvName)+"("+esc(n.prev_node)+")":esc(n.prev_node);
+      meta.push("接自 "+pvTxt+(n.edge?"（"+stdEdge(n.edge)+"）":""));
+    }
+    if(n.nx1!=null) meta.push("T+1 "+stdSigned(n.nx1)+"%");
+    if(n.nx4!=null) meta.push("T+4 "+stdSigned(n.nx4)+"%");
+    if(!n.alive) meta.push("离榜");
+    var isFall=(n.act_role||[]).indexOf('掉队')>=0;
+    var isRelay=!!n.prev_node;
+    var nodeCls='std-row'+(isFall?' fall':'')+(isRelay?' relay-node':'')+(!n.alive?' off':'');
+    hh+='<div class="'+nodeCls+'" data-code="'+esc(n.c||"")+'" title="'+esc((SH&&SH.pool&&SH.pool.indexOf(n.c)>=0)?"点进个股详情":"该票不在当前观察池，仅形态观察")+'">'
+      +'<div class="std-l1"><span class="std-nm" title="'+esc(stdDay(n.d)+' '+(n.nm||"")+' '+(n.c||""))+'">'+stdDay(n.d)+' '+esc(n.nm||"")+'<span class="code">'+esc(n.c||"")+'</span>'+(!n.alive?' <span class="dim">离榜</span>':"")+'</span></span>'
+        +roles
+        +(dm?'<span class="std-dm '+stdDemonCls(dm)+'">走妖 '+esc(dm)+'</span>':'')
+        +'<span class="std-ch '+cls(n.ch)+'">'+stdSigned(n.ch)+'%</span><span class="dim">当日</span></div>'
+      +'<div class="std-meta">'+meta.join(' · ')+'</div></div>';
+  });
+  hh+='</div>';
+  return hh;
+}
 function renderChains(){
   var box=$("stp-chain"); if(!box) return;
   var dl=(STRONG&&STRONG.daily)||{};
@@ -7208,46 +7263,30 @@ function renderChains(){
   var codeMap={};
   (dl.days||[]).forEach(function(dd){ (dd.rows||[]).forEach(function(r){ if(r.c&&r.nm) codeMap[r.c]=r.nm; }); });
   chains.forEach(function(ch){ (ch.nodes||[]).forEach(function(n){ if(n.c&&n.nm) codeMap[n.c]=n.nm; }); });
-  var h='<div class="std-head">题材链 · 板块接力</div>';
-  h+='<div class="std-sub">角色：龙头 / 补涨 / 反包 / 新面孔 / 掉队；灰色梯队为背景档。板块接力弱 edge，仅观察不进选型。</div>';
+
+  var relay=[], warn=[], solo=[], arch=[];
   chains.forEach(function(ch){
-    var cd=[]; (ch.nodes||[]).forEach(function(n){ if(cd.indexOf(n.d)<0) cd.push(n.d); });
-    var st=stdState(ch.state);
-    var hh='<div class="std-chain">'
-      +'<div class="std-chain-h">'+esc(ch.board||"")+(st?'<span class="std-sub">'+st+'</span>':'')
-      +'<span class="std-sub">'+ch.nodes.length+' 节点 / '+cd.length+' 天 · 弱 edge 不进选型</span></div>';
-    var nodes=(ch.nodes||[]).slice().sort(function(a,b){
-      var da=(a.d||"").localeCompare(b.d||""); if(da) return da;
-      return chainRoleRank(a.act_role)-chainRoleRank(b.act_role);
-    });
-    nodes.forEach(function(n){
-      var dm=(n.demon==null||n.demon==="null")?"":n.demon;
-      var roles=(n.act_role||[]).map(stdRoleTag).join("");
-      var meta=[];
-      if(n.tier_role) meta.push(esc(n.tier_role));
-      if(n.lu>0) meta.push("昨"+n.lu+"板");
-      if(n.streak>1) meta.push("在榜 "+n.streak+" 批");
-      if(n.ovt){ var m=stdOvt(n.ovt); meta.push("承接 "+m[0]); }
-      if(n.prev_node){
-        var pvName=codeMap[n.prev_node];
-        var pvTxt=pvName?esc(pvName)+"("+esc(n.prev_node)+")":esc(n.prev_node);
-        meta.push("接自 "+pvTxt+(n.edge?"（"+stdEdge(n.edge)+"）":""));
-      }
-      if(n.nx1!=null) meta.push("T+1 "+stdSigned(n.nx1)+"%");
-      if(n.nx4!=null) meta.push("T+4 "+stdSigned(n.nx4)+"%");
-      var isFall=(n.act_role||[]).indexOf('掉队')>=0;
-      var isRelay=!!n.prev_node;
-      var nodeCls='std-row'+(isFall?' fall':'')+(isRelay?' relay-node':'');
-      hh+='<div class="'+nodeCls+'" data-code="'+esc(n.c||"")+'" title="'+esc((SH&&SH.pool&&SH.pool.indexOf(n.c)>=0)?"点进个股详情":"该票不在当前观察池，仅形态观察")+'">'
-        +'<div class="std-l1"><span class="std-nm" title="'+esc(stdDay(n.d)+' '+(n.nm||"")+' '+(n.c||""))+'">'+stdDay(n.d)+' '+esc(n.nm||"")+'<span class="code">'+esc(n.c||"")+'</span></span>'
-        +roles
-        +(dm?'<span class="std-dm '+stdDemonCls(dm)+'">走妖 '+esc(dm)+'</span>':'')
-        +'<span class="std-ch '+cls(n.ch)+'">'+stdSigned(n.ch)+'%</span></div>'
-        +'<div class="std-meta">'+meta.join(' · ')+'</div></div>';
-    });
-    hh+='</div>';
-    h+=hh;
+    var st=ch.stage||"", gd=ch.grade||"";
+    if(st==="archived") arch.push(ch);
+    else if(st==="warn"||gd==="ST_BAD") warn.push(ch);
+    else if(st==="strong"||gd==="ST_STRONG") relay.push(ch);
+    else solo.push(ch);
   });
+
+  var h='<div class="std-head">题材链 · 板块接力</div>';
+  h+='<div class="std-sub">角色：龙头 / 补涨 / 反包 / 新面孔 / 掉队；灰色梯队为背景档。按妖股四态 / 台账三档归置，旧链归档折叠，板块接力弱 edge 仅观察不进选型。</div>';
+  relay.forEach(function(ch){ h+=chainCardHtml(ch, codeMap); });
+  warn.forEach(function(ch){ h+=chainCardHtml(ch, codeMap); });
+  if(solo.length){
+    h+='<details class="std-chain-fold"><summary>观察中 / 单点 · '+solo.length+' 条</summary><div>';
+    solo.forEach(function(ch){ h+=chainCardHtml(ch, codeMap); });
+    h+='</div></details>';
+  }
+  if(arch.length){
+    h+='<details class="std-chain-fold" open="false"><summary>已归档 · '+arch.length+' 条（整条离榜）</summary><div>';
+    arch.forEach(function(ch){ h+=chainCardHtml(ch, codeMap); });
+    h+='</div></details>';
+  }
   box.innerHTML=h; bindStdRows(box);
 }
 
