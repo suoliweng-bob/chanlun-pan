@@ -333,17 +333,13 @@ public class DemonActivity extends Activity {
         card.addView(meta1);
 
         if (!it.traj.isEmpty()) {
-            StringBuilder s2 = new StringBuilder();
-            for (Strong.TTraj tr : it.traj) {
-                if (s2.length() > 0) s2.append(" → ");
-                s2.append(fmtDay(tr.d));
-                if (tr.ch != null) s2.append(" ").append(signed(tr.ch)).append("%");
-                s2.append("·").append(statusLabel(tr.status));
-            }
-            TextView m2 = mk(10, GY2, false);
-            m2.setText(s2.toString());
-            m2.setPadding(0, dp(3), 0, 0);
-            card.addView(m2);
+            // T10/D1：轨迹点收成迷你折线/点条；点击弹逐日明细（日期/涨幅/量比/距MA5），不标指令价位。
+            TrajMini mini = new TrajMini(this, it.traj);
+            LinearLayout.LayoutParams mp = new LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+            mp.topMargin = dp(3);
+            mini.setLayoutParams(mp);
+            card.addView(mini);
         }
 
         card.setClickable(true);
