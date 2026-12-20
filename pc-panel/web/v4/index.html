@@ -981,6 +981,9 @@ html[data-theme="light"] .logbox .ln{color:#3C4A5A}
 .lgtbl .r{text-align:right}
 .lgpend{color:var(--gold)}
 .lgset{color:var(--t3)}
+.lgwe{font-size:9.5px;color:var(--t3);margin-bottom:1px;white-space:normal;line-height:1.5}
+.lgwe .we-e{display:inline-block;margin-right:7px}
+.lgwe .up{color:var(--up)} .lgwe .dn{color:var(--dn)}
 
 /* ---------- 个股工作区 ---------- */
 #view-detail{flex-direction:column}
@@ -12198,6 +12201,20 @@ function aggDay(list, key){
 function num(v, d){ return v == null ? "—" : (v > 0 ? "+" : "") + v.toFixed(d == null ? 2 : d); }
 function numCls(v){ return v == null ? "" : (v > 0 ? "up" : (v < 0 ? "dn" : "")); }
 
+// 五窗口格子期望纯标注（250/130/66/22/10 日 T+4 期望），仅展示，不参与入选判定/分级
+function lgWe(w){
+  if(!w) return '';
+  var labs=["250","130","66","22","10"], parts=[];
+  for(var k=0;k<labs.length;k++){
+    var lab=labs[k], o=w[lab]||{};
+    if(o.e==null||o.e===undefined){ parts.push('<span class="we-e">'+lab+':—</span>'); continue; }
+    var cls=o.e>0?"up":"dn";
+    var star=o.thin?"*":"";
+    parts.push('<span class="we-e '+cls+'">'+lab+':'+(o.e>0?"+":"")+Number(o.e).toFixed(2)+star+'</span>');
+  }
+  return '<div class="lgwe">'+parts.join('')+'</div>';
+}
+
 /* R2：当前粒度各组超额（入选 T+2 − 基准 T+2）迷你柱序列。历史回溯曲线，不外推、不预测后市；
    缺值的组跳过，不补 0。 */
 function btSpark(keys, groups){
@@ -12371,7 +12388,7 @@ function renderLedger(){
        + '<div class="r ' + numCls(x.t2) + '">' + (x.t2 == null ? "—" : num(x.t2)) + '</div>'
        + '<div class="' + (pend2 ? "lgpend" : "lgset") + '">'
        + (pend2 ? "待验证 " + esc(String(x.s||"").replace("追踪中 ", "")) : "已过持有期") + '</div>'
-       + '<div style="color:#4A5866">' + esc(x.y || "") + '</div>';
+       + '<div>' + lgWe(x.w) + '<div style="color:#4A5866">' + esc(x.y || "") + '</div></div>';
   }
   if (!list.length) h += '<div class="rvempty" style="grid-column:1/-1">这个筛选下没有记录</div>';
   h += '</div>';

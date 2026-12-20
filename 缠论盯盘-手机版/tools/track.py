@@ -189,7 +189,8 @@ def track_one(row, day):
                # 没有这几项，追踪页只能显示"跌了多少"，显示不出"当初凭什么选它、现在偏离多少"
                b=row.get("b"), t1=row.get("t1"), vp=row.get("vp"),
                hold=row.get("hold"), cell=(row.get("cell") or ""), rk=row.get("rk"),
-               net=row.get("net"), why_no=(row.get("why_no") or ""))
+               net=row.get("net"), why_no=(row.get("why_no") or ""),
+               win_exp=row.get("win_exp"))
     for k in (1, 2, 3, 4):
         i = idx + k
         out["t%d" % k] = pct(float(cl[i]) / base - 1) if i < len(dt) else None

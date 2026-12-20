@@ -45,6 +45,7 @@ for x in days:
             "c": r.get("code"), "n": r.get("name"), "t": r.get("tag"),
             "p": num(r.get("price")), "t2": num(r.get("t2")), "t1": num(r.get("t1")),
             "s": r.get("status") or "", "y": r.get("why") or r.get("why_no") or "",
+            "w": r.get("win_exp"),
         })
     if rs:
         o["rows"] = rs
