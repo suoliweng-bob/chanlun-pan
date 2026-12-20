@@ -19,7 +19,7 @@
 "pc:安装.ps1": "80bdafa7732c6db307cd360f33a7f7d014448135",
 "pc:打开面板.vbs": "6965df8c7157f134215afd537c20ff87ba862488",
 "缠论盯盘-手机版/AndroidManifest.xml": "83dd862b7293ed699744bcb9b283c423fe393b14",
-"缠论盯盘-手机版/build.sh": "805f8ee08d379cb933c6bc909108b7adb86848a3",
+"缠论盯盘-手机版/build.sh": "56cc859aff3b8b974a026f76e3d26aacebe89d04",
 "缠论盯盘-手机版/res/raw/help.txt": "5c7b8c3dc844cf7bf02d85268f67299ae32700cf",
 "缠论盯盘-手机版/src/com/doubao/chanlun/AlarmReceiver.java": "4dc1c031ebcf3d908251b2d1f702727f0eab8aea",
 "缠论盯盘-手机版/src/com/doubao/chanlun/AutoCand.java": "31cef17564ee9bb83ac359681d36c03c79444a9b",
@@ -363,7 +363,7 @@
 "缠论盯盘-手机版/tools/patch_verify_rule.py": "b83c70294db55f07ab1c3a260e414ea5f0a664fc",
 "缠论盯盘-手机版/tools/pc_patch_v720.py": "9cb1c4ea8264ef96a45f68a4638e728890dcdf0d",
 "缠论盯盘-手机版/tools/persist_diag.py": "39933e19ef06a6ddab30d76022acad15c87dfe37",
-"缠论盯盘-手机版/tools/pick.py": "ac8a5887c273e1df484fd1c3a934dbe0ada6b81b",
+"缠论盯盘-手机版/tools/pick.py": "d460da813e73b49ec6090c7da12ca6b545ce0f69",
 "缠论盯盘-手机版/tools/pick_model.py": "176727de1ad75cfcdcbaaab20cbe302e596a968d",
 "缠论盯盘-手机版/tools/pipeline.py": "efc749cea1ad67e63bc74d9629e307b7053046cf",
 "缠论盯盘-手机版/tools/pool_bt.py": "cd94401c97ea35e9bcaa45544f15ea373c63a228",
@@ -416,7 +416,7 @@
 "缠论盯盘-手机版/tools/tn.py": "4d71e07aa4cdf068a0ced1dce7f18ba7e36a7e44",
 "缠论盯盘-手机版/tools/tol.py": "49870da5d49effe5044574eb9eb779035c5b429a",
 "缠论盯盘-手机版/tools/tomorrow_score.py": "fcdca345d283c5018d9e1b76de6f62ece1b89d6f",
-"缠论盯盘-手机版/tools/track.py": "1387f82f0cff9813870997c5e63cb4f6836dbbc2",
+"缠论盯盘-手机版/tools/track.py": "f3fda501cd5515e68bf145a887471617c0d3331f",
 "缠论盯盘-手机版/tools/trade_calendar.py": "018912456b7c71bdbb5e6c69d97b590dccf9ba6a",
 "缠论盯盘-手机版/tools/update_all.py": "82492831c3d5f103538abbccb2cfb164753a8d17",
 "缠论盯盘-手机版/tools/update_nfq.py": "d481fa735aca9a4a91599728b7a6ac0795c8149b",
@@ -434,5 +434,5 @@
 "缠论盯盘-手机版/tools/warm_qfq.py": "2bc2473d4c9e1ba95d90db4277a5a306aa4360fd",
 "缠论盯盘-手机版/tools/wr_guard.py": "18a5f8d5ae7296f06f24c894a19d91e26485899a"
 },
-"ts": "2026-12-19 22:23"
+"ts": "2026-12-20 15:20"
 }

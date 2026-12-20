@@ -5474,15 +5474,27 @@ public class Serve {
                     org.json.JSONArray rs = x.optJSONArray("rows");
                     int dn = 0, dn2 = 0, dw = 0;
                     double dt2 = 0;
+                    int bn = 0, bn2 = 0, bw = 0;
+                    double bt2 = 0;
                     if (rs != null) {
                         for (int k = 0; k < rs.length(); k++) {
                             org.json.JSONObject r = rs.optJSONObject(k);
-                            if (r == null || !"do".equals(r.optString("t", ""))) continue;
-                            dn++;
-                            if (r.has("t2") && !r.isNull("t2")) {
-                                double v = r.optDouble("t2");
-                                dn2++; dt2 += v;
-                                if (v > 0) dw++;
+                            if (r == null) continue;
+                            String tg = r.optString("t", "");
+                            if ("do".equals(tg)) {
+                                dn++;
+                                if (r.has("t2") && !r.isNull("t2")) {
+                                    double v = r.optDouble("t2");
+                                    dn2++; dt2 += v;
+                                    if (v > 0) dw++;
+                                }
+                            } else if ("backup".equals(tg)) {
+                                bn++;
+                                if (r.has("t2") && !r.isNull("t2")) {
+                                    double v = r.optDouble("t2");
+                                    bn2++; bt2 += v;
+                                    if (v > 0) bw++;
+                                }
                             }
                         }
                     }
@@ -5495,6 +5507,14 @@ public class Serve {
                     }
                     // do 组产线没跟踪 T+4，不给假数
                     y.put("do", doG);
+                    org.json.JSONObject backupG = new org.json.JSONObject();
+                    backupG.put("n", bn);
+                    backupG.put("n2", bn2);
+                    if (bn2 > 0) {
+                        backupG.put("t2", round2(bt2 / bn2));
+                        backupG.put("w", round2(bw * 100.0 / bn2));
+                    }
+                    y.put("backup", backupG);
 
                     y.put("b", grp(x, "b"));
                     y.put("q", grp(x, "q"));
@@ -5547,6 +5567,8 @@ public class Serve {
             org.json.JSONArray out = new org.json.JSONArray();
             int settled = 0, pending = 0, win = 0, n2 = 0;
             double sum2 = 0;
+            int bwin = 0, bn2 = 0;
+            double bsum2 = 0;
             if (src != null) {
                 // 新的在上：台账是"最近发生了什么"，翻历史才往下看
                 for (int i = src.length() - 1; i >= 0; i--) {
@@ -5576,9 +5598,14 @@ public class Serve {
                         String st = y.optString("s", "");
                         if (st.startsWith("已过")) settled++; else pending++;
                         if (y.has("t2")) {
-                            n2++;
-                            sum2 += y.optDouble("t2");
-                            if (y.optDouble("t2") > 0) win++;
+                            double v2 = y.optDouble("t2");
+                            if ("backup".equals(y.optString("t", ""))) {
+                                bn2++; bsum2 += v2;
+                                if (v2 > 0) bwin++;
+                            } else {
+                                n2++; sum2 += v2;
+                                if (v2 > 0) win++;
+                            }
                         }
                     }
                 }
@@ -5594,6 +5621,9 @@ public class Serve {
             o.put("n_t2", n2);
             o.put("avg2", n2 == 0 ? null : round2(sum2 / n2));
             o.put("win2", n2 == 0 ? null : round2(win * 100.0 / n2));
+            o.put("backup_n2", bn2);
+            o.put("backup_avg2", bn2 == 0 ? null : round2(bsum2 / bn2));
+            o.put("backup_win2", bn2 == 0 ? null : round2(bwin * 100.0 / bn2));
             o.put("rows", out);
             return new String[]{"200 OK", o.toString()};
         } catch (Throwable t) {

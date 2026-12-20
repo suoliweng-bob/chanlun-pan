@@ -27,6 +27,7 @@ for x in days:
         "pool": x.get("n_pool"),
         "qual": x.get("n_qual"),
         "pick": x.get("n_pick"),
+        "backup": x.get("n_backup"),
     }
     for k, sk in (("bench", "b"), ("qual", "q")):
         g = x.get(k) or {}
@@ -38,12 +39,12 @@ for x in days:
         o["dp"] = {"n": dp.get("n"), "t2": num(dp.get("t2")), "w": num(dp.get("win2"))}
     rs = []
     for r in (x.get("rows") or []):
-        if r.get("tag") not in ("do", "dip"):
+        if r.get("tag") not in ("do", "dip", "backup"):
             continue
         rs.append({
             "c": r.get("code"), "n": r.get("name"), "t": r.get("tag"),
             "p": num(r.get("price")), "t2": num(r.get("t2")), "t1": num(r.get("t1")),
-            "s": r.get("status") or "", "y": r.get("why") or "",
+            "s": r.get("status") or "", "y": r.get("why") or r.get("why_no") or "",
         })
     if rs:
         o["rows"] = rs

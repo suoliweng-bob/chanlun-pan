@@ -321,10 +321,13 @@ def main():
             day=day, batch=d.get("batch", ""), ts=d.get("ts", ""), mktlb=d.get("mktlb", ""),
             bi=BI,
             n=len(rs), n_pick=sum(1 for r in rs if r.get("tag") == "do"),
+            n_backup=sum(1 for r in rs if r.get("tag") == "backup"),
             n_pool=len(d.get("pool") or []), n_qual=len(d.get("qual") or []),
             bench=bench, qual=qual, dip=dipblk,
             rows=rs,
             avg=dict(do_t2=avg("t2", "do"), watch_t2=avg("t2", "watch"),
+                     backup_t2=avg("t2", "backup"), backup_t4=avg("t4", "backup"),
+                     backup_last=avg("last", "backup"),
                      do_last=avg("last", "do"), watch_last=avg("last", "watch"),
                      do_t2b=avg("t2b", "do"), do_lastb=avg("lastb", "do"))))
 
@@ -341,6 +344,7 @@ def main():
     out["all"] = dict(
         n_days=len(out["days"]),
         do_t2=_avg_days("do_t2"), watch_t2=_avg_days("watch_t2"),
+        backup_t2=_avg_days("backup_t2"), backup_t4=_avg_days("backup_t4"),
         bench_t2=_avg_key("t2", "bench"), qual_t2=_avg_key("t2", "qual"),
         bench_t4=_avg_key("t4", "bench"), qual_t4=_avg_key("t4", "qual"),
         bench_win2=round(sum(wb) / len(wb), 1) if wb else None,

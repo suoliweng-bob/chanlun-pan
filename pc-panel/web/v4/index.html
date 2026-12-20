@@ -12343,6 +12343,7 @@ function renderLedger(){
     + '<span>待验证 <b class="lgpend">' + d.pending + '</b></span>'
     + '<span>T+2 均 <b class="' + numCls(d.avg2) + '">' + num(d.avg2) + '</b></span>'
     + '<span>胜率 <b>' + (d.win2 == null ? "—" : d.win2.toFixed(1) + "%") + '</b></span>'
+    + (d.backup_n2 ? '<span>兜底 T+2 均 <b class="' + numCls(d.backup_avg2) + '">' + num(d.backup_avg2) + '</b> 胜率 <b>' + d.backup_win2.toFixed(1) + '%</b></span>' : '')
     + '<span class="f' + (LGF==="all"?" on":"") + '" data-f="all">全部</span>'
     + '<span class="f' + (LGF==="pend"?" on":"") + '" data-f="pend">待验证</span>'
     + '<span class="f' + (LGF==="set"?" on":"") + '" data-f="set">已结算</span>'
@@ -12364,7 +12365,7 @@ function renderLedger(){
   for (var j=0;j<list.length;j++){
     var x = list[j], pend2 = String(x.s||"").indexOf("已过") !== 0;
     h += '<div>' + d8(x.d) + '</div><div>' + esc(x.c) + '</div><div>' + esc(x.n) + '</div>'
-       + '<div>' + (x.t === "dip" ? "回调" : "入选") + '</div>'
+       + '<div>' + (x.t === "dip" ? "回调" : x.t === "backup" ? "兜底" : "入选") + '</div>'
        + '<div class="r">' + (x.p == null ? "—" : x.p.toFixed(2)) + '</div>'
        + '<div class="r ' + numCls(x.t1) + '">' + (x.t1 == null ? "—" : num(x.t1)) + '</div>'
        + '<div class="r ' + numCls(x.t2) + '">' + (x.t2 == null ? "—" : num(x.t2)) + '</div>'

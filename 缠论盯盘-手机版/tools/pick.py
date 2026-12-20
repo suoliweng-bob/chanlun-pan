@@ -179,6 +179,7 @@ try:
     for _k, _v in (_wj.get("cells") or {}).items():
         CELL[_k] = {"n": _v.get("n"), "exp": _v.get("exp") or [], "wr": _v.get("wr") or [],
                     "r250": _v.get("r250") or {},
+                    "win": _v.get("win") or {},
                     "alp": _v.get("alp") or [], "alpse": _v.get("alpse") or [],
                     "med": _v.get("med") or [], "cv10": _v.get("cv10") or [],
                     "pc": _v.get("pc") or [], "lo": _v.get("lo") or [], "hi": _v.get("hi") or []}
@@ -869,6 +870,16 @@ for c in CAND:
              tac_pay=None, tac_n=_cell.get("n"), cond=cond, oo_cap=r.get("oo"),
              cell=_ck, cell_exp=[round(x, 2) for x in _hist],
              recent_exp=[round(x, 2) for x in _cur])
+    # 多时间窗口格子期望标注（纯展示，不参与入选判定/分级）：250/130/66/22/10 日窗口 T+4 净期望
+    _win = _cell.get("win") or {}
+    _we = {}
+    for _wk, _lab in (("r250", "250"), ("r130", "130"), ("r66", "66"), ("r22", "22"), ("r10", "10")):
+        _wv = _win.get(_wk) or {}
+        _ex = _wv.get("exp") or []
+        _e4 = _ex[3] if len(_ex) >= 4 else None
+        _we[_lab] = dict(e=(round(_e4, 2) if _e4 is not None else None),
+                         n=int(_wv.get("n") or 0), thin=int(_wv.get("thin") or 0))
+    c["win_exp"] = _we
     c["net"] = _net
     # 8.45.1：净期望从「入选闸」改成「排序主键」，与手机端 8.44.0 同一口径。
     # 原来这里是 net >= act_on 且 b >= 2 才 ok=1，等于一道闸同时管两件事：
@@ -1259,6 +1270,33 @@ if REGIME_WEAK:
                 _brpct, int(float(REGIME.get("threshold", 0.4)) * 100))))
 N_OK = len([c for c in PICK if c["ok"] == 1])
 N_REL = len([c for c in PICK if int(c.get("grade", 3)) == 1])
+
+# ── 兜底档（人工拍板 #472）：当天无可做（N_OK=0）时，从合格候选按排序顺序取首只
+# 「格子五窗口(250/130/66/22/10)至少一个 T+4 期望为正」的票。硬红线（ST/退市/名称未知/
+# 追高/流动性/破位/波动过小）已在 BAD 环节剔除；硬事件（减持/解禁/预亏/问询/停牌）cap=2 同样不取。
+# 兜底独立标签 backup，不标 do、ok=0；双轨记台账，不混进可做口径。
+def _win_positive(c):
+    _we = c.get("win_exp") or {}
+    for _lab in ("250", "130", "66", "22", "10"):
+        _w = _we.get(_lab)
+        if _w and _w.get("e") is not None and _w["e"] > 0:
+            return True
+    return False
+
+BACKUP = []
+if N_OK == 0:
+    for c in NEAR:
+        if int(c.get("cap", 0)) == 2:   # 硬事件拦下 → 红线，兜底同样不取
+            continue
+        if not c.get("cell"):
+            continue
+        if _win_positive(c):
+            c["tag"] = "backup"
+            c["gradelbl"] = "兜底"
+            c["ok"] = 0
+            BACKUP.append(c)
+            break
+
 if not TODAY:
     # 9.10.28：战法表无过门条目 ≠ 名单为空。原文案一律写「今日空仓等待」，
     # 会让页面顶部与下方相对最优名单打架。
@@ -1320,6 +1358,7 @@ out = dict(ver="PICK-%d" % today_int, tac_ver=VER, buy=BUY, day=today_int, ts=ti
                       date=REGIME.get("date")),
            tactics_live=N_OK,
            watch=[{k: v for k, v in c.items() if k != "p"} for c in WATCH[:8]],
+           backup=[{k: v for k, v in c.items() if k != "p"} for c in BACKUP],
            prov=PROV, provtxt=("盘中预判·待收盘确认" if PROV else "收盘定稿"),
            dip=[{k: v for k, v in c.items() if k not in ("p",)} for c in DIP],
            skip=[{"code": c["code"], "name": c["name"], "why": c["why"]} for c in BAD[:12]],
@@ -1337,13 +1376,18 @@ try:
     # 8.11.1：口径决定存到哪本。strict 不显式给 --hist 时绝不能落到 zigzag 那本（8.11.0 曾因此把一天 zigzag 出票冲掉）
     _hist = a.hist or os.path.join(HERE, "pick_hist_strict.jsonl" if BI == "strict" else "pick_hist.jsonl")
     _rows = []
-    for _tag, _lst in (("pick", PICK), ("watch", WATCH[:8])):
+    for _tag, _lst in (("pick", PICK), ("watch", WATCH[:8]), ("backup", BACKUP)):
         for _c in _lst:
-            _tag = "do" if (_tag == "pick" and int(_c.get("ok", 0)) == 1) else "watch"
+            if _tag == "backup":
+                _rtag = "backup"
+            elif _tag == "pick" and int(_c.get("ok", 0)) == 1:
+                _rtag = "do"
+            else:
+                _rtag = "watch"
             _lad = _c.get("lad") or {}
             _t2 = (_lad.get("2") or {}).get("tgt")
             _rows.append(dict(code=_c["code"], name=_c["name"], bname=_c.get("bname", ""),
-                              tag=_tag, ok=int(_c.get("ok", 0)),
+                              tag=_rtag, ok=int(_c.get("ok", 0)),
                               price=round(float(_c["price"]), 2),
                               t2=round(float(_t2), 2) if _t2 else None,
                               stop=round(float(_c["stop"]), 2) if _c.get("stop") else None,
@@ -1351,6 +1395,7 @@ try:
                               b=int(_c.get("b", 0)), t1=int(_c.get("t1", 0)),
                               vp=int(_c.get("vp", 0)), hold=int(_c.get("hold", 0) or 0),
                               cell=(_c.get("cell") or ""), rk=int(_c.get("rk", 0) or 0),
+                              win_exp=_c.get("win_exp") or {},
                               why_no=(_c.get("why_no") or "")[:60],
                               why=(_c.get("why") or "")[:40]))
     _rec = dict(day=today_int, batch=BATCH, ts=out["ts"], buy=BUY, prov=PROV, mktlb=LB[mi],
