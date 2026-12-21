@@ -250,6 +250,7 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 .dm-main{min-width:0}
 .dm-nm{font-size:13px;color:var(--t1)}
 .dm-code{font-size:10px;color:var(--t3);margin-left:5px}
+.dm-ev-cond{font-size:10px;color:var(--t3);margin-top:1px}
 .dm-meta{margin-left:auto;display:flex;align-items:center;gap:10px;font-size:10.5px;color:var(--t2)}
 .dm-meta .sub{font-size:10px;color:var(--t3)}
 .dm-traj{display:flex;gap:3px;margin-top:4px}
@@ -4772,11 +4773,35 @@ function histFill(code){
       + '<div class="mut" style="font-size:9.5px;margin-top:2px">' + histPosHtml(bars) + '</div>';
   });
 }
+/* 按 code 回查盯盘行（ROWS0 带缠论结构字段）；找不到返 null。 */
+function rowWatchRow(code){
+  if(!code || !ROWS0 || !ROWS0.length) return null;
+  for(var i=0;i<ROWS0.length;i++){ if(ROWS0[i].code===code) return ROWS0[i]; }
+  return null;
+}
+/* 妖股悬停卡的缠论结构行：笔方向/买卖点/中枢；盯盘池无该票则标结构缺档。 */
+function dmStructHtml(code){
+  var r0 = rowWatchRow(code);
+  if(!r0){ return '<div class="kv"><em>结构</em> <span class="dim">结构缺档（未入盯盘池）</span></div>'; }
+  var dirs = [];
+  if(r0.d) dirs.push("日 "+r0.d);
+  if(r0.dir30) dirs.push("30分 "+r0.dir30);
+  if(r0.dir60) dirs.push("60分 "+r0.dir60);
+  var buys = [];
+  if(r0.buy30 && r0.buy30.indexOf("震荡")<0) buys.push(r0.buy30);
+  if(r0.buy60 && r0.buy60.indexOf("震荡")<0) buys.push(r0.buy60);
+  var parts = [];
+  if(dirs.length) parts.push(dirs.join(" · "));
+  if(buys.length) parts.push(buys.join(" · "));
+  if(r0.zs) parts.push(r0.zs);
+  return '<div class="kv"><em>结构</em> ' + esc(parts.join("　｜　") || "—") + '</div>';
+}
 /* 妖股行悬停要点卡：位置/资金/承接/节奏四行事实，回查强榜表同源字段；条件陈列非指令，缺档显 —。 */
 function stipDemonBody(code){
   var it = dmItemOf(code) || {};
   var w = stWatchRow(code) || {};
   var h = '<div class="sh"><b>' + esc(it.nm || w.name || "") + '</b><i class="cd">' + esc(code) + '</i></div>';
+  h += dmStructHtml(code);
   var pos = [];
   if (w.ma5d != null) pos.push("MA5"+(Number(w.ma5d)>=0?"上 ":"下 ")+Math.abs(Number(w.ma5d))+"%");
   if (w.dd != null) pos.push("距高 "+(Number(w.dd)>=0?"+":"")+Number(w.dd)+"%");
@@ -4789,7 +4814,15 @@ function stipDemonBody(code){
   var ov = stOvRow(code, 'close'), ovLab = "—";
   if (ov && ov.ovTier){ var m = stTierMeta(ov.ovTier); if (m) ovLab = m[0]; }
   if (it.curStatus){ var cl = dmHoldLabel(it.curStatus); if (cl) ovLab = (ovLab==="—"?"":ovLab+" · ") + cl; }
-  h += '<div class="kv"><em>承接</em> ' + esc(ovLab) + '</div>';
+  var trajTip = [];
+  if (it.traj && it.traj.length){
+    var t = it.traj[it.traj.length-1];
+    if (t.vsMa5 != null) trajTip.push("MA5"+(Number(t.vsMa5)>=0?"上 ":"下 ")+Math.abs(Number(t.vsMa5))+"%");
+    if (t.vsHigh != null) trajTip.push("距高 "+(Number(t.vsHigh)>=0?"+":"")+Number(t.vsHigh)+"%");
+    if (t.volR != null) trajTip.push("量比 "+Number(t.volR).toFixed(2));
+    if (t.status) trajTip.push(dmHoldLabel(t.status) || t.status);
+  }
+  h += '<div class="kv"><em>承接</em> ' + esc(ovLab) + (trajTip.length ? ' <span class="dim">（' + esc(trajTip.join(" · ")) + '）</span>' : '') + '</div>';
   var pace = [];
   if (w.prev_lu != null && w.prev_lu > 0) pace.push("昨 "+w.prev_lu+" 板");
   if (w.streak > 1) pace.push("在榜 "+w.streak+" 批");
@@ -6863,6 +6896,8 @@ function dmPosBrief(it){
 }
 function dmRowHtml(it){
   var w = stWatchRow(it.c);
+  var r0 = rowWatchRow(it.c);
+  var dirTag = (r0 && r0.d) ? '<span class="dim">日'+esc(r0.d)+'</span>' : "";
   var role = (w && w.act_role && w.act_role.length) ? w.act_role[0]
            : (w && w.role && w.role.length) ? w.role[0] : "";
   var tierTag = it.tier === "core"
@@ -6884,6 +6919,7 @@ function dmRowHtml(it){
     + (fund.length ? '<span class="dm-fund">' + fund.join("") + "</span>" : "")
     + (it.ind ? '<span class="indlk" data-board="'+esc(it.ind)+'">'+esc(it.ind)+"</span>" : "")
     + (pos ? '<span class="dim">'+esc(pos)+"</span>" : "")
+    + dirTag
     + '<span class="dm-px" data-k="price"><span class="dim">—</span></span>'
     + '<span data-k="chgp"></span>' + dmStagePill(it.stage) + holdTag + "</div>"
     + "</div>";
@@ -6983,14 +7019,19 @@ function renderEventsInto(metaId, boxId, scope){
     box.innerHTML = '<div class="empty">盘中暂无异动（盘后或在册票未触发触板 / 放量 / 破位）</div>';
     return;
   }
-  var T = {limit:["板","limit"], volume:["量","volume"], break:["破","break"]};
+  var T = {
+    limit:  ["板", "limit",  "涨幅≥9.5% 触板"],
+    volume: ["量", "volume", "量比≥2.0 放量"],
+    break:  ["破", "break", "跌破入榜日MA5"]
+  };
   box.innerHTML = ev.map(function(e){
-    var t = T[e.type] || [e.type, ""];
+    var t = T[e.type] || [e.type, "", ""];
     var col = (Number(e.chgp) || 0) >= 0 ? "var(--red)" : "var(--blue)";
     var vr = (e.vr == null) ? "—" : "量比 " + Number(e.vr).toFixed(2);
     return '<div class="dm-row" data-code="' + esc(e.c) + '">'
       + '<span class="dm-chip ' + t[1] + '">' + t[0] + '</span>'
-      + '<span class="dm-main"><div class="dm-nm">' + esc(e.nm || "") + '<span class="dm-code">' + esc(e.c) + '</span></div></span>'
+      + '<span class="dm-main"><div class="dm-nm">' + esc(e.nm || "") + '<span class="dm-code">' + esc(e.c) + '</span></div>'
+      + (t[2] ? '<div class="dm-ev-cond">' + esc(t[2]) + '</div>' : '') + '</span>'
       + '<span class="dm-meta"><span class="dm-ev-time">' + evTime(e) + '</span>'
       + '<span style="color:' + col + '">' + pct(e.chgp) + '</span><span>' + vr + '</span></span></div>';
   }).join("");

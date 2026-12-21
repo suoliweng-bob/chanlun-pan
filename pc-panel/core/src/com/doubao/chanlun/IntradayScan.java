@@ -146,7 +146,7 @@ public final class IntradayScan {
 
             String pool = m != null ? m.pool : "";
             emit(c, m != null ? m.nm : "", pool, "limit", chgp, p, vr, now, qt);
-            emit(c, m != null ? m.nm : "", pool, "volume", vr, p, vr, now, qt);
+            emit(c, m != null ? m.nm : "", pool, "volume", chgp, p, vr, now, qt);
             if (m != null && m.ma50 > 0 && p < m.ma50) {
                 emit(c, m.nm, m.pool, "break", chgp, p, vr, now, qt);
             }

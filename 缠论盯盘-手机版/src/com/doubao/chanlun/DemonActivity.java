@@ -229,6 +229,14 @@ public class DemonActivity extends Activity {
         l1.addView(ch);
         card.addView(l1);
 
+        String condTxt = evtCond(e.type);
+        if (!condTxt.isEmpty()) {
+            TextView cond = mk(10, GY2, false);
+            cond.setText(condTxt);
+            cond.setPadding(0, dp(3), 0, 0);
+            card.addView(cond);
+        }
+
         TextView m2 = mk(10, GY2, false);
         m2.setText(e.vr > 0 ? "量比 " + Fmt.fmt(e.vr, 2) : "—");
         m2.setPadding(0, dp(3), 0, 0);
@@ -248,6 +256,13 @@ public class DemonActivity extends Activity {
         if ("volume".equals(t)) return "量";
         if ("break".equals(t)) return "破";
         return t == null ? "" : t;
+    }
+
+    static String evtCond(String t) {
+        if ("limit".equals(t)) return "触发条件：涨幅≥9.5% 触板";
+        if ("volume".equals(t)) return "触发条件：量比≥2.0 放量";
+        if ("break".equals(t)) return "触发条件：跌破入榜日MA5";
+        return "";
     }
 
     int evtColor(String t) {
@@ -614,6 +629,8 @@ public class DemonActivity extends Activity {
         java.util.List<String> hold = new java.util.ArrayList<String>();
         if (d != null && !ovtLabel(d.ovt).isEmpty()) hold.add(ovtLabel(d.ovt));
         if (!it.curStatus.isEmpty()) hold.add(statusLabel(it.curStatus));
+        String tb = posBrief(it);
+        if (!tb.isEmpty()) hold.add("轨迹 " + tb);
         box.addView(prevRow("承接", hold, "稳住/走强→维持跟踪；走弱/走坏→降低关注"));
 
         java.util.List<String> pace = new java.util.ArrayList<String>();
