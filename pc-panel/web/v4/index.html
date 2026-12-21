@@ -2166,6 +2166,17 @@ html[data-theme="light"] .mbx{background:#F1F5FB}
           <span class="dim" id="dm-day">—</span>
         </div>
         <div id="dm-stacks" class="dm-stacks"></div>
+        <div id="dm-speed" class="st-speed"></div>
+        <div id="dm-ctl" class="st-ctl">
+          <select id="dm-sort" class="st-sel" title="浏览层排序，不改妖股分层/入选口径">
+            <option value="">默认原序</option>
+            <option value="ch">涨幅</option>
+            <option value="vr">量比</option>
+            <option value="height">高板</option>
+            <option value="dayNo">入池天数</option>
+          </select>
+          <span id="dm-filt" class="st-filt"></span>
+        </div>
         <div class="stsec">
           <div class="sec-t">盘中异动 <span class="dim" id="dm-ev-meta"></span></div>
           <div class="stbody" id="dm-ev-rows"><div class="empty">正在读取…</div></div>
@@ -6215,6 +6226,19 @@ function bindAdd(){
     else if(f==="tier"){ F_TIER=(F_TIER===v)?"":v; }
     rerenderToday();
   });
+  // D1/D2：妖股池浏览层排序/筛选，事件委托挂在静态容器上，重渲染不丢
+  var dmSort=$("dm-sort");
+  if(dmSort) dmSort.onchange=function(){ DM_SORT=this.value; renderDemon(); };
+  var dmFilt=$("dm-filt");
+  if(dmFilt) dmFilt.addEventListener("click", function(ev){
+    var c=ev.target.closest?ev.target.closest(".st-chip"):null;
+    if(!c) return;
+    var f=c.getAttribute("data-f"), v=c.getAttribute("data-v");
+    if(f==="board"){ DM_BOARD=(DM_BOARD===v)?"":v; }
+    else if(f==="stage"){ DM_STAGE_F=(DM_STAGE_F===v)?"":v; }
+    else if(f==="tier"){ DM_TIER_F=(DM_TIER_F===v)?"":v; }
+    renderDemon();
+  });
   // ---- T-95 轻预览抽屉的按钮 ----
   if ($("pd-close")) $("pd-close").onclick = closeBrief;
   if ($("pd-watch")) $("pd-watch").onclick = function(){ pdPool("watch"); };
@@ -6818,6 +6842,73 @@ function loadStrong(){
 }
 
 /* ---------------- 妖股池（独立观察池，只读陈列，不与强榜三池混排） ---------------- */
+/* D1/D2/D3：妖股池浏览层排序/筛选/速读；仅改陈列组织，不改分层、入选与定性口径。
+   空轨迹（traj 为空）票：轨迹相关键判缺档，排序排末尾、不计入速读统计；不补 0、不造行情。 */
+var DM_SORT = "", DM_BOARD = "", DM_STAGE_F = "", DM_TIER_F = "";
+function dmLast(it){ if(!it.traj || !it.traj.length) return null; return it.traj[it.traj.length-1]; }
+function dmNum(v){ return (v==null || v==="") ? NaN : Number(v); }
+function dmSortVal(it, k){
+  if(k==="ch" || k==="vr"){
+    var l=dmLast(it); if(!l) return NaN;
+    return dmNum(k==="ch" ? l.ch : l.volR);
+  }
+  return dmNum(it[k]);
+}
+function dmApply(list){
+  var a=(list||[]).slice();
+  if(DM_BOARD) a=a.filter(function(x){ return x.ind===DM_BOARD; });
+  if(DM_STAGE_F) a=a.filter(function(x){ return x.stage===DM_STAGE_F; });
+  if(DM_TIER_F) a=a.filter(function(x){ return x.tier===DM_TIER_F; });
+  if(DM_SORT){
+    a.sort(function(x,y){
+      var xv=dmSortVal(x,DM_SORT), yv=dmSortVal(y,DM_SORT);
+      if(isNaN(xv)) xv=-Infinity; if(isNaN(yv)) yv=-Infinity;
+      return yv-xv;
+    });
+  }
+  return a;
+}
+function dmFiltHtml(items){
+  var boards=[], stages={}, tiers={};
+  (items||[]).forEach(function(x){
+    if(x.ind && boards.indexOf(x.ind)<0) boards.push(x.ind);
+    if(x.stage) stages[x.stage]=1;
+    if(x.tier) tiers[x.tier]=1;
+  });
+  function chip(f,v,label,on){ return '<span class="st-chip'+(on?" on":"")+'" data-f="'+f+'" data-v="'+esc(v)+'">'+esc(label)+'</span>'; }
+  var h=chip("board","","全部板块",DM_BOARD==="");
+  boards.forEach(function(b){ h+=chip("board",b,b,DM_BOARD===b); });
+  h+='<span class="std-sub" style="margin-left:6px">状态</span>';
+  Object.keys(stages).forEach(function(s){ h+=chip("stage",s,(DM_STAGE[s]||DM_STAGE.active).t,DM_STAGE_F===s); });
+  h+='<span class="std-sub" style="margin-left:6px">分层</span>';
+  h+=chip("tier","","全部",DM_TIER_F==="");
+  Object.keys(tiers).forEach(function(t){ h+=chip("tier",t,t==="core"?"重点":"苗子",DM_TIER_F===t); });
+  return h;
+}
+function dmSpeedHtml(items){
+  var n=(items||[]).length, valid=0, up=0, dn=0, vrHot=0, maUp=0;
+  var mx=null, mn=null;
+  (items||[]).forEach(function(x){
+    var l=dmLast(x); if(!l) return;
+    var c=dmNum(l.ch), vr=dmNum(l.volR), ma=dmNum(l.vsMa5);
+    valid++;
+    if(!isNaN(c)){
+      if(c>0) up++; else if(c<0) dn++;
+      if(mx===null||c>mx.c) mx={c:c,nm:x.nm};
+      if(mn===null||c<mn.c) mn={c:c,nm:x.nm};
+    }
+    if(!isNaN(vr)&&vr>1) vrHot++;
+    if(!isNaN(ma)&&ma>0) maUp++;
+  });
+  function tag(t){ return t?esc(t.nm)+" "+pct(t.c):"—"; }
+  return '<span class="kv">在册 <b>'+n+'</b></span>'
+    + '<span class="kv">有轨迹 <b>'+valid+'</b></span>'
+    + '<span class="kv">上涨 <b>'+up+'</b> / 下跌 <b>'+dn+'</b></span>'
+    + '<span class="kv">量比&gt;1 <b>'+vrHot+'</b></span>'
+    + '<span class="kv">MA5上 <b>'+maUp+'</b> / 下 <b>'+(valid-maUp)+'</b></span>'
+    + '<span class="kv">最强 '+(mx?tag(mx):"—")+'</span>'
+    + '<span class="kv">最弱 '+(mn?tag(mn):"—")+'</span>';
+}
 var DM_STAGE = {
   active:   {t: "观察中", cls: "flat"},
   strong:   {t: "走强中", cls: "strong"},
@@ -6908,6 +6999,9 @@ function dmRowHtml(it){
   var hl = dmHoldLabel(it.curStatus || "");
   var holdTag = hl ? '<span class="ovt '+dmHoldCls(it.curStatus)+'">'+esc(hl)+"</span>" : "";
   var pos = dmPosBrief(it);
+  var inPool = (SH && SH.pool && SH.pool.indexOf(it.c) >= 0);
+  var addBtn = inPool ? '<span class="st-add in">已在池</span>'
+    : '<span class="st-add" data-add="'+esc(it.c)+'" data-nm="'+esc(it.nm)+'">+ 加盯盘</span>';
   var fund = [];
   if (w && w.f5 != null) fund.push('<span class="sub">5日主力 ' + fmt2(w.f5) + '亿</span>');
   if (w && w.sf != null) fund.push('<span class="sub">当日净额 <span class="' + cls(w.sf) + '">' + (Number(w.sf)>=0?"+":"") + fmt2(w.sf) + '亿</span></span>');
@@ -6921,7 +7015,7 @@ function dmRowHtml(it){
     + (pos ? '<span class="dim">'+esc(pos)+"</span>" : "")
     + dirTag
     + '<span class="dm-px" data-k="price"><span class="dim">—</span></span>'
-    + '<span data-k="chgp"></span>' + dmStagePill(it.stage) + holdTag + "</div>"
+    + '<span data-k="chgp"></span>' + dmStagePill(it.stage) + holdTag + addBtn + "</div>"
     + "</div>";
 }
 function renderDemon(){
@@ -6935,14 +7029,19 @@ function renderDemon(){
   }).join("");
   $("dm-stacks").innerHTML = stackHtml;
 
-  var core = items.filter(function(x){ return x.tier === "core"; });
-  var watch = items.filter(function(x){ return x.tier === "watch"; });
+  $("dm-speed").innerHTML = dmSpeedHtml(items);
+  $("dm-filt").innerHTML = dmFiltHtml(items);
+
+  var core = dmApply(items.filter(function(x){ return x.tier === "core"; }));
+  var watch = dmApply(items.filter(function(x){ return x.tier === "watch"; }));
   var avoid = stat.avoid || [];
 
   $("dm-core-rows").innerHTML = core.length ? core.map(dmRowHtml).join("")
     : '<div class="empty">暂无重点跟踪（高标 + 资金支撑组合）</div>';
   $("dm-watch-rows").innerHTML = watch.length ? watch.map(dmRowHtml).join("")
     : '<div class="empty">暂无观察苗子</div>';
+  var ct=$("dm-core-title"); if(ct) ct.textContent="重点跟踪 · "+core.length+" 只";
+  var wt=$("dm-watch-title"); if(wt) wt.textContent="观察苗子 · "+watch.length+" 只";
   $("dm-avoid-rows").innerHTML = avoid.length
     ? avoid.map(function(a){
         return '<div class="dm-avoid-row"><span class="code">' + esc(a.c) + "</span><span>" + esc(a.nm)
@@ -6974,6 +7073,11 @@ function renderDemon(){
       stipOpen(stipDemonBody(c), ev.clientX, ev.clientY, rr, c);
     };
     bindIndlk(rows[i]);
+    var ab = rows[i].querySelector("[data-add]");
+    if (ab) ab.onclick = function(ev){
+      ev.stopPropagation();
+      pkAddOne(this.getAttribute("data-add"), this.getAttribute("data-nm"));
+    };
   }
   renderEvents();
   // 渲染后主动补一次取价，不等下一拍心跳（收盘态心跳 60s，避免切视图后价格暂显 —）
