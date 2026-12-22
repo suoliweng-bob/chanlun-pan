@@ -33,13 +33,18 @@ ROOT = os.path.dirname(HERE)
 ASSETS = os.path.join(ROOT, "assets")
 CACHE = os.path.join(HERE, "cache")
 
-# ---------------- 阈值（保守观察档，对齐规格稿第九节） ----------------
+# ---------------- 阈值（20261222 离线样本体检固化；形态保守档，未经 T+1/T+4 回测 edge） ----------------
+# 样本：低位未连板族 879 只（f5>0 子集 387）；ch 分布 p50 -1.91 / p75 -0.47，
+# dd 分布 p25 -13.58 / p50 -8.14，距新低 p10 2.70。阈值按形态位置切，不代表胜率。
 CFG = {
     "min_bars": 60,        # 少于 60 根日线视为次新/数据不足，剔除
     "min_amt": 0.5,        # 20 日均额下限（亿），流动性不足剔除
-    "top_n": 15,           # 条数上限
+    "top_n": 15,           # 正常观察条数上限
+    "risk_n": 8,           # 公告风险区条数上限（不挤占正常观察名额）
     "ch_hi": 3.0,          # 当日涨幅上限（%），剔除短线急拉
     "dd_lo": 3.0,          # 距 20 高回撤下限（%），回撤<3% 视为贴新高，剔除
+    "dd_hi": 15.0,         # 距 20 高回撤绝对值上限（%），dd≤-15% 视为深度破位下跌中继，剔除
+    "near_low": 2.0,       # 贴 20 日新低（%）以内，破位边缘，剔除
 }
 
 
@@ -105,7 +110,8 @@ def load_hot():
 
 
 def evaluate(code, name, bars, flow, board, ann, lhb, hot, themes):
-    """返回单票观察行 dict；不满足基本/低位条件返回 None；命中公告硬事件返回 ('hard', code)。"""
+    """返回单票观察行 dict；不满足基本/低位形态条件返回 None。
+    命中公告硬事件不剔除：行内打 risk=true 并带 hard 类别，交主流程归入风险区单列。"""
     if not bars or len(bars) < CFG["min_bars"]:
         return None
     if is_st(name):
@@ -148,19 +154,19 @@ def evaluate(code, name, bars, flow, board, ann, lhb, hot, themes):
         if g is not None and g * 100 >= thr:
             return None
 
-    # 低位形态保守档
+    # 低位形态保守档（离线样本体检固化；形态位置切分，非胜率结论）
     if ch >= CFG["ch_hi"]:
         return None
     if dd > -CFG["dd_lo"]:  # 回撤不足 3%，贴新高，剔除
         return None
-    if ll20 > 0 and price / ll20 - 1 < 0.02:  # 贴 20 日新低 2% 以内，破位边缘，剔除
+    if dd <= -CFG["dd_hi"]:  # 回撤超过 15%，深度破位下跌中继，剔除
+        return None
+    if ll20 > 0 and price / ll20 - 1 < CFG["near_low"] / 100:  # 贴 20 日新低以内，破位边缘，剔除
         return None
 
-    # 公告硬事件命中即剔除
-    hard = [x.get("cat") for x in (ann.get("hard") or [])] if ann else []
-    soft = [x.get("cat") for x in (ann.get("soft") or [])] if ann else []
-    if hard:
-        return ("hard", code)
+    # 公告：硬事件不再剔除，单列风险区；软事件作事实标签；同类当日去重保序
+    hard = list(dict.fromkeys(x.get("cat") for x in (ann.get("hard") or []))) if ann else []
+    soft = list(dict.fromkeys(x.get("cat") for x in (ann.get("soft") or []))) if ann else []
 
     # 题材热度参照
     b = hot.get(board) if board else None
@@ -182,6 +188,7 @@ def evaluate(code, name, bars, flow, board, ann, lhb, hot, themes):
         amt=round(amt20, 2), f5=round(f5, 3),
         ma5d=round(ma5d, 2), dd=round(dd, 1), prev_lu=prev_lu,
         youzi=brk, main=main, org=org, north=north,
+        risk=bool(hard), hard=hard,
         soft=soft, theme=theme, theme_name=theme_name,
         hot_score=hot_score, hot_rank=hot_rank, zt=zt,
     )
@@ -209,41 +216,44 @@ def main():
         lhb = lhb_stocks.get(code)
         return evaluate(code, name, bars, flow, board.get(code, ""), ann, lhb, hot, themes)
 
-    rows, hard_n = [], 0
+    rows, risk = [], []
     with ThreadPoolExecutor(max_workers=14) as ex:
         for c in ex.map(one, cyb):
             if c is None:
                 continue
-            if isinstance(c, tuple) and c[0] == "hard":
-                hard_n += 1
-                continue
-            rows.append(c)
+            (risk if c.get("risk") else rows).append(c)
 
-    today = max((r["d"] for r in rows), default="")
+    today = max((r["d"] for r in rows + risk), default="")
 
     # 综合排序：f5 回流强度为主，题材热度 rank 次之，位置 dd 再次；不单押资金
-    rows.sort(key=lambda x: (
-        -(x["f5"] or 0),
-        x["hot_rank"] if x["hot_rank"] is not None else 999,
-        -(x["dd"] or 0),
-    ))
+    def sk(x):
+        return (
+            -(x["f5"] or 0),
+            x["hot_rank"] if x["hot_rank"] is not None else 999,
+            -(x["dd"] or 0),
+        )
+    rows.sort(key=sk)
+    risk.sort(key=sk)
     rows = rows[:CFG["top_n"]]
+    risk = risk[:CFG["risk_n"]]
 
     meta = dict(
         note="仅低位形态与资金事实观察，不构成投资建议；短线交易风险大，不指导实盘买卖。",
         basis="低位未连板 + 资金回流线索观察族；未经 T+1/T+4 回测 edge 固化，阈值为保守档，非成妖概率。",
+        risk_note="风险区为命中公告硬事件（减持/解禁/预亏/问询/停牌/退市风险）的票，仅陈列类别与日期，不做利好利空叙事；不挤占正常观察名额。",
         thr=CFG, source="cyb_next.py",
     )
     out = dict(ver="CYB-%s" % today, day=today, ts=int(time.time()),
-               src="cyb_next.py", meta=meta, n=len(rows), rows=rows)
+               src="cyb_next.py", meta=meta, n=len(rows), rows=rows,
+               risk_n=len(risk), risk=risk)
 
     json.dump(out, open(os.path.join(ASSETS, "cyb_next.json"), "w", encoding="utf-8"),
               ensure_ascii=False, indent=1)
 
-    print("[cyb_next] 创业板 %d 只｜入选 %d｜公告硬事件剔除 %d｜%.0fs"
-          % (len(cyb), len(rows), hard_n, time.time() - t0), flush=True)
+    print("[cyb_next] 创业板 %d 只｜正常观察 %d｜公告风险区 %d｜%.0fs"
+          % (len(cyb), len(rows), len(risk), time.time() - t0), flush=True)
     if "--json" in sys.argv:
-        print(json.dumps({"cyb_next": rows}, ensure_ascii=False, indent=1))
+        print(json.dumps({"cyb_next": rows, "cyb_risk": risk}, ensure_ascii=False, indent=1))
 
 
 if __name__ == "__main__":

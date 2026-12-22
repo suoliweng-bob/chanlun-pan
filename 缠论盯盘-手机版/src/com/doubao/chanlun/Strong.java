@@ -36,6 +36,8 @@ public final class Strong {
         // 创业板次日观察：四类资金角色（席位/资金流事实标注，非硬门槛）；缺档留 false，不显。
         public boolean youzi, main, org, north;
         public final List<String> soft = new ArrayList<String>();
+        public final List<String> hard = new ArrayList<String>();  // 公告硬事件类别（风险区）
+        public boolean risk = false;
         public String theme = "", themeName = "";
         public Double hotScore;
         public Integer hotRank;
@@ -76,6 +78,7 @@ public final class Strong {
     static final List<Row> SY = new ArrayList<Row>();
     // 创业板次日观察（cyb_next.json）：低位未连板 + 资金/公告/题材事实标注，独立于强榜两池与妖股池。
     static final List<Row> CYB = new ArrayList<Row>();
+    static final List<Row> CYB_RISK = new ArrayList<Row>();
     static String cybAsof = "";
     static boolean cybOk = false;
 
@@ -249,6 +252,7 @@ public final class Strong {
     /** 读创业板次日观察（cyb_next.json）；缺表留空，不补 0、不造数。低位未连板，纯观察陈列。 */
     static void loadCyb(Context c) {
         CYB.clear();
+        CYB_RISK.clear();
         cybAsof = "";
         cybOk = false;
         String s = read(c, "cyb_next.json");
@@ -258,42 +262,58 @@ public final class Strong {
             cybAsof = j.optString("day", "");
             JSONArray a = j.optJSONArray("rows");
             for (int i = 0; a != null && i < a.length(); i++) {
-                JSONObject o = a.optJSONObject(i);
-                if (o == null) continue;
-                Row r = new Row();
-                r.code = o.optString("code", "");
-                r.name = o.optString("name", "");
-                r.bname = o.optString("bname", "");
-                r.pool = "cyb";
-                r.price = o.optDouble("price", 0);
-                r.ch = o.optDouble("ch", 0);
-                r.vr = o.optDouble("vr", 0);
-                r.amt = o.optDouble("amt", 0);
-                r.f5 = o.optDouble("f5", 0);
-                r.ma5d = o.optDouble("ma5d", 0);
-                r.dd = o.optDouble("dd", 0);
-                r.prevLu = o.optInt("prev_lu", 0);
-                r.youzi = o.optBoolean("youzi", false);
-                r.main = o.optBoolean("main", false);
-                r.org = o.optBoolean("org", false);
-                r.north = o.optBoolean("north", false);
-                r.theme = o.optString("theme", "");
-                r.themeName = o.optString("theme_name", "");
-                Object hs = o.opt("hot_score");
-                r.hotScore = (hs == null || hs == JSONObject.NULL) ? null : o.optDouble("hot_score", 0);
-                Object hr = o.opt("hot_rank");
-                r.hotRank = (hr == null || hr == JSONObject.NULL) ? null : o.optInt("hot_rank", 0);
-                Object zt = o.opt("zt");
-                r.zt = (zt == null || zt == JSONObject.NULL) ? null : o.optInt("zt", 0);
-                JSONArray tg = o.optJSONArray("soft");
-                for (int k = 0; tg != null && k < tg.length(); k++) {
-                    String t = tg.optString(k, "");
-                    if (!t.isEmpty()) r.soft.add(t);
-                }
-                CYB.add(r);
+                Row r = parseCybRow(a.optJSONObject(i));
+                if (r != null) CYB.add(r);
             }
-            cybOk = !CYB.isEmpty();
+            JSONArray rk = j.optJSONArray("risk");
+            for (int i = 0; rk != null && i < rk.length(); i++) {
+                Row r = parseCybRow(rk.optJSONObject(i));
+                if (r != null) CYB_RISK.add(r);
+            }
+            cybOk = !CYB.isEmpty() || !CYB_RISK.isEmpty();
         } catch (Throwable ignore) { }
+    }
+
+    /** 解析单条创业板观察行；公告硬事件入 risk 标记与 hard 类别。缺档留空，不补 0。 */
+    static Row parseCybRow(JSONObject o) {
+        if (o == null) return null;
+        Row r = new Row();
+        r.code = o.optString("code", "");
+        r.name = o.optString("name", "");
+        r.bname = o.optString("bname", "");
+        r.pool = "cyb";
+        r.price = o.optDouble("price", 0);
+        r.ch = o.optDouble("ch", 0);
+        r.vr = o.optDouble("vr", 0);
+        r.amt = o.optDouble("amt", 0);
+        r.f5 = o.optDouble("f5", 0);
+        r.ma5d = o.optDouble("ma5d", 0);
+        r.dd = o.optDouble("dd", 0);
+        r.prevLu = o.optInt("prev_lu", 0);
+        r.youzi = o.optBoolean("youzi", false);
+        r.main = o.optBoolean("main", false);
+        r.org = o.optBoolean("org", false);
+        r.north = o.optBoolean("north", false);
+        r.risk = o.optBoolean("risk", false);
+        r.theme = o.optString("theme", "");
+        r.themeName = o.optString("theme_name", "");
+        Object hs = o.opt("hot_score");
+        r.hotScore = (hs == null || hs == JSONObject.NULL) ? null : o.optDouble("hot_score", 0);
+        Object hr = o.opt("hot_rank");
+        r.hotRank = (hr == null || hr == JSONObject.NULL) ? null : o.optInt("hot_rank", 0);
+        Object zt = o.opt("zt");
+        r.zt = (zt == null || zt == JSONObject.NULL) ? null : o.optInt("zt", 0);
+        JSONArray tg = o.optJSONArray("soft");
+        for (int k = 0; tg != null && k < tg.length(); k++) {
+            String t = tg.optString(k, "");
+            if (!t.isEmpty()) r.soft.add(t);
+        }
+        JSONArray hd = o.optJSONArray("hard");
+        for (int k = 0; hd != null && k < hd.length(); k++) {
+            String t = hd.optString(k, "");
+            if (!t.isEmpty()) r.hard.add(t);
+        }
+        return r;
     }
 
     /** 读逐日对比台账（strong_daily.json）；缺表留空，不补 0、不造数。 */
@@ -792,6 +812,7 @@ public final class Strong {
     public static List<Row> shouyin() { return SY; }
 
     public static List<Row> cyb() { return CYB; }
+    public static List<Row> cybRisk() { return CYB_RISK; }
 
     public static boolean cybOk() { return cybOk; }
 

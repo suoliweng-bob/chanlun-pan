@@ -1043,7 +1043,7 @@
    },
    "risk": "",
    "related": [],
-   "last_ver": "11.37.42"
+   "last_ver": "11.37.43"
   },
   {
    "id": "F-053",
@@ -4403,7 +4403,7 @@
    "code": "ScanLog.java; ScanEngine.runOnce(auto); ScanLogActivity.java; Router.K_SCANLOG; StScanPoolActivity 顶部摘要",
    "spec": "10.2.0：每天只记 15:05 自动扫描那一轮（ScanEngine.markDone 保证一天一次），手动扫描完全不进台账。每条记时点、扫了多少只、可做/相关/观察/达线各多少，以及当轮候选代码+等级+名称。台账页按日期倒序、一天一行可展开，块头写「MM-dd 周X · 时点 · 扫 N · 可做 N · 达线 N」，展开看当轮名单并可进详情，前一日没出现过的标「新进」。自动扫描失败也留一条并写原因，不写成「扫了 0 只」。按月分键存 scan_log_YYYYMM，保留最近 4 个自然月。",
    "since": "10.2.0",
-   "last_ver": "11.37.11",
+   "last_ver": "11.37.43",
    "status": "active",
    "checks": [
     "每天一轮扫描落台账（自动或手动都算）",
@@ -5635,7 +5635,7 @@
     "date": "2026-12-23",
     "result": "manual"
    },
-   "last_ver": "11.37.42"
+   "last_ver": "11.37.43"
   },
   {
    "id": "F-230",
@@ -5665,7 +5665,7 @@
     "date": "2026-12-23",
     "result": "manual"
    },
-   "last_ver": "11.37.42"
+   "last_ver": "11.37.43"
   },
   {
    "id": "F-231",
@@ -5781,7 +5781,7 @@
     "date": "2026-12-23",
     "result": "manual"
    },
-   "last_ver": "11.37.42"
+   "last_ver": "11.37.43"
   },
   {
    "id": "F-235",
@@ -5801,7 +5801,7 @@
     "主页妖股池入口可正常打开台账页；缺表仍走空态兜底，不崩",
     "未改四态分层、入选闸门、成妖口径与事件流规则"
    ],
-   "last_ver": "11.37.42",
+   "last_ver": "11.37.43",
    "last_check": {
     "date": "2026-12-23",
     "result": "manual"

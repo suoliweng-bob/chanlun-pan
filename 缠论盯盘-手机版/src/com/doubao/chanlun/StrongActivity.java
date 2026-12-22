@@ -466,7 +466,7 @@ public class StrongActivity extends Activity {
         for (Strong.DDay d : Strong.dailyDays()) t3 += d.rows.size();
         String[] labels = {TAB_NAMES[0] + " " + t1, TAB_NAMES[1] + " " + t2,
                 TAB_NAMES[2] + " " + t3, TAB_NAMES[3] + " " + Strong.settled().size(),
-                TAB_NAMES[4] + " " + Strong.cyb().size()};
+                TAB_NAMES[4] + " " + (Strong.cyb().size() + Strong.cybRisk().size())};
         for (int i = 0; i < tabs.size(); i++) tabs.get(i).setText(labels[i]);
     }
 
@@ -1324,7 +1324,8 @@ public class StrongActivity extends Activity {
     /** 创业板次日观察：低位未连板 + 资金/公告/题材事实陈列；独立于强榜两池与妖股池，纯观察不出买卖点。 */
     void renderCyb(LinearLayout pane) {
         List<Strong.Row> rows = Strong.cyb();
-        if (rows.isEmpty()) {
+        List<Strong.Row> risk = Strong.cybRisk();
+        if (rows.isEmpty() && risk.isEmpty()) {
             pane.addView(States.blank(this, "创业板次日观察尚未生成", "低位未连板 · 次日观察；缺表留空，不补 0、不造数"));
             return;
         }
@@ -1332,13 +1333,20 @@ public class StrongActivity extends Activity {
         head.setText("低位未连板 · 次日观察，纯陈列不构成买卖建议；资金为席位/资金流事实标注。");
         head.setPadding(0, dp(2), 0, dp(6));
         pane.addView(head);
-        for (Strong.Row r : rows) pane.addView(cybRow(r));
+        for (Strong.Row r : rows) pane.addView(cybRow(r, false));
+        if (!risk.isEmpty()) {
+            TextView g = mk(11, STOP, true);
+            g.setText("公告风险区 · 命中减持/解禁/预亏/问询/停牌/退市风险，仅陈列类别与日期，不做利好利空叙事");
+            g.setPadding(dp(2), dp(6), dp(2), dp(3));
+            pane.addView(g);
+            for (Strong.Row r : risk) pane.addView(cybRow(r, true));
+        }
     }
 
-    View cybRow(final Strong.Row r) {
+    View cybRow(final Strong.Row r, final boolean risk) {
         LinearLayout card = new LinearLayout(this);
         card.setOrientation(LinearLayout.VERTICAL);
-        card.setBackgroundColor(CARD);
+        card.setBackgroundColor(risk ? HD : CARD);
         card.setPadding(dp(10), dp(6), dp(10), dp(6));
         LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
@@ -1388,6 +1396,7 @@ public class StrongActivity extends Activity {
             });
             meta.addView(bk);
         }
+        for (String h : r.hard) cybHardChip(meta, h);
         StringBuilder s1 = new StringBuilder();
         if (!r.themeName.isEmpty()) s1.append(r.themeName);
         if (r.hotRank != null) s1.append(s1.length() > 0 ? " · " : "").append("热度 #").append(r.hotRank);
@@ -1426,6 +1435,14 @@ public class StrongActivity extends Activity {
     private void cybRoleChip(LinearLayout row, String label, int color, boolean on) {
         if (!on) return;
         TextView t = mk(10, color, true);
+        t.setText(label);
+        t.setPadding(dp(6), dp(1), dp(6), dp(1));
+        row.addView(t);
+    }
+
+    /** 公告硬事件红标（风险区事实类别，非利好利空叙事）。 */
+    private void cybHardChip(LinearLayout row, String label) {
+        TextView t = mk(10, STOP, true);
         t.setText(label);
         t.setPadding(dp(6), dp(1), dp(6), dp(1));
         row.addView(t);

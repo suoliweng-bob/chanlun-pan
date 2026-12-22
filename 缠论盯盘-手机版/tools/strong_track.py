@@ -353,8 +353,9 @@ def run(dry=False, selftest=False):
 
     pb = load_json(os.path.join(A, "pullback.json"), {})
     sy = load_json(os.path.join(A, "shouyin.json"), {})
+    cyb = load_json(os.path.join(A, "cyb_next.json"), {})
     BOARD_MAP = board_map()
-    d0 = str(pb.get("day") or sy.get("day") or "").replace("-", "")
+    d0 = str(pb.get("day") or sy.get("day") or cyb.get("day") or "").replace("-", "")
     if len(d0) != 8:
         print("强榜日期异常：%r" % d0)
         return 1
@@ -368,27 +369,38 @@ def run(dry=False, selftest=False):
 
     days = {x["d"]: x for x in track.get("days", [])}
 
-    # 1) 记账：当天候选落盘（pool: pb 回踩承接 / sy 首阴回调）
-    if d0 not in days:
-        rows = []
-        seen = {}
-        for pool, tbl in (("pb", pb), ("sy", sy)):
-            for r in (tbl.get("rows") or []):
-                code = r.get("code", "")
-                if code in seen:
-                    # 同一票双族命中（断板回踩 + 首阴）：合并 pool 标签，不重复计样本
-                    seen[code]["pool"] = "+".join(sorted({seen[code]["pool"], pool}))
-                    continue
-                rec = {"c": code, "nm": r.get("name", ""), "pool": pool,
-                       "tier": r.get("tier", 4), "prev_lu": r.get("prev_lu", 0),
-                       "f5": r.get("f5", 0.0), "ch": r.get("ch", 0.0),
-                       "board": r.get("bname", "") or BOARD_MAP.get(code, "")}
-                seen[code] = rec
-                rows.append(rec)
-        days[d0] = {"d": d0, "ts": datetime.now().strftime("%Y-%m-%d %H:%M"), "rows": rows}
-        print("记账 %s：%d 只" % (d0, len(rows)))
-    else:
-        print("记账 %s：已存在（%d 只），跳过" % (d0, len(days[d0]["rows"])))
+    # 1) 记账：当天候选落盘（pool: pb 回踩承接 / sy 首阴回调 / cyb 创业板次日观察）。
+    # 幂等：已有批次不覆盖历史字段，只按 code 合并补入新池成员与 pool 标签；风险区票不入台账。
+    existing = {r["c"]: r for r in days.get(d0, {}).get("rows", [])}
+    rows = []
+    seen = {}
+    for pool, tbl in (("pb", pb), ("sy", sy), ("cyb", cyb)):
+        for r in (tbl.get("rows") or []):
+            code = r.get("code", "")
+            if code in existing:
+                # 历史已入账：补 pool 标签，不回改其档位/收益等字段
+                old = existing[code]
+                parts = set(old["pool"].split("+"))
+                parts.add(pool)
+                old["pool"] = "+".join(sorted(parts))
+                if code not in seen:
+                    seen[code] = old
+                    rows.append(old)
+                continue
+            if code in seen:
+                # 同一票多源命中（断板回踩 + 首阴 + 创业板观察）：合并 pool 标签，不重复计样本
+                parts = set(seen[code]["pool"].split("+"))
+                parts.add(pool)
+                seen[code]["pool"] = "+".join(sorted(parts))
+                continue
+            rec = {"c": code, "nm": r.get("name", ""), "pool": pool,
+                   "tier": r.get("tier", 4), "prev_lu": r.get("prev_lu", 0),
+                   "f5": r.get("f5", 0.0), "ch": r.get("ch", 0.0),
+                   "board": r.get("bname", "") or BOARD_MAP.get(code, "")}
+            seen[code] = rec
+            rows.append(rec)
+    days[d0] = {"d": d0, "ts": datetime.now().strftime("%Y-%m-%d %H:%M"), "rows": rows}
+    print("记账 %s：%d 只（含历史入账合并）" % (d0, len(rows)))
 
     if selftest:
         # 注入 20261211 三条已知记录，验证 T+1/T+4 结算数学

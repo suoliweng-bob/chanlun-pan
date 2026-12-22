@@ -228,6 +228,10 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 .cy-org{color:var(--gold);border:1px solid var(--gold)}
 .cy-nth{color:#57C98A;border:1px solid #57C98A}
 .cy-soft{color:var(--t2);background:var(--panel2)}
+.cy-hd{color:#E06C6C;border:1px solid #E06C6C;background:rgba(224,108,108,.08)}
+.cyb-risk{border-left:3px solid #E06C6C}
+.cyb-group{padding:8px 10px 2px;font-size:12px;color:var(--t2);display:flex;gap:10px;align-items:center}
+.cyb-group .cy-note{font-size:10px;color:var(--t3)}
 .stcell{min-width:0}
 .stcell .r{text-align:right}
 .st-sub{font-size:9.5px;color:var(--t2);text-align:right;margin-top:1px}
@@ -8123,11 +8127,13 @@ function cybRoleTags(r){
   });
   return out.join("")||'<span class="sub">—</span>';
 }
-function cybRowHtml(r,i){
+function cybRowHtml(r,i,risk){
   var pool=(SH&&SH.pool&&SH.pool.indexOf(r.code)>=0);
   var themeName=r.theme_name||r.theme||"—";
   var hot=(r.hot_rank==null)?"—":("热度 #"+r.hot_rank+(r.zt!=null?" · 涨停 "+r.zt:""));
-  var soft=(r.soft&&r.soft.length)?r.soft.map(function(x){return '<span class="sttag cy-soft">'+esc(x)+'</span>';}).join(""):'<span class="sub">—</span>';
+  var hd=(r.hard&&r.hard.length)?r.hard.map(function(x){return '<span class="sttag cy-hd">'+esc(x)+'</span>';}).join(""):"";
+  var soft=(r.soft&&r.soft.length)?r.soft.map(function(x){return '<span class="sttag cy-soft">'+esc(x)+'</span>';}).join(""):"";
+  var ann=hd+soft||'<span class="sub">—</span>';
   var sub='<div class="strow cybrow cy-sub" data-code="'+esc(r.code)+'">'
     +'<span class="sub">20日均额 '+(r.amt==null?"—":Number(r.amt).toFixed(2)+"亿")+'</span>'
     +'<span class="sub">距MA5 '+(r.ma5d==null?"—":pct(r.ma5d))+'</span>'
@@ -8135,7 +8141,7 @@ function cybRowHtml(r,i){
     +'<span class="sub">5日主力 '+(r.f5==null?"—":Number(r.f5).toFixed(2)+"亿")+'</span>'
     +(pool?'<span class="st-add in">已在池</span>':'<span class="sub">不在观察池</span>')
     +'</div>';
-  var main='<div class="strow cybrow '+(pool?"pool":"nopool")+'" data-code="'+esc(r.code)+'" title="'+(pool?"点进个股详情":"该票不在当前观察池，仅形态观察")+'">'
+  var main='<div class="strow cybrow '+(risk?"cyb-risk ":"")+(pool?"pool":"nopool")+'" data-code="'+esc(r.code)+'" title="'+(pool?"点进个股详情":"该票不在当前观察池，仅形态观察")+'">'
     +'<div class="r num">'+(i+1)+'</div>'
     +'<div class="code">'+esc(r.code)+'</div>'
     +'<div class="name" title="'+esc(r.name)+'">'+esc(r.name)+'</div>'
@@ -8147,7 +8153,7 @@ function cybRowHtml(r,i){
     +'<div class="r '+cls(r.f5)+'">'+(r.f5==null?"—":Number(r.f5).toFixed(2))+'</div>'
     +'<div class="st-tags">'+cybRoleTags(r)+'</div>'
     +'<div class="dim">'+hot+'</div>'
-    +'<div class="st-tags">'+soft+'</div>'
+    +'<div class="st-tags">'+ann+'</div>'
     +'</div>';
   return main+sub;
 }
@@ -8156,16 +8162,24 @@ function renderCyb(){
   var sp=$("st-cyb-speed");
   var cy=(STRONG&&STRONG.cyb)||{};
   var rows=cy.rows||[];
+  var risk=cy.risk||[];
   if(sp){
     sp.innerHTML='<span class="kv">观察 <b>'+rows.length+'</b></span>'
+      +'<span class="kv">风险区 <b>'+risk.length+'</b></span>'
       +'<span class="kv">低位未连板 · 次日观察</span>'
       +'<span class="dim">资金为席位/资金流事实陈列，不构成买卖建议；短线交易风险大。</span>';
   }
-  if(!rows.length){
+  if(!rows.length && !risk.length){
     box.innerHTML='<div class="empty">今日没有低位观察票<br><span style="color:#5F6E7E">空就是空，不是取数失败</span></div>'; return;
   }
   var h="";
-  rows.forEach(function(r,i){ h+=cybRowHtml(r,i); });
+  if(rows.length){
+    rows.forEach(function(r,i){ h+=cybRowHtml(r,i,false); });
+  }
+  if(risk.length){
+    h+='<div class="cyb-group"><span>公告风险区</span><span class="cy-note">命中减持/解禁/预亏/问询/停牌/退市风险，仅陈列类别与日期，不做利好利空叙事</span></div>';
+    risk.forEach(function(r,i){ h+=cybRowHtml(r,i,true); });
+  }
   box.innerHTML=h;
   var trs=box.querySelectorAll(".strow");
   for(var j=0;j<trs.length;j++){
