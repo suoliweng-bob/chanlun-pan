@@ -570,11 +570,12 @@ public class StrongActivity extends Activity {
         for (int k = 0; k < 4; k++) {
             final int n = cnt[k];
             final String key = keys[k];
-            TextView cell = mtxCell(n, false);
+            List<Strong.DRow> grp = pickLu(rows, key);
+            LinearLayout cell = mtxStockCell(n, false, grp);
             cell.setClickable(true);
             cell.setOnClickListener(new View.OnClickListener() {
                 @Override public void onClick(View v) {
-                    linkPickDialog(lab + " · " + key + "板", pickTier(rows, key));
+                    linkPickDialog(lab + " · " + key + "板", pickLu(rows, key));
                 }
             });
             rr.addView(cell);
@@ -615,6 +616,12 @@ public class StrongActivity extends Activity {
     private List<Strong.DRow> pickTier(List<Strong.DRow> rows, String key) {
         List<Strong.DRow> out = new ArrayList<Strong.DRow>();
         for (Strong.DRow r : rows) if (mtxTierKey(r.tier).equals(key)) out.add(r);
+        return out;
+    }
+    /* 高度卡按板高 lu（prev_lu 连板数）分组，与后端 height_dist 同口径；非 tier 承接档 */
+    private List<Strong.DRow> pickLu(List<Strong.DRow> rows, String key) {
+        List<Strong.DRow> out = new ArrayList<Strong.DRow>();
+        for (Strong.DRow r : rows) if (hgtKey(r.lu).equals(key)) out.add(r);
         return out;
     }
     private List<Strong.DRow> pickOvt(List<Strong.DRow> rows, String key) {
@@ -695,6 +702,8 @@ public class StrongActivity extends Activity {
 
     /** T9/G6 档位键：tier≥4 归一 ≥4，缺档按 ≥4（与 PC tierKey 同口径），不造空。 */
     static String mtxTierKey(int tier) { return tier >= 4 ? ">=4" : String.valueOf(tier); }
+    /* 板高键：lu=prev_lu，≥4 归一 >=4 */
+    static String hgtKey(int lu) { return lu >= 4 ? ">=4" : String.valueOf(lu); }
 
     /** 承接档迁移矩阵：昨档（纵）× 今档（横）计数；格内不塞均幅/胜率（小样本纪律）；点按格弹票名。 */
     private View matrixBlock(Strong.DLink lk, Map<String, List<Strong.DRow>> daysMap,
@@ -722,7 +731,8 @@ public class StrongActivity extends Activity {
             for (final String ck : cols) {
                 final int n = row == null ? 0 : row.get(ck);
                 boolean out = "out".equals(ck);
-                TextView cell = mtxCell(n, out);
+                List<Strong.DRow> grp = pickMtx(prevRows, cur, pk, ck);
+                LinearLayout cell = mtxStockCell(n, out, grp);
                 cell.setClickable(true);
                 cell.setOnClickListener(new View.OnClickListener() {
                     @Override public void onClick(View v) {
@@ -771,6 +781,35 @@ public class StrongActivity extends Activity {
         if (out && n > 0) t.setTextColor(STOP);
         t.setText(txt);
         return t;
+    }
+
+    /** 对照格：计数行 + 直显票名清单（nm+c + 涨幅，点票名进详情）；空组不出清单行。 */
+    private LinearLayout mtxStockCell(int n, boolean out, List<Strong.DRow> rows) {
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setLayoutParams(new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+        box.addView(mtxCell(n, out));
+        if (rows == null) return box;
+        for (final Strong.DRow x : rows) {
+            LinearLayout pl = new LinearLayout(this);
+            pl.setOrientation(LinearLayout.HORIZONTAL);
+            pl.setPadding(dp(2), dp(1), dp(2), dp(1));
+            TextView nm = mk(9, TX, false);
+            nm.setText(x.nm + " " + x.c);
+            nm.setLayoutParams(new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1));
+            pl.addView(nm);
+            TextView ch = mk(9, chColor(x.ch), true);
+            ch.setText(signed(x.ch) + "%");
+            pl.addView(ch);
+            pl.setClickable(true);
+            pl.setOnClickListener(new View.OnClickListener() {
+                @Override public void onClick(View v) {
+                    startActivity(Router.detail(StrongActivity.this, x.c));
+                }
+            });
+            box.addView(pl);
+        }
+        return box;
     }
 
     /** T2 题材链纵向流：按板块归并，链头标状态，节点按日串联；只读观察，弱 edge 不进选型。 */

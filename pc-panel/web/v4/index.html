@@ -366,12 +366,15 @@ details.std-chain-fold[open]>summary::before{content:"▾"}
 .lk-funnel b{color:var(--t1);font-weight:600}
 .lk-arrow{color:var(--t3)}
 .lk-legend{font-size:9.5px;color:var(--t3);line-height:1.5}
-.lk-mtx{display:grid;grid-template-columns:52px repeat(4,minmax(0,1fr)) 1.1fr;gap:2px 8px;align-items:center;font-size:10px;color:var(--t3);margin-top:5px}
+.lk-mtx{display:grid;grid-template-columns:52px repeat(4,minmax(0,1fr)) 1.1fr;gap:2px 8px;align-items:start;font-size:10px;color:var(--t3);margin-top:5px}
 .lk-mtx .m-lab{color:var(--t2)}
-.lk-mtx .m-cell{background:var(--panel3);border-radius:3px;text-align:center;padding:2px 0;color:var(--t1)}
+.lk-mtx .m-cell{background:var(--panel3);border-radius:3px;text-align:left;padding:3px 5px;color:var(--t1);display:flex;flex-direction:column;gap:2px}
 .lk-mtx .m-cell.small{color:var(--t3)}
 .lk-mtx .m-cell.zero{opacity:.38}
 .lk-mtx .m-cell.out{background:var(--panel2)}
+.lk-mtx .m-n{font-size:10px;color:var(--t1);text-align:center}
+.lk-mtx .m-list,.lk-hgt .h-list{display:flex;flex-direction:column;gap:1px}
+.lk-mtx .m-list .lk-pline,.lk-hgt .h-list .lk-pline{font-size:9.5px}
 .lk-mtx .m-cap{font-size:9.5px;color:var(--t3);line-height:1.5;margin-top:2px}
 .lk-dual{display:grid;grid-template-columns:1fr 56px 1fr;gap:6px 6px}
 .lk-col{display:flex;flex-direction:column;gap:4px}
@@ -410,9 +413,11 @@ details.std-chain-fold[open]>summary::before{content:"▾"}
 .lk-pnm .code{color:var(--t3);margin-left:4px}
 .lk-tip{font-size:9.5px;color:var(--t3);padding:2px 0}
 /* 高度横条 */
-.lk-hgt{display:grid;grid-template-columns:52px repeat(4,minmax(0,1fr));gap:2px 8px;align-items:center;font-size:10px;color:var(--t3)}
+.lk-hgt{display:grid;grid-template-columns:52px repeat(4,minmax(0,1fr));gap:2px 8px;align-items:start;font-size:10px;color:var(--t3)}
 .lk-hgt .h-lab{color:var(--t2)}
-.lk-hgt .h-cell{background:var(--panel2);border-radius:3px;padding:3px 6px;display:flex;align-items:center;gap:6px}
+.lk-hgt .h-cell{background:var(--panel2);border-radius:3px;padding:3px 6px;display:flex;flex-direction:column;gap:3px}
+.lk-hgt .h-cell.h-head{flex-direction:row;justify-content:center;color:var(--t2);padding:3px 0}
+.lk-hgt .h-top{display:flex;align-items:center;gap:6px}
 .lk-hgt .h-barwrap{flex:1;height:8px;background:var(--panel3);border-radius:2px;overflow:hidden}
 .lk-hgt .lk-bar{display:block;height:100%;background:var(--blue);border-radius:2px}
 .lk-hgt .h-num{font-size:10px;color:var(--t1);min-width:14px;text-align:right}
@@ -7544,7 +7549,7 @@ function bindIndlk(row){
 }
 function bindStdRows(box){
   if(!box) return;
-  var rows=box.querySelectorAll(".std-row");
+  var rows=box.querySelectorAll(".std-row, .lk-row[data-code]");
   for(var j=0;j<rows.length;j++){
     var row=rows[j];
     var c=row.getAttribute("data-code");
@@ -7713,12 +7718,15 @@ function renderChains(){
 var LK_KEYS=["1","2","3",">=4"];
 function lkHgtRow(h){ h=h||{}; return [["1",h["1"]||0],["2",h["2"]||0],["3",h["3"]||0],[">=4",h[">=4"]||0]]; }
 function tierKey(t){ t=(t==null?4:t); return t>=4?">=4":String(t); }
+/* 板高键：lu=prev_lu（连板数），与后端 height_dist 同口径；≥4 归一 >=4 */
+function hgtKey(lu){ lu=(lu==null?0:lu); return lu>=4?">=4":String(lu); }
 
 /* 组内票名本地回查：by=tier/ovt；空返 []，不补 0、不造数 */
 function lkPick(rows, by, key){
   var out=[];
   (rows||[]).forEach(function(r){
     if(by==="tier" && tierKey(r.tier)===key) out.push(r);
+    else if(by==="lu" && hgtKey(r.lu)===key) out.push(r);
     else if(by==="ovt" && r.ovt===key) out.push(r);
   });
   return out;
@@ -7730,17 +7738,26 @@ function lkPickHtml(rows){
       +'<span class="'+cls(r.ch)+'">'+stdSigned(r.ch)+'%</span></div>';
   }).join("");
 }
+/* 格子内直显票名清单：轻量行挂 data-code，复用 std-row 进详情链路；空组不出清单行 */
+function lkRowsHtml(rows){
+  if(!rows||!rows.length) return "";
+  return rows.map(function(r){
+    return '<div class="lk-pline lk-row" data-code="'+esc(r.c||"")+'" title="'+esc((SH&&SH.pool&&SH.pool.indexOf(r.c)>=0)?"点进个股详情":"该票不在当前观察池，仅形态观察")+'">'
+      +'<span class="lk-pnm">'+esc(r.nm||"")+'<span class="code">'+esc(r.c||"")+'</span></span>'
+      +'<span class="'+cls(r.ch)+'">'+stdSigned(r.ch)+'%</span></div>';
+  }).join("");
+}
 /* 承接档迁移矩阵：昨档（纵）× 今档（横）计数；悬浮回查票名，格内不塞均幅/胜率（小样本纪律） */
 function lkMatrix(daysMap, lk){
   var prevRows=(daysMap&&daysMap[lk.dp])||[], curRows=(daysMap&&daysMap[lk.dc])||[];
   var cur={}; curRows.forEach(function(r){ cur[r.c]=r; });
   var cols=LK_KEYS.concat(["out"]), M={};
-  LK_KEYS.forEach(function(pk){ M[pk]={}; cols.forEach(function(ck){ M[pk][ck]={n:0}; }); });
+  LK_KEYS.forEach(function(pk){ M[pk]={}; cols.forEach(function(ck){ M[pk][ck]={n:0,rows:[]}; }); });
   var prevN=0, repeatN=0;
   prevRows.forEach(function(r){
     var pk=tierKey(r.tier), ck=cur[r.c]?tierKey(cur[r.c].tier):"out";
     if(!M[pk]) return;
-    M[pk][ck].n++; prevN++;
+    M[pk][ck].n++; M[pk][ck].rows.push(r); prevN++;
     if(ck!=="out") repeatN++;
   });
   var head='<div class="m-lab">昨＼今</div>'+cols.map(function(c){
@@ -7750,28 +7767,32 @@ function lkMatrix(daysMap, lk){
   LK_KEYS.forEach(function(pk){
     body+='<div class="m-lab">'+pk+"板</div>";
     cols.forEach(function(ck){
-      var n=M[pk][ck].n, zero=n===0, small=n>0&&n<40;
+      var cell=M[pk][ck], n=cell.n, zero=n===0, small=n>0&&n<40;
       body+='<div class="m-cell lk-hit'+(zero?" zero":"")+(small?" small":"")+(ck==="out"?" out":"")+'"'
-        +' data-by="mtx" data-pk="'+pk+'" data-ck="'+ck+'">'+n+(small?"*":"")+'</div>';
+        +' data-by="mtx" data-pk="'+pk+'" data-ck="'+ck+'">'
+        +'<div class="m-n">'+n+(small?"*":"")+'</div>'
+        +'<div class="m-list">'+lkRowsHtml(cell.rows)+'</div></div>';
     });
   });
   return {html:'<div class="lk-mtx">'+head+body+'</div>', prevN:prevN, repeatN:repeatN, cur:cur};
 }
 /* 连板高度前后对比：昨/今两行横条，条长按占比，板数梯度靠列顺序 */
-function lkHgtCard(hP, hC){
+function lkHgtCard(hP, hC, prevRows, curRows){
   var max=1; [].concat(hP,hC).forEach(function(x){ if(x[1]>max) max=x[1]; });
-  function row(lab, arr, src){
+  function row(lab, arr, src, rows){
     var cells=arr.map(function(x){
       var n=x[1], w=Math.round(n/max*100);
       var bar=n>0?'<span class="lk-bar" style="width:'+w+'%"></span>':'';
+      var grp=lkPick(rows, "lu", x[0]);
       return '<div class="h-cell lk-hit" data-by="hgt" data-src="'+src+'" data-key="'+x[0]+'">'
-        +'<div class="h-barwrap">'+bar+'</div><span class="h-num">'+n+'</span></div>';
+        +'<div class="h-top"><div class="h-barwrap">'+bar+'</div><span class="h-num">'+n+'</span></div>'
+        +'<div class="h-list">'+lkRowsHtml(grp)+'</div></div>';
     }).join("");
     return '<div class="h-lab">'+lab+'</div>'+cells;
   }
   return '<div class="lk-hgt">'
-    +'<div class="h-lab"></div><div class="h-cell">1板</div><div class="h-cell">2板</div><div class="h-cell">3板</div><div class="h-cell">≥4板</div>'
-    +row("昨日",hP,"prev")+row("今日",hC,"cur")+'</div>';
+    +'<div class="h-lab"></div><div class="h-cell h-head">1板</div><div class="h-cell h-head">2板</div><div class="h-cell h-head">3板</div><div class="h-cell h-head">≥4板</div>'
+    +row("昨日",hP,"prev",prevRows)+row("今日",hC,"cur",curRows)+'</div>';
 }
 /* T+1 去向档卡：六档条带，均幅红绿、胜率、只数；小样本置灰标 *，只陈列不下结论 */
 var LK_OVT_ORDER=["strong","hold","flat","down","weak","broken"];
@@ -7794,6 +7815,7 @@ function lkOvtCard(os){
 function lkOverview(lk, daysMap){
   var mt=lkMatrix(daysMap, lk);
   var hP=lkHgtRow(lk.h_prev), hC=lkHgtRow(lk.h_cur);
+  var prevRows=(daysMap[lk.dp])||[], curRows=(daysMap[lk.dc])||[];
   var repN=(lk.repeat||[]).length, relN=(lk.relay||[]).length;
   var outN=mt.prevN-mt.repeatN;
   var tip='跨批对照为两批之间事后分布；格内 n&lt;40 为小样本只陈列不下结论；T+1 去向为事后回溯，非未来传导，不构成买卖建议。价位与信号均为观察参考，非指令、非目标价、不承诺收益。';
@@ -7809,7 +7831,7 @@ function lkOverview(lk, daysMap){
     +'<span>昨批 <b>'+mt.prevN+'</b> 只</span><span class="lk-arrow">→</span><span>今批 <b>'+(lk.n_cur||0)+'</b> 只</span>'
     +'<span class="lk-fnote">复现 <b>'+repN+'</b> · 同板接力 <b>'+relN+'</b> 组 · 掉出 <b>'+outN+'</b></span></div>'
     +'<div class="lk-panel"><div class="lk-ptitle">连板高度前后对比</div>'
-    +lkHgtCard(hP,hC)
+    +lkHgtCard(hP,hC,prevRows,curRows)
     +'<div class="lk-mtxlab">承接档迁移（昨档 × 今档）</div>'+mt.html+'</div>'
     +lkOvtCard(lk.ovt_stat||{})
     +'</div>';
@@ -7885,7 +7907,7 @@ function lkHoverRows(el, daysMap, lk){
   var prevRows=(daysMap[lk.dp])||[], curRows=(daysMap[lk.dc])||[];
   if(by==="hgt"){
     var src=el.getAttribute("data-src");
-    return lkPick(src==="prev"?prevRows:curRows, "tier", key);
+    return lkPick(src==="prev"?prevRows:curRows, "lu", key);
   }
   if(by==="ovt") return lkPick(prevRows, "ovt", key);
   if(by==="mtx"){
