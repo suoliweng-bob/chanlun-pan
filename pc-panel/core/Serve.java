@@ -27,8 +27,8 @@ public class Serve {
        两边的功能集合、发布节奏都不一样，硬合并只会让"这是哪个端的问题"更难问清。
        前端顶栏那个 "ver v12" 是**数据版本号**（每跑一轮 +1），跟这个不是一回事，
        容易看错，所以顶栏改叫"参数"，产品版本挪到设置页「关于」。 */
-    static final String APP = "4.15.11";
-    static final String BUILD = "20261221";
+    static final String APP = "4.15.12";
+    static final String BUILD = "20261222";
     static volatile int V = 0;          // 数据版本号，前端靠它判断要不要重拉
     static volatile int CYCLE = 0;      // 已成功跑过几轮
     static volatile int NEXT = 0;       // 距下一轮还有几秒（-1 = 不自动跑）
@@ -3197,6 +3197,28 @@ public class Serve {
     }
 
     /** 单日榜：lhb.json 原样（含买卖五档，E6 的买卖对照表就吃这份） */
+    /**
+     * 资金榜补现价：按 code 批量取一次行情快照，给各行注入 px（现价，round2）。
+     * 只补客观行情价，不取/不改涨幅口径；取不到价留空，不编 0、不猜。
+     */
+    static void attachPx(java.util.List<org.json.JSONObject> list) {
+        if (list == null || list.isEmpty()) return;
+        java.util.List<String> codes = new java.util.ArrayList<String>();
+        for (org.json.JSONObject y : list) {
+            String c = y.optString("c", "");
+            if (c.length() == 6) codes.add(c);
+        }
+        if (codes.isEmpty()) return;
+        Map<String, String[]> qt = qtRaw(codes);
+        for (org.json.JSONObject y : list) {
+            String c = y.optString("c", "");
+            String[] ff = qt.get(Data.mkt(c) + c);
+            if (ff == null) continue;
+            double px = Fmt.num(ff[3]);
+            if (px > 0) y.put("px", round2(px));
+        }
+    }
+
     static String[] moneyToday(int win) {
         if (win > 1) return moneyMulti(win);
         org.json.JSONObject d = lhbDoc();
@@ -3239,8 +3261,7 @@ public class Serve {
                 y.put("northn", x.optInt("northn", 0));
                 y.put("brkn", x.optInt("brkn", 0));
                 y.put("top1", x.has("top1") ? x.optDouble("top1", -1) : -1);
-                y.put("prob", x.has("prob") && !x.isNull("prob")
-                        ? x.optDouble("prob", -1) : -1);
+                // prob(3日胜率概率) 已按合规口径下线，后端不再透传；台账原值保留不动
                 y.put("lb", x.optInt("lb", -1));
                 y.put("m20", x.has("m20") && !x.isNull("m20")
                         ? x.optDouble("m20", 0) : org.json.JSONObject.NULL);
@@ -3265,6 +3286,7 @@ public class Serve {
                 return Double.compare(b.optDouble("net", 0), a.optDouble("net", 0));
             }
         });
+        attachPx(tmp);
         org.json.JSONArray rows = new org.json.JSONArray();
         for (org.json.JSONObject y : tmp) rows.put(y);
         o.put("rows", rows);
@@ -3350,6 +3372,7 @@ public class Serve {
                 return r != 0 ? r : Integer.compare(b.optInt("n", 0), a.optInt("n", 0));
             }
         });
+        attachPx(tmp);
         org.json.JSONArray rows = new org.json.JSONArray();
         for (org.json.JSONObject y : tmp) rows.put(y);
         o.put("rows", rows);
@@ -4600,7 +4623,7 @@ public class Serve {
     static final String[][] EXP_PICK = {
             {"code", "代码"}, {"name", "名称"}, {"con", "概念"}, {"price", "现价"},
             {"chgp", "涨幅%"}, {"score", "评分"}, {"reg", "结构"}, {"dir30", "30分方向"},
-            {"dir60", "60分方向"}, {"buy", "买点"}, {"hold", "持有"}, {"stop", "止损"},
+            {"dir60", "60分方向"},
             {"sup30", "30分支撑"}, {"resist", "阻力"}, {"atr", "ATR"}, {"turn", "换手%"},
             {"amt", "成交额"}, {"mcap", "市值"}, {"status", "状态"}, {"ncWhy", "未成原因"}};
 
@@ -6796,9 +6819,9 @@ public class Serve {
         // 白名单：K 线、公告、六档之类的重字段不进这张表，否则 10 只就几十 KB
         // T-113：high/low/prev 也给出来——盯盘台要算"振幅 / 距今日高点"，
         // 三个数都是 4 位小数以内的小量，18 只票一共几百字节，不值当再开一个接口
-        String[] keep = {"code", "name", "price", "prev", "high", "low", "chgp", "tier", "score", "buy", "bonus",
-                "zg", "zd", "stop", "target", "t1w", "t2w", "t3w", "t4w", "dpos",
-                "res30", "sup30", "dir30", "ind", "amt", "turn", "vr", "mainr", "g", "hold",
+        String[] keep = {"code", "name", "price", "prev", "high", "low", "chgp", "tier", "score", "bonus",
+                "zg", "zd", "t1w", "t2w", "t3w", "t4w", "dpos",
+                "res30", "sup30", "dir30", "ind", "amt", "turn", "vr", "mainr", "g",
                 "mcap", "pe", "pb", "lb", "gap", "atr"};
         org.json.JSONArray out = new org.json.JSONArray();
         org.json.JSONObject v = viewOrJournal();

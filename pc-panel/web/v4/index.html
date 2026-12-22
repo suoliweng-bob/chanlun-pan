@@ -253,6 +253,10 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 .dm-ev-cond{font-size:10px;color:var(--t3);margin-top:1px}
 .dm-meta{margin-left:auto;display:flex;align-items:center;gap:10px;font-size:10.5px;color:var(--t2)}
 .dm-meta .sub{font-size:10px;color:var(--t3)}
+.dm-cond{display:inline-flex;align-items:center;gap:4px}
+.dm-grp{margin-top:6px}
+.dm-grp-t{font-size:11px;color:var(--t2);margin:2px 0 4px;padding-left:2px;border-left:2px solid var(--blue)}
+.dm-grp-t .dim{font-size:10px}
 .dm-traj{display:flex;gap:3px;margin-top:4px}
 .dm-traj i{width:20px;height:6px;border-radius:2px;display:block}
 .dm-traj-svg{margin-top:4px;display:block;overflow:visible}
@@ -810,6 +814,7 @@ html[data-theme="light"] .logbox .ln{color:#3C4A5A}
 .bc .n{color:var(--t1);flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .bw .bz{font-size:10px;color:#5F6E7E}
 .bc .p{font-variant-numeric:tabular-nums}
+.bc .px{color:var(--t1);font-variant-numeric:tabular-nums;font-size:11px}
 .bc .p.up{color:var(--up)} .bc .p.dn{color:var(--dn)} .bc .p.fl{color:var(--t3)}
 .bc.nop .n{color:var(--t3)}
 /* 成分 chip 里的净额：10px 灰底等宽，和涨跌幅并排但字号小一档——
@@ -913,7 +918,7 @@ html[data-theme="light"] .logbox .ln{color:#3C4A5A}
 }
 .rvhead b{color:var(--t1);font-size:12.5px}
 .rvsub{display:flex;align-items:center;gap:10px;padding:4px 10px;font-size:10.5px;color:var(--t3);border-bottom:1px solid var(--line)}
-.rvgrid{display:grid;grid-template-columns:76px minmax(96px,300px) 66px 66px 64px 50px 104px 74px 70px 70px 104px 1fr;
+.rvgrid{display:grid;grid-template-columns:76px minmax(96px,300px) 66px 66px 64px 50px 104px 74px 70px 1fr;
   font-size:11.5px}
 .rvgrid>div{padding:3px 6px;border-bottom:1px solid #12181F;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .rvgrid .hd{color:var(--t3);font-size:10.5px;background:#0E1319}
@@ -1735,16 +1740,12 @@ html[data-theme="light"] .mbx{background:#F1F5FB}
         <h4>判定</h4>
         <div class="kv"><span class="k">可做度</span><span class="v" id="r-tier">—</span></div>
         <div class="kv"><span class="k">结构分 / 加分</span><span class="v" id="r-score">—</span></div>
-        <div class="kv"><span class="k">买卖点</span><span class="v" id="r-buy">—</span></div>
-        <div class="kv"><span class="k">建议持有</span><span class="v" id="r-hold">—</span></div>
       </div>
       <div class="sec">
-        <h4>五价位</h4>
+        <h4>结构位置</h4>
         <div class="price5">
           <div class="kv"><span class="k">ZG 上沿</span><span class="v" id="r-zg">—</span></div>
           <div class="kv"><span class="k">ZD 下沿</span><span class="v" id="r-zd">—</span></div>
-          <div class="kv"><span class="k">清位</span><span class="v r" id="r-stop">—</span></div>
-          <div class="kv"><span class="k">目标</span><span class="v g" id="r-target">—</span></div>
           <div class="kv"><span class="k">位置</span><span class="v" id="r-dpos">—</span></div>
           <div class="kv"><span class="k">ATR</span><span class="v" id="r-atr">—</span></div>
         </div>
@@ -2440,12 +2441,9 @@ var COLS = [
   {k:"tier", t:"可做",   w:40,  a:"r", s:true},
   {k:"bonus",t:"加分",   w:40,  a:"r", s:true},
   {k:"score",t:"结构分", w:48,  a:"r", s:true},
-  {k:"buy",  t:"买卖点", w:78,  a:"l", s:true},
-  {k:"hold", t:"建议",   w:44,  a:"r", s:true},
   {k:"t1w",  t:"胜率",   w:46,  a:"r", s:true},
   {k:"zg",   t:"ZG",     w:54,  a:"r", s:true},
   {k:"zd",   t:"ZD",     w:54,  a:"r", s:true},
-  {k:"stop", t:"清位",   w:54,  a:"r", s:true},
   {k:"ind",  t:"板块",   w:88,  a:"l", s:true},
   {k:"vt",   t:"成交·换手·量比", w:104, a:"l", s:true},
   {k:"s30",  t:"30m",    w:46,  a:"l", s:true},
@@ -2457,7 +2455,7 @@ var COLS = [
    做法不是猜"哪列次要"，而是给每列一个开关：藏起来的列不参与表头、行、列宽计算，
    用户自己决定牺牲哪几列。1280 及以下第一次进来先套一套紧凑集，之后记用户的选择。 */
 var HIDDEN = {};
-var COMPACT_HIDE = ["zg", "zd", "s30", "hold"];
+var COMPACT_HIDE = ["zg", "zd", "s30"];
 function VC(){
   var a = [];
   for (var i=0;i<COLS.length;i++) if (!HIDDEN[COLS[i].k]) a.push(COLS[i]);
@@ -2643,14 +2641,6 @@ function renderRowStat(){
 }
 
 /* ---------------- 表格行 ---------------- */
-function bclsOf(buy){
-  buy = buy || "";
-  if (buy.indexOf("溢价")>=0) return "b-none";
-  if (buy.indexOf("卖")>=0) return "b-sell";
-  if (buy.indexOf("预警")>=0 || buy.indexOf("背驰")>=0) return "b-warn";
-  if (buy.indexOf("买")>=0 || buy.indexOf("反弹")>=0 || buy.indexOf("突破")>=0) return "b-buy";
-  return "b-none";
-}
 
 /**
  * 一格一个函数，rowHtml 只负责按 COLS 顺序拼。
@@ -2690,12 +2680,9 @@ var CELL = {
   },
   bonus:function(r){ return '<div class="r '+(r.bonus>0?"up":"dim")+'">'+(r.bonus==null?"—":r.bonus+"/5")+'</div>'; },
   score:function(r){ return '<div class="r">'+(r.score==null?"—":r.score)+'</div>'; },
-  buy:  function(r){ return '<div><span class="tag '+bclsOf(r.buy)+'">'+esc(r.buy||"—")+'</span></div>'; },
-  hold: function(r){ return '<div class="r '+(r.hold?"":"dim")+'">'+esc(r.hold||"—")+'</div>'; },
   t1w:  function(r){ return '<div class="r '+(r.t1w>=50?"up":"")+'">'+(r.t1w==null?"—":Number(r.t1w).toFixed(1))+'</div>'; },
   zg:   function(r){ return '<div class="r '+(r.zg?"":"dim")+'">'+fmt2(r.zg)+'</div>'; },
   zd:   function(r){ return '<div class="r '+((r.price>0&&r.zd>0&&r.price<r.zd)?"dn":"")+'">'+fmt2(r.zd)+'</div>'; },
-  stop: function(r){ return '<div class="r dim">'+fmt2(r.stop)+'</div>'; },
   ind:  function(r){ return '<div class="dim">'+esc(r.ind||"—")+'</div>'; },
   vt:   function(r){
     var h = '<div class="dim" data-k="vt">'+(r.amt==null?"—":Number(r.amt).toFixed(1)+"亿")+"·"
@@ -2758,12 +2745,12 @@ function msClear(){ MSET = {}; MSLAST = ""; MSARM = 0; msPaint(); }
 
 function msCopy(){
   var cs = msCodes(); if (!cs.length) return;
-  var h = ["代码","名称","现价","涨幅%","板块","成交额亿","换手%","量比","中枢ZG","中枢ZD","止损","目标"];
+  var h = ["代码","名称","现价","涨幅%","板块","成交额亿","换手%","量比","中枢ZG","中枢ZD"];
   var out = [h.join("\t")];
   for (var i=0;i<cs.length;i++){
     var r = rowOf(cs[i]) || {code:cs[i]};
     out.push([r.code||cs[i], r.name||"", nz(r.price), nz(r.chgp), r.ind||"",
-              nz(r.amt), nz(r.turn), nz(r.vr), nz(r.zg), nz(r.zd), nz(r.stop), nz(r.target)].join("\t"));
+              nz(r.amt), nz(r.turn), nz(r.vr), nz(r.zg), nz(r.zd)].join("\t"));
   }
   copyText(out.join("\n"), "已复制 " + cs.length + " 行（TSV）");
 }
@@ -2818,7 +2805,7 @@ var LSK_DIFF = "v4.diff.v2";
 function diffMark(rows, day){
   var cur = [];
   for (var i=0;i<rows.length;i++)
-    cur.push([rows[i].code, rows[i].tier || "", rows[i].buy || ""]);
+    cur.push([rows[i].code, rows[i].tier || ""]);
   var key = (day || "") + "|" + cur.map(function(x){ return x.join("~"); }).join(",");
   if (DIFF.key === key) return;          // 同一轮重复渲染：沿用上次结论
   var st = null;
@@ -3002,7 +2989,7 @@ function renderMarket(){
   for (var i=0;i<idx.length;i++){
     var x = idx[i];
     h += '<span class="ix"><span class="dim">'+esc(x.name)+'</span> '
-       + '<b class="'+cls(x.chgp)+'">'+Number(x.price).toFixed(2)+'</b>'
+       + '<b class="'+cls(x.chgp)+'">'+fmt2(x.price)+'</b>'
        + '<span class="'+cls(x.chgp)+'">'+pct(x.chgp)+'</span></span>';
   }
   h += '<i class="sep"></i>';
@@ -3278,12 +3265,8 @@ function renderRight(r){
   var t = TIER[r.tier] || [r.tier||"—",""];
   $("r-tier").innerHTML = '<span class="tag '+t[1]+'">'+esc(t[0])+'</span>';
   $("r-score").textContent = (r.score==null?"—":r.score) + " / " + (r.bonus==null?"—":r.bonus);
-  $("r-buy").textContent = r.buy || "—";
-  $("r-hold").textContent = r.hold || "—";
   $("r-zg").textContent = fmt2(r.zg);
   $("r-zd").textContent = fmt2(r.zd);
-  $("r-stop").textContent = fmt2(r.stop);
-  $("r-target").textContent = fmt2(r.target);
   $("r-dpos").textContent = r.dpos || "—";
   $("r-atr").textContent = r.atr==null?"—":Number(r.atr).toFixed(2);
   $("w-t1").textContent = r.t1w==null?"—":Number(r.t1w).toFixed(1);
@@ -4567,9 +4550,9 @@ function copyText(t, msg){
 var EXP_COLS = [
   ["代码","code"],["名称","name"],["现价","price"],["涨幅%","chgp"],
   ["板块","ind"],["成交额亿","amt"],["换手%","turn"],["量比","vr"],
-  ["白线","tier"],["评分","score"],["买点","buy"],["中枢ZG","zg"],["中枢ZD","zd"],
+  ["白线","tier"],["评分","score"],["中枢ZG","zg"],["中枢ZD","zd"],
   ["振幅%","ampv"],["距高%","dhv"],
-  ["止损","stop"],["目标","target"],["四档胜率","t4w"],["距中枢%","dpos"],
+  ["四档胜率","t4w"],["距中枢%","dpos"],
   ["支撑","sup30"],["压力","res30"],["市值亿","mcap"],["PE","pe"],["PB","pb"],
   ["连板","lb"],["跳空","gap"],["主力净比","mainr"]
 ];
@@ -6237,6 +6220,7 @@ function bindAdd(){
     if(f==="board"){ DM_BOARD=(DM_BOARD===v)?"":v; }
     else if(f==="stage"){ DM_STAGE_F=(DM_STAGE_F===v)?"":v; }
     else if(f==="tier"){ DM_TIER_F=(DM_TIER_F===v)?"":v; }
+    else if(f==="h"){ DM_H_F=(DM_H_F===v)?"":v; }
     renderDemon();
   });
   // ---- T-95 轻预览抽屉的按钮 ----
@@ -6510,7 +6494,7 @@ function toggleNotify(){
 
 function notifyOne(r, day){
   try {
-    var body = [r.price, r.pct, r.tier, r.buy].filter(function(x){ return x != null && x !== ""; }).join("｜");
+    var body = [r.price, r.pct, r.tier].filter(function(x){ return x != null && x !== ""; }).join("｜");
     var n = new Notification("进池 " + (r.name||"") + " " + r.code, {
       body: body,
       tag: "cl-" + day + "-" + r.code,   // 同一只票只留一条，不堆一屏
@@ -6844,7 +6828,7 @@ function loadStrong(){
 /* ---------------- 妖股池（独立观察池，只读陈列，不与强榜三池混排） ---------------- */
 /* D1/D2/D3：妖股池浏览层排序/筛选/速读；仅改陈列组织，不改分层、入选与定性口径。
    空轨迹（traj 为空）票：轨迹相关键判缺档，排序排末尾、不计入速读统计；不补 0、不造行情。 */
-var DM_SORT = "", DM_BOARD = "", DM_STAGE_F = "", DM_TIER_F = "";
+var DM_SORT = "", DM_BOARD = "", DM_STAGE_F = "", DM_TIER_F = "", DM_H_F = "";
 function dmLast(it){ if(!it.traj || !it.traj.length) return null; return it.traj[it.traj.length-1]; }
 function dmNum(v){ return (v==null || v==="") ? NaN : Number(v); }
 function dmSortVal(it, k){
@@ -6854,58 +6838,83 @@ function dmSortVal(it, k){
   }
   return dmNum(it[k]);
 }
+/* 客观量价位置条件（台账阈值 breakVolR=1.2）：只做事实对照标签，非成妖概率、非买点。 */
+function dmCond(it){
+  var l=dmLast(it) || {};
+  var vr=dmNum(l.volR), ma=dmNum(l.vsMa5), hi=dmNum(l.vsHigh);
+  var vol = isNaN(vr) ? "" : (vr>=1.2 ? "hot" : vr>=0.8 ? "flat" : "weak");
+  var maUp = isNaN(ma) ? null : ma>0;
+  var nearHi = isNaN(hi) ? null : hi>=-2;
+  var hit = (vol==="hot"?1:0) + (maUp===true?1:0) + (nearHi===true?1:0) + (it.stage==="strong"?1:0);
+  return {l:l, vr:vr, ma:ma, hi:hi, vol:vol, maUp:maUp, nearHi:nearHi, hit:hit};
+}
 function dmApply(list){
   var a=(list||[]).slice();
   if(DM_BOARD) a=a.filter(function(x){ return x.ind===DM_BOARD; });
   if(DM_STAGE_F) a=a.filter(function(x){ return x.stage===DM_STAGE_F; });
   if(DM_TIER_F) a=a.filter(function(x){ return x.tier===DM_TIER_F; });
+  if(DM_H_F) a=a.filter(function(x){ return String(x.height||0)===DM_H_F; });
   if(DM_SORT){
     a.sort(function(x,y){
       var xv=dmSortVal(x,DM_SORT), yv=dmSortVal(y,DM_SORT);
       if(isNaN(xv)) xv=-Infinity; if(isNaN(yv)) yv=-Infinity;
       return yv-xv;
     });
+  } else {
+    a.sort(function(x,y){ return (y.height||0)-(x.height||0); });   /* 默认段内按板高从高到低陈列 */
   }
   return a;
 }
 function dmFiltHtml(items){
-  var boards=[], stages={}, tiers={};
+  var boards=[], stages={}, tiers={}, hs=[];
   (items||[]).forEach(function(x){
     if(x.ind && boards.indexOf(x.ind)<0) boards.push(x.ind);
     if(x.stage) stages[x.stage]=1;
     if(x.tier) tiers[x.tier]=1;
+    var h=x.height||0; if(hs.indexOf(h)<0) hs.push(h);
   });
+  hs.sort(function(a,b){return b-a;});
   function chip(f,v,label,on){ return '<span class="st-chip'+(on?" on":"")+'" data-f="'+f+'" data-v="'+esc(v)+'">'+esc(label)+'</span>'; }
-  var h=chip("board","","全部板块",DM_BOARD==="");
-  boards.forEach(function(b){ h+=chip("board",b,b,DM_BOARD===b); });
-  h+='<span class="std-sub" style="margin-left:6px">状态</span>';
-  Object.keys(stages).forEach(function(s){ h+=chip("stage",s,(DM_STAGE[s]||DM_STAGE.active).t,DM_STAGE_F===s); });
-  h+='<span class="std-sub" style="margin-left:6px">分层</span>';
-  h+=chip("tier","","全部",DM_TIER_F==="");
-  Object.keys(tiers).forEach(function(t){ h+=chip("tier",t,t==="core"?"重点":"苗子",DM_TIER_F===t); });
-  return h;
+  function hLab(h){ return h>=3?"三板":(h===2?"二板":(h===1?"一板":(h||0)+"板")); }
+  var h=chip("h","","全部板高",DM_H_F==="");
+  hs.forEach(function(v){ h+=chip("h",String(v),hLab(v),DM_H_F===String(v)); });
+  var html=chip("board","","全部板块",DM_BOARD==="");
+  boards.forEach(function(b){ html+=chip("board",b,b,DM_BOARD===b); });
+  html+='<span class="std-sub" style="margin-left:6px">板高</span>'+h;
+  html+='<span class="std-sub" style="margin-left:6px">状态</span>';
+  Object.keys(stages).forEach(function(s){ html+=chip("stage",s,(DM_STAGE[s]||DM_STAGE.active).t,DM_STAGE_F===s); });
+  html+='<span class="std-sub" style="margin-left:6px">分层</span>';
+  html+=chip("tier","","全部",DM_TIER_F==="");
+  Object.keys(tiers).forEach(function(t){ html+=chip("tier",t,t==="core"?"重点":"苗子",DM_TIER_F===t); });
+  return html;
 }
 function dmSpeedHtml(items){
-  var n=(items||[]).length, valid=0, up=0, dn=0, vrHot=0, maUp=0;
+  var n=(items||[]).length, valid=0, up=0, dn=0, vrHot=0, maUp=0, nearHi=0;
+  var hn={3:0,2:0,1:0};
   var mx=null, mn=null;
   (items||[]).forEach(function(x){
+    var h=x.height||0; if(hn[h]==null) hn[h]=0; hn[h]++;
     var l=dmLast(x); if(!l) return;
-    var c=dmNum(l.ch), vr=dmNum(l.volR), ma=dmNum(l.vsMa5);
+    var c=dmNum(l.ch), vr=dmNum(l.volR), ma=dmNum(l.vsMa5), hi=dmNum(l.vsHigh);
     valid++;
     if(!isNaN(c)){
       if(c>0) up++; else if(c<0) dn++;
       if(mx===null||c>mx.c) mx={c:c,nm:x.nm};
       if(mn===null||c<mn.c) mn={c:c,nm:x.nm};
     }
-    if(!isNaN(vr)&&vr>1) vrHot++;
+    if(!isNaN(vr)&&vr>=1.2) vrHot++;
     if(!isNaN(ma)&&ma>0) maUp++;
+    if(!isNaN(hi)&&hi>=-2) nearHi++;
   });
   function tag(t){ return t?esc(t.nm)+" "+pct(t.c):"—"; }
+  function hTag(h){ return h+"板 <b>"+(hn[h]||0)+"</b>"; }
   return '<span class="kv">在册 <b>'+n+'</b></span>'
+    + '<span class="kv">三板 <b>'+(hn[3]||0)+'</b></span><span class="kv">二板 <b>'+(hn[2]||0)+'</b></span><span class="kv">一板 <b>'+(hn[1]||0)+'</b></span>'
     + '<span class="kv">有轨迹 <b>'+valid+'</b></span>'
     + '<span class="kv">上涨 <b>'+up+'</b> / 下跌 <b>'+dn+'</b></span>'
-    + '<span class="kv">量比&gt;1 <b>'+vrHot+'</b></span>'
+    + '<span class="kv">放量≥1.2 <b>'+vrHot+'</b></span>'
     + '<span class="kv">MA5上 <b>'+maUp+'</b> / 下 <b>'+(valid-maUp)+'</b></span>'
+    + '<span class="kv">贴近高点 <b>'+nearHi+'</b></span>'
     + '<span class="kv">最强 '+(mx?tag(mx):"—")+'</span>'
     + '<span class="kv">最弱 '+(mn?tag(mn):"—")+'</span>';
 }
@@ -6922,7 +6931,8 @@ function dmBandColor(st){
   return "var(--line2)";
 }
 function dmStagePill(st){
-  var m = DM_STAGE[st] || DM_STAGE.active;
+  var m = DM_STAGE[st];
+  if (!m) return "";   /* 缺档/未知阶段不兜底成默认“观察中”，避免伪状态标注；缺档留空 */
   return '<span class="ovt ' + m.cls + '">' + m.t + '</span>';
 }
 function dmTrajHtml(traj){
@@ -6958,6 +6968,18 @@ function dmTrajHtml(traj){
     +circles+'</svg>';
 }
 function dmPoolTag(p){ if(p==="pb") return "回踩"; if(p==="sy") return "首阴"; return ""; }
+/* 客观量价位置对照标签：放量/平量/缩量、MA5上/下、贴高/离高；均为末根事实回显，非评级、非买点。 */
+function dmCondTags(it){
+  var c=dmCond(it), out=[];
+  if(c.vol==="hot") out.push('<span class="ovt strong">放量</span>');
+  else if(c.vol==="flat") out.push('<span class="ovt flat">平量</span>');
+  else if(c.vol==="weak") out.push('<span class="ovt hold">缩量</span>');
+  if(c.maUp===true) out.push('<span class="ovt hold">MA5上</span>');
+  else if(c.maUp===false) out.push('<span class="ovt broken">MA5下</span>');
+  if(c.nearHi===true) out.push('<span class="ovt flat">贴高</span>');
+  else if(c.nearHi===false) out.push('<span class="ovt broken">离高</span>');
+  return out.join("");
+}
 function dmHoldLabel(s){
   if(s==="strong") return "走强"; if(s==="hold") return "稳住";
   if(s==="weak") return "走弱"; if(s==="bad") return "破位"; if(s==="idle") return "刚入池"; return "";
@@ -6999,6 +7021,7 @@ function dmRowHtml(it){
   var hl = dmHoldLabel(it.curStatus || "");
   var holdTag = hl ? '<span class="ovt '+dmHoldCls(it.curStatus)+'">'+esc(hl)+"</span>" : "";
   var pos = dmPosBrief(it);
+  var condTag = dmCondTags(it);
   var inPool = (SH && SH.pool && SH.pool.indexOf(it.c) >= 0);
   var addBtn = inPool ? '<span class="st-add in">已在池</span>'
     : '<span class="st-add" data-add="'+esc(it.c)+'" data-nm="'+esc(it.nm)+'">+ 加盯盘</span>';
@@ -7013,10 +7036,29 @@ function dmRowHtml(it){
     + (fund.length ? '<span class="dm-fund">' + fund.join("") + "</span>" : "")
     + (it.ind ? '<span class="indlk" data-board="'+esc(it.ind)+'">'+esc(it.ind)+"</span>" : "")
     + (pos ? '<span class="dim">'+esc(pos)+"</span>" : "")
+    + (condTag ? '<span class="dm-cond">'+condTag+"</span>" : "")
     + dirTag
     + '<span class="dm-px" data-k="price"><span class="dim">—</span></span>'
     + '<span data-k="chgp"></span>' + dmStagePill(it.stage) + holdTag + addBtn + "</div>"
     + "</div>";
+}
+function dmHLabel(h){ return h>=3?"三板":(h===2?"二板":(h===1?"一板":(h||0)+"板")); }
+function dmGroupByHeight(list){
+  var groups=[], map={};
+  (list||[]).forEach(function(x){
+    var h=x.height||0;
+    if(!map[h]){ map[h]={h:h,rows:[]}; groups.push(map[h]); }
+    map[h].rows.push(x);
+  });
+  groups.sort(function(a,b){ return b.h-a.h; });
+  return groups;
+}
+function dmGroupHtml(list){
+  if(!list || !list.length) return "";
+  return dmGroupByHeight(list).map(function(g){
+    return '<div class="dm-grp"><div class="dm-grp-t">'+dmHLabel(g.h)+' <span class="dim">'+g.rows.length+' 只</span></div>'
+      + g.rows.map(dmRowHtml).join("") + "</div>";
+  }).join("");
 }
 function renderDemon(){
   var dm = (STRONG && STRONG.demon) || {};
@@ -7036,9 +7078,9 @@ function renderDemon(){
   var watch = dmApply(items.filter(function(x){ return x.tier === "watch"; }));
   var avoid = stat.avoid || [];
 
-  $("dm-core-rows").innerHTML = core.length ? core.map(dmRowHtml).join("")
+  $("dm-core-rows").innerHTML = core.length ? dmGroupHtml(core)
     : '<div class="empty">暂无重点跟踪（高标 + 资金支撑组合）</div>';
-  $("dm-watch-rows").innerHTML = watch.length ? watch.map(dmRowHtml).join("")
+  $("dm-watch-rows").innerHTML = watch.length ? dmGroupHtml(watch)
     : '<div class="empty">暂无观察苗子</div>';
   var ct=$("dm-core-title"); if(ct) ct.textContent="重点跟踪 · "+core.length+" 只";
   var wt=$("dm-watch-title"); if(wt) wt.textContent="观察苗子 · "+watch.length+" 只";
@@ -7056,6 +7098,8 @@ function renderDemon(){
     '<details class="st-note-det"><summary>图例与口径说明</summary>'
     + "<div>四态：观察中 / 走强中 / 预警 / 已归档；轨迹点色：金=走强、蓝=稳住、红=走坏、灰=平量承接。"
     + "重点跟踪=高标(≥3 板尤其 ≥4)+净额 Q3/Q4；观察苗子=承接尚可、净额非 Q1；不入池留档不进跟踪。</div>"
+    + "<div>板高分组：三板 / 二板 / 一板按当日连板高度陈列；放量(量比≥1.2)、平量、缩量、MA5上/下、贴高/离高均为末根客观量价位置对照，"
+    + "条件命中不等于成妖、不是买点。</div>"
     + "<div>妖股池为形态观察，分层/成妖为 T+4 事后回溯，非成妖概率、非买点；不进首选、不出买卖点、不承诺收益。"
     + (stat.small ? " 当前样本 n<40，仅陈列不下结论。" : "") + "</div></details>";
 
@@ -8632,6 +8676,7 @@ function mcols(){
     {k:"c",t:"代码",w:"58"},
     {k:"nm",t:"名称",w:"84"},
     {k:"bk",t:"板块",w:"1fr"},
+    {k:"px",t:"现价",w:"62",r:1},
     {k:"net",t:"净买",w:"84",r:1},
     {k:"org",t:"机构",w:"76",r:1},
     {k:"north",t:"北向",w:"76",r:1},
@@ -8647,6 +8692,7 @@ function mcols(){
     {k:"nm",t:"名称",w:"84"},
     // T-84：只看"哪只票净买最多"看不出钱在往哪条线走，板块归属是这个榜缺的最后一块
     {k:"ind",t:"板块",w:"96"},
+    {k:"px",t:"现价",w:"62",r:1},
     {k:"chg",t:"涨幅",w:"58",r:1},
     // 距20线：收盘相对 MA20 的偏离（%）。榜单里唯一的"位置"信息，决定追不追得动
     {k:"m20",t:"距20线",w:"62",r:1},
@@ -8658,7 +8704,6 @@ function mcols(){
     {k:"north",t:"北向",w:"74",r:1},
     {k:"brk",t:"营业部",w:"76",r:1},
     {k:"top1",t:"单席",w:"52",r:1},
-    {k:"prob",t:"3日胜率",w:"64",r:1},
     {k:"lb",t:"板",w:"36",r:1},
     {k:"why",t:"上榜原因",w:"1fr"}
   ];
@@ -9297,6 +9342,7 @@ function renderMoney(){
         + '<div class="cd">' + esc(r.c) + '</div>'
         + '<div class="nm">' + esc(r.nm) + '</div>'
         + '<div class="mut indlk">' + esc(r.bk || r.ind || "—") + '</div>'
+        + '<div class="r">' + (r.px==null ? "—" : Number(r.px).toFixed(2)) + '</div>'
         + '<div class="r ' + cls(r.net) + '">' + mnum(r.net) + '</div>'
         + '<div class="r ' + cls(r.org) + '">' + mcell(r.org) + '</div>'
         + '<div class="r ' + cls(r.north) + '">' + mcell(r.north) + '</div>'
@@ -9324,6 +9370,7 @@ function renderMoney(){
             return t; })()
         + '</div>'
         + '<div class="mut indlk">' + esc(r.ind || "—") + '</div>'
+        + '<div class="r">' + (r.px==null ? "—" : Number(r.px).toFixed(2)) + '</div>'
         + '<div class="r ' + cls(r.chg) + '">' + pct(r.chg) + '</div>'
         + '<div class="r ' + cls(r.m20) + '" title="收盘相对 20 日均线：正值在上方，负值在下方">'
         + (r.m20==null ? "—" : pct(r.m20)) + '</div>'
@@ -9335,7 +9382,6 @@ function renderMoney(){
         + '<div class="r ' + cls(r.north) + '">' + mcell(r.north) + '</div>'
         + '<div class="r ' + cls(r.brk) + '">' + mcell(r.brk) + '</div>'
         + '<div class="r">' + (r.top1>=0 ? Math.round(r.top1*100)+"%" : "—") + '</div>'
-        + '<div class="r">' + (r.prob>=0 ? r.prob.toFixed(0)+"%" : "—") + '</div>'
         + '<div class="r">' + (r.lb!=null && r.lb>=0 ? r.lb : "—") + '</div>'
         + '<div class="mut">' + esc(r.why || "") + '</div>'
         + '</div>';
@@ -10293,8 +10339,6 @@ function renderDJudge(r){
   var h = '';
   h += kv("档位", '<span class="tag '+t[1]+'">'+esc(t[0])+'</span>');
   h += kv("评分", (r.score==null?"—":r.score) + " + 加 " + (r.bonus==null?"—":r.bonus));
-  h += kv("建议", esc(r.buy||"—"));
-  h += kv("持有", esc(r.hold||"—") + (r.sell && r.sell!=="无" ? " · "+esc(r.sell) : ""));
   h += kv("位置", esc(r.dpos||"—"));
   h += kv("ATR", r.atr==null?"—":Number(r.atr).toFixed(2));
   h += kv("评分构成", esc(r.score_det||"—"), true);
@@ -10430,14 +10474,10 @@ function renderDZs(r){
 }
 
 function renderDPrice5(r){
-  var px = Number(r.price||0), st = Number(r.stop||0);
-  var gap = (px>0 && st>0) ? ((px-st)/px*100) : null;
   var h = '';
   h += kv("现价", fmt2(r.price) + ' <span class="'+cls(r.chgp)+'" style="font-size:10.5px">'+pct(r.chgp)+'</span>');
   h += kv("中枢上沿", fmt2(r.zg));
   h += kv("中枢下沿", fmt2(r.zd));
-  h += kv("止损", fmt2(r.stop) + (gap==null?"":' <span style="color:#8A99A8;font-size:10.5px">距 '+gap.toFixed(1)+'%</span>'));
-  h += kv("目标", fmt2(r.target));
   $("d-price5").innerHTML = h;
 }
 
@@ -12083,7 +12123,7 @@ function aiReview(){
     var poolLines = rows.slice(0, rowsCap).map(function(x){
       return x.name + "（" + x.code + "）" + numS(x.price, 2) + " " + pctS(x.chgp)
         + "，量比 " + numS(x.vr, 2) + "，换手 " + numS(x.turn, 2) + "%，档位 " + (x.tier || "—")
-        + "，买卖点 " + (x.buy || "—") + "，位置 " + (x.dpos || "—")
+        + "，位置 " + (x.dpos || "—")
         + "，板块 " + (x.ind || "—");
     });
     L.push("- 池子 " + rows.length + " 只" + (poolLines.length ? "：" : "（空）"));
@@ -12167,7 +12207,6 @@ function aiReviewPast(day, btn, back){
       var x = rows[i] || {};
       L.push("  " + (i + 1) + ". " + (x.name || "") + "（" + (x.code || "") + "）" + numS(x.price, 2) + " "
         + pctS(x.chgp) + "，档位 " + (x.tier || "—") + "，评分 " + (x.score == null ? "—" : x.score)
-        + "，买卖点 " + (x.buy || "—") + "，止损 " + numS(x.stop, 2)
         + "，ZG " + numS(x.zg, 2) + " / ZD " + numS(x.zd, 2) + "，位置 " + (x.dpos || "—"));
     }
     if (rows.length > cap) L.push("  …另有 " + (rows.length - cap) + " 只未列，明细见复盘页表格");
@@ -12250,8 +12289,8 @@ function renderReview(days){
     } else {
       h += '<div class="rvgrid">'
         + '<div class="hd">代码</div><div class="hd">名称</div><div class="hd r">现价</div><div class="hd r">涨幅</div>'
-        + '<div class="hd">档位</div><div class="hd r">评分</div><div class="hd">买入信号</div>'
-        + '<div class="hd r">止损</div><div class="hd r">ZG</div><div class="hd r">ZD</div><div class="hd">位置</div><div class="hd"></div>';
+        + '<div class="hd">档位</div><div class="hd r">评分</div>'
+        + '<div class="hd r">ZG</div><div class="hd r">ZD</div><div class="hd">位置</div><div class="hd"></div>';
       for (var j=0;j<rows.length;j++){
         var r = rows[j] || {}, t = TIER[r.tier] || [r.tier||"—",""];
         h += '<div>' + esc(r.code) + '</div><div>' + esc(r.name||"") + '</div>'
@@ -12259,8 +12298,6 @@ function renderReview(days){
           + '<div class="r ' + cls(r.chgp) + '">' + pct(r.chgp) + '</div>'
           + '<div><span class="tag ' + t[1] + '">' + esc(t[0]) + '</span></div>'
           + '<div class="r">' + (r.score==null?"—":r.score) + '</div>'
-          + '<div>' + esc(r.buy||"—") + '</div>'
-          + '<div class="r">' + fmt2(r.stop) + '</div>'
           + '<div class="r">' + fmt2(r.zg) + '</div>'
           + '<div class="r">' + fmt2(r.zd) + '</div>'
           + '<div>' + esc(r.dpos||"—") + '</div><div></div>';
@@ -12921,6 +12958,7 @@ function compsHtml(b){
                            + (isLead ? ' · 这个板块净额里最大的一只，占 ' + b.conc + '%' : '')) + '">'
          + '<span class="c">' + esc(r.c) + '</span>'
          + '<span class="n">' + esc(r.n || '无名称') + (isLead ? '<i class="ld">领头</i>' : '') + '</span>'
+         + '<span class="px">' + (noP ? '—' : fmt2(r.p)) + '</span>'
          + '<span class="p ' + (noP ? 'fl' : cls(r.chgp)) + '">' + (noP ? '—' : pct(r.chgp)) + '</span>'
          + (r.mf == null ? '' : '<span class="f ' + cls(r.mf) + '">' + (r.mf>0?'+':'') + Number(r.mf).toFixed(2) + '</span>')
          // 12.42：这一行原来只回答"它涨了多少、净额多少"，答不出"这个板块靠谁撑着"。
