@@ -1,6 +1,6 @@
 {
  "ver": 1,
- "upd": "20261218",
+ "upd": "20261222",
  "meta": {
   "label": "妖股池只读观察；分层/成妖为 T+4 事后回溯，非成妖概率、非买点；n<40 small 不下结论",
   "note": "core=重点跟踪(高标+资金支撑)；watch=观察苗子；avoid=不入池留档；stage: active观察中/strong走强中/warn预警/archived已归档；traj 逐日项 d/ch/close/vsMa5/vsHigh/volR/band/status；缺数留空",
@@ -13,12 +13,86 @@
  },
  "items": [
   {
+   "c": "000066",
+   "nm": "中国长城",
+   "pool": "pb",
+   "d0": "20261222",
+   "tier": "watch",
+   "height": 1,
+   "netQ": "Q4",
+   "dayNo": 0,
+   "stage": "active",
+   "curStatus": "idle",
+   "nx1": null,
+   "traj": []
+  },
+  {
    "c": "000678",
    "nm": "襄阳轴承",
    "pool": "pb",
    "d0": "20261218",
    "tier": "watch",
    "height": 1,
+   "netQ": "Q4",
+   "dayNo": 2,
+   "stage": "strong",
+   "curStatus": "strong",
+   "nx1": 0.64,
+   "traj": [
+    {
+     "d": "20261221",
+     "ch": 0.64,
+     "close": 18.8,
+     "vsMa5": 4.35,
+     "vsHigh": 0.0,
+     "volR": 1.06,
+     "band": "hold",
+     "status": "hold"
+    },
+    {
+     "d": "20261222",
+     "ch": 6.65,
+     "close": 20.05,
+     "vsMa5": 8.06,
+     "vsHigh": 0.0,
+     "volR": 1.6,
+     "band": "strong",
+     "status": "strong"
+    }
+   ]
+  },
+  {
+   "c": "002031",
+   "nm": "巨轮智能",
+   "pool": "pb",
+   "d0": "20261221",
+   "tier": "watch",
+   "height": 1,
+   "netQ": "Q4",
+   "dayNo": 1,
+   "stage": "warn",
+   "curStatus": "bad",
+   "nx1": -4.8,
+   "traj": [
+    {
+     "d": "20261222",
+     "ch": -4.8,
+     "close": 5.36,
+     "vsMa5": -0.04,
+     "vsHigh": -4.8,
+     "volR": 0.87,
+     "band": "weak",
+     "status": "bad"
+    }
+   ]
+  },
+  {
+   "c": "002045",
+   "nm": "国光电器",
+   "pool": "sy",
+   "d0": "20261222",
+   "tier": "core",
+   "height": 4,
    "netQ": "Q4",
    "dayNo": 0,
    "stage": "active",
@@ -34,9 +108,9 @@
    "tier": "watch",
    "height": 1,
    "netQ": "Q4",
-   "dayNo": 1,
-   "stage": "warn",
-   "curStatus": "weak",
+   "dayNo": 3,
+   "stage": "archived",
+   "curStatus": "bad",
    "nx1": -3.24,
    "traj": [
     {
@@ -48,6 +122,26 @@
      "volR": 1.44,
      "band": "down",
      "status": "weak"
+    },
+    {
+     "d": "20261221",
+     "ch": 10.06,
+     "close": 7.55,
+     "vsMa5": 8.45,
+     "vsHigh": 0.0,
+     "volR": 1.08,
+     "band": "strong",
+     "status": "strong"
+    },
+    {
+     "d": "20261222",
+     "ch": -7.42,
+     "close": 6.99,
+     "vsMa5": -1.44,
+     "vsHigh": -7.42,
+     "volR": 1.25,
+     "band": "broken",
+     "status": "bad"
     }
    ]
   },
@@ -59,9 +153,9 @@
    "tier": "watch",
    "height": 1,
    "netQ": "Q4",
-   "dayNo": 1,
-   "stage": "warn",
-   "curStatus": "weak",
+   "dayNo": 3,
+   "stage": "strong",
+   "curStatus": "strong",
    "nx1": -3.05,
    "traj": [
     {
@@ -73,8 +167,56 @@
      "volR": 0.82,
      "band": "down",
      "status": "weak"
+    },
+    {
+     "d": "20261221",
+     "ch": 6.34,
+     "close": 50.68,
+     "vsMa5": 4.48,
+     "vsHigh": 0.0,
+     "volR": 1.0,
+     "band": "strong",
+     "status": "strong"
+    },
+    {
+     "d": "20261222",
+     "ch": 3.59,
+     "close": 52.5,
+     "vsMa5": 5.09,
+     "vsHigh": 0.0,
+     "volR": 1.0,
+     "band": "strong",
+     "status": "strong"
     }
    ]
+  },
+  {
+   "c": "002583",
+   "nm": "海能达",
+   "pool": "pb",
+   "d0": "20261222",
+   "tier": "core",
+   "height": 3,
+   "netQ": "Q4",
+   "dayNo": 0,
+   "stage": "active",
+   "curStatus": "idle",
+   "nx1": null,
+   "traj": []
+  },
+  {
+   "c": "002724",
+   "nm": "海洋王",
+   "pool": "pb",
+   "d0": "20261222",
+   "tier": "watch",
+   "height": 3,
+   "netQ": "Q3",
+   "dayNo": 0,
+   "stage": "active",
+   "curStatus": "idle",
+   "nx1": null,
+   "traj": []
   },
   {
    "c": "002979",
@@ -84,7 +226,7 @@
    "tier": "watch",
    "height": 1,
    "netQ": "Q4",
-   "dayNo": 1,
+   "dayNo": 3,
    "stage": "active",
    "curStatus": "hold",
    "nx1": -2.71,
@@ -98,6 +240,51 @@
      "volR": 0.89,
      "band": "flat",
      "status": "hold"
+    },
+    {
+     "d": "20261221",
+     "ch": 5.4,
+     "close": 58.37,
+     "vsMa5": 3.72,
+     "vsHigh": 0.0,
+     "volR": 1.03,
+     "band": "strong",
+     "status": "strong"
+    },
+    {
+     "d": "20261222",
+     "ch": 0.07,
+     "close": 58.41,
+     "vsMa5": 1.73,
+     "vsHigh": 0.0,
+     "volR": 0.96,
+     "band": "hold",
+     "status": "hold"
+    }
+   ]
+  },
+  {
+   "c": "600396",
+   "nm": "华电辽能",
+   "pool": "pb",
+   "d0": "20261221",
+   "tier": "watch",
+   "height": 1,
+   "netQ": "Q4",
+   "dayNo": 1,
+   "stage": "warn",
+   "curStatus": "bad",
+   "nx1": -4.94,
+   "traj": [
+    {
+     "d": "20261222",
+     "ch": -4.94,
+     "close": 9.42,
+     "vsMa5": -0.02,
+     "vsHigh": -4.94,
+     "volR": 0.62,
+     "band": "weak",
+     "status": "bad"
     }
    ]
   },
@@ -109,11 +296,57 @@
    "tier": "core",
    "height": 3,
    "netQ": "Q4",
-   "dayNo": 0,
+   "dayNo": 2,
+   "stage": "archived",
+   "curStatus": "bad",
+   "nx1": 2.33,
+   "traj": [
+    {
+     "d": "20261221",
+     "ch": 2.33,
+     "close": 14.49,
+     "vsMa5": 9.57,
+     "vsHigh": 0.0,
+     "volR": 2.0,
+     "band": "hold",
+     "status": "hold"
+    },
+    {
+     "d": "20261222",
+     "ch": -10.01,
+     "close": 13.04,
+     "vsMa5": -3.89,
+     "vsHigh": -10.01,
+     "volR": 0.72,
+     "band": "broken",
+     "status": "bad"
+    }
+   ]
+  },
+  {
+   "c": "603690",
+   "nm": "至纯科技",
+   "pool": "pb",
+   "d0": "20261221",
+   "tier": "watch",
+   "height": 1,
+   "netQ": "Q4",
+   "dayNo": 1,
    "stage": "active",
-   "curStatus": "idle",
-   "nx1": null,
-   "traj": []
+   "curStatus": "hold",
+   "nx1": -0.43,
+   "traj": [
+    {
+     "d": "20261222",
+     "ch": -0.43,
+     "close": 21.07,
+     "vsMa5": 2.4,
+     "vsHigh": -0.43,
+     "volR": 0.02,
+     "band": "flat",
+     "status": "hold"
+    }
+   ]
   },
   {
    "c": "603728",
@@ -123,89 +356,103 @@
    "tier": "watch",
    "height": 2,
    "netQ": "Q4",
-   "dayNo": 0,
+   "dayNo": 2,
    "stage": "active",
-   "curStatus": "idle",
-   "nx1": null,
-   "traj": []
+   "curStatus": "hold",
+   "nx1": 1.55,
+   "traj": [
+    {
+     "d": "20261221",
+     "ch": 1.55,
+     "close": 63.61,
+     "vsMa5": 3.21,
+     "vsHigh": 0.0,
+     "volR": 1.32,
+     "band": "hold",
+     "status": "hold"
+    },
+    {
+     "d": "20261222",
+     "ch": 0.46,
+     "close": 63.9,
+     "vsMa5": 0.76,
+     "vsHigh": 0.0,
+     "volR": 1.23,
+     "band": "hold",
+     "status": "hold"
+    }
+   ]
   }
  ],
  "stat": {
-  "n": 6,
+  "n": 13,
   "small": true,
   "byTier": {
-   "core": 1,
-   "watch": 5,
-   "avoid": 8
+   "core": 3,
+   "watch": 10,
+   "avoid": 7
   },
   "byStage": {
-   "active": 4,
-   "strong": 0,
+   "active": 7,
+   "strong": 2,
    "warn": 2,
-   "archived": 0
+   "archived": 2
   },
   "avoid": [
    {
-    "c": "600776",
-    "nm": "东方通信",
+    "c": "603578",
+    "nm": "三星新材",
+    "height": 3,
+    "netQ": "Q1",
+    "pool": "pb+sy"
+   },
+   {
+    "c": "002131",
+    "nm": "利欧股份",
     "height": 1,
     "netQ": "Q3",
     "pool": "pb"
    },
    {
-    "c": "002235",
-    "nm": "安妮股份",
-    "height": 1,
-    "netQ": "Q3",
-    "pool": "pb"
-   },
-   {
-    "c": "600468",
-    "nm": "百利电气",
+    "c": "688131",
+    "nm": "皓元医药",
     "height": 1,
     "netQ": "Q2",
     "pool": "pb"
    },
    {
-    "c": "600850",
-    "nm": "电科数字",
+    "c": "603119",
+    "nm": "浙江荣泰",
     "height": 1,
     "netQ": "Q2",
     "pool": "pb"
    },
    {
-    "c": "600444",
-    "nm": "国机通用",
+    "c": "605488",
+    "nm": "福莱新材",
     "height": 1,
     "netQ": "Q2",
     "pool": "pb"
    },
    {
-    "c": "002969",
-    "nm": "嘉美包装",
+    "c": "300473",
+    "nm": "德尔股份",
     "height": 1,
     "netQ": "Q1",
     "pool": "pb"
    },
    {
-    "c": "002935",
-    "nm": "天奥电子",
-    "height": 1,
-    "netQ": "Q1",
-    "pool": "pb"
-   },
-   {
-    "c": "001382",
-    "nm": "新亚电缆",
+    "c": "603039",
+    "nm": "泛微网络",
     "height": 1,
     "netQ": "Q1",
     "pool": "pb"
    }
   ],
   "booked": 11,
-  "settled": 3,
-  "pending": 3,
-  "cacheLatest": "20261218",
+  "settled": 9,
+  "pending": 4,
+  "cacheLatest": "20261222",
   "missing": 0,
   "stale": false
  }

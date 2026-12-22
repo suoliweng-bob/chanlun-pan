@@ -535,6 +535,228 @@
      "streak": 1
     }
    ]
+  },
+  {
+   "d": "20261221",
+   "ts": "2026-12-21 19:23",
+   "rows": [
+    {
+     "c": "000586",
+     "nm": "汇源通信",
+     "pool": "pb",
+     "tier": 2,
+     "prev_lu": 3,
+     "f5": 0.397,
+     "ch": 1.78,
+     "streak": 1
+    },
+    {
+     "c": "002031",
+     "nm": "巨轮智能",
+     "pool": "pb",
+     "tier": 4,
+     "prev_lu": 1,
+     "f5": 26.029,
+     "ch": 1.08,
+     "streak": 1
+    },
+    {
+     "c": "600396",
+     "nm": "华电辽能",
+     "pool": "pb",
+     "tier": 4,
+     "prev_lu": 1,
+     "f5": 8.755,
+     "ch": 1.02,
+     "streak": 1
+    },
+    {
+     "c": "603690",
+     "nm": "至纯科技",
+     "pool": "pb",
+     "tier": 4,
+     "prev_lu": 1,
+     "f5": 6.913,
+     "ch": -0.42,
+     "streak": 1
+    },
+    {
+     "c": "000572",
+     "nm": "海马汽车",
+     "pool": "pb",
+     "tier": 4,
+     "prev_lu": 1,
+     "f5": 6.189,
+     "ch": 1.43,
+     "streak": 1
+    },
+    {
+     "c": "600719",
+     "nm": "大连热电",
+     "pool": "pb",
+     "tier": 4,
+     "prev_lu": 1,
+     "f5": 5.627,
+     "ch": 2.44,
+     "streak": 1
+    },
+    {
+     "c": "600658",
+     "nm": "电子城",
+     "pool": "pb",
+     "tier": 4,
+     "prev_lu": 1,
+     "f5": 3.797,
+     "ch": 2.55,
+     "streak": 1
+    },
+    {
+     "c": "002258",
+     "nm": "利尔化学",
+     "pool": "pb",
+     "tier": 4,
+     "prev_lu": 1,
+     "f5": 3.498,
+     "ch": 1.04,
+     "streak": 1
+    },
+    {
+     "c": "600868",
+     "nm": "梅雁吉祥",
+     "pool": "pb",
+     "tier": 4,
+     "prev_lu": 1,
+     "f5": 2.626,
+     "ch": 0.0,
+     "streak": 1
+    },
+    {
+     "c": "000566",
+     "nm": "海南海药",
+     "pool": "pb",
+     "tier": 4,
+     "prev_lu": 1,
+     "f5": 2.505,
+     "ch": -0.53,
+     "streak": 1
+    }
+   ]
+  },
+  {
+   "d": "20261222",
+   "ts": "2026-12-22 19:26",
+   "rows": [
+    {
+     "c": "002583",
+     "nm": "海能达",
+     "pool": "pb",
+     "tier": 2,
+     "prev_lu": 3,
+     "f5": 18.455,
+     "ch": -3.81,
+     "streak": 1
+    },
+    {
+     "c": "002724",
+     "nm": "海洋王",
+     "pool": "pb",
+     "tier": 2,
+     "prev_lu": 3,
+     "f5": 11.873,
+     "ch": 2.9,
+     "streak": 1
+    },
+    {
+     "c": "603578",
+     "nm": "三星新材",
+     "pool": "pb+sy",
+     "tier": 2,
+     "prev_lu": 3,
+     "f5": 1.708,
+     "ch": -4.57,
+     "streak": 1
+    },
+    {
+     "c": "000066",
+     "nm": "中国长城",
+     "pool": "pb",
+     "tier": 4,
+     "prev_lu": 1,
+     "f5": 15.553,
+     "ch": 0.0,
+     "streak": 1
+    },
+    {
+     "c": "002131",
+     "nm": "利欧股份",
+     "pool": "pb",
+     "tier": 4,
+     "prev_lu": 1,
+     "f5": 12.114,
+     "ch": -1.38,
+     "streak": 1
+    },
+    {
+     "c": "688131",
+     "nm": "皓元医药",
+     "pool": "pb",
+     "tier": 4,
+     "prev_lu": 1,
+     "f5": 8.74,
+     "ch": 0.18,
+     "streak": 1
+    },
+    {
+     "c": "603119",
+     "nm": "浙江荣泰",
+     "pool": "pb",
+     "tier": 4,
+     "prev_lu": 1,
+     "f5": 8.599,
+     "ch": -0.06,
+     "streak": 1
+    },
+    {
+     "c": "605488",
+     "nm": "福莱新材",
+     "pool": "pb",
+     "tier": 4,
+     "prev_lu": 1,
+     "f5": 6.411,
+     "ch": -1.82,
+     "streak": 1
+    },
+    {
+     "c": "300473",
+     "nm": "德尔股份",
+     "pool": "pb",
+     "tier": 4,
+     "prev_lu": 1,
+     "f5": 5.736,
+     "ch": 1.27,
+     "streak": 1
+    },
+    {
+     "c": "603039",
+     "nm": "泛微网络",
+     "pool": "pb",
+     "tier": 4,
+     "prev_lu": 1,
+     "f5": 4.707,
+     "ch": -0.87,
+     "streak": 1
+    },
+    {
+     "c": "002045",
+     "nm": "国光电器",
+     "pool": "sy",
+     "tier": 1,
+     "prev_lu": 4,
+     "f5": 28.423,
+     "ch": -9.99,
+     "streak": 1
+    }
+   ]
   }
  ],
  "settled": [
@@ -2178,15 +2400,792 @@
    "y10": null,
    "y15": null,
    "y20": null
+  },
+  {
+   "d": "20261218",
+   "c": "600877",
+   "nm": "电科芯片",
+   "pool": "pb",
+   "tier": 2,
+   "prev_lu": 3,
+   "f5": 13.875,
+   "ch": 3.36,
+   "streak": 1,
+   "c0": 14.16,
+   "d1": "20261221",
+   "o1": 0.0,
+   "h1": 4.17,
+   "l1": -1.27,
+   "c1": 14.49,
+   "nx1": 2.33,
+   "traj": [
+    {
+     "d": "20261221",
+     "ch": 2.33,
+     "close": 14.49,
+     "vsMa5": 9.57,
+     "vsHigh": 0.0,
+     "volR": 2.0,
+     "band": "hold",
+     "status": "hold"
+    }
+   ],
+   "ok4": false,
+   "nx4": null,
+   "hi4": null,
+   "dd4": null,
+   "y10": null,
+   "y15": null,
+   "y20": null
+  },
+  {
+   "d": "20261218",
+   "c": "000678",
+   "nm": "襄阳轴承",
+   "pool": "pb",
+   "tier": 4,
+   "prev_lu": 1,
+   "f5": 8.053,
+   "ch": 1.19,
+   "streak": 1,
+   "c0": 18.68,
+   "d1": "20261221",
+   "o1": -0.54,
+   "h1": 2.73,
+   "l1": -4.01,
+   "c1": 18.8,
+   "nx1": 0.64,
+   "traj": [
+    {
+     "d": "20261221",
+     "ch": 0.64,
+     "close": 18.8,
+     "vsMa5": 4.35,
+     "vsHigh": 0.0,
+     "volR": 1.06,
+     "band": "hold",
+     "status": "hold"
+    }
+   ],
+   "ok4": false,
+   "nx4": null,
+   "hi4": null,
+   "dd4": null,
+   "y10": null,
+   "y15": null,
+   "y20": null
+  },
+  {
+   "d": "20261218",
+   "c": "600776",
+   "nm": "东方通信",
+   "pool": "pb",
+   "tier": 4,
+   "prev_lu": 1,
+   "f5": 4.35,
+   "ch": 2.13,
+   "streak": 1,
+   "c0": 12.44,
+   "d1": "20261221",
+   "o1": 0.88,
+   "h1": 3.38,
+   "l1": -0.8,
+   "c1": 12.85,
+   "nx1": 3.3,
+   "traj": [
+    {
+     "d": "20261221",
+     "ch": 3.3,
+     "close": 12.85,
+     "vsMa5": 7.71,
+     "vsHigh": 0.0,
+     "volR": 1.53,
+     "band": "strong",
+     "status": "strong"
+    }
+   ],
+   "ok4": false,
+   "nx4": null,
+   "hi4": null,
+   "dd4": null,
+   "y10": null,
+   "y15": null,
+   "y20": null
+  },
+  {
+   "d": "20261218",
+   "c": "002235",
+   "nm": "安妮股份",
+   "pool": "pb",
+   "tier": 4,
+   "prev_lu": 1,
+   "f5": 3.199,
+   "ch": -1.51,
+   "streak": 1,
+   "c0": 6.52,
+   "d1": "20261221",
+   "o1": 1.38,
+   "h1": 3.83,
+   "l1": -1.53,
+   "c1": 6.71,
+   "nx1": 2.91,
+   "traj": [
+    {
+     "d": "20261221",
+     "ch": 2.91,
+     "close": 6.71,
+     "vsMa5": 4.84,
+     "vsHigh": 0.0,
+     "volR": 1.2,
+     "band": "hold",
+     "status": "hold"
+    }
+   ],
+   "ok4": false,
+   "nx4": null,
+   "hi4": null,
+   "dd4": null,
+   "y10": null,
+   "y15": null,
+   "y20": null
+  },
+  {
+   "d": "20261218",
+   "c": "600468",
+   "nm": "百利电气",
+   "pool": "pb",
+   "tier": 4,
+   "prev_lu": 1,
+   "f5": 2.954,
+   "ch": 2.46,
+   "streak": 1,
+   "c0": 5.83,
+   "d1": "20261221",
+   "o1": -2.23,
+   "h1": -0.51,
+   "l1": -3.77,
+   "c1": 5.79,
+   "nx1": -0.69,
+   "traj": [
+    {
+     "d": "20261221",
+     "ch": -0.69,
+     "close": 5.79,
+     "vsMa5": 4.51,
+     "vsHigh": -0.69,
+     "volR": 1.42,
+     "band": "flat",
+     "status": "hold"
+    }
+   ],
+   "ok4": false,
+   "nx4": null,
+   "hi4": null,
+   "dd4": null,
+   "y10": null,
+   "y15": null,
+   "y20": null
+  },
+  {
+   "d": "20261218",
+   "c": "600850",
+   "nm": "电科数字",
+   "pool": "pb",
+   "tier": 4,
+   "prev_lu": 1,
+   "f5": 1.566,
+   "ch": -1.3,
+   "streak": 1,
+   "c0": 15.22,
+   "d1": "20261221",
+   "o1": 0.0,
+   "h1": 7.75,
+   "l1": -0.46,
+   "c1": 16.4,
+   "nx1": 7.75,
+   "traj": [
+    {
+     "d": "20261221",
+     "ch": 7.75,
+     "close": 16.4,
+     "vsMa5": 9.26,
+     "vsHigh": 0.0,
+     "volR": 2.03,
+     "band": "strong",
+     "status": "strong"
+    }
+   ],
+   "ok4": false,
+   "nx4": null,
+   "hi4": null,
+   "dd4": null,
+   "y10": null,
+   "y15": null,
+   "y20": null
+  },
+  {
+   "d": "20261218",
+   "c": "600444",
+   "nm": "国机通用",
+   "pool": "pb",
+   "tier": 4,
+   "prev_lu": 1,
+   "f5": 1.04,
+   "ch": 2.18,
+   "streak": 1,
+   "c0": 14.09,
+   "d1": "20261221",
+   "o1": -1.06,
+   "h1": 9.87,
+   "l1": -2.77,
+   "c1": 15.05,
+   "nx1": 6.81,
+   "traj": [
+    {
+     "d": "20261221",
+     "ch": 6.81,
+     "close": 15.05,
+     "vsMa5": 10.65,
+     "vsHigh": 0.0,
+     "volR": 1.89,
+     "band": "strong",
+     "status": "strong"
+    }
+   ],
+   "ok4": false,
+   "nx4": null,
+   "hi4": null,
+   "dd4": null,
+   "y10": null,
+   "y15": null,
+   "y20": null
+  },
+  {
+   "d": "20261218",
+   "c": "002969",
+   "nm": "嘉美包装",
+   "pool": "pb",
+   "tier": 4,
+   "prev_lu": 1,
+   "f5": 0.981,
+   "ch": 0.0,
+   "streak": 1,
+   "c0": 8.57,
+   "d1": "20261221",
+   "o1": -0.47,
+   "h1": 5.25,
+   "l1": -1.98,
+   "c1": 8.91,
+   "nx1": 3.97,
+   "traj": [
+    {
+     "d": "20261221",
+     "ch": 3.97,
+     "close": 8.91,
+     "vsMa5": 5.15,
+     "vsHigh": 0.0,
+     "volR": 1.65,
+     "band": "strong",
+     "status": "strong"
+    }
+   ],
+   "ok4": false,
+   "nx4": null,
+   "hi4": null,
+   "dd4": null,
+   "y10": null,
+   "y15": null,
+   "y20": null
+  },
+  {
+   "d": "20261218",
+   "c": "002935",
+   "nm": "天奥电子",
+   "pool": "pb",
+   "tier": 4,
+   "prev_lu": 1,
+   "f5": 0.727,
+   "ch": -1.14,
+   "streak": 1,
+   "c0": 14.8,
+   "d1": "20261221",
+   "o1": 0.95,
+   "h1": 2.43,
+   "l1": -0.74,
+   "c1": 15.1,
+   "nx1": 2.03,
+   "traj": [
+    {
+     "d": "20261221",
+     "ch": 2.03,
+     "close": 15.1,
+     "vsMa5": 5.08,
+     "vsHigh": 0.0,
+     "volR": 1.98,
+     "band": "hold",
+     "status": "hold"
+    }
+   ],
+   "ok4": false,
+   "nx4": null,
+   "hi4": null,
+   "dd4": null,
+   "y10": null,
+   "y15": null,
+   "y20": null
+  },
+  {
+   "d": "20261218",
+   "c": "001382",
+   "nm": "新亚电缆",
+   "pool": "pb",
+   "tier": 4,
+   "prev_lu": 1,
+   "f5": 0.723,
+   "ch": -0.9,
+   "streak": 1,
+   "c0": 15.4,
+   "d1": "20261221",
+   "o1": -0.97,
+   "h1": 1.3,
+   "l1": -2.53,
+   "c1": 15.5,
+   "nx1": 0.65,
+   "traj": [
+    {
+     "d": "20261221",
+     "ch": 0.65,
+     "close": 15.5,
+     "vsMa5": 3.17,
+     "vsHigh": 0.0,
+     "volR": 1.35,
+     "band": "hold",
+     "status": "hold"
+    }
+   ],
+   "ok4": false,
+   "nx4": null,
+   "hi4": null,
+   "dd4": null,
+   "y10": null,
+   "y15": null,
+   "y20": null
+  },
+  {
+   "d": "20261218",
+   "c": "603728",
+   "nm": "鸣志电器",
+   "pool": "sy",
+   "tier": 3,
+   "prev_lu": 2,
+   "f5": 15.177,
+   "ch": -4.11,
+   "streak": 1,
+   "c0": 62.64,
+   "d1": "20261221",
+   "o1": -0.77,
+   "h1": 3.61,
+   "l1": -1.98,
+   "c1": 63.61,
+   "nx1": 1.55,
+   "traj": [
+    {
+     "d": "20261221",
+     "ch": 1.55,
+     "close": 63.61,
+     "vsMa5": 3.21,
+     "vsHigh": 0.0,
+     "volR": 1.32,
+     "band": "hold",
+     "status": "hold"
+    }
+   ],
+   "ok4": false,
+   "nx4": null,
+   "hi4": null,
+   "dd4": null,
+   "y10": null,
+   "y15": null,
+   "y20": null
+  },
+  {
+   "d": "20261221",
+   "c": "000586",
+   "nm": "汇源通信",
+   "pool": "pb",
+   "tier": 2,
+   "prev_lu": 3,
+   "f5": 0.397,
+   "ch": 1.78,
+   "streak": 1,
+   "c0": 12.61,
+   "d1": "20261222",
+   "o1": -7.38,
+   "h1": -5.15,
+   "l1": -9.99,
+   "c1": 11.35,
+   "nx1": -9.99,
+   "traj": [
+    {
+     "d": "20261222",
+     "ch": -9.99,
+     "close": 11.35,
+     "vsMa5": -1.9,
+     "vsHigh": -9.99,
+     "volR": 0.71,
+     "band": "broken",
+     "status": "bad"
+    }
+   ],
+   "ok4": false,
+   "nx4": null,
+   "hi4": null,
+   "dd4": null,
+   "y10": null,
+   "y15": null,
+   "y20": null
+  },
+  {
+   "d": "20261221",
+   "c": "002031",
+   "nm": "巨轮智能",
+   "pool": "pb",
+   "tier": 4,
+   "prev_lu": 1,
+   "f5": 26.029,
+   "ch": 1.08,
+   "streak": 1,
+   "c0": 5.63,
+   "d1": "20261222",
+   "o1": -3.02,
+   "h1": 1.07,
+   "l1": -4.97,
+   "c1": 5.36,
+   "nx1": -4.8,
+   "traj": [
+    {
+     "d": "20261222",
+     "ch": -4.8,
+     "close": 5.36,
+     "vsMa5": -0.04,
+     "vsHigh": -4.8,
+     "volR": 0.87,
+     "band": "weak",
+     "status": "bad"
+    }
+   ],
+   "ok4": false,
+   "nx4": null,
+   "hi4": null,
+   "dd4": null,
+   "y10": null,
+   "y15": null,
+   "y20": null
+  },
+  {
+   "d": "20261221",
+   "c": "600396",
+   "nm": "华电辽能",
+   "pool": "pb",
+   "tier": 4,
+   "prev_lu": 1,
+   "f5": 8.755,
+   "ch": 1.02,
+   "streak": 1,
+   "c0": 9.91,
+   "d1": "20261222",
+   "o1": 1.11,
+   "h1": 1.72,
+   "l1": -5.55,
+   "c1": 9.42,
+   "nx1": -4.94,
+   "traj": [
+    {
+     "d": "20261222",
+     "ch": -4.94,
+     "close": 9.42,
+     "vsMa5": -0.02,
+     "vsHigh": -4.94,
+     "volR": 0.62,
+     "band": "weak",
+     "status": "bad"
+    }
+   ],
+   "ok4": false,
+   "nx4": null,
+   "hi4": null,
+   "dd4": null,
+   "y10": null,
+   "y15": null,
+   "y20": null
+  },
+  {
+   "d": "20261221",
+   "c": "603690",
+   "nm": "至纯科技",
+   "pool": "pb",
+   "tier": 4,
+   "prev_lu": 1,
+   "f5": 6.913,
+   "ch": -0.42,
+   "streak": 1,
+   "c0": 21.16,
+   "d1": "20261222",
+   "o1": -0.43,
+   "h1": -0.43,
+   "l1": -0.43,
+   "c1": 21.07,
+   "nx1": -0.43,
+   "traj": [
+    {
+     "d": "20261222",
+     "ch": -0.43,
+     "close": 21.07,
+     "vsMa5": 2.4,
+     "vsHigh": -0.43,
+     "volR": 0.02,
+     "band": "flat",
+     "status": "hold"
+    }
+   ],
+   "ok4": false,
+   "nx4": null,
+   "hi4": null,
+   "dd4": null,
+   "y10": null,
+   "y15": null,
+   "y20": null
+  },
+  {
+   "d": "20261221",
+   "c": "000572",
+   "nm": "海马汽车",
+   "pool": "pb",
+   "tier": 4,
+   "prev_lu": 1,
+   "f5": 6.189,
+   "ch": 1.43,
+   "streak": 1,
+   "c0": 3.55,
+   "d1": "20261222",
+   "o1": -4.23,
+   "h1": 5.92,
+   "l1": -8.17,
+   "c1": 3.55,
+   "nx1": 0.0,
+   "traj": [
+    {
+     "d": "20261222",
+     "ch": 0.0,
+     "close": 3.55,
+     "vsMa5": 4.41,
+     "vsHigh": 0.0,
+     "volR": 1.19,
+     "band": "hold",
+     "status": "hold"
+    }
+   ],
+   "ok4": false,
+   "nx4": null,
+   "hi4": null,
+   "dd4": null,
+   "y10": null,
+   "y15": null,
+   "y20": null
+  },
+  {
+   "d": "20261221",
+   "c": "600719",
+   "nm": "大连热电",
+   "pool": "pb",
+   "tier": 4,
+   "prev_lu": 1,
+   "f5": 5.627,
+   "ch": 2.44,
+   "streak": 1,
+   "c0": 8.4,
+   "d1": "20261222",
+   "o1": -4.4,
+   "h1": 2.86,
+   "l1": -10.0,
+   "c1": 7.61,
+   "nx1": -9.4,
+   "traj": [
+    {
+     "d": "20261222",
+     "ch": -9.4,
+     "close": 7.61,
+     "vsMa5": -3.43,
+     "vsHigh": -9.4,
+     "volR": 1.03,
+     "band": "broken",
+     "status": "bad"
+    }
+   ],
+   "ok4": false,
+   "nx4": null,
+   "hi4": null,
+   "dd4": null,
+   "y10": null,
+   "y15": null,
+   "y20": null
+  },
+  {
+   "d": "20261221",
+   "c": "600658",
+   "nm": "电子城",
+   "pool": "pb",
+   "tier": 4,
+   "prev_lu": 1,
+   "f5": 3.797,
+   "ch": 2.55,
+   "streak": 1,
+   "c0": 4.42,
+   "d1": "20261222",
+   "o1": -2.04,
+   "h1": -2.04,
+   "l1": -9.95,
+   "c1": 4.05,
+   "nx1": -8.37,
+   "traj": [
+    {
+     "d": "20261222",
+     "ch": -8.37,
+     "close": 4.05,
+     "vsMa5": -1.94,
+     "vsHigh": -8.37,
+     "volR": 0.97,
+     "band": "broken",
+     "status": "bad"
+    }
+   ],
+   "ok4": false,
+   "nx4": null,
+   "hi4": null,
+   "dd4": null,
+   "y10": null,
+   "y15": null,
+   "y20": null
+  },
+  {
+   "d": "20261221",
+   "c": "002258",
+   "nm": "利尔化学",
+   "pool": "pb",
+   "tier": 4,
+   "prev_lu": 1,
+   "f5": 3.498,
+   "ch": 1.04,
+   "streak": 1,
+   "c0": 13.66,
+   "d1": "20261222",
+   "o1": 0.0,
+   "h1": 2.49,
+   "l1": -2.2,
+   "c1": 13.72,
+   "nx1": 0.44,
+   "traj": [
+    {
+     "d": "20261222",
+     "ch": 0.44,
+     "close": 13.72,
+     "vsMa5": 5.09,
+     "vsHigh": 0.0,
+     "volR": 0.9,
+     "band": "hold",
+     "status": "hold"
+    }
+   ],
+   "ok4": false,
+   "nx4": null,
+   "hi4": null,
+   "dd4": null,
+   "y10": null,
+   "y15": null,
+   "y20": null
+  },
+  {
+   "d": "20261221",
+   "c": "600868",
+   "nm": "梅雁吉祥",
+   "pool": "pb",
+   "tier": 4,
+   "prev_lu": 1,
+   "f5": 2.626,
+   "ch": 0.0,
+   "streak": 1,
+   "c0": 2.6,
+   "d1": "20261222",
+   "o1": -0.38,
+   "h1": -0.38,
+   "l1": -5.0,
+   "c1": 2.49,
+   "nx1": -4.23,
+   "traj": [
+    {
+     "d": "20261222",
+     "ch": -4.23,
+     "close": 2.49,
+     "vsMa5": 0.89,
+     "vsHigh": -4.23,
+     "volR": 1.03,
+     "band": "down",
+     "status": "weak"
+    }
+   ],
+   "ok4": false,
+   "nx4": null,
+   "hi4": null,
+   "dd4": null,
+   "y10": null,
+   "y15": null,
+   "y20": null
+  },
+  {
+   "d": "20261221",
+   "c": "000566",
+   "nm": "海南海药",
+   "pool": "pb",
+   "tier": 4,
+   "prev_lu": 1,
+   "f5": 2.505,
+   "ch": -0.53,
+   "streak": 1,
+   "c0": 3.76,
+   "d1": "20261222",
+   "o1": 0.0,
+   "h1": 8.78,
+   "l1": -1.6,
+   "c1": 3.95,
+   "nx1": 5.05,
+   "traj": [
+    {
+     "d": "20261222",
+     "ch": 5.05,
+     "close": 3.95,
+     "vsMa5": 7.22,
+     "vsHigh": 0.0,
+     "volR": 2.44,
+     "band": "strong",
+     "status": "strong"
+    }
+   ],
+   "ok4": false,
+   "nx4": null,
+   "hi4": null,
+   "dd4": null,
+   "y10": null,
+   "y15": null,
+   "y20": null
   }
  ],
  "stat": {
   "overall": {
-   "n1": 39,
+   "n1": 60,
    "n4": 0,
    "small": true,
-   "avgNx1": -1.02,
-   "upRate1": 38.5,
+   "avgNx1": -0.75,
+   "upRate1": 45.0,
    "ovtN": 18
   },
   "byTier": {
@@ -2198,34 +3197,34 @@
     "upRate1": 50.0
    },
    "2": {
-    "n1": 4,
+    "n1": 6,
     "n4": 0,
     "small": true,
-    "avgNx1": -4.76,
-    "upRate1": 25.0
+    "avgNx1": -4.45,
+    "upRate1": 33.3
    },
    "3": {
-    "n1": 8,
+    "n1": 9,
     "n4": 0,
     "small": true,
-    "avgNx1": 2.66,
-    "upRate1": 62.5
+    "avgNx1": 2.54,
+    "upRate1": 66.7
    },
    "4": {
-    "n1": 25,
+    "n1": 43,
     "n4": 0,
     "small": true,
-    "avgNx1": -1.47,
-    "upRate1": 32.0
+    "avgNx1": -0.84,
+    "upRate1": 41.9
    }
   },
   "byPool": {
    "pb": {
-    "n1": 29,
+    "n1": 49,
     "n4": 0,
     "small": true,
-    "avgNx1": -2.04,
-    "upRate1": 31.0
+    "avgNx1": -1.35,
+    "upRate1": 40.8
    },
    "pb+sy": {
     "n1": 1,
@@ -2235,11 +3234,11 @@
     "upRate1": 100.0
    },
    "sy": {
-    "n1": 9,
+    "n1": 10,
     "n4": 0,
     "small": true,
-    "avgNx1": 1.63,
-    "upRate1": 55.6
+    "avgNx1": 1.62,
+    "upRate1": 60.0
    }
   },
   "byOvTier": {
@@ -2288,10 +3287,10 @@
   }
  },
  "watch": {
-  "booked": 50,
-  "settled": 39,
+  "booked": 71,
+  "settled": 60,
   "pending": 11,
-  "cacheLatest": "20261218",
+  "cacheLatest": "20261222",
   "missing": 0,
   "stale": false,
   "items": [
@@ -3338,105 +4337,468 @@
     "nm": "电科芯片",
     "pool": "pb",
     "d0": "20261218",
-    "dayNo": 0,
+    "dayNo": 1,
     "stage": "active",
-    "curStatus": "idle",
-    "nx1": null,
-    "traj": []
+    "curStatus": "hold",
+    "nx1": 2.33,
+    "traj": [
+     {
+      "d": "20261221",
+      "ch": 2.33,
+      "close": 14.49,
+      "vsMa5": 9.57,
+      "vsHigh": 0.0,
+      "volR": 2.0,
+      "band": "hold",
+      "status": "hold"
+     }
+    ]
    },
    {
     "c": "000678",
     "nm": "襄阳轴承",
     "pool": "pb",
     "d0": "20261218",
-    "dayNo": 0,
+    "dayNo": 1,
     "stage": "active",
-    "curStatus": "idle",
-    "nx1": null,
-    "traj": []
+    "curStatus": "hold",
+    "nx1": 0.64,
+    "traj": [
+     {
+      "d": "20261221",
+      "ch": 0.64,
+      "close": 18.8,
+      "vsMa5": 4.35,
+      "vsHigh": 0.0,
+      "volR": 1.06,
+      "band": "hold",
+      "status": "hold"
+     }
+    ]
    },
    {
     "c": "600776",
     "nm": "东方通信",
     "pool": "pb",
     "d0": "20261218",
-    "dayNo": 0,
+    "dayNo": 1,
     "stage": "active",
-    "curStatus": "idle",
-    "nx1": null,
-    "traj": []
+    "curStatus": "strong",
+    "nx1": 3.3,
+    "traj": [
+     {
+      "d": "20261221",
+      "ch": 3.3,
+      "close": 12.85,
+      "vsMa5": 7.71,
+      "vsHigh": 0.0,
+      "volR": 1.53,
+      "band": "strong",
+      "status": "strong"
+     }
+    ]
    },
    {
     "c": "002235",
     "nm": "安妮股份",
     "pool": "pb",
     "d0": "20261218",
-    "dayNo": 0,
+    "dayNo": 1,
     "stage": "active",
-    "curStatus": "idle",
-    "nx1": null,
-    "traj": []
+    "curStatus": "hold",
+    "nx1": 2.91,
+    "traj": [
+     {
+      "d": "20261221",
+      "ch": 2.91,
+      "close": 6.71,
+      "vsMa5": 4.84,
+      "vsHigh": 0.0,
+      "volR": 1.2,
+      "band": "hold",
+      "status": "hold"
+     }
+    ]
    },
    {
     "c": "600468",
     "nm": "百利电气",
     "pool": "pb",
     "d0": "20261218",
-    "dayNo": 0,
+    "dayNo": 1,
     "stage": "active",
-    "curStatus": "idle",
-    "nx1": null,
-    "traj": []
+    "curStatus": "hold",
+    "nx1": -0.69,
+    "traj": [
+     {
+      "d": "20261221",
+      "ch": -0.69,
+      "close": 5.79,
+      "vsMa5": 4.51,
+      "vsHigh": -0.69,
+      "volR": 1.42,
+      "band": "flat",
+      "status": "hold"
+     }
+    ]
    },
    {
     "c": "600850",
     "nm": "电科数字",
     "pool": "pb",
     "d0": "20261218",
-    "dayNo": 0,
+    "dayNo": 1,
     "stage": "active",
-    "curStatus": "idle",
-    "nx1": null,
-    "traj": []
+    "curStatus": "strong",
+    "nx1": 7.75,
+    "traj": [
+     {
+      "d": "20261221",
+      "ch": 7.75,
+      "close": 16.4,
+      "vsMa5": 9.26,
+      "vsHigh": 0.0,
+      "volR": 2.03,
+      "band": "strong",
+      "status": "strong"
+     }
+    ]
    },
    {
     "c": "600444",
     "nm": "国机通用",
     "pool": "pb",
     "d0": "20261218",
-    "dayNo": 0,
+    "dayNo": 1,
     "stage": "active",
-    "curStatus": "idle",
-    "nx1": null,
-    "traj": []
+    "curStatus": "strong",
+    "nx1": 6.81,
+    "traj": [
+     {
+      "d": "20261221",
+      "ch": 6.81,
+      "close": 15.05,
+      "vsMa5": 10.65,
+      "vsHigh": 0.0,
+      "volR": 1.89,
+      "band": "strong",
+      "status": "strong"
+     }
+    ]
    },
    {
     "c": "002969",
     "nm": "嘉美包装",
     "pool": "pb",
     "d0": "20261218",
-    "dayNo": 0,
+    "dayNo": 1,
     "stage": "active",
-    "curStatus": "idle",
-    "nx1": null,
-    "traj": []
+    "curStatus": "strong",
+    "nx1": 3.97,
+    "traj": [
+     {
+      "d": "20261221",
+      "ch": 3.97,
+      "close": 8.91,
+      "vsMa5": 5.15,
+      "vsHigh": 0.0,
+      "volR": 1.65,
+      "band": "strong",
+      "status": "strong"
+     }
+    ]
    },
    {
     "c": "002935",
     "nm": "天奥电子",
     "pool": "pb",
     "d0": "20261218",
-    "dayNo": 0,
+    "dayNo": 1,
     "stage": "active",
-    "curStatus": "idle",
-    "nx1": null,
-    "traj": []
+    "curStatus": "hold",
+    "nx1": 2.03,
+    "traj": [
+     {
+      "d": "20261221",
+      "ch": 2.03,
+      "close": 15.1,
+      "vsMa5": 5.08,
+      "vsHigh": 0.0,
+      "volR": 1.98,
+      "band": "hold",
+      "status": "hold"
+     }
+    ]
    },
    {
     "c": "001382",
     "nm": "新亚电缆",
     "pool": "pb",
     "d0": "20261218",
+    "dayNo": 1,
+    "stage": "active",
+    "curStatus": "hold",
+    "nx1": 0.65,
+    "traj": [
+     {
+      "d": "20261221",
+      "ch": 0.65,
+      "close": 15.5,
+      "vsMa5": 3.17,
+      "vsHigh": 0.0,
+      "volR": 1.35,
+      "band": "hold",
+      "status": "hold"
+     }
+    ]
+   },
+   {
+    "c": "603728",
+    "nm": "鸣志电器",
+    "pool": "sy",
+    "d0": "20261218",
+    "dayNo": 1,
+    "stage": "active",
+    "curStatus": "hold",
+    "nx1": 1.55,
+    "traj": [
+     {
+      "d": "20261221",
+      "ch": 1.55,
+      "close": 63.61,
+      "vsMa5": 3.21,
+      "vsHigh": 0.0,
+      "volR": 1.32,
+      "band": "hold",
+      "status": "hold"
+     }
+    ]
+   },
+   {
+    "c": "000586",
+    "nm": "汇源通信",
+    "pool": "pb",
+    "d0": "20261221",
+    "dayNo": 1,
+    "stage": "archived",
+    "curStatus": "bad",
+    "nx1": -9.99,
+    "traj": [
+     {
+      "d": "20261222",
+      "ch": -9.99,
+      "close": 11.35,
+      "vsMa5": -1.9,
+      "vsHigh": -9.99,
+      "volR": 0.71,
+      "band": "broken",
+      "status": "bad"
+     }
+    ]
+   },
+   {
+    "c": "002031",
+    "nm": "巨轮智能",
+    "pool": "pb",
+    "d0": "20261221",
+    "dayNo": 1,
+    "stage": "warn",
+    "curStatus": "bad",
+    "nx1": -4.8,
+    "traj": [
+     {
+      "d": "20261222",
+      "ch": -4.8,
+      "close": 5.36,
+      "vsMa5": -0.04,
+      "vsHigh": -4.8,
+      "volR": 0.87,
+      "band": "weak",
+      "status": "bad"
+     }
+    ]
+   },
+   {
+    "c": "600396",
+    "nm": "华电辽能",
+    "pool": "pb",
+    "d0": "20261221",
+    "dayNo": 1,
+    "stage": "warn",
+    "curStatus": "bad",
+    "nx1": -4.94,
+    "traj": [
+     {
+      "d": "20261222",
+      "ch": -4.94,
+      "close": 9.42,
+      "vsMa5": -0.02,
+      "vsHigh": -4.94,
+      "volR": 0.62,
+      "band": "weak",
+      "status": "bad"
+     }
+    ]
+   },
+   {
+    "c": "603690",
+    "nm": "至纯科技",
+    "pool": "pb",
+    "d0": "20261221",
+    "dayNo": 1,
+    "stage": "active",
+    "curStatus": "hold",
+    "nx1": -0.43,
+    "traj": [
+     {
+      "d": "20261222",
+      "ch": -0.43,
+      "close": 21.07,
+      "vsMa5": 2.4,
+      "vsHigh": -0.43,
+      "volR": 0.02,
+      "band": "flat",
+      "status": "hold"
+     }
+    ]
+   },
+   {
+    "c": "000572",
+    "nm": "海马汽车",
+    "pool": "pb",
+    "d0": "20261221",
+    "dayNo": 1,
+    "stage": "active",
+    "curStatus": "hold",
+    "nx1": 0.0,
+    "traj": [
+     {
+      "d": "20261222",
+      "ch": 0.0,
+      "close": 3.55,
+      "vsMa5": 4.41,
+      "vsHigh": 0.0,
+      "volR": 1.19,
+      "band": "hold",
+      "status": "hold"
+     }
+    ]
+   },
+   {
+    "c": "600719",
+    "nm": "大连热电",
+    "pool": "pb",
+    "d0": "20261221",
+    "dayNo": 1,
+    "stage": "archived",
+    "curStatus": "bad",
+    "nx1": -9.4,
+    "traj": [
+     {
+      "d": "20261222",
+      "ch": -9.4,
+      "close": 7.61,
+      "vsMa5": -3.43,
+      "vsHigh": -9.4,
+      "volR": 1.03,
+      "band": "broken",
+      "status": "bad"
+     }
+    ]
+   },
+   {
+    "c": "600658",
+    "nm": "电子城",
+    "pool": "pb",
+    "d0": "20261221",
+    "dayNo": 1,
+    "stage": "archived",
+    "curStatus": "bad",
+    "nx1": -8.37,
+    "traj": [
+     {
+      "d": "20261222",
+      "ch": -8.37,
+      "close": 4.05,
+      "vsMa5": -1.94,
+      "vsHigh": -8.37,
+      "volR": 0.97,
+      "band": "broken",
+      "status": "bad"
+     }
+    ]
+   },
+   {
+    "c": "002258",
+    "nm": "利尔化学",
+    "pool": "pb",
+    "d0": "20261221",
+    "dayNo": 1,
+    "stage": "active",
+    "curStatus": "hold",
+    "nx1": 0.44,
+    "traj": [
+     {
+      "d": "20261222",
+      "ch": 0.44,
+      "close": 13.72,
+      "vsMa5": 5.09,
+      "vsHigh": 0.0,
+      "volR": 0.9,
+      "band": "hold",
+      "status": "hold"
+     }
+    ]
+   },
+   {
+    "c": "600868",
+    "nm": "梅雁吉祥",
+    "pool": "pb",
+    "d0": "20261221",
+    "dayNo": 1,
+    "stage": "warn",
+    "curStatus": "weak",
+    "nx1": -4.23,
+    "traj": [
+     {
+      "d": "20261222",
+      "ch": -4.23,
+      "close": 2.49,
+      "vsMa5": 0.89,
+      "vsHigh": -4.23,
+      "volR": 1.03,
+      "band": "down",
+      "status": "weak"
+     }
+    ]
+   },
+   {
+    "c": "000566",
+    "nm": "海南海药",
+    "pool": "pb",
+    "d0": "20261221",
+    "dayNo": 1,
+    "stage": "active",
+    "curStatus": "strong",
+    "nx1": 5.05,
+    "traj": [
+     {
+      "d": "20261222",
+      "ch": 5.05,
+      "close": 3.95,
+      "vsMa5": 7.22,
+      "vsHigh": 0.0,
+      "volR": 2.44,
+      "band": "strong",
+      "status": "strong"
+     }
+    ]
+   },
+   {
+    "c": "002583",
+    "nm": "海能达",
+    "pool": "pb",
+    "d0": "20261222",
     "dayNo": 0,
     "stage": "active",
     "curStatus": "idle",
@@ -3444,10 +4806,109 @@
     "traj": []
    },
    {
-    "c": "603728",
-    "nm": "鸣志电器",
+    "c": "002724",
+    "nm": "海洋王",
+    "pool": "pb",
+    "d0": "20261222",
+    "dayNo": 0,
+    "stage": "active",
+    "curStatus": "idle",
+    "nx1": null,
+    "traj": []
+   },
+   {
+    "c": "603578",
+    "nm": "三星新材",
+    "pool": "pb+sy",
+    "d0": "20261222",
+    "dayNo": 0,
+    "stage": "active",
+    "curStatus": "idle",
+    "nx1": null,
+    "traj": []
+   },
+   {
+    "c": "000066",
+    "nm": "中国长城",
+    "pool": "pb",
+    "d0": "20261222",
+    "dayNo": 0,
+    "stage": "active",
+    "curStatus": "idle",
+    "nx1": null,
+    "traj": []
+   },
+   {
+    "c": "002131",
+    "nm": "利欧股份",
+    "pool": "pb",
+    "d0": "20261222",
+    "dayNo": 0,
+    "stage": "active",
+    "curStatus": "idle",
+    "nx1": null,
+    "traj": []
+   },
+   {
+    "c": "688131",
+    "nm": "皓元医药",
+    "pool": "pb",
+    "d0": "20261222",
+    "dayNo": 0,
+    "stage": "active",
+    "curStatus": "idle",
+    "nx1": null,
+    "traj": []
+   },
+   {
+    "c": "603119",
+    "nm": "浙江荣泰",
+    "pool": "pb",
+    "d0": "20261222",
+    "dayNo": 0,
+    "stage": "active",
+    "curStatus": "idle",
+    "nx1": null,
+    "traj": []
+   },
+   {
+    "c": "605488",
+    "nm": "福莱新材",
+    "pool": "pb",
+    "d0": "20261222",
+    "dayNo": 0,
+    "stage": "active",
+    "curStatus": "idle",
+    "nx1": null,
+    "traj": []
+   },
+   {
+    "c": "300473",
+    "nm": "德尔股份",
+    "pool": "pb",
+    "d0": "20261222",
+    "dayNo": 0,
+    "stage": "active",
+    "curStatus": "idle",
+    "nx1": null,
+    "traj": []
+   },
+   {
+    "c": "603039",
+    "nm": "泛微网络",
+    "pool": "pb",
+    "d0": "20261222",
+    "dayNo": 0,
+    "stage": "active",
+    "curStatus": "idle",
+    "nx1": null,
+    "traj": []
+   },
+   {
+    "c": "002045",
+    "nm": "国光电器",
     "pool": "sy",
-    "d0": "20261218",
+    "d0": "20261222",
     "dayNo": 0,
     "stage": "active",
     "curStatus": "idle",

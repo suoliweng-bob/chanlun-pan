@@ -486,6 +486,8 @@ public class DemonActivity extends Activity {
         if (it.traj == null || it.traj.isEmpty()) return "";
         Strong.TTraj t = it.traj.get(it.traj.size() - 1);
         List<String> p = new ArrayList<String>();
+        if (t.d != null && !t.d.isEmpty()) p.add(fmtDay(t.d));
+        if (t.ch != null) p.add("今日 " + signed(t.ch) + "%");
         if (t.vsMa5 != null) p.add((t.vsMa5 >= 0 ? "MA5上 " : "MA5下 ") + Math.abs(t.vsMa5) + "%");
         if (t.vsHigh != null) p.add("距高 " + signed(t.vsHigh) + "%");
         if (t.volR != null) p.add("量比 " + String.format(java.util.Locale.US, "%.2f", t.volR));
@@ -693,7 +695,9 @@ public class DemonActivity extends Activity {
             if (d.streak > 1) pace.add("连续 " + d.streak + " 天");
             for (String ar : d.actRole) pace.add(ar);
         }
-        pace.add("入池第 " + it.dayNo + " 天");
+        String paceLab = "入池第 " + it.dayNo + " 天";
+        if (it.d0 != null && !it.d0.isEmpty()) paceLab += "（" + fmtDay(it.d0) + "）";
+        pace.add(paceLab);
         box.addView(prevRow("节奏", pace, "连板后首阴看承接，断板看能否收复"));
 
         sc.addView(box);

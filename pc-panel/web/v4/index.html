@@ -918,9 +918,13 @@ html[data-theme="light"] .logbox .ln{color:#3C4A5A}
 }
 .rvhead b{color:var(--t1);font-size:12.5px}
 .rvsub{display:flex;align-items:center;gap:10px;padding:4px 10px;font-size:10.5px;color:var(--t3);border-bottom:1px solid var(--line)}
-.rvgrid{display:grid;grid-template-columns:76px minmax(96px,300px) 66px 66px 64px 50px 104px 74px 70px 1fr;
+.rvgrid{display:grid;grid-template-columns:76px minmax(96px,300px) 66px 66px 56px 64px 50px 104px 74px 70px 1fr;
   font-size:11.5px}
 .rvgrid>div{padding:3px 6px;border-bottom:1px solid #12181F;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rv-code,.rv-name{cursor:pointer}
+.rv-code:hover,.rv-name:hover{background:var(--panel3)}
+.lg-code,.lg-name{cursor:pointer}
+.lg-code:hover,.lg-name:hover{background:var(--panel3)}
 .rvgrid .hd{color:var(--t3);font-size:10.5px;background:#0E1319}
 .rvgrid .r{text-align:right}
 .rvempty{color:#5F6E7E;font-size:11.5px;padding:20px 6px}
@@ -4811,6 +4815,7 @@ function stipDemonBody(code){
   var trajTip = [];
   if (it.traj && it.traj.length){
     var t = it.traj[it.traj.length-1];
+    if (t.d) trajTip.push(stdDay(t.d));
     if (t.vsMa5 != null) trajTip.push("MA5"+(Number(t.vsMa5)>=0?"上 ":"下 ")+Math.abs(Number(t.vsMa5))+"%");
     if (t.vsHigh != null) trajTip.push("距高 "+(Number(t.vsHigh)>=0?"+":"")+Number(t.vsHigh)+"%");
     if (t.volR != null) trajTip.push("量比 "+Number(t.volR).toFixed(2));
@@ -4818,11 +4823,12 @@ function stipDemonBody(code){
   }
   h += '<div class="kv"><em>承接</em> ' + esc(ovLab) + (trajTip.length ? ' <span class="dim">（' + esc(trajTip.join(" · ")) + '）</span>' : '') + '</div>';
   var pace = [];
+  if (it.nx1 != null) pace.push("T+1 " + stdSigned(it.nx1) + "%");
   if (w.prev_lu != null && w.prev_lu > 0) pace.push("昨 "+w.prev_lu+" 板");
   if (w.streak > 1) pace.push("在榜 "+w.streak+" 批");
   var role = (w.act_role && w.act_role.length) ? w.act_role[0] : (w.role && w.role.length ? w.role[0] : "");
   if (role) pace.push(role);
-  if (it.dayNo) pace.push("入池第 "+it.dayNo+" 天");
+  if (it.dayNo) pace.push("入池第 "+it.dayNo+" 天" + (it.d0 ? "（"+stdDay(it.d0)+"）" : ""));
   h += '<div class="kv"><em>节奏</em> ' + (pace.length?esc(pace.join(" · ")):"—") + '</div>';
   h += '<div class="dm-hist" data-hist="' + esc(code) + '"><div class="mut">历史走势取数中…</div></div>';
   h += '<div class="q1">观察信号为形态条件陈列，非买卖指令、非评级；缺档显 —，不补 0。<br>位置：站上 MA5 且缩量企稳→继续观察；跌破前低、放量下杀→留意走弱。<br>资金：资金回流→观察承接；持续净流出→留意退潮。<br>承接：稳住/走强→维持跟踪；走弱/走坏→降低关注。<br>节奏：连板后首阴看承接，断板看能否收复。</div>';
@@ -6173,12 +6179,11 @@ function bindAdd(){
       if (ev.shiftKey && PKLAST) pkRange(PKLAST, c); else pkToggle(c);
     }
   });
-  // ---- 强势观察榜：仅观察池内票点行进详情，池外只提示 ----
+  // ---- 强势观察榜：池内/形态观察票均可点行进详情（仅位置/结构陈列，不出买卖点） ----
   function stGoDetail(row){
     var c = row.getAttribute("data-code");
     if (!c) return;
-    var pool = (SH && SH.pool && SH.pool.indexOf(c) >= 0);
-    if (!pool){ toast("该票不在当前观察池，仅形态观察", true); return; }
+    // 形态观察票也允许点进个股详情查看：只做位置/结构陈列，不进首选、不出买卖点。
     select(c); DET = null; DETCODE = ""; switchView("detail");
   }
   ["st-pb-rows", "st-sy-rows"].forEach(function(bid){
@@ -6993,6 +6998,8 @@ function dmPosBrief(it){
   var p = [];
   if(it.traj && it.traj.length){
     var t = it.traj[it.traj.length-1];
+    if(t.d) p.push(stdDay(t.d));
+    if(t.ch != null) p.push("今日 "+(Number(t.ch)>=0?"+":"")+Number(t.ch).toFixed(2)+"%");
     if(t.vsMa5 != null) p.push("MA5"+(t.vsMa5>=0?"上 ":"下 ")+Math.abs(Number(t.vsMa5))+"%");
     if(t.vsHigh != null) p.push("距高 "+(Number(t.vsHigh)>=0?"+":"")+Number(t.vsHigh)+"%");
     if(t.volR != null) p.push("量比 "+Number(t.volR).toFixed(2));
@@ -7031,7 +7038,7 @@ function dmRowHtml(it){
   return '<div class="dm-row" data-code="' + esc(it.c) + '">'
     + '<div class="dm-main"><div><span class="dm-nm">' + esc(it.nm) + '</span><span class="dm-code">' + esc(it.c) + "</span> " + tierTag + poolTag + roleTag + "</div>"
     + dmTrajHtml(it.traj) + "</div>"
-    + '<div class="dm-meta"><span>入池 ' + esc(it.d0 || "—") + "</span><span>第 " + (it.dayNo || 0) + " 天</span>"
+    + '<div class="dm-meta"><span>入池 ' + esc(stdDay(it.d0)) + "</span><span>第 " + (it.dayNo || 0) + " 天</span>"
     + "<span>高 " + (it.height || 0) + "板</span><span>" + esc(it.netQ || "—") + "</span>"
     + (fund.length ? '<span class="dm-fund">' + fund.join("") + "</span>" : "")
     + (it.ind ? '<span class="indlk" data-board="'+esc(it.ind)+'">'+esc(it.ind)+"</span>" : "")
@@ -7356,7 +7363,7 @@ function stRowHtml(r, i){
   var ovt = (closeOv && closeOv.ovTier) ? stTierMeta(closeOv.ovTier) : null;
   var prev = (r.prev_lu == null || r.prev_lu === 0) ? "—" : (r.prev_lu + "板");
   var main = '<div class="strow ' + (pool ? "pool" : "nopool") + '" data-code="' + esc(r.code) + '"'
-    + ' title="' + esc(pool ? "点进个股详情" : "该票不在当前观察池，仅形态观察") + '">'
+    + ' title="点进个股详情">'
     + '<div class="r num">' + (i + 1) + '</div>'
     + '<div class="code">' + esc(r.code) + '</div>'
     + '<div class="name" title="' + esc(r.name) + '">' + esc(r.name) + '</div>'
@@ -9876,6 +9883,15 @@ function bind(){
     var t = e.target.closest ? e.target.closest(".rvtab") : null;
     if (t) switchRvTab(t.getAttribute("data-r"));
   });
+  // 复盘网格：点行内代码/名称 → 切到该票个股详情（只做位置/结构陈列，不出买卖点）。
+  var rvl = $("rvlist");
+  if (rvl) rvl.addEventListener("click", function(e){
+    var cell = e.target.closest ? e.target.closest("[data-code]") : null;
+    if (!cell) return;
+    var c = cell.getAttribute("data-code");
+    var nm = cell.getAttribute("data-nm") || "";
+    if (c) openStock(c, nm);
+  });
   var btlist = $("btlist");
   if (btlist) btlist.addEventListener("click", function(e){
     var g = e.target.closest ? e.target.closest(".g[data-g]") : null;
@@ -9884,7 +9900,9 @@ function bind(){
   var lglist = $("lglist");
   if (lglist) lglist.addEventListener("click", function(e){
     var f = e.target.closest ? e.target.closest(".f[data-f]") : null;
-    if (f){ LGF = f.getAttribute("data-f"); renderLedger(); }
+    if (f){ LGF = f.getAttribute("data-f"); renderLedger(); return; }
+    var cell = e.target.closest ? e.target.closest("[data-code]") : null;
+    if (cell){ openStock(cell.getAttribute("data-code"), cell.getAttribute("data-nm") || ""); }
   });
   // 横向滚动时表头跟着平移；表头没有自己的滚动容器，只能靠 transform 对齐
   var tbEl = $("tbody"), thEl = $("thead");
@@ -12289,13 +12307,17 @@ function renderReview(days){
     } else {
       h += '<div class="rvgrid">'
         + '<div class="hd">代码</div><div class="hd">名称</div><div class="hd r">现价</div><div class="hd r">涨幅</div>'
-        + '<div class="hd">档位</div><div class="hd r">评分</div>'
+        + '<div class="hd">板高</div><div class="hd">档位</div><div class="hd r">评分</div>'
         + '<div class="hd r">ZG</div><div class="hd r">ZD</div><div class="hd">位置</div><div class="hd"></div>';
       for (var j=0;j<rows.length;j++){
         var r = rows[j] || {}, t = TIER[r.tier] || [r.tier||"—",""];
-        h += '<div>' + esc(r.code) + '</div><div>' + esc(r.name||"") + '</div>'
+        var lh = (r.lu!=null?r.lu:(r.prev_lu!=null?r.prev_lu:r.height));
+        var lhTxt = (lh!=null && lh>=1) ? lh+"板" : "—";
+        h += '<div class="rv-code" data-code="' + esc(r.code) + '" data-nm="' + esc(r.name||"") + '">' + esc(r.code) + '</div>'
+          + '<div class="rv-name" data-code="' + esc(r.code) + '" data-nm="' + esc(r.name||"") + '">' + esc(r.name||"") + '</div>'
           + '<div class="r">' + fmt2(r.price) + '</div>'
           + '<div class="r ' + cls(r.chgp) + '">' + pct(r.chgp) + '</div>'
+          + '<div>' + esc(lhTxt) + '</div>'
           + '<div><span class="tag ' + t[1] + '">' + esc(t[0]) + '</span></div>'
           + '<div class="r">' + (r.score==null?"—":r.score) + '</div>'
           + '<div class="r">' + fmt2(r.zg) + '</div>'
@@ -12563,7 +12585,7 @@ function renderLedger(){
      + '<div class="hd r">T+2</div><div class="hd">状态</div><div class="hd">备注</div>';
   for (var j=0;j<list.length;j++){
     var x = list[j], pend2 = String(x.s||"").indexOf("已过") !== 0;
-    h += '<div>' + d8(x.d) + '</div><div>' + esc(x.c) + '</div><div>' + esc(x.n) + '</div>'
+    h += '<div>' + d8(x.d) + '</div><div class="lg-code" data-code="' + esc(x.c) + '" data-nm="' + esc(x.n||"") + '">' + esc(x.c) + '</div><div class="lg-name" data-code="' + esc(x.c) + '" data-nm="' + esc(x.n||"") + '">' + esc(x.n) + '</div>'
        + '<div>' + (x.t === "dip" ? "回调" : x.t === "backup" ? "兜底" : "入选") + '</div>'
        + '<div class="r">' + (x.p == null ? "—" : x.p.toFixed(2)) + '</div>'
        + '<div class="r ' + numCls(x.t1) + '">' + (x.t1 == null ? "—" : num(x.t1)) + '</div>'

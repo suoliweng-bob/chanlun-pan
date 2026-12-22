@@ -106,6 +106,10 @@ def main():
     bad = []
     for r in picks + (pk.get("watch") or []):
         code, cell = r["code"], r["cell"]
+        # 9.10.28 起可做/相对最优对照收缩后期望 eshrink；旧存档无该字段时退回原始 net 兼容。
+        es = r.get("eshrink")
+        if es is None:
+            es = r["net"]
         ok_cell = cell in wref["cells"]
         if not ok_cell:
             bad.append(("cell缺格", code, cell))
@@ -139,12 +143,12 @@ def main():
             _gr = int(_gr)
             if r["ok"] == 1 and _gr != 0:
                 bad.append(("ok=1但等级不是可做", code, _gr))
-            if r["ok"] == 1 and r["net"] <= 0:
-                bad.append(("ok=1但净期望不为正", code, r["net"]))
+            if r["ok"] == 1 and es <= 0:
+                bad.append(("ok=1但收缩后期望不为正", code, es))
             if _gr == 0 and r["ok"] != 1:
                 bad.append(("等级可做却标不做", code))
-            if _gr == 1 and r["net"] > 0:
-                bad.append(("相对最优但净期望为正", code, r["net"]))
+            if _gr == 1 and es > 0:
+                bad.append(("相对最优但收缩后期望为正", code, es))
         # 5 战法行与格表同格：样本量、胜率
         if r.get("tac_n") and r["tac_n"] != c5["n"]:
             bad.append(("战法样本≠格表样本", code, r["tac_n"], c5["n"]))

@@ -1043,7 +1043,7 @@
    },
    "risk": "",
    "related": [],
-   "last_ver": "11.37.33"
+   "last_ver": "11.37.35"
   },
   {
    "id": "F-053",
@@ -3699,7 +3699,7 @@
    "cat": "测试/质量",
    "status": "active",
    "since": "v8.19.3",
-   "last_ver": "11.37.33",
+   "last_ver": "11.37.34",
    "code": "tests/suite/t8_detail_values.py(L8 层); tools/relink_tactics.py; tools/pick.py(TACJ 按口径/s match 带 hold/格表同源); tools/gen_wr_bi.py",
    "spec": "标准缠论笔详情页上每个数都要能回到数据源：①名单与 App 判定表必须读同一份格表（历史上严格笔名单读 _cand 旧样本、判定表读 _cand2 新样本，B/C 档 331329 行档位不同，同一只票名单 +0.48%、详情页 +0.20%）；②名单战法名必须是本口径过门表里同市场档+同加分档+同窗口的那条，没有就写「格子表」，不许挂 6% 阈值口径的名字；③删除已废弃的 TacActivity（整页「没有战法库」留白的源头）。",
    "deps": "tools/winrate2_strict.json; tools/winrate_strict.json; tools/tactics_strict.json",
@@ -5665,7 +5665,7 @@
     "date": "2026-12-22",
     "result": "manual"
    },
-   "last_ver": "11.37.31"
+   "last_ver": "11.37.35"
   },
   {
    "id": "F-231",
@@ -5694,7 +5694,7 @@
     "date": "2026-12-22",
     "result": "manual"
    },
-   "last_ver": "11.37.31"
+   "last_ver": "11.37.35"
   },
   {
    "id": "F-232",
@@ -5801,7 +5801,7 @@
     "主页妖股池入口可正常打开台账页；缺表仍走空态兜底，不崩",
     "未改四态分层、入选闸门、成妖口径与事件流规则"
    ],
-   "last_ver": "11.37.32",
+   "last_ver": "11.37.35",
    "last_check": {
     "date": "2026-12-22",
     "result": "manual"

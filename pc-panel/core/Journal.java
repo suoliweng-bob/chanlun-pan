@@ -1,5 +1,6 @@
 package com.doubao.chanlun;
 
+import android.content.Context;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
@@ -36,7 +37,7 @@ public class Journal {
     /** journal 里每票只留判定相关字段，其余交给 view（见规范「为什么不存全量」） */
     static final String[] ROW_KEYS = {
             "code", "name", "price", "chgp", "tier", "score", "buy", "bonus",
-            "zg", "zd", "stop", "target", "t1w", "dpos"
+            "zg", "zd", "stop", "target", "t1w", "dpos", "prev_lu", "height"
     };
 
     // ================= 文件组织 =================
@@ -223,7 +224,7 @@ public class Journal {
      * journal 和页面永远说同一句话，不会出现「日志说 A、页面说 B」。
      */
     public static JSONObject record(String panelJson, long ms, int cycle, String ymd,
-                                    JSONObject pick, JSONObject cp) throws Exception {
+                                    JSONObject pick, JSONObject cp, Context ctx) throws Exception {
         JSONObject panel = new JSONObject(panelJson == null ? "{}" : panelJson);
         JSONObject rec = new JSONObject();
 
@@ -295,6 +296,9 @@ public class Journal {
         rec.put("cost", cost);
 
         // 每票只留判定字段
+        // 板高映射：候选台账（pullback/shouyin/demon_pool）按 code 对齐，把昨连板高度 prev_lu、
+        // 妖股池 height 兜底并入行；上游盯盘行本身不带这两个键。缺表/缺值留空，不补 0、不造行情。
+        java.util.Map<String, JSONObject> lhMap = boardHighMap(ctx);
         JSONArray rows = new JSONArray();
         JSONArray src = panel.optJSONArray("rows");
         if (src != null) {
@@ -302,6 +306,11 @@ public class Journal {
                 JSONObject r = src.optJSONObject(i);
                 if (r == null || r.has("err")) continue;
                 JSONObject v = Runner.verdictOf(r);
+                JSONObject lm = lhMap.get(r.optString("code", ""));
+                if (lm != null) {
+                    if (lm.has("prev_lu") && !v.has("prev_lu")) v.put("prev_lu", lm.get("prev_lu"));
+                    if (lm.has("height") && !v.has("height")) v.put("height", lm.get("height"));
+                }
                 JSONObject o = new JSONObject();
                 for (String k : ROW_KEYS) {
                     if (v.has(k) && !v.isNull(k)) o.put(k, v.get(k));
@@ -316,6 +325,43 @@ public class Journal {
         }
         rec.put("rows", rows);
         return rec;
+    }
+
+    /**
+     * 候选台账 → code 板高映射。
+     * 口径对齐妖股池/强榜：pullback/shouyin 取昨连板高度 prev_lu（1/2/3/≥4）；妖股池取 height 兜底。
+     * 仅作客观位置事实陈列，不等于成妖、不是买点；取不到就返回空表，不落 0。
+     */
+    private static java.util.Map<String, JSONObject> boardHighMap(Context ctx) {
+        java.util.Map<String, JSONObject> m = new java.util.HashMap<String, JSONObject>();
+        if (ctx == null) return m;
+        String[] files = {"pullback.json", "shouyin.json", "demon_pool.json"};
+        for (String f : files) {
+            boolean demon = f.startsWith("demon");
+            try (java.io.InputStream is = ctx.getAssets().open(f)) {
+                java.io.ByteArrayOutputStream bo = new java.io.ByteArrayOutputStream();
+                byte[] buf = new byte[8192];
+                int k;
+                while ((k = is.read(buf)) > 0) bo.write(buf, 0, k);
+                JSONObject d = new JSONObject(new String(bo.toByteArray(), StandardCharsets.UTF_8));
+                JSONArray rows = d.optJSONArray("rows") != null ? d.optJSONArray("rows") : d.optJSONArray("items");
+                if (rows == null) continue;
+                for (int i = 0; i < rows.length(); i++) {
+                    JSONObject x = rows.optJSONObject(i);
+                    if (x == null) continue;
+                    String code = x.optString("code", x.optString("c", ""));
+                    if (code.isEmpty()) continue;
+                    JSONObject ex = m.get(code);
+                    if (ex == null) { ex = new JSONObject(); m.put(code, ex); }
+                    if (demon) {
+                        if (x.has("height") && !x.isNull("height")) ex.put("height", x.get("height"));
+                    } else {
+                        if (x.has("prev_lu") && !x.isNull("prev_lu")) ex.put("prev_lu", x.get("prev_lu"));
+                    }
+                }
+            } catch (Throwable ignore) { }
+        }
+        return m;
     }
 
     /**

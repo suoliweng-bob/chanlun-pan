@@ -43,7 +43,7 @@ public class Runner {
         "zg60", "zd60", "ma60", "buy60", "dir60", "buy30", "dir30", "sup30", "res30", "bonus",
         "t1", "tier", "score", "score_det", "t1w", "t2w", "t3w", "t4w",
         "main", "mainr", "bchg", "bflow", "pe", "pb", "mcap",
-        "ind", "con", "reg", "lhb", "lb", "gap", "emo", "emo_det", "err", "errMsg",
+        "ind", "con", "reg", "lhb", "lb", "prev_lu", "height", "gap", "emo", "emo_det", "err", "errMsg",
     };
 
     /** 代码 → 细分行业（assets/board.json），候选票补行业、板块算候选数都靠它 */
@@ -242,7 +242,7 @@ public class Runner {
             String ymd = new java.text.SimpleDateFormat("yyyyMMdd").format(new Date());
             // cycle 由 append 在锁内重新分配（并写回 rec），这里传 1 只是占位；
             // 日志读 rec 里的真实值，别用本地算的那个
-            JSONObject rec = Journal.record(json, ms, 1, ymd, pick, cp);
+            JSONObject rec = Journal.record(json, ms, 1, ymd, pick, cp, ctx);
             // T-30：收盘后别把同一份收盘数据一行行灌进事实源。
             // 判据是「非交易时段 + 跟上一轮完全一样」，两个条件都要满足：
             // 盘中就算某分钟数值没变也照写，保住「一分钟一轮」的语义；
