@@ -38,11 +38,11 @@ public class StrongActivity extends Activity {
             BL = Palette.ACCENT, HD = Palette.CELL, DIV = Palette.DIV,
             KEY = Palette.KEY, PUR = Palette.TARGET, STOP = Palette.STOP;
 
-    LinearLayout paneToday, paneChain, paneLink, paneTrack, paneCyb;
+    LinearLayout paneToday, paneChain, paneLink, paneTrack, paneCyb, paneLow;
     TextView status, note;
     final List<TextView> tabs = new ArrayList<TextView>();
     int curTab = 0;
-    static final String[] TAB_NAMES = {"今日观察", "题材链", "跨批对照", "台账跟踪", "创业板次日"};
+    static final String[] TAB_NAMES = {"今日观察", "题材链", "跨批对照", "台账跟踪", "创业板次日", "低价观察"};
     /** 状态归类标签，顺序与 Strong.ST_* 对齐；只读复用产线已有档位/角色。 */
     static final String[] ST_LABEL = {"延续强势", "企稳承接", "走弱掉队", "破位走坏", "待观察"};
 
@@ -114,8 +114,8 @@ public class StrongActivity extends Activity {
         body.setOrientation(LinearLayout.VERTICAL);
         body.setPadding(dp(12), dp(8), dp(12), dp(16));
 
-        paneToday = mkPane(); paneChain = mkPane(); paneLink = mkPane(); paneTrack = mkPane(); paneCyb = mkPane();
-        body.addView(paneToday); body.addView(paneChain); body.addView(paneLink); body.addView(paneTrack); body.addView(paneCyb);
+        paneToday = mkPane(); paneChain = mkPane(); paneLink = mkPane(); paneTrack = mkPane(); paneCyb = mkPane(); paneLow = mkPane();
+        body.addView(paneToday); body.addView(paneChain); body.addView(paneLink); body.addView(paneTrack); body.addView(paneCyb); body.addView(paneLow);
 
         status = mk(11, GY, false);
         status.setPadding(0, dp(2), 0, dp(4));
@@ -143,7 +143,7 @@ public class StrongActivity extends Activity {
     /** 切换分段：只显隐对应容器，数据已在 Strong 静态缓存，不重新 load。 */
     void switchTab(int idx) {
         curTab = idx;
-        LinearLayout[] panes = {paneToday, paneChain, paneLink, paneTrack, paneCyb};
+        LinearLayout[] panes = {paneToday, paneChain, paneLink, paneTrack, paneCyb, paneLow};
         for (int i = 0; i < panes.length; i++) {
             panes[i].setVisibility(i == idx ? View.VISIBLE : View.GONE);
             Ui.chipState(tabs.get(i), i == idx, BL);
@@ -152,7 +152,7 @@ public class StrongActivity extends Activity {
 
     void render() {
         Strong.load(this);
-        for (LinearLayout p : new LinearLayout[]{paneToday, paneChain, paneLink, paneTrack, paneCyb}) p.removeAllViews();
+        for (LinearLayout p : new LinearLayout[]{paneToday, paneChain, paneLink, paneTrack, paneCyb, paneLow}) p.removeAllViews();
         paneToday.addView(status);
         paneToday.addView(note);
 
@@ -163,6 +163,7 @@ public class StrongActivity extends Activity {
             paneChain.addView(States.blank(this, "题材链尚未生成", "缺表留空，不补 0、不造数"));
             paneLink.addView(States.blank(this, "跨批对照尚未生成", "缺表留空，不补 0、不造数"));
             renderCyb(paneCyb);
+            renderLow(paneLow);
             fillTrack();
             refreshTabs();
             return;
@@ -180,6 +181,7 @@ public class StrongActivity extends Activity {
             paneLink.addView(States.blank(this, "跨批对照尚未生成", "缺表留空，不补 0、不造数"));
         }
         renderCyb(paneCyb);
+        renderLow(paneLow);
         fillTrack();
         refreshTabs();
         if (!qTried) { qTried = true; quoteRefresh(); }
@@ -466,7 +468,8 @@ public class StrongActivity extends Activity {
         for (Strong.DDay d : Strong.dailyDays()) t3 += d.rows.size();
         String[] labels = {TAB_NAMES[0] + " " + t1, TAB_NAMES[1] + " " + t2,
                 TAB_NAMES[2] + " " + t3, TAB_NAMES[3] + " " + Strong.settled().size(),
-                TAB_NAMES[4] + " " + (Strong.cyb().size() + Strong.cybRisk().size())};
+                TAB_NAMES[4] + " " + (Strong.cyb().size() + Strong.cybRisk().size()),
+                TAB_NAMES[5] + " " + Strong.low().size()};
         for (int i = 0; i < tabs.size(); i++) tabs.get(i).setText(labels[i]);
     }
 
@@ -1341,6 +1344,20 @@ public class StrongActivity extends Activity {
             pane.addView(g);
             for (Strong.Row r : risk) pane.addView(cybRow(r, true));
         }
+    }
+
+    /** 2~4 元低价专项观察：价格区间圈定 + ST/退/深跌/流动性/贴新低/公告硬事件严格剔除；独立观察池，纯陈列不出买卖点。 */
+    void renderLow(LinearLayout pane) {
+        List<Strong.Row> rows = Strong.low();
+        if (rows.isEmpty()) {
+            pane.addView(States.blank(this, "低价专项观察尚未生成", "2~4元 · 严格剔除 · 次日观察；缺表留空，不补 0、不造数"));
+            return;
+        }
+        TextView head = mk(11, GY2, false);
+        head.setText("2~4元 · 严格剔除风险后次日观察；低价不等于低估，纯陈列不构成买卖建议。资金为席位/资金流事实标注。");
+        head.setPadding(0, dp(2), 0, dp(6));
+        pane.addView(head);
+        for (Strong.Row r : rows) pane.addView(cybRow(r, false));
     }
 
     View cybRow(final Strong.Row r, final boolean risk) {

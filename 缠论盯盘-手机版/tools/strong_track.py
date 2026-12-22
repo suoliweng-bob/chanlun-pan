@@ -354,8 +354,9 @@ def run(dry=False, selftest=False):
     pb = load_json(os.path.join(A, "pullback.json"), {})
     sy = load_json(os.path.join(A, "shouyin.json"), {})
     cyb = load_json(os.path.join(A, "cyb_next.json"), {})
+    low = load_json(os.path.join(A, "low_next.json"), {})
     BOARD_MAP = board_map()
-    d0 = str(pb.get("day") or sy.get("day") or cyb.get("day") or "").replace("-", "")
+    d0 = str(pb.get("day") or sy.get("day") or cyb.get("day") or low.get("day") or "").replace("-", "")
     if len(d0) != 8:
         print("强榜日期异常：%r" % d0)
         return 1
@@ -369,12 +370,12 @@ def run(dry=False, selftest=False):
 
     days = {x["d"]: x for x in track.get("days", [])}
 
-    # 1) 记账：当天候选落盘（pool: pb 回踩承接 / sy 首阴回调 / cyb 创业板次日观察）。
+    # 1) 记账：当天候选落盘（pool: pb 回踩承接 / sy 首阴回调 / cyb 创业板次日观察 / low 低价专项观察）。
     # 幂等：已有批次不覆盖历史字段，只按 code 合并补入新池成员与 pool 标签；风险区票不入台账。
     existing = {r["c"]: r for r in days.get(d0, {}).get("rows", [])}
     rows = []
     seen = {}
-    for pool, tbl in (("pb", pb), ("sy", sy), ("cyb", cyb)):
+    for pool, tbl in (("pb", pb), ("sy", sy), ("cyb", cyb), ("low", low)):
         for r in (tbl.get("rows") or []):
             code = r.get("code", "")
             if code in existing:

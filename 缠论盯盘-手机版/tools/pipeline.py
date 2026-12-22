@@ -260,13 +260,15 @@ LAYERS = [
        ["demon_pool.py"],
        # 2026-12-23：创业板次日观察（低位未连板 + 资金/公告/题材事实标注），
        # 独立于强榜两池与妖股池；只读本地缓存，端上纯观察陈列，不出买卖点。
-       ["cyb_next.py"]],
+       ["cyb_next.py"],
+       # 2026-12-23：2~4 元低价专项观察（价格区间圈定 + 严格风险剔除），独立观察池；只读本地缓存。
+       ["low_next.py"]],
       ["../assets/lhb.json", "../assets/lhb5.json", "../assets/boardhot.json",
        "../assets/boardflow.json", "../assets/seats.json", "../assets/tomorrow_track.json",
        "../assets/pattern_stats.json",
        "../assets/pullback.json", "../assets/shouyin.json",
        "../assets/strong_track.json", "../assets/strong_daily.json",
-       "../assets/demon_pool.json", "../assets/cyb_next.json",
+       "../assets/demon_pool.json", "../assets/cyb_next.json", "../assets/low_next.json",
        "ann_cov_all.json"],
       note="东财榜单 18:00 后才齐；本层只算不发，日期一致性由 L5 的发布校验把关。"
            "12-09 起依赖从 L4 改为 L0：本层六支脚本只读 tools/cache/_kl、静态 board.json（12-04 后无每日更新）"

@@ -81,6 +81,10 @@ public final class Strong {
     static final List<Row> CYB_RISK = new ArrayList<Row>();
     static String cybAsof = "";
     static boolean cybOk = false;
+    // 2~4 元低价专项观察（low_next.json）：价格区间圈定 + 严格风险剔除，独立观察池。
+    static final List<Row> LOW = new ArrayList<Row>();
+    static String lowAsof = "";
+    static boolean lowOk = false;
 
     // ---- 逐日走妖观察对比（strong_daily.json，台账派生，只读陈列）----
     public static final class DRow {
@@ -232,6 +236,7 @@ public final class Strong {
         PB.clear();
         SY.clear();
         CYB.clear();
+        LOW.clear();
         date = "";
         src = "";
         ovDate = "";
@@ -240,6 +245,7 @@ public final class Strong {
         if (sp != null && sp.length() > 20) parse(sp, PB, "pb");
         if (ss != null && ss.length() > 20) parse(ss, SY, "sy");
         loadCyb(c);
+        loadLow(c);
         mergeOverlay(c);
         loadDaily(c);
         loadTrack(c);
@@ -263,14 +269,33 @@ public final class Strong {
             JSONArray a = j.optJSONArray("rows");
             for (int i = 0; a != null && i < a.length(); i++) {
                 Row r = parseCybRow(a.optJSONObject(i));
-                if (r != null) CYB.add(r);
+                if (r != null) { r.pool = "cyb"; CYB.add(r); }
             }
             JSONArray rk = j.optJSONArray("risk");
             for (int i = 0; rk != null && i < rk.length(); i++) {
                 Row r = parseCybRow(rk.optJSONObject(i));
-                if (r != null) CYB_RISK.add(r);
+                if (r != null) { r.pool = "cyb"; CYB_RISK.add(r); }
             }
             cybOk = !CYB.isEmpty() || !CYB_RISK.isEmpty();
+        } catch (Throwable ignore) { }
+    }
+
+    /** 读 2~4 元低价专项观察（low_next.json）；缺表留空，不补 0、不造数。严格剔除，单段观察。 */
+    static void loadLow(Context c) {
+        LOW.clear();
+        lowAsof = "";
+        lowOk = false;
+        String s = read(c, "low_next.json");
+        if (s == null || s.length() < 20) return;
+        try {
+            JSONObject j = new JSONObject(s);
+            lowAsof = j.optString("day", "");
+            JSONArray a = j.optJSONArray("rows");
+            for (int i = 0; a != null && i < a.length(); i++) {
+                Row r = parseCybRow(a.optJSONObject(i));
+                if (r != null) { r.pool = "low"; LOW.add(r); }
+            }
+            lowOk = !LOW.isEmpty();
         } catch (Throwable ignore) { }
     }
 
@@ -281,7 +306,7 @@ public final class Strong {
         r.code = o.optString("code", "");
         r.name = o.optString("name", "");
         r.bname = o.optString("bname", "");
-        r.pool = "cyb";
+        // pool 由调用方标注（cyb / low），解析层不硬编码。
         r.price = o.optDouble("price", 0);
         r.ch = o.optDouble("ch", 0);
         r.vr = o.optDouble("vr", 0);
@@ -817,6 +842,12 @@ public final class Strong {
     public static boolean cybOk() { return cybOk; }
 
     public static String cybAsof() { return cybAsof; }
+
+    public static List<Row> low() { return LOW; }
+
+    public static boolean lowOk() { return lowOk; }
+
+    public static String lowAsof() { return lowAsof; }
 
     /** 按代码在回踩/首阴两族中查 Row；未命中返回 null（详情页三档对照只读引用）。 */
     public static Row byCode(String c) {

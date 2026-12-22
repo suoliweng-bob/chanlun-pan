@@ -729,6 +729,16 @@ html[data-theme="light"] .logbox .ln{color:#3C4A5A}
   background:var(--panel2);border-bottom:1px solid var(--line);font-size:11px;color:var(--t2);
 }
 .bdbar .warn{color:#8A7B4A}
+.bdlive{flex:0 0 auto;padding:6px 12px;border-bottom:1px solid var(--line);background:var(--panel)}
+.bl-head{font-size:11px;color:var(--t2);margin-bottom:4px}
+.bl-head .dim{color:var(--t3)}
+.bl-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:2px 10px}
+.bl-row{display:flex;align-items:center;gap:8px;font-size:11px;padding:2px 0;overflow:hidden}
+.bl-nm{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--t1)}
+.bl-chg{width:52px;text-align:right;font-weight:500}
+.bl-up{width:64px;text-align:right;color:var(--t3)}
+.bl-upR{width:48px;text-align:right;color:var(--t2)}
+.bl-amt{width:60px;text-align:right;color:var(--t2)}
 .bdbody{flex:1;display:flex;min-height:0}
 .bdleft{
   width:288px;flex:0 0 288px;overflow-y:auto;border-right:1px solid var(--line);
@@ -2151,6 +2161,7 @@ html[data-theme="light"] .mbx{background:#F1F5FB}
           <div class="stab" data-s="link">跨批对照</div>
           <div class="stab" data-s="track">台账跟踪</div>
           <div class="stab" data-s="cyb">创业板次日</div>
+          <div class="stab" data-s="low">低价观察</div>
         </div>
         <div class="stpane" id="stp-today">
           <div id="st-speed" class="st-speed"></div>
@@ -2189,6 +2200,15 @@ html[data-theme="light"] .mbx{background:#F1F5FB}
             <div class="r">5日主力</div><div>资金角色</div><div>题材热度</div><div>公告</div>
           </div>
           <div class="stbody" id="st-cyb-rows"><div class="empty">正在读取…</div></div>
+        </div>
+        <div class="stpane" id="stp-low" hidden>
+          <div class="st-speed" id="st-low-speed"></div>
+          <div class="stgrid cybrow sthead-row">
+            <div class="r num">#</div><div>代码</div><div>名称</div><div>板块</div>
+            <div class="r">现价</div><div class="r">涨幅</div><div class="r">量比</div><div class="r">距20高</div>
+            <div class="r">5日主力</div><div>资金角色</div><div>题材热度</div><div>公告</div>
+          </div>
+          <div class="stbody" id="st-low-rows"><div class="empty">正在读取…</div></div>
         </div>
         <div class="stnote" id="st-note"></div>
       </section>
@@ -2241,6 +2261,7 @@ html[data-theme="light"] .mbx{background:#F1F5FB}
         <div class="grow"></div>
         <span>热度 = 四项百分位（跨天可比）　资金 = 当日收盘快照（与盘中实时不同时点）</span>
       </div>
+      <div id="bd-board-live" class="bdlive" hidden></div>
       <div class="bdbody">
         <aside class="bdleft" id="bd-themes"></aside>
         <div class="bdright"><div class="bdgrid" id="bd-rows"></div></div>
@@ -7532,6 +7553,7 @@ function renderStrong(){
   renderLink();
   renderTrack();
   renderCyb();
+  renderLow();
   renderEventsInto("st-ev-meta", "st-ev-rows", "strong");
   $("st-note").innerHTML =
     '<details class="st-note-det"><summary>图例与口径说明</summary>'
@@ -8193,13 +8215,42 @@ function renderCyb(){
   }
 }
 
+/* 2~4 元低价专项观察：价格区间圈定 + 严格风险剔除；独立观察池，纯展示，不出买卖点。 */
+function renderLow(){
+  var box=$("st-low-rows"); if(!box) return;
+  var sp=$("st-low-speed");
+  var lw=(STRONG&&STRONG.low)||{};
+  var rows=lw.rows||[];
+  if(sp){
+    sp.innerHTML='<span class="kv">观察 <b>'+rows.length+'</b></span>'
+      +'<span class="kv">2~4元 · 严格剔除 · 次日观察</span>'
+      +'<span class="dim">低价不等于低估；资金为席位/资金流事实陈列，不构成买卖建议；短线交易风险大。</span>';
+  }
+  if(!rows.length){
+    box.innerHTML='<div class="empty">今日没有低价观察票<br><span style="color:#5F6E7E">空就是空，不是取数失败</span></div>'; return;
+  }
+  var h="";
+  rows.forEach(function(r,i){ h+=cybRowHtml(r,i,false); });
+  box.innerHTML=h;
+  var trs=box.querySelectorAll(".strow");
+  for(var j=0;j<trs.length;j++){
+    var row=trs[j]; var c=row.getAttribute("data-code");
+    if(!c) continue;
+    row.onclick=function(){
+      var c2=this.getAttribute("data-code");
+      if(c2&&SH&&SH.pool&&SH.pool.indexOf(c2)>=0){ select(c2); DET=null; DETCODE=""; switchView("detail"); }
+    };
+    bindIndlk(row);
+  }
+}
+
 /* 强榜分段切换 */
 var STTAB='today';
 function switchStTab(s){
   STTAB=s||'today';
   var tabs=document.querySelectorAll('#st-tabs .stab');
   for(var i=0;i<tabs.length;i++) tabs[i].classList.toggle('on', tabs[i].getAttribute('data-s')===STTAB);
-  ['today','chain','link','track','cyb'].forEach(function(k){ var p=$('stp-'+k); if(p) p.hidden=(k!==STTAB); });
+  ['today','chain','link','track','cyb','low'].forEach(function(k){ var p=$('stp-'+k); if(p) p.hidden=(k!==STTAB); });
 }
 
 /* "成交 2.28亿 · 量比 1.1 · π 33%" → amt(亿) / vr / pi，并把剩下的文字留在 desc2 */
@@ -12742,11 +12793,39 @@ function loadBoard(){
   BD_P = get("/api/board").then(function(d){
     BD = d;
     renderBoard();
+    if (STRONG) renderBoardLive(); else loadStrong().then(function(){ renderBoardLive(); });
   }).catch(function(e){
     BD_P = null;
     $("bd-head").textContent = "取数失败：" + e.message;
   });
   return BD_P;
+}
+
+/* 盘中板块实时聚合（intraday.boards）：全市场行情按板块等权聚合；净额无源留空，标注盘后快照。
+   只陈列价/量/家数/内外盘差，不做板块评级、不代表个股受益；缺表/盘后空榜即隐藏。 */
+function renderBoardLive(){
+  var box=$("bd-board-live"); if(!box) return;
+  var intr=(STRONG&&STRONG.intraday)||{};
+  var boards=intr.boards||[];
+  if(!boards.length){ box.hidden=true; box.innerHTML=""; return; }
+  var qt=intr.boardsQt||"";
+  var top=boards.slice(0,15);
+  var h='<div class="bl-head">盘中板块聚合 · 截至 '+(qt||"—")
+    +'<span class="dim">　等权涨幅均值 / 上涨占比 / 成交合计；主力净额无源，见下方收盘快照</span></div>';
+  h+='<div class="bl-grid">';
+  top.forEach(function(b){
+    var col=(Number(b.chg)||0)>=0?"var(--red)":"var(--blue)";
+    h+='<div class="bl-row">'
+      +'<span class="bl-nm" title="'+esc(b.name)+'">'+esc(b.name)+'</span>'
+      +'<span class="bl-chg" style="color:'+col+'">'+pct(b.chg)+'</span>'
+      +'<span class="bl-up">'+(b.up||0)+'/'+(b.total||0)+' 涨</span>'
+      +'<span class="bl-upR">'+pct(b.upR)+'</span>'
+      +'<span class="bl-amt">'+Number(b.amt||0).toFixed(1)+'亿</span>'
+      +'</div>';
+  });
+  h+='</div>';
+  box.innerHTML=h;
+  box.hidden=false;
 }
 
 /* 从个股跳到它所在的板块（FR-154 的另一半：板块 → 个股上去，个股 → 板块下来）。

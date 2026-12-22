@@ -776,7 +776,7 @@ public class WrSync {
                 String[] dispN = {"boardhot.json", "boardflow.json", "seats.json",
                         "lhb.json", "lhb5.json", "chain.json", "stockflow.json",
                         "pullback.json", "shouyin.json", "strong_overlay.json",
-                        "strong_daily.json", "intraday.json", "cyb_next.json"};
+                        "strong_daily.json", "intraday.json", "cyb_next.json", "low_next.json"};
                 boolean[] dispDone = new boolean[dispN.length];
                 for (int i = 0; i < dispN.length; i++) {
                     nm = dispN[i];
@@ -798,7 +798,7 @@ public class WrSync {
                     if ("lhb.json".equals(nm)) { Lhb.ok = false; Lhb.load(c); }
                     if ("lhb5.json".equals(nm)) { Money.ok = false; Money.load(c); }
                     if ("stockflow.json".equals(nm)) { StockFlow.ok = false; StockFlow.load(c); }
-                    if ("pullback.json".equals(nm) || "shouyin.json".equals(nm) || "strong_overlay.json".equals(nm) || "strong_daily.json".equals(nm) || "intraday.json".equals(nm) || "cyb_next.json".equals(nm)) { Strong.load(c); }
+                    if ("pullback.json".equals(nm) || "shouyin.json".equals(nm) || "strong_overlay.json".equals(nm) || "strong_daily.json".equals(nm) || "intraday.json".equals(nm) || "cyb_next.json".equals(nm) || "low_next.json".equals(nm)) { Strong.load(c); }
                     okc[0]++; dispDone[i] = true;
                 }
 
@@ -948,7 +948,7 @@ public class WrSync {
                     if ("lhb.json".equals(nm)) { Lhb.ok = false; Lhb.load(c); }
                     if ("lhb5.json".equals(nm)) { Money.ok = false; Money.load(c); }
                     if ("stockflow.json".equals(nm)) { StockFlow.ok = false; StockFlow.load(c); }
-                    if ("pullback.json".equals(nm) || "shouyin.json".equals(nm) || "strong_overlay.json".equals(nm) || "strong_daily.json".equals(nm) || "intraday.json".equals(nm) || "cyb_next.json".equals(nm)) { Strong.load(c); }
+                    if ("pullback.json".equals(nm) || "shouyin.json".equals(nm) || "strong_overlay.json".equals(nm) || "strong_daily.json".equals(nm) || "intraday.json".equals(nm) || "cyb_next.json".equals(nm) || "low_next.json".equals(nm)) { Strong.load(c); }
                     okc[0]++;
                 }
 

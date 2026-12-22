@@ -10,7 +10,10 @@ import java.nio.file.StandardCopyOption;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Comparator;
 import java.util.HashSet;
+import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -51,10 +54,16 @@ public final class IntradayScan {
     static final Set<String> EV_DONE = new HashSet<String>();
     /** 在册元信息：code -> 名称 / 来源池 / 破 MA5 基准（缺基准为 0）。 */
     static final Map<String, WatchMeta> META = new ConcurrentHashMap<String, WatchMeta>();
+    /** 全市场板块映射（静态表 code->板块名）；板块实时聚合结果（当日，跨日重置）。 */
+    static Map<String, String> CODE_BOARD = null;
+    static JSONArray BOARDS = new JSONArray();
+    static String BOARDS_QT = "";
 
     // 事件阈值：沿用前端既有角标 / StrongOverlay 口径，单点维护，不新增阈值。
     static final double LIMIT_CHGP = 9.5;
     static final double VOL_VR = 2.0;
+    // 板块聚合：成员少于该数的板块不进排行，避免单票左右板块均值。
+    static final int MIN_MEMBERS = 5;
 
     static final class WatchMeta {
         final String nm;
@@ -152,16 +161,20 @@ public final class IntradayScan {
             }
             got++;
         }
-        if (got == 0) return;
+        // 板块实时聚合（全市场）；失败降级空榜，不影响在册轨迹落盘。
+        aggregateBoards();
         write();
     }
 
-    /** 收集在册清单：pullback + shouyin + demon items；avoid 留档不纳入。 */
+    /** 收集在册清单：pullback + shouyin + demon items + cyb/low 观察段；avoid 留档不纳入。 */
     static List<String> collect() {
         META.clear();
         Map<String, WatchMeta> meta = new LinkedHashMap<String, WatchMeta>();
         if (ASSETS != null) {
-            for (String f : new String[]{"pullback.json", "shouyin.json"}) {
+            // rows 结构同构（code/name/price/ma5d）：强榜两池 + 创业板次日观察 + 低价专项观察。
+            // cyb/low 的公告风险区（risk）段不入轨迹；low 池已在产线剔除硬事件，无风险段。
+            for (String f : new String[]{"pullback.json", "shouyin.json", "cyb_next.json", "low_next.json"}) {
+                String poolTag = f.replace(".json", "").replace("_next", "");
                 try {
                     Path p = ASSETS.resolve(f);
                     if (!Files.isRegularFile(p)) continue;
@@ -176,7 +189,7 @@ public final class IntradayScan {
                         double price0 = r.optDouble("price", 0);
                         double ma5d0 = r.optDouble("ma5d", 0);
                         double ma50 = price0 > 0 ? price0 / (1 + ma5d0 / 100.0) : 0;
-                        meta.put(c, new WatchMeta(r.optString("name", ""), f.replace(".json", ""), ma50));
+                        meta.put(c, new WatchMeta(r.optString("name", ""), poolTag, ma50));
                     }
                 } catch (Throwable ignore) {
                 }
@@ -201,6 +214,86 @@ public final class IntradayScan {
         }
         META.putAll(meta);
         return new ArrayList<String>(meta.keySet());
+    }
+
+    /** 懒加载静态板块映射（assets/board.json：code -> 板块名）；读不到留空表，不抛错。 */
+    static void loadBoardMap() {
+        CODE_BOARD = new ConcurrentHashMap<String, String>();
+        if (ASSETS == null) return;
+        try {
+            Path p = ASSETS.resolve("board.json");
+            if (!Files.isRegularFile(p)) return;
+            JSONObject o = new JSONObject(new String(
+                    Files.readAllBytes(p), StandardCharsets.UTF_8));
+            Iterator<?> it = o.keys();
+            while (it.hasNext()) {
+                String c = String.valueOf(it.next()).trim();
+                String ind = o.optString(c, "").trim();
+                if (c.length() == 6 && !ind.isEmpty()) CODE_BOARD.put(c, ind);
+            }
+        } catch (Throwable ignore) {
+        }
+    }
+
+    /**
+     * 板块实时聚合榜：全市场行情按板块等权聚合（涨幅均值 / 上涨家数占比 / 成交合计 / 内外盘差）。
+     * 只用可实时拿到的价/量/家数；板块主力净额无源，留空交前端标注盘后快照，不补 0、不用收盘净额冒充盘中。
+     * 成员少于 MIN_MEMBERS 的板块不进排行；聚合失败/超时降级为空榜，不造数。
+     */
+    static void aggregateBoards() {
+        BOARDS = new JSONArray();
+        BOARDS_QT = "";
+        try {
+            if (CODE_BOARD == null) loadBoardMap();
+            if (CODE_BOARD == null || CODE_BOARD.isEmpty()) return;
+            List<String> codes = new ArrayList<String>(CODE_BOARD.keySet());
+            Map<String, String[]> q = Serve.qtRaw(codes);
+            // [chgSum, up, total, amtSum(亿), inOutSum(外盘-内盘)]
+            Map<String, double[]> agg = new LinkedHashMap<String, double[]>();
+            String qt = null;
+            for (Map.Entry<String, String[]> en : q.entrySet()) {
+                String key = en.getKey();
+                String[] f = en.getValue();
+                if (f == null || f.length <= 49) continue;
+                double p = num(f[3]);
+                if (p <= 0) continue;                       // 停牌不计入
+                String c = key.length() > 6 ? key.substring(key.length() - 6) : key;
+                String ind = CODE_BOARD.get(c);
+                if (ind == null || ind.isEmpty()) continue;
+                double chgp = num(f[32]);
+                double amt = num(f[37]) / 1e4;              // 成交额万 -> 亿
+                double out = num(f[7]);
+                double in = num(f[8]);
+                double[] a = agg.get(ind);
+                if (a == null) { a = new double[5]; agg.put(ind, a); }
+                a[0] += chgp; a[2] += 1;
+                if (chgp > 0) a[1] += 1;
+                a[3] += amt; a[4] += (out - in);
+                if (qt == null && f[30] != null && f[30].trim().length() >= 14) qt = f[30].trim();
+            }
+            if (qt != null) BOARDS_QT = qt;
+            List<JSONObject> list = new ArrayList<JSONObject>();
+            for (Map.Entry<String, double[]> e : agg.entrySet()) {
+                double[] a = e.getValue();
+                if (a[2] < MIN_MEMBERS) continue;
+                JSONObject b = new JSONObject();
+                b.put("name", e.getKey());
+                b.put("chg", round2(a[0] / a[2]));
+                b.put("up", (int) a[1]);
+                b.put("total", (int) a[2]);
+                b.put("upR", round2(a[1] / a[2] * 100));
+                b.put("amt", round2(a[3]));
+                b.put("inOut", round2(a[4]));
+                list.add(b);
+            }
+            Collections.sort(list, new Comparator<JSONObject>() {
+                @Override public int compare(JSONObject x, JSONObject y) {
+                    return Double.compare(y.optDouble("chg"), x.optDouble("chg"));
+                }
+            });
+            for (JSONObject b : list) BOARDS.put(b);
+        } catch (Throwable ignore) {
+        }
     }
 
     /** 记一条事件；同票同类型当日去重。type: limit / volume / break。 */
@@ -233,6 +326,8 @@ public final class IntradayScan {
             while (EVENTS.length() > 0) EVENTS.remove(0);
             EV_DONE.clear();
         }
+        BOARDS = new JSONArray();
+        BOARDS_QT = "";
         date = today;
     }
 
@@ -251,6 +346,8 @@ public final class IntradayScan {
             for (Map.Entry<String, JSONObject> en : WATCH.entrySet()) watch.put(en.getKey(), en.getValue());
             o.put("watch", watch);
             o.put("events", EVENTS);
+            o.put("boards", BOARDS);
+            o.put("boardsQt", BOARDS_QT);
             Path p = DATA.resolve(FILE);
             Path tmp = DATA.resolve(FILE + ".tmp");
             Files.write(tmp, o.toString().getBytes(StandardCharsets.UTF_8));
@@ -272,6 +369,7 @@ public final class IntradayScan {
         shell.put("live", Data.isTradingSession());
         shell.put("n", WATCH.size());
         shell.put("watch", new JSONObject());
+        shell.put("boards", new JSONArray());
         if (DATA == null) return shell;
         try {
             Path p = DATA.resolve(FILE);
@@ -296,12 +394,17 @@ public final class IntradayScan {
                         }
                     }
                 }
+                JSONArray bd = d.optJSONArray("boards");
+                if (bd != null) BOARDS = bd;
+                BOARDS_QT = d.optString("boardsQt", "");
                 date = today;
             }
             shell.put("n", WATCH.size());
             JSONObject memWatch = new JSONObject();
             for (Map.Entry<String, JSONObject> en : WATCH.entrySet()) memWatch.put(en.getKey(), en.getValue());
             shell.put("watch", memWatch);
+            shell.put("boards", BOARDS);
+            shell.put("boardsQt", BOARDS_QT);
         } catch (Throwable ignore) {
         }
         return shell;
