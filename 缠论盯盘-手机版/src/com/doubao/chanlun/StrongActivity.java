@@ -1343,12 +1343,20 @@ public class StrongActivity extends Activity {
         }
         if (meta.getChildCount() > 0) card.addView(meta);
 
+        // T14 位置标常驻次行（对齐 PC stPosTags）：MA5 上/下 + 距离%、距高 · 贴高/回落/远离；
+        // 末根客观位置回显，缺值/零值不显，不补 0、不写指令价位。
+        String pos = posTagText(r.ma5d, r.dd);
+        if (!pos.isEmpty()) {
+            TextView mPos = mk(10, GY2, false);
+            mPos.setText(pos);
+            mPos.setPadding(dp(6), dp(2), 0, 0);
+            card.addView(mPos);
+        }
+
         StringBuilder s2 = new StringBuilder();
         s2.append("5日主力 ").append(Fmt.fmt(r.f5, 2)).append("亿");
         s2.append(" · 量比 ").append(Fmt.fmt(r.vr, 2));
         s2.append(" · 20日均额 ").append(Fmt.fmt(r.amt, 2)).append("亿");
-        String pos = posTagText(r.ma5d, r.dd);
-        if (!pos.isEmpty()) s2.append(" · ").append(pos);
         TextView m2 = mk(10, GY2, false);
         m2.setText("回溯 · " + s2.toString());
         m2.setPadding(0, dp(2), 0, 0);

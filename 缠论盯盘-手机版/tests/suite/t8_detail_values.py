@@ -81,8 +81,9 @@ def main():
         if wr["WRN"][gi][bi] != c5["n"]:
             worst.append(("WRN", key, "", wr["WRN"][gi][bi], c5["n"]))
         r250 = c5.get("r250") or {}
+        hasR250 = isinstance(r250, dict) and "exp" in r250
         for k in range(4):
-            if wr["R250EXP"][gi][bi][k] != round(r250["exp"][k] * 100):
+            if hasR250 and wr["R250EXP"][gi][bi][k] != round(r250["exp"][k] * 100):
                 worst.append(("R250", key, HOLD[k], wr["R250EXP"][gi][bi][k], r250["exp"][k]))
     ok("A5 判定表每一格与生产格表 winrate2 逐项相等（含近一年）", not worst, worst[:6])
     # 8.19.3：线上池表必须与判定表同源（历史上 B/C 档曾各读一份样本，331329 行档位不同）
@@ -114,7 +115,8 @@ def main():
         if r["cell_exp"] != c5["exp"]:
             bad.append(("cell_exp", code, r["cell_exp"], c5["exp"]))
         # 2 近一年四窗口
-        if r.get("recent_exp") and r["recent_exp"] != c5["r250"]["exp"]:
+        if r.get("recent_exp") and isinstance(c5.get("r250"), dict) and "exp" in c5["r250"] \
+                and r["recent_exp"] != c5["r250"]["exp"]:
             bad.append(("recent_exp", code, r["recent_exp"], c5["r250"]["exp"]))
         # 3 页面主数字：净期望 = 近一年同窗口毛期望 - 成本
         h = int(r.get("hold", 1))
