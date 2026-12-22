@@ -38,11 +38,11 @@ public class StrongActivity extends Activity {
             BL = Palette.ACCENT, HD = Palette.CELL, DIV = Palette.DIV,
             KEY = Palette.KEY, PUR = Palette.TARGET, STOP = Palette.STOP;
 
-    LinearLayout paneToday, paneChain, paneLink, paneTrack;
+    LinearLayout paneToday, paneChain, paneLink, paneTrack, paneCyb;
     TextView status, note;
     final List<TextView> tabs = new ArrayList<TextView>();
     int curTab = 0;
-    static final String[] TAB_NAMES = {"今日观察", "题材链", "跨批对照", "台账跟踪"};
+    static final String[] TAB_NAMES = {"今日观察", "题材链", "跨批对照", "台账跟踪", "创业板次日"};
     /** 状态归类标签，顺序与 Strong.ST_* 对齐；只读复用产线已有档位/角色。 */
     static final String[] ST_LABEL = {"延续强势", "企稳承接", "走弱掉队", "破位走坏", "待观察"};
 
@@ -114,8 +114,8 @@ public class StrongActivity extends Activity {
         body.setOrientation(LinearLayout.VERTICAL);
         body.setPadding(dp(12), dp(8), dp(12), dp(16));
 
-        paneToday = mkPane(); paneChain = mkPane(); paneLink = mkPane(); paneTrack = mkPane();
-        body.addView(paneToday); body.addView(paneChain); body.addView(paneLink); body.addView(paneTrack);
+        paneToday = mkPane(); paneChain = mkPane(); paneLink = mkPane(); paneTrack = mkPane(); paneCyb = mkPane();
+        body.addView(paneToday); body.addView(paneChain); body.addView(paneLink); body.addView(paneTrack); body.addView(paneCyb);
 
         status = mk(11, GY, false);
         status.setPadding(0, dp(2), 0, dp(4));
@@ -143,7 +143,7 @@ public class StrongActivity extends Activity {
     /** 切换分段：只显隐对应容器，数据已在 Strong 静态缓存，不重新 load。 */
     void switchTab(int idx) {
         curTab = idx;
-        LinearLayout[] panes = {paneToday, paneChain, paneLink, paneTrack};
+        LinearLayout[] panes = {paneToday, paneChain, paneLink, paneTrack, paneCyb};
         for (int i = 0; i < panes.length; i++) {
             panes[i].setVisibility(i == idx ? View.VISIBLE : View.GONE);
             Ui.chipState(tabs.get(i), i == idx, BL);
@@ -152,7 +152,7 @@ public class StrongActivity extends Activity {
 
     void render() {
         Strong.load(this);
-        for (LinearLayout p : new LinearLayout[]{paneToday, paneChain, paneLink, paneTrack}) p.removeAllViews();
+        for (LinearLayout p : new LinearLayout[]{paneToday, paneChain, paneLink, paneTrack, paneCyb}) p.removeAllViews();
         paneToday.addView(status);
         paneToday.addView(note);
 
@@ -162,6 +162,7 @@ public class StrongActivity extends Activity {
                     "等产线收盘出表后由固定地址下发；今日观察 / 题材链 / 跨批对照分段陈列"));
             paneChain.addView(States.blank(this, "题材链尚未生成", "缺表留空，不补 0、不造数"));
             paneLink.addView(States.blank(this, "跨批对照尚未生成", "缺表留空，不补 0、不造数"));
+            renderCyb(paneCyb);
             fillTrack();
             refreshTabs();
             return;
@@ -178,6 +179,7 @@ public class StrongActivity extends Activity {
             paneChain.addView(States.blank(this, "题材链尚未生成", "缺表留空，不补 0、不造数；收盘出表后随对比表下发"));
             paneLink.addView(States.blank(this, "跨批对照尚未生成", "缺表留空，不补 0、不造数"));
         }
+        renderCyb(paneCyb);
         fillTrack();
         refreshTabs();
         if (!qTried) { qTried = true; quoteRefresh(); }
@@ -455,7 +457,7 @@ public class StrongActivity extends Activity {
         return card;
     }
 
-    /** 分段角标：今日只数 / 链节点数 / 逐日只数；台账占位标待接入。 */
+    /** 分段角标：今日只数 / 链节点数 / 逐日只数 / 台账只数 / 创业板次日只数。 */
     void refreshTabs() {
         int t1 = Strong.pullback().size() + Strong.shouyin().size();
         int t2 = 0;
@@ -463,7 +465,8 @@ public class StrongActivity extends Activity {
         int t3 = 0;
         for (Strong.DDay d : Strong.dailyDays()) t3 += d.rows.size();
         String[] labels = {TAB_NAMES[0] + " " + t1, TAB_NAMES[1] + " " + t2,
-                TAB_NAMES[2] + " " + t3, TAB_NAMES[3] + " " + Strong.settled().size()};
+                TAB_NAMES[2] + " " + t3, TAB_NAMES[3] + " " + Strong.settled().size(),
+                TAB_NAMES[4] + " " + Strong.cyb().size()};
         for (int i = 0; i < tabs.size(); i++) tabs.get(i).setText(labels[i]);
     }
 
@@ -1318,6 +1321,116 @@ public class StrongActivity extends Activity {
     }
 
     /** 今日观察按状态分堆：同一堆内紧凑排列，点击进个股详情；明细指标压在卡片后两行。 */
+    /** 创业板次日观察：低位未连板 + 资金/公告/题材事实陈列；独立于强榜两池与妖股池，纯观察不出买卖点。 */
+    void renderCyb(LinearLayout pane) {
+        List<Strong.Row> rows = Strong.cyb();
+        if (rows.isEmpty()) {
+            pane.addView(States.blank(this, "创业板次日观察尚未生成", "低位未连板 · 次日观察；缺表留空，不补 0、不造数"));
+            return;
+        }
+        TextView head = mk(11, GY2, false);
+        head.setText("低位未连板 · 次日观察，纯陈列不构成买卖建议；资金为席位/资金流事实标注。");
+        head.setPadding(0, dp(2), 0, dp(6));
+        pane.addView(head);
+        for (Strong.Row r : rows) pane.addView(cybRow(r));
+    }
+
+    View cybRow(final Strong.Row r) {
+        LinearLayout card = new LinearLayout(this);
+        card.setOrientation(LinearLayout.VERTICAL);
+        card.setBackgroundColor(CARD);
+        card.setPadding(dp(10), dp(6), dp(10), dp(6));
+        LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        cp.bottomMargin = dp(5);
+        card.setLayoutParams(cp);
+
+        LinearLayout l1 = new LinearLayout(this);
+        l1.setOrientation(LinearLayout.HORIZONTAL);
+        l1.setGravity(Gravity.CENTER_VERTICAL);
+        TextView nm = mk(13, TX, false);
+        nm.setText(r.name + "  " + r.code);
+        nm.setLayoutParams(new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1));
+        l1.addView(nm);
+        if (r.price > 0) {
+            TextView px = mk(12, GY, false);
+            px.setText(Fmt.fmt(r.price, 2));
+            px.setPadding(0, 0, dp(6), 0);
+            l1.addView(px);
+        }
+        TextView ch = mk(13, chColor(r.ch), true);
+        ch.setText(signed(r.ch) + "%");
+        l1.addView(ch);
+        // 四类资金角色标签（事实标注，非硬门槛）；未上榜/无资金方向则不显对应标签。
+        cybRoleChip(l1, "游资", PUR, r.youzi);
+        cybRoleChip(l1, "主力", BL, r.main);
+        cybRoleChip(l1, "机构", KEY, r.org);
+        cybRoleChip(l1, "北向", UP, r.north);
+        card.addView(l1);
+
+        LinearLayout meta = new LinearLayout(this);
+        meta.setOrientation(LinearLayout.HORIZONTAL);
+        meta.setGravity(Gravity.CENTER_VERTICAL);
+        meta.setPadding(0, dp(3), 0, 0);
+        if (!r.bname.isEmpty()) {
+            TextView bk = mk(10, BL, true);
+            bk.setText(r.bname);
+            bk.setPadding(dp(6), dp(1), dp(6), dp(1));
+            bk.setClickable(true);
+            bk.setOnClickListener(new View.OnClickListener() {
+                @Override public void onClick(View v) {
+                    Intent i = Router.block(StrongActivity.this);
+                    i.putExtra("bname", r.bname);
+                    i.putExtra("code", r.code);
+                    i.putExtra("nm", r.name);
+                    startActivity(i);
+                }
+            });
+            meta.addView(bk);
+        }
+        StringBuilder s1 = new StringBuilder();
+        if (!r.themeName.isEmpty()) s1.append(r.themeName);
+        if (r.hotRank != null) s1.append(s1.length() > 0 ? " · " : "").append("热度 #").append(r.hotRank);
+        if (r.zt != null) s1.append(s1.length() > 0 ? " · " : "").append("涨停 ").append(r.zt);
+        if (!r.soft.isEmpty()) s1.append(s1.length() > 0 ? " · " : "").append(joinTags(r.soft));
+        if (s1.length() > 0) {
+            TextView m = mk(10, GY, false);
+            m.setText(s1.toString());
+            m.setMaxLines(2);
+            m.setEllipsize(TextUtils.TruncateAt.END);
+            m.setPadding(dp(6), 0, 0, 0);
+            meta.addView(m);
+        }
+        if (meta.getChildCount() > 0) card.addView(meta);
+
+        String pos = posTagText(r.ma5d, r.dd);
+        StringBuilder s2 = new StringBuilder();
+        s2.append("5日主力 ").append(Fmt.fmt(r.f5, 2)).append("亿");
+        s2.append(" · 量比 ").append(Fmt.fmt(r.vr, 2));
+        s2.append(" · 20日均额 ").append(Fmt.fmt(r.amt, 2)).append("亿");
+        if (!pos.isEmpty()) s2.append(" · ").append(pos);
+        TextView m2 = mk(10, GY2, false);
+        m2.setText(s2.toString());
+        m2.setPadding(0, dp(2), 0, 0);
+        card.addView(m2);
+
+        card.setClickable(true);
+        card.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                startActivity(Router.detail(StrongActivity.this, r.code));
+            }
+        });
+        return card;
+    }
+
+    private void cybRoleChip(LinearLayout row, String label, int color, boolean on) {
+        if (!on) return;
+        TextView t = mk(10, color, true);
+        t.setText(label);
+        t.setPadding(dp(6), dp(1), dp(6), dp(1));
+        row.addView(t);
+    }
+
     void renderTodayGroups(LinearLayout pane) {
         List<Strong.Row> all = new ArrayList<Strong.Row>();
         all.addAll(Strong.pullback());

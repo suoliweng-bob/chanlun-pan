@@ -219,6 +219,15 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 .stpane[hidden]{display:none}
 .stgrid,.strow{grid-template-columns:34px 62px minmax(96px,1fr) minmax(84px,1fr) 58px 58px 84px minmax(72px,1fr) 60px 92px}
 .stgrid{display:grid}
+/* 创业板次日观察：12 列（#/代码/名称/板块/现价/涨幅/量比/距20高/5日主力/角色/题材/公告） */
+.cybrow{grid-template-columns:34px 62px minmax(96px,1fr) minmax(84px,1fr) 58px 58px 56px 70px 80px minmax(80px,1fr) minmax(90px,1fr) minmax(72px,1fr)}
+.cybrow.cy-sub{display:flex;flex-wrap:wrap;gap:3px 12px;align-items:center;padding:3px 8px 7px;font-size:10px;color:var(--t3)}
+.cybrow.cy-sub .sub{font-size:10px;color:var(--t3)}
+.cy-yz{color:#B57BE0;border:1px solid #B57BE0}
+.cy-mn{color:var(--blue);border:1px solid var(--blue)}
+.cy-org{color:var(--gold);border:1px solid var(--gold)}
+.cy-nth{color:#57C98A;border:1px solid #57C98A}
+.cy-soft{color:var(--t2);background:var(--panel2)}
 .stcell{min-width:0}
 .stcell .r{text-align:right}
 .st-sub{font-size:9.5px;color:var(--t2);text-align:right;margin-top:1px}
@@ -2137,6 +2146,7 @@ html[data-theme="light"] .mbx{background:#F1F5FB}
           <div class="stab" data-s="chain">题材链</div>
           <div class="stab" data-s="link">跨批对照</div>
           <div class="stab" data-s="track">台账跟踪</div>
+          <div class="stab" data-s="cyb">创业板次日</div>
         </div>
         <div class="stpane" id="stp-today">
           <div id="st-speed" class="st-speed"></div>
@@ -2167,6 +2177,15 @@ html[data-theme="light"] .mbx{background:#F1F5FB}
         <div class="stpane" id="stp-chain" hidden></div>
         <div class="stpane" id="stp-link" hidden></div>
         <div class="stpane" id="stp-track" hidden></div>
+        <div class="stpane" id="stp-cyb" hidden>
+          <div class="st-speed" id="st-cyb-speed"></div>
+          <div class="stgrid cybrow sthead-row">
+            <div class="r num">#</div><div>代码</div><div>名称</div><div>板块</div>
+            <div class="r">现价</div><div class="r">涨幅</div><div class="r">量比</div><div class="r">距20高</div>
+            <div class="r">5日主力</div><div>资金角色</div><div>题材热度</div><div>公告</div>
+          </div>
+          <div class="stbody" id="st-cyb-rows"><div class="empty">正在读取…</div></div>
+        </div>
         <div class="stnote" id="st-note"></div>
       </section>
     </div>
@@ -7508,6 +7527,7 @@ function renderStrong(){
   renderChains();
   renderLink();
   renderTrack();
+  renderCyb();
   renderEventsInto("st-ev-meta", "st-ev-rows", "strong");
   $("st-note").innerHTML =
     '<details class="st-note-det"><summary>图例与口径说明</summary>'
@@ -8093,13 +8113,79 @@ function renderTrack(){
   box.innerHTML=h; bindStdRows(box);
 }
 
+/* 创业板次日观察：低位未连板 + 资金/公告/题材事实陈列；独立观察池，纯展示，不出买卖点。 */
+var CYB_ROLE_CLS={youzi:"cy-yz",main:"cy-mn",org:"cy-org",north:"cy-nth"};
+var CYB_ROLE_NAME={youzi:"游资",main:"主力",org:"机构",north:"北向"};
+function cybRoleTags(r){
+  var out=[];
+  ["youzi","main","org","north"].forEach(function(k){
+    if(r[k]) out.push('<span class="sttag '+CYB_ROLE_CLS[k]+'">'+CYB_ROLE_NAME[k]+'</span>');
+  });
+  return out.join("")||'<span class="sub">—</span>';
+}
+function cybRowHtml(r,i){
+  var pool=(SH&&SH.pool&&SH.pool.indexOf(r.code)>=0);
+  var themeName=r.theme_name||r.theme||"—";
+  var hot=(r.hot_rank==null)?"—":("热度 #"+r.hot_rank+(r.zt!=null?" · 涨停 "+r.zt:""));
+  var soft=(r.soft&&r.soft.length)?r.soft.map(function(x){return '<span class="sttag cy-soft">'+esc(x)+'</span>';}).join(""):'<span class="sub">—</span>';
+  var sub='<div class="strow cybrow cy-sub" data-code="'+esc(r.code)+'">'
+    +'<span class="sub">20日均额 '+(r.amt==null?"—":Number(r.amt).toFixed(2)+"亿")+'</span>'
+    +'<span class="sub">距MA5 '+(r.ma5d==null?"—":pct(r.ma5d))+'</span>'
+    +'<span class="sub">题材 '+esc(themeName)+'</span>'
+    +'<span class="sub">5日主力 '+(r.f5==null?"—":Number(r.f5).toFixed(2)+"亿")+'</span>'
+    +(pool?'<span class="st-add in">已在池</span>':'<span class="sub">不在观察池</span>')
+    +'</div>';
+  var main='<div class="strow cybrow '+(pool?"pool":"nopool")+'" data-code="'+esc(r.code)+'" title="'+(pool?"点进个股详情":"该票不在当前观察池，仅形态观察")+'">'
+    +'<div class="r num">'+(i+1)+'</div>'
+    +'<div class="code">'+esc(r.code)+'</div>'
+    +'<div class="name" title="'+esc(r.name)+'">'+esc(r.name)+'</div>'
+    +'<div class="dim" title="'+esc(r.bname||"—")+'">'+(r.bname?'<span class="indlk" data-board="'+esc(r.bname)+'">'+esc(r.bname)+'</span>':"—")+'</div>'
+    +'<div class="r '+cls(r.ch)+'">'+fmt2(r.price)+'</div>'
+    +'<div class="r '+cls(r.ch)+'">'+pct(r.ch)+'</div>'
+    +'<div class="r">'+(r.vr==null?"—":Number(r.vr).toFixed(2))+'</div>'
+    +'<div class="r '+cls(r.dd)+'">'+(r.dd==null?"—":pct(r.dd))+'</div>'
+    +'<div class="r '+cls(r.f5)+'">'+(r.f5==null?"—":Number(r.f5).toFixed(2))+'</div>'
+    +'<div class="st-tags">'+cybRoleTags(r)+'</div>'
+    +'<div class="dim">'+hot+'</div>'
+    +'<div class="st-tags">'+soft+'</div>'
+    +'</div>';
+  return main+sub;
+}
+function renderCyb(){
+  var box=$("st-cyb-rows"); if(!box) return;
+  var sp=$("st-cyb-speed");
+  var cy=(STRONG&&STRONG.cyb)||{};
+  var rows=cy.rows||[];
+  if(sp){
+    sp.innerHTML='<span class="kv">观察 <b>'+rows.length+'</b></span>'
+      +'<span class="kv">低位未连板 · 次日观察</span>'
+      +'<span class="dim">资金为席位/资金流事实陈列，不构成买卖建议；短线交易风险大。</span>';
+  }
+  if(!rows.length){
+    box.innerHTML='<div class="empty">今日没有低位观察票<br><span style="color:#5F6E7E">空就是空，不是取数失败</span></div>'; return;
+  }
+  var h="";
+  rows.forEach(function(r,i){ h+=cybRowHtml(r,i); });
+  box.innerHTML=h;
+  var trs=box.querySelectorAll(".strow");
+  for(var j=0;j<trs.length;j++){
+    var row=trs[j]; var c=row.getAttribute("data-code");
+    if(!c) continue;
+    row.onclick=function(){
+      var c2=this.getAttribute("data-code");
+      if(c2&&SH&&SH.pool&&SH.pool.indexOf(c2)>=0){ select(c2); DET=null; DETCODE=""; switchView("detail"); }
+    };
+    bindIndlk(row);
+  }
+}
+
 /* 强榜分段切换 */
 var STTAB='today';
 function switchStTab(s){
   STTAB=s||'today';
   var tabs=document.querySelectorAll('#st-tabs .stab');
   for(var i=0;i<tabs.length;i++) tabs[i].classList.toggle('on', tabs[i].getAttribute('data-s')===STTAB);
-  ['today','chain','link','track'].forEach(function(k){ var p=$('stp-'+k); if(p) p.hidden=(k!==STTAB); });
+  ['today','chain','link','track','cyb'].forEach(function(k){ var p=$('stp-'+k); if(p) p.hidden=(k!==STTAB); });
 }
 
 /* "成交 2.28亿 · 量比 1.1 · π 33%" → amt(亿) / vr / pi，并把剩下的文字留在 desc2 */

@@ -24,6 +24,10 @@
    "bytes": 1221,
    "md5": "bc8d619ee049d03c7e1fb2c6dad30ad4"
   },
+  "cyb_next.json": {
+   "bytes": 6995,
+   "md5": "0dc625af08836200aa32b35dbcb7a148"
+  },
   "demon_pool.json": {
    "bytes": 8419,
    "md5": "c8e294b565c6b49e70842a92320d85fe"
@@ -129,6 +133,6 @@
    "md5": "843fd38caf33a7e318cdc002787d23cc"
   }
  },
- "n": 32,
+ "n": 33,
  "ver": "20261222-2158"
 }

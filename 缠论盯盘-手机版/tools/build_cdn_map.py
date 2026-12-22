@@ -57,6 +57,8 @@ NEED = [
     "demon_pool.json",
     # 2026-12-19：盘中观察事件流派生表（events/watch/live/date），盘后/隔日同源，包内空态兜底
     "intraday.json",
+    # 2026-12-23：创业板次日低位观察池（300/301，未连板，资金角色并列标签陈列），包内兜底
+    "cyb_next.json",
 ]
 
 

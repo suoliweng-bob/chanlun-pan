@@ -30,5 +30,6 @@
  "strong_overlay.json": "https://raw.githubusercontent.com/suoliweng-bob/chanlun-ptr/main/ptr/strong_overlay.json",
  "strong_daily.json": "https://raw.githubusercontent.com/suoliweng-bob/chanlun-ptr/main/ptr/strong_daily.json",
  "demon_pool.json": "https://raw.githubusercontent.com/suoliweng-bob/chanlun-ptr/main/ptr/demon_pool.json",
- "intraday.json": "https://raw.githubusercontent.com/suoliweng-bob/chanlun-ptr/main/ptr/intraday.json"
+ "intraday.json": "https://raw.githubusercontent.com/suoliweng-bob/chanlun-ptr/main/ptr/intraday.json",
+ "cyb_next.json": "https://raw.githubusercontent.com/suoliweng-bob/chanlun-ptr/main/ptr/cyb_next.json"
 }

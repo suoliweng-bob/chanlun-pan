@@ -33,6 +33,13 @@ public final class Strong {
         public int tier = 4;          // 1 高标龙头(≥4板) / 2 高标回踩(3板) / 3 中等(2板) / 4 观察(1板)
         public boolean hotFund;       // 池内 5 日净额前 25%，资金确认
         public final List<String> tags = new ArrayList<String>();
+        // 创业板次日观察：四类资金角色（席位/资金流事实标注，非硬门槛）；缺档留 false，不显。
+        public boolean youzi, main, org, north;
+        public final List<String> soft = new ArrayList<String>();
+        public String theme = "", themeName = "";
+        public Double hotScore;
+        public Integer hotRank;
+        public Integer zt;
         // T+1 三档对照（strong_overlay.json）：缺档/缺票 set=false，不补 0。
         public final OV morning = new OV(), noon = new OV(), close = new OV();
     }
@@ -67,6 +74,10 @@ public final class Strong {
     static int intrN = 0;
     static final List<Row> PB = new ArrayList<Row>();
     static final List<Row> SY = new ArrayList<Row>();
+    // 创业板次日观察（cyb_next.json）：低位未连板 + 资金/公告/题材事实标注，独立于强榜两池与妖股池。
+    static final List<Row> CYB = new ArrayList<Row>();
+    static String cybAsof = "";
+    static boolean cybOk = false;
 
     // ---- 逐日走妖观察对比（strong_daily.json，台账派生，只读陈列）----
     public static final class DRow {
@@ -217,6 +228,7 @@ public final class Strong {
     public static boolean load(Context c) {
         PB.clear();
         SY.clear();
+        CYB.clear();
         date = "";
         src = "";
         ovDate = "";
@@ -224,6 +236,7 @@ public final class Strong {
         String ss = read(c, "shouyin.json");
         if (sp != null && sp.length() > 20) parse(sp, PB, "pb");
         if (ss != null && ss.length() > 20) parse(ss, SY, "sy");
+        loadCyb(c);
         mergeOverlay(c);
         loadDaily(c);
         loadTrack(c);
@@ -231,6 +244,56 @@ public final class Strong {
         loadIntraday(c);
         ok = !PB.isEmpty() || !SY.isEmpty();
         return ok;
+    }
+
+    /** 读创业板次日观察（cyb_next.json）；缺表留空，不补 0、不造数。低位未连板，纯观察陈列。 */
+    static void loadCyb(Context c) {
+        CYB.clear();
+        cybAsof = "";
+        cybOk = false;
+        String s = read(c, "cyb_next.json");
+        if (s == null || s.length() < 20) return;
+        try {
+            JSONObject j = new JSONObject(s);
+            cybAsof = j.optString("day", "");
+            JSONArray a = j.optJSONArray("rows");
+            for (int i = 0; a != null && i < a.length(); i++) {
+                JSONObject o = a.optJSONObject(i);
+                if (o == null) continue;
+                Row r = new Row();
+                r.code = o.optString("code", "");
+                r.name = o.optString("name", "");
+                r.bname = o.optString("bname", "");
+                r.pool = "cyb";
+                r.price = o.optDouble("price", 0);
+                r.ch = o.optDouble("ch", 0);
+                r.vr = o.optDouble("vr", 0);
+                r.amt = o.optDouble("amt", 0);
+                r.f5 = o.optDouble("f5", 0);
+                r.ma5d = o.optDouble("ma5d", 0);
+                r.dd = o.optDouble("dd", 0);
+                r.prevLu = o.optInt("prev_lu", 0);
+                r.youzi = o.optBoolean("youzi", false);
+                r.main = o.optBoolean("main", false);
+                r.org = o.optBoolean("org", false);
+                r.north = o.optBoolean("north", false);
+                r.theme = o.optString("theme", "");
+                r.themeName = o.optString("theme_name", "");
+                Object hs = o.opt("hot_score");
+                r.hotScore = (hs == null || hs == JSONObject.NULL) ? null : o.optDouble("hot_score", 0);
+                Object hr = o.opt("hot_rank");
+                r.hotRank = (hr == null || hr == JSONObject.NULL) ? null : o.optInt("hot_rank", 0);
+                Object zt = o.opt("zt");
+                r.zt = (zt == null || zt == JSONObject.NULL) ? null : o.optInt("zt", 0);
+                JSONArray tg = o.optJSONArray("soft");
+                for (int k = 0; tg != null && k < tg.length(); k++) {
+                    String t = tg.optString(k, "");
+                    if (!t.isEmpty()) r.soft.add(t);
+                }
+                CYB.add(r);
+            }
+            cybOk = !CYB.isEmpty();
+        } catch (Throwable ignore) { }
     }
 
     /** 读逐日对比台账（strong_daily.json）；缺表留空，不补 0、不造数。 */
@@ -727,6 +790,12 @@ public final class Strong {
     public static List<Row> pullback() { return PB; }
 
     public static List<Row> shouyin() { return SY; }
+
+    public static List<Row> cyb() { return CYB; }
+
+    public static boolean cybOk() { return cybOk; }
+
+    public static String cybAsof() { return cybAsof; }
 
     /** 按代码在回踩/首阴两族中查 Row；未命中返回 null（详情页三档对照只读引用）。 */
     public static Row byCode(String c) {

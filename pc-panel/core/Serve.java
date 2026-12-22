@@ -27,7 +27,7 @@ public class Serve {
        两边的功能集合、发布节奏都不一样，硬合并只会让"这是哪个端的问题"更难问清。
        前端顶栏那个 "ver v12" 是**数据版本号**（每跑一轮 +1），跟这个不是一回事，
        容易看错，所以顶栏改叫"参数"，产品版本挪到设置页「关于」。 */
-    static final String APP = "4.15.15";
+    static final String APP = "4.15.16";
     static final String BUILD = "20261223";
     static volatile int V = 0;          // 数据版本号，前端靠它判断要不要重拉
     static volatile int CYCLE = 0;      // 已成功跑过几轮
@@ -2917,6 +2917,9 @@ public class Serve {
         org.json.JSONObject dm = assetDoc("demon_pool.json");
         attachBoardInd(dm);   // T11：妖股池行同口径反查板块
         o.put("demon", dm != null ? dm : new org.json.JSONObject());
+        // 创业板次日观察（低位未连板 + 资金/公告/题材事实标注，独立观察池）；缺表给空壳，纯陈列不出买卖点。
+        org.json.JSONObject cy = assetDoc("cyb_next.json");
+        o.put("cyb", cy != null ? cy : new org.json.JSONObject());
         // T+1 三档对照快照（早盘/午盘/收盘）；缺文件时为空壳，前端按 pending 渲染。
         try {
             o.put("overlay", StrongOverlay.read());
