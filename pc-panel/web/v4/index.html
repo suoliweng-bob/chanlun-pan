@@ -7565,7 +7565,7 @@ function bindStdRows(box){
   }
 }
 
-/* S2：单票跨批留痕——从 strong_daily.days 归并该 code 各批次记录，按日升序。
+/* S2：单票跨批留痕——从 strong_daily.days 归并该 code 各批次记录，按日降序（最新一批在前）。
    只串联已归档批次；观察池外的票同样可查留痕，但仍标注"仅形态观察"。 */
 function timelineOf(code){
   var dl=(STRONG&&STRONG.daily)||{};
@@ -7579,7 +7579,7 @@ function timelineOf(code){
         ovt:r.ovt, ch:r.ch, nx1:r.nx1, nx4:r.nx4, demon:r.demon, streak:r.streak });
     });
   });
-  items.sort(function(a,b){ return (a.d||"").localeCompare(b.d||""); });
+  items.sort(function(a,b){ return (b.d||"").localeCompare(a.d||""); });
   return { nm:nm, items:items };
 }
 function openTimeline(code){
@@ -7597,7 +7597,7 @@ function openTimeline(code){
     var mn=chs.slice().sort(function(a,b){return a.ch-b.ch;})[0];
     var seg=[];
     seg.push('在榜 <b>'+its.length+'</b> 批');
-    seg.push(stdDay(its[0].d)+' → '+stdDay(its[its.length-1].d));
+    seg.push(stdDay(its[its.length-1].d)+' → '+stdDay(its[0].d));
     if(ovtPath.length) seg.push('承接 <b>'+ovtPath.join(' → ')+'</b>');
     if(mx) seg.push('最强 '+stdSigned(mx.ch)+'%');
     if(mn) seg.push('最弱 '+stdSigned(mn.ch)+'%');
@@ -7930,13 +7930,15 @@ function renderLink(){
   var daysMap={}; days.forEach(function(dd){ daysMap[dd.d]=dd.rows||[]; });
   if(days.length){ daysMap.__prev=days[0].rows||[]; daysMap.__cur=days[days.length-1].rows||[]; }
   var h='<div class="std-head">跨批对照 · 关联走势</div>';
+  var order=links.map(function(_,i){return i;}).reverse();   /* 时间新的对照排前面；data-i 保留原索引，悬浮回查仍按 links 原序 */
   if(links.length>1){
     h+='<div class="lk-tabs">';
-    links.forEach(function(lk,i){ h+='<a class="lk-tab" href="javascript:;" data-i="'+i+'">'+stdDay(lk.dp)+'→'+stdDay(lk.dc)+'</a>'; });
+    order.forEach(function(oi){ var lk=links[oi]; h+='<a class="lk-tab" href="javascript:;" data-i="'+oi+'">'+stdDay(lk.dp)+'→'+stdDay(lk.dc)+'</a>'; });
     h+='</div>';
   }
-  links.forEach(function(lk,i){
-    h+='<div class="lk-groupcard" data-i="'+i+'" id="lk-g'+i+'">'+lkOverview(lk,daysMap)+lkDual(daysMap,lk)+'</div>';
+  order.forEach(function(oi){
+    var lk=links[oi];
+    h+='<div class="lk-groupcard" data-i="'+oi+'" id="lk-g'+oi+'">'+lkOverview(lk,daysMap)+lkDual(daysMap,lk)+'</div>';
   });
   h+='<details class="lk-det"><summary>逐日明细（各批全量票）</summary>';
   for(var i=days.length-1;i>=0;i--){

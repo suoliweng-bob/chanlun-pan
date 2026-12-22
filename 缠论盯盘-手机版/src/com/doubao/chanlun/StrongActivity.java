@@ -420,7 +420,8 @@ public class StrongActivity extends Activity {
             List<Strong.DRow> rs = new ArrayList<Strong.DRow>(dd.rows);
             daysMap.put(dd.d, rs);
         }
-        for (Strong.DLink lk : Strong.dailyLinks()) renderLink(lk, daysMap);
+        List<Strong.DLink> links = Strong.dailyLinks();
+        for (int i = links.size() - 1; i >= 0; i--) renderLink(links.get(i), daysMap);   /* 时间新的对照排前面，与 PC 对齐 */
 
         List<Strong.DDay> days = Strong.dailyDays();
         for (int i = days.size() - 1; i >= 0; i--) {
