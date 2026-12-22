@@ -8016,7 +8016,8 @@ function stdWatchRowHtml(it){
   meta.push('第 '+(it.dayNo||0)+' 天');
   if(it.d0) meta.push('入池 '+stdDay(it.d0));
   if(it.pool) meta.push(esc(it.pool));
-  if(it.ind) meta.push('<span class="indlk" data-board="'+esc(it.ind)+'">'+esc(it.ind)+'</span>');
+  var ib=it.board||it.ind||"";
+  if(ib) meta.push('<span class="indlk" data-board="'+esc(ib)+'">'+esc(ib)+'</span>');
   var title=(SH&&SH.pool&&SH.pool.indexOf(it.c)>=0)?"点进个股详情":"该票不在当前观察池，仅形态观察";
   return '<div class="std-row" data-code="'+esc(it.c||"")+'" title="'+esc(title)+'">'
     +'<div class="std-l1"><span class="std-nm">'+esc(it.nm||"")+'<span class="code">'+esc(it.c||"")+'</span></span>'
@@ -8072,9 +8073,12 @@ function renderTrack(){
       var nx4=s.nx4==null?'—':pct(s.nx4);
       var ovtM=s.ovt?stdOvt(s.ovt):null;
       var sm=[s.pool||"", '昨'+(s.prev_lu||0)+'板'];
+      var ib=s.board||"";
+      if(ib) sm.push('<span class="indlk" data-board="'+esc(ib)+'">'+esc(ib)+'</span>');
       if(s.streak!=null) sm.push('连榜 '+s.streak);
       sm.push(s.ok4?'T+4 达标':'未到/未达标');
       if(s.nx4!=null) sm.push('T+4 '+nx4);
+      if(s.hi4!=null||s.dd4!=null) sm.push('区间高 '+pct(s.hi4)+' / 低 '+pct(s.dd4));
       if(ovtM) sm.push('承接 '+ovtM[0]);
       if(s.d) sm.push('入批 '+stdDay(s.d));
       if(s.d1) sm.push('T+1 '+stdDay(s.d1));

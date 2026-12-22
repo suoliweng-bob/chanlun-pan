@@ -292,6 +292,34 @@ public class StrongActivity extends Activity {
         }
         card.addView(l1);
 
+        LinearLayout meta = new LinearLayout(this);
+        meta.setOrientation(LinearLayout.HORIZONTAL);
+        meta.setGravity(Gravity.CENTER_VERTICAL);
+        meta.setPadding(0, dp(3), 0, 0);
+        if (!w.board.isEmpty()) {
+            TextView bk = mk(10, BL, true);
+            bk.setText(w.board);
+            bk.setPadding(dp(6), dp(1), dp(6), dp(1));
+            bk.setClickable(true);
+            bk.setOnClickListener(new View.OnClickListener() {
+                @Override public void onClick(View v) {
+                    Intent i = Router.block(StrongActivity.this);
+                    i.putExtra("bname", w.board);
+                    i.putExtra("code", w.c);
+                    i.putExtra("nm", w.nm);
+                    startActivity(i);
+                }
+            });
+            meta.addView(bk);
+        }
+        if (!w.pool.isEmpty()) {
+            TextView pk = mk(10, GY2, false);
+            pk.setText(w.pool);
+            pk.setPadding(dp(6), dp(1), dp(6), dp(1));
+            meta.addView(pk);
+        }
+        card.addView(meta);
+
         if (!w.traj.isEmpty()) {
             // T10/D1：轨迹点收成迷你折线/点条；点击弹逐日明细（日期/涨幅/量比/距MA5），不标指令价位。
             TrajMini mini = new TrajMini(this, w.traj);
@@ -380,10 +408,37 @@ public class StrongActivity extends Activity {
         l1.addView(toggle);
         card.addView(l1);
 
+        LinearLayout meta = new LinearLayout(this);
+        meta.setOrientation(LinearLayout.HORIZONTAL);
+        meta.setGravity(Gravity.CENTER_VERTICAL);
+        meta.setPadding(0, dp(3), 0, 0);
+        if (!s.board.isEmpty()) {
+            TextView bk = mk(10, BL, true);
+            bk.setText(s.board);
+            bk.setPadding(dp(6), dp(1), dp(6), dp(1));
+            bk.setClickable(true);
+            bk.setOnClickListener(new View.OnClickListener() {
+                @Override public void onClick(View v) {
+                    Intent i = Router.block(StrongActivity.this);
+                    i.putExtra("bname", s.board);
+                    i.putExtra("code", s.c);
+                    i.putExtra("nm", s.nm);
+                    startActivity(i);
+                }
+            });
+            meta.addView(bk);
+        }
+        card.addView(meta);
+
         StringBuilder s2 = new StringBuilder();
         s2.append(fmtDay(s.d)).append(" → ").append(fmtDay(s.d1));
         if (s.prevLu > 0) s2.append(" · 昨").append(s.prevLu).append("板");
         s2.append(" · 5日主力 ").append(Fmt.fmt(s.f5, 2)).append("亿");
+        if (s.hi4 != null || s.dd4 != null) {
+            String hi = s.hi4 == null ? "—" : signed(s.hi4) + "%";
+            String dd = s.dd4 == null ? "—" : signed(s.dd4) + "%";
+            s2.append(" · 区间高 ").append(hi).append(" / 低 ").append(dd);
+        }
         if (s.ok4) s2.append(" · 走妖");
         TextView m2 = mk(10, GY2, false);
         m2.setText("回溯 · " + s2.toString());

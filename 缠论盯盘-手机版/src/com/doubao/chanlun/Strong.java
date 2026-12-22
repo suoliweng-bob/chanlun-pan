@@ -138,7 +138,7 @@ public final class Strong {
     // ---- 台账跟踪（strong_track.json：在榜 + 已了结样本事后回溯，非成妖概率）----
     /** 已了结样本：c0 入选日收盘，d1 次日日期，nx1 次日表现，hi4/dd4 四日高低，ok4 是否走妖。 */
     public static final class TSettled {
-        public String d = "", d1 = "", c = "", nm = "", pool = "", ovt = "", demon = "";
+        public String d = "", d1 = "", c = "", nm = "", pool = "", board = "", ovt = "", demon = "";
         public int tier, prevLu, streak;
         public double ch, f5, c0, nx1;
         public Double nx4, hi4, dd4;   // T+4 净幅度区间上/下沿，缺档 null 不补 0
@@ -161,7 +161,7 @@ public final class Strong {
 
     /** 跟踪清单条目：stage=active/warn/archived，curStatus 最新一日状态。 */
     public static final class TWatch {
-        public String c = "", nm = "", pool = "", d0 = "", stage = "", curStatus = "";
+        public String c = "", nm = "", pool = "", board = "", d0 = "", stage = "", curStatus = "";
         public int dayNo;
         public Double nx1;
         public final List<TTraj> traj = new ArrayList<TTraj>();
@@ -474,6 +474,7 @@ public final class Strong {
                     it.c = io.optString("c", "");
                     it.nm = io.optString("nm", "");
                     it.pool = io.optString("pool", "");
+                    it.board = io.optString("board", "");
                     it.d0 = io.optString("d0", "");
                     it.stage = io.optString("stage", "");
                     it.curStatus = io.optString("curStatus", "");
@@ -507,6 +508,7 @@ public final class Strong {
                 t.c = o.optString("c", "");
                 t.nm = o.optString("nm", "");
                 t.pool = o.optString("pool", "");
+                t.board = o.optString("board", "");
                 t.ovt = o.optString("ovt", "");
                 String dm = o.optString("demon", "");
                 t.demon = ("null".equals(dm) || dm == null) ? "" : dm;

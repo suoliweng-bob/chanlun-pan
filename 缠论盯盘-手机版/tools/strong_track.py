@@ -43,6 +43,7 @@ A = os.path.join(ROOT, "assets")
 CACHE = os.path.join(HERE, "cache", "bars_nfq")
 TRACK = os.path.join(A, "strong_track.json")
 OVERLAY = os.path.join(A, "strong_overlay.json")
+BOARD = os.path.join(A, "board.json")
 
 THRESH = (10, 15, 20)
 SMALL_N = 40
@@ -71,6 +72,11 @@ def load_json(path, default):
 def bars_of(code):
     p = os.path.join(CACHE, str(code) + ".json")
     return load_json(p, [])
+
+
+def board_map():
+    """code → 板块名映射（board.json）；缺表返回空 dict，反查不到留空不造数。"""
+    return load_json(BOARD, {}) or {}
 
 
 def _ma5(closes, i):
@@ -330,6 +336,7 @@ def build_watch(days, settled, d0):
             last = traj[-1] if traj else {}
             items.append({
                 "c": r["c"], "nm": r.get("nm", ""), "pool": r.get("pool", ""),
+                "board": r.get("board", ""),
                 "d0": d, "dayNo": len(traj), "stage": stage,
                 "curStatus": last.get("status", "idle"),
                 "nx1": (s or {}).get("nx1"), "traj": traj,
@@ -346,6 +353,7 @@ def run(dry=False, selftest=False):
 
     pb = load_json(os.path.join(A, "pullback.json"), {})
     sy = load_json(os.path.join(A, "shouyin.json"), {})
+    BOARD_MAP = board_map()
     d0 = str(pb.get("day") or sy.get("day") or "").replace("-", "")
     if len(d0) != 8:
         print("强榜日期异常：%r" % d0)
@@ -373,7 +381,8 @@ def run(dry=False, selftest=False):
                     continue
                 rec = {"c": code, "nm": r.get("name", ""), "pool": pool,
                        "tier": r.get("tier", 4), "prev_lu": r.get("prev_lu", 0),
-                       "f5": r.get("f5", 0.0), "ch": r.get("ch", 0.0)}
+                       "f5": r.get("f5", 0.0), "ch": r.get("ch", 0.0),
+                       "board": r.get("bname", "") or BOARD_MAP.get(code, "")}
                 seen[code] = rec
                 rows.append(rec)
         days[d0] = {"d": d0, "ts": datetime.now().strftime("%Y-%m-%d %H:%M"), "rows": rows}
@@ -393,6 +402,12 @@ def run(dry=False, selftest=False):
     dedup_days(days)
     compute_streaks(days)
 
+    # 历史批次板块名兜底：旧记录缺 board 时按 board.json 反查；查不到留空不造数。
+    for d in days:
+        for r in days[d]["rows"]:
+            if not r.get("board"):
+                r["board"] = BOARD_MAP.get(r["c"], "")
+
     # 2) 结算：未到期/未结算的逐条回填
     settled = [s for s in track.get("settled", []) if s.get("d") != "20261211" or not selftest]
     done = {(s["d"], s["c"]) for s in settled if s.get("nx1") is not None}
@@ -408,14 +423,18 @@ def run(dry=False, selftest=False):
                 continue
             rec = {"d": d, "c": r["c"], "nm": r["nm"], "pool": r["pool"],
                    "tier": r["tier"], "prev_lu": r["prev_lu"], "f5": r["f5"],
-                   "ch": r["ch"], "streak": r.get("streak")}
+                   "ch": r["ch"], "streak": r.get("streak"),
+                   "board": r.get("board", "")}
             rec.update(got)
             settled.append(rec)
 
-    # 历史已结算记录对齐 streak（从对应批次 rows 回填，缺失留空）
+    # 历史已结算记录对齐 streak / board（从对应批次 rows 回填，缺失留空不造数）
     for s in settled:
         if "streak" not in s:
             s["streak"] = rows_by_d.get(s["d"], {}).get(s["c"], {}).get("streak")
+        if not s.get("board"):
+            s["board"] = rows_by_d.get(s["d"], {}).get(s["c"], {}).get("board", "") \
+                or BOARD_MAP.get(s["c"], "")
 
     # 旧记录补跑逐日轨迹：兼容字段已有不覆盖，仅补 traj（供跟踪清单与状态判定）
     for s in settled:
