@@ -156,6 +156,7 @@ def build(dry=False, selftest=False):
                 continue
             cand[code] = {
                 "c": code, "nm": r.get("name", ""), "pool": pool,
+                "ind": r.get("bname", ""),
                 "height": min(int(r.get("prev_lu") or 0), 4),
                 "f5": r.get("f5", 0.0), "ch": r.get("ch", 0.0),
             }
@@ -187,10 +188,12 @@ def build(dry=False, selftest=False):
             it = items[code]
             it["pool"] = r["pool"]; it["tier"] = r["tier"]
             it["height"] = r["height"]; it["netQ"] = r["netQ"]
+            it["ind"] = r["ind"]
         else:
             items[code] = {
                 "c": code, "nm": r["nm"], "pool": r["pool"], "d0": d0,
                 "tier": r["tier"], "height": r["height"], "netQ": r["netQ"],
+                "ind": r["ind"],
                 "dayNo": 0, "stage": "active", "curStatus": "idle",
                 "nx1": None, "traj": [],
             }
@@ -214,6 +217,16 @@ def build(dry=False, selftest=False):
             settled += 1
         else:
             pending += 1
+
+    # 行业兜底：当日候选未带 bname 的在册老票，按本地 board.json 反查补齐（只读陈列，不改分层/档位）
+    board_idx = load_json(os.path.join(A, "board.json"), {})
+    def _fill_ind(rec):
+        if not rec.get("ind") and rec.get("c") in board_idx:
+            rec["ind"] = board_idx[rec["c"]] or ""
+    for it in items.values():
+        _fill_ind(it)
+    for a in avoid:
+        _fill_ind(a)
 
     # 统计：分层 / 分堆 / 样本量
     tiers = {"core": [], "watch": [], "avoid": avoid}

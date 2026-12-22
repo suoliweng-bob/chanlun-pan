@@ -19,7 +19,7 @@
 "pc:安装.ps1": "80bdafa7732c6db307cd360f33a7f7d014448135",
 "pc:打开面板.vbs": "6965df8c7157f134215afd537c20ff87ba862488",
 "缠论盯盘-手机版/AndroidManifest.xml": "83dd862b7293ed699744bcb9b283c423fe393b14",
-"缠论盯盘-手机版/build.sh": "83567c43dc816ab0434aa453ca767a152e5b8bb0",
+"缠论盯盘-手机版/build.sh": "926e943a1679d37ef5ddd896fa792ba3f95c1013",
 "缠论盯盘-手机版/res/raw/help.txt": "5c7b8c3dc844cf7bf02d85268f67299ae32700cf",
 "缠论盯盘-手机版/src/com/doubao/chanlun/AlarmReceiver.java": "4dc1c031ebcf3d908251b2d1f702727f0eab8aea",
 "缠论盯盘-手机版/src/com/doubao/chanlun/AutoCand.java": "31cef17564ee9bb83ac359681d36c03c79444a9b",
@@ -33,7 +33,7 @@
 "缠论盯盘-手机版/src/com/doubao/chanlun/Crash.java": "7c77c2f89ea0ea09c5e2752768236721913f7bf9",
 "缠论盯盘-手机版/src/com/doubao/chanlun/Data.java": "d1c46b4ed7e84a432c112963fc9e6c986890249f",
 "缠论盯盘-手机版/src/com/doubao/chanlun/DataPrev.java": "6b46481afc36e72828f994a6e743bb3575e709a5",
-"缠论盯盘-手机版/src/com/doubao/chanlun/DemonActivity.java": "cc1e36f52a49e240bee86f218f7bb9dd4fdc007a",
+"缠论盯盘-手机版/src/com/doubao/chanlun/DemonActivity.java": "465f4704c97e0a03da4687daefe0678b1d6d1791",
 "缠论盯盘-手机版/src/com/doubao/chanlun/DiagAlert.java": "2a15615bedca1dcada4a05ce0a68a5a068454f60",
 "缠论盯盘-手机版/src/com/doubao/chanlun/DiagListActivity.java": "7f0b16827d44acc4c1f5f36aa212856c19834f6f",
 "缠论盯盘-手机版/src/com/doubao/chanlun/DiagSheet.java": "e0f016833651a51c0f860d3cd571528a916dfbad",
@@ -263,7 +263,7 @@
 "缠论盯盘-手机版/tools/daily.py": "0cd4f351411d50bf3cb1262e1e9eaaad50393792",
 "缠论盯盘-手机版/tools/data_audit.py": "661f52503543edbe483521c8cd9c5bb966269331",
 "缠论盯盘-手机版/tools/datasource.py": "4adf85e6f19c42c9736459ca9ab244e645acc9e6",
-"缠论盯盘-手机版/tools/demon_pool.py": "921b9e6a948eee7fe4b36708b07ced87cd09514a",
+"缠论盯盘-手机版/tools/demon_pool.py": "e2c1976e1321116517c5f94f1868550d7412fcb0",
 "缠论盯盘-手机版/tools/diag.py": "1dcb5c9e32bf3725965824e75748f9a4a3baa365",
 "缠论盯盘-手机版/tools/diag_disc2_8270.py": "8e49fc859b21418b122e82ae1598e5b66b970390",
 "缠论盯盘-手机版/tools/diag_disc3_8270.py": "431deee89c85b9577fed543e61d57bb38f46aef3",
@@ -434,5 +434,5 @@
 "缠论盯盘-手机版/tools/warm_qfq.py": "2bc2473d4c9e1ba95d90db4277a5a306aa4360fd",
 "缠论盯盘-手机版/tools/wr_guard.py": "18a5f8d5ae7296f06f24c894a19d91e26485899a"
 },
-"ts": "2026-12-22 21:14"
+"ts": "2026-12-22 22:13"
 }

@@ -123,29 +123,32 @@ public class DemonActivity extends Activity {
         if (Strong.demonSmall()) sb.append("（样本不足，仅陈列不下结论）");
 
         // 速读条：板高分段计数 + 末根量价位置计数（有轨迹口径，缺档不计）。
-        int[] hn = new int[4]; int vrHot = 0, maUp = 0, nearHi = 0;
+        int[] hn = new int[5]; int vrHot = 0, maUp = 0, nearHi = 0;
         for (Strong.DmItem it : items) {
-            if (it.height >= 3) hn[3]++; else if (it.height == 2) hn[2]++; else if (it.height == 1) hn[1]++;
+            if (it.height >= 4) hn[4]++; else if (it.height == 3) hn[3]++;
+            else if (it.height == 2) hn[2]++; else if (it.height == 1) hn[1]++;
             if (it.traj == null || it.traj.isEmpty()) continue;
             Strong.TTraj t = it.traj.get(it.traj.size() - 1);
             if (t.volR != null && t.volR >= 1.2) vrHot++;
             if (t.vsMa5 != null && t.vsMa5 > 0) maUp++;
             if (t.vsHigh != null && t.vsHigh >= -2) nearHi++;
         }
-        sb.append(" ｜ 三板 ").append(hn[3]).append(" · 二板 ").append(hn[2]).append(" · 一板 ").append(hn[1]);
+        sb.append(" ｜ 四板+ ").append(hn[4]).append(" · 三板 ").append(hn[3]).append(" · 二板 ").append(hn[2]).append(" · 一板 ").append(hn[1]);
         sb.append(" · 放量 ").append(vrHot).append(" · MA5上 ").append(maUp).append(" · 贴高 ").append(nearHi);
         status.setText(sb.toString());
 
-        // 板高分段：三板(≥3)/二板(2)/一板(1)，其余归其他；重点/苗子分层保留在行内标签。
-        List<Strong.DmItem> h3 = new ArrayList<Strong.DmItem>(), h2 = new ArrayList<Strong.DmItem>(),
-                h1 = new ArrayList<Strong.DmItem>(), h0 = new ArrayList<Strong.DmItem>();
+        // 板高分段：四板+(≥4)/三板(3)/二板(2)/一板(1)，其余归其他；重点/苗子分层保留在行内标签。
+        List<Strong.DmItem> h4 = new ArrayList<Strong.DmItem>(), h3 = new ArrayList<Strong.DmItem>(),
+                h2 = new ArrayList<Strong.DmItem>(), h1 = new ArrayList<Strong.DmItem>(), h0 = new ArrayList<Strong.DmItem>();
         for (Strong.DmItem it : items) {
-            if (it.height >= 3) h3.add(it);
+            if (it.height >= 4) h4.add(it);
+            else if (it.height == 3) h3.add(it);
             else if (it.height == 2) h2.add(it);
             else if (it.height == 1) h1.add(it);
             else h0.add(it);
         }
         renderEvents(body, "demon");
+        groupBlock("四板+", h4);
         groupBlock("三板", h3);
         groupBlock("二板", h2);
         groupBlock("一板", h1);

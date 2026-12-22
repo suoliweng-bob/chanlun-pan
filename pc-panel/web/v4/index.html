@@ -235,6 +235,7 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 .ovt.flat{color:var(--t2);border:1px solid var(--line2)}
 .ovt.down{color:var(--red);border:1px solid var(--line2)}
 .ovt.weak{color:var(--red);border:1px solid var(--red)}
+.ovt.wk{color:var(--dn);border:1px solid var(--dn)}
 .ovt.broken{color:var(--red);border:1px solid var(--red);background:var(--panel3)}
 /* 全市场资金榜：量价四格（chg × net）方向胶囊，只标方向不排强弱名次 */
 .ovt.q-upin{color:var(--gold);border:1px solid var(--gold)}
@@ -242,12 +243,13 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 .ovt.q-upout{color:var(--t2);border:1px solid var(--line2)}
 .ovt.q-downout{color:var(--red);border:1px solid var(--red)}
 /* ---------- 妖股池（独立观察，与强榜三池隔离） ---------- */
-.dm-stacks{display:flex;gap:8px;flex-wrap:wrap}
+.dm-stacks{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:2px}
 .dm-stack{display:inline-flex;align-items:center;gap:6px;height:22px;padding:0 10px;border-radius:3px;background:var(--panel3);font-size:11px;color:var(--t2)}
 .dm-stack b{font-weight:600;color:var(--t1)}
 .dm-row{display:flex;align-items:center;gap:10px;padding:5px 6px;border-bottom:1px solid rgba(255,255,255,.04);cursor:pointer}
 .dm-row:hover{background:var(--panel2)}
-.dm-main{min-width:0}
+.dm-main{min-width:0;flex:1;min-width:0}
+.dm-main>div{display:flex;flex-wrap:wrap;align-items:center;gap:4px}
 .dm-nm{font-size:13px;color:var(--t1)}
 .dm-code{font-size:10px;color:var(--t3);margin-left:5px}
 .dm-ev-cond{font-size:10px;color:var(--t3);margin-top:1px}
@@ -309,9 +311,9 @@ details.dm-avoid[open]>summary::before{content:"▾"}
 .stnote-det summary{cursor:pointer;color:var(--t3);font-size:10.5px}
 .stnote-det div{margin-top:4px;color:var(--t3)}
 /* P0：今日段速读条 + 浏览层排序/筛选控件 + 行内入池 */
-.st-speed{display:flex;flex-wrap:wrap;gap:6px 14px;padding:4px 2px;font-size:10.5px;color:var(--t2)}
+.st-speed{display:flex;flex-wrap:wrap;gap:6px 14px;padding:2px 2px 4px;font-size:10.5px;color:var(--t2)}
 .st-speed .kv b{color:var(--t1);font-weight:600}
-.st-ctl{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:2px 0 6px}
+.st-ctl{display:flex;flex-wrap:wrap;gap:8px 10px;align-items:center;padding:2px 0 6px}
 .st-sel{height:22px;background:var(--panel3);color:var(--t2);border:1px solid var(--line2);border-radius:3px;font-size:11px;padding:0 6px;cursor:pointer}
 .st-filt{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
 .st-chip{height:20px;line-height:18px;padding:0 8px;border:1px solid var(--line2);border-radius:3px;background:var(--panel3);color:var(--t3);font-size:10.5px;cursor:pointer;user-select:none}
@@ -6880,10 +6882,10 @@ function dmFiltHtml(items){
   });
   hs.sort(function(a,b){return b-a;});
   function chip(f,v,label,on){ return '<span class="st-chip'+(on?" on":"")+'" data-f="'+f+'" data-v="'+esc(v)+'">'+esc(label)+'</span>'; }
-  function hLab(h){ return h>=3?"三板":(h===2?"二板":(h===1?"一板":(h||0)+"板")); }
-  var h=chip("h","","全部板高",DM_H_F==="");
+  function hLab(h){ return h>=4?"四板+":(h===3?"三板":(h===2?"二板":(h===1?"一板":(h||0)+"板"))); }
+  var h=chip("h","","全部",DM_H_F==="");
   hs.forEach(function(v){ h+=chip("h",String(v),hLab(v),DM_H_F===String(v)); });
-  var html=chip("board","","全部板块",DM_BOARD==="");
+  var html='<span class="std-sub">板块</span>'+chip("board","","全部",DM_BOARD==="");
   boards.forEach(function(b){ html+=chip("board",b,b,DM_BOARD===b); });
   html+='<span class="std-sub" style="margin-left:6px">板高</span>'+h;
   html+='<span class="std-sub" style="margin-left:6px">状态</span>';
@@ -6991,7 +6993,7 @@ function dmHoldLabel(s){
 }
 function dmHoldCls(s){
   if(s==="strong") return "strong"; if(s==="hold") return "hold";
-  if(s==="weak"||s==="bad") return "broken"; return "flat";
+  if(s==="weak") return "wk"; if(s==="bad") return "broken"; return "flat";
 }
 /* 最新一条轨迹的位置/量比短串；缺档跳过，全缺返空串，不补 0、不造数。 */
 function dmPosBrief(it){
@@ -7036,7 +7038,7 @@ function dmRowHtml(it){
   if (w && w.f5 != null) fund.push('<span class="sub">5日主力 ' + fmt2(w.f5) + '亿</span>');
   if (w && w.sf != null) fund.push('<span class="sub">当日净额 <span class="' + cls(w.sf) + '">' + (Number(w.sf)>=0?"+":"") + fmt2(w.sf) + '亿</span></span>');
   return '<div class="dm-row" data-code="' + esc(it.c) + '">'
-    + '<div class="dm-main"><div><span class="dm-nm">' + esc(it.nm) + '</span><span class="dm-code">' + esc(it.c) + "</span> " + tierTag + poolTag + roleTag + "</div>"
+    + '<div class="dm-main"><div><span class="dm-nm">' + esc(it.nm) + '</span><span class="dm-code">' + esc(it.c) + "</span> " + holdTag + tierTag + poolTag + roleTag + "</div>"
     + dmTrajHtml(it.traj) + "</div>"
     + '<div class="dm-meta"><span>入池 ' + esc(stdDay(it.d0)) + "</span><span>第 " + (it.dayNo || 0) + " 天</span>"
     + "<span>高 " + (it.height || 0) + "板</span><span>" + esc(it.netQ || "—") + "</span>"
@@ -7046,10 +7048,10 @@ function dmRowHtml(it){
     + (condTag ? '<span class="dm-cond">'+condTag+"</span>" : "")
     + dirTag
     + '<span class="dm-px" data-k="price"><span class="dim">—</span></span>'
-    + '<span data-k="chgp"></span>' + dmStagePill(it.stage) + holdTag + addBtn + "</div>"
+    + '<span data-k="chgp"></span>' + dmStagePill(it.stage) + addBtn + "</div>"
     + "</div>";
 }
-function dmHLabel(h){ return h>=3?"三板":(h===2?"二板":(h===1?"一板":(h||0)+"板")); }
+function dmHLabel(h){ return h>=4?"四板+":(h===3?"三板":(h===2?"二板":(h===1?"一板":(h||0)+"板"))); }
 function dmGroupByHeight(list){
   var groups=[], map={};
   (list||[]).forEach(function(x){
@@ -7084,11 +7086,12 @@ function renderDemon(){
   var core = dmApply(items.filter(function(x){ return x.tier === "core"; }));
   var watch = dmApply(items.filter(function(x){ return x.tier === "watch"; }));
   var avoid = stat.avoid || [];
-
+  var filting = !!(DM_BOARD || DM_STAGE_F || DM_TIER_F || DM_H_F);
+  var emptyAll = filting ? "当前筛选无匹配标的，可点上方「全部」chip 重置" : null;
   $("dm-core-rows").innerHTML = core.length ? dmGroupHtml(core)
-    : '<div class="empty">暂无重点跟踪（高标 + 资金支撑组合）</div>';
+    : (emptyAll || "暂无重点跟踪（高标 + 资金支撑组合）");
   $("dm-watch-rows").innerHTML = watch.length ? dmGroupHtml(watch)
-    : '<div class="empty">暂无观察苗子</div>';
+    : (emptyAll || "暂无观察苗子");
   var ct=$("dm-core-title"); if(ct) ct.textContent="重点跟踪 · "+core.length+" 只";
   var wt=$("dm-watch-title"); if(wt) wt.textContent="观察苗子 · "+watch.length+" 只";
   $("dm-avoid-rows").innerHTML = avoid.length

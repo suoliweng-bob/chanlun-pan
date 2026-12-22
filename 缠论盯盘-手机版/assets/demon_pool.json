@@ -24,7 +24,8 @@
    "stage": "active",
    "curStatus": "idle",
    "nx1": null,
-   "traj": []
+   "traj": [],
+   "ind": "计算机设备"
   },
   {
    "c": "000678",
@@ -59,7 +60,8 @@
      "band": "strong",
      "status": "strong"
     }
-   ]
+   ],
+   "ind": "汽车零部件"
   },
   {
    "c": "002031",
@@ -84,7 +86,8 @@
      "band": "weak",
      "status": "bad"
     }
-   ]
+   ],
+   "ind": "专用设备"
   },
   {
    "c": "002045",
@@ -98,7 +101,8 @@
    "stage": "active",
    "curStatus": "idle",
    "nx1": null,
-   "traj": []
+   "traj": [],
+   "ind": "品牌消费电子"
   },
   {
    "c": "002212",
@@ -143,7 +147,8 @@
      "band": "broken",
      "status": "bad"
     }
-   ]
+   ],
+   "ind": "横向通用软件"
   },
   {
    "c": "002472",
@@ -188,7 +193,8 @@
      "band": "strong",
      "status": "strong"
     }
-   ]
+   ],
+   "ind": "汽车零部件"
   },
   {
    "c": "002583",
@@ -202,7 +208,8 @@
    "stage": "active",
    "curStatus": "idle",
    "nx1": null,
-   "traj": []
+   "traj": [],
+   "ind": "通信设备"
   },
   {
    "c": "002724",
@@ -216,7 +223,8 @@
    "stage": "active",
    "curStatus": "idle",
    "nx1": null,
-   "traj": []
+   "traj": [],
+   "ind": "家用电器"
   },
   {
    "c": "002979",
@@ -261,7 +269,8 @@
      "band": "hold",
      "status": "hold"
     }
-   ]
+   ],
+   "ind": "机器人"
   },
   {
    "c": "600396",
@@ -286,7 +295,8 @@
      "band": "weak",
      "status": "bad"
     }
-   ]
+   ],
+   "ind": "火力发电"
   },
   {
    "c": "600877",
@@ -321,7 +331,8 @@
      "band": "broken",
      "status": "bad"
     }
-   ]
+   ],
+   "ind": "模拟芯片设计"
   },
   {
    "c": "603690",
@@ -346,7 +357,8 @@
      "band": "flat",
      "status": "hold"
     }
-   ]
+   ],
+   "ind": "半导体设备"
   },
   {
    "c": "603728",
@@ -381,7 +393,8 @@
      "band": "hold",
      "status": "hold"
     }
-   ]
+   ],
+   "ind": "电机Ⅲ"
   }
  ],
  "stat": {
@@ -404,49 +417,56 @@
     "nm": "三星新材",
     "height": 3,
     "netQ": "Q1",
-    "pool": "pb+sy"
+    "pool": "pb+sy",
+    "ind": "家电零部件Ⅲ"
    },
    {
     "c": "002131",
     "nm": "利欧股份",
     "height": 1,
     "netQ": "Q3",
-    "pool": "pb"
+    "pool": "pb",
+    "ind": "通用设备"
    },
    {
     "c": "688131",
     "nm": "皓元医药",
     "height": 1,
     "netQ": "Q2",
-    "pool": "pb"
+    "pool": "pb",
+    "ind": "医疗服务"
    },
    {
     "c": "603119",
     "nm": "浙江荣泰",
     "height": 1,
     "netQ": "Q2",
-    "pool": "pb"
+    "pool": "pb",
+    "ind": "汽车零部件"
    },
    {
     "c": "605488",
     "nm": "福莱新材",
     "height": 1,
     "netQ": "Q2",
-    "pool": "pb"
+    "pool": "pb",
+    "ind": "塑料"
    },
    {
     "c": "300473",
     "nm": "德尔股份",
     "height": 1,
     "netQ": "Q1",
-    "pool": "pb"
+    "pool": "pb",
+    "ind": "汽车零部件"
    },
    {
     "c": "603039",
     "nm": "泛微网络",
     "height": 1,
     "netQ": "Q1",
-    "pool": "pb"
+    "pool": "pb",
+    "ind": "横向通用软件"
    }
   ],
   "booked": 11,
