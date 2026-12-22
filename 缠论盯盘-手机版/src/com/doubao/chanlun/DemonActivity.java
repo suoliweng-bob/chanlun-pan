@@ -121,16 +121,35 @@ public class DemonActivity extends Activity {
         if (Strong.demonPending() > 0) sb.append(" · 跟踪中 ").append(Strong.demonPending());
         if (Strong.demonBooked() > 0) sb.append(" · 已归档 ").append(Strong.demonBooked());
         if (Strong.demonSmall()) sb.append("（样本不足，仅陈列不下结论）");
+
+        // 速读条：板高分段计数 + 末根量价位置计数（有轨迹口径，缺档不计）。
+        int[] hn = new int[4]; int vrHot = 0, maUp = 0, nearHi = 0;
+        for (Strong.DmItem it : items) {
+            if (it.height >= 3) hn[3]++; else if (it.height == 2) hn[2]++; else if (it.height == 1) hn[1]++;
+            if (it.traj == null || it.traj.isEmpty()) continue;
+            Strong.TTraj t = it.traj.get(it.traj.size() - 1);
+            if (t.volR != null && t.volR >= 1.2) vrHot++;
+            if (t.vsMa5 != null && t.vsMa5 > 0) maUp++;
+            if (t.vsHigh != null && t.vsHigh >= -2) nearHi++;
+        }
+        sb.append(" ｜ 三板 ").append(hn[3]).append(" · 二板 ").append(hn[2]).append(" · 一板 ").append(hn[1]);
+        sb.append(" · 放量 ").append(vrHot).append(" · MA5上 ").append(maUp).append(" · 贴高 ").append(nearHi);
         status.setText(sb.toString());
 
-        List<Strong.DmItem> core = new ArrayList<Strong.DmItem>();
-        List<Strong.DmItem> watch = new ArrayList<Strong.DmItem>();
+        // 板高分段：三板(≥3)/二板(2)/一板(1)，其余归其他；重点/苗子分层保留在行内标签。
+        List<Strong.DmItem> h3 = new ArrayList<Strong.DmItem>(), h2 = new ArrayList<Strong.DmItem>(),
+                h1 = new ArrayList<Strong.DmItem>(), h0 = new ArrayList<Strong.DmItem>();
         for (Strong.DmItem it : items) {
-            if ("core".equals(it.tier)) core.add(it); else watch.add(it);
+            if (it.height >= 3) h3.add(it);
+            else if (it.height == 2) h2.add(it);
+            else if (it.height == 1) h1.add(it);
+            else h0.add(it);
         }
         renderEvents(body, "demon");
-        groupBlock("重点跟踪", core);
-        groupBlock("观察苗子", watch);
+        groupBlock("三板", h3);
+        groupBlock("二板", h2);
+        groupBlock("一板", h1);
+        groupBlock("其他板高", h0);
 
         List<Strong.DmAvoid> avoid = Strong.demonAvoid();
         if (!avoid.isEmpty()) {
@@ -381,6 +400,9 @@ public class DemonActivity extends Activity {
         meta1.setPadding(0, dp(3), 0, 0);
         card.addView(meta1);
 
+        LinearLayout condRow = condTagsRow(it);
+        if (condRow != null) card.addView(condRow);
+
         Flow fund = new Flow(this);
         fund.setPadding(0, dp(2), 0, 0);
         boolean hasFund = false;
@@ -473,6 +495,38 @@ public class DemonActivity extends Activity {
             sb.append(p.get(i));
         }
         return sb.toString();
+    }
+
+    /** 客观量价位置对照标签行：放量/平量/缩量、MA5上/下、贴高/离高；末根事实回显，非评级、非买点；缺档不打标签。 */
+    LinearLayout condTagsRow(Strong.DmItem it) {
+        if (it.traj == null || it.traj.isEmpty()) return null;
+        Strong.TTraj t = it.traj.get(it.traj.size() - 1);
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setPadding(0, dp(3), 0, 0);
+        boolean any = false;
+        if (t.volR != null) {
+            if (t.volR >= 1.2) { row.addView(tagChip("放量", KEY)); }
+            else if (t.volR >= 0.8) { row.addView(tagChip("平量", GY)); }
+            else { row.addView(tagChip("缩量", GY2)); }
+            any = true;
+        }
+        if (t.vsMa5 != null) {
+            row.addView(tagChip(t.vsMa5 > 0 ? "MA5上" : "MA5下", t.vsMa5 > 0 ? KEY : DN));
+            any = true;
+        }
+        if (t.vsHigh != null) {
+            row.addView(tagChip(t.vsHigh >= -2 ? "贴高" : "离高", t.vsHigh >= -2 ? GY : GY2));
+            any = true;
+        }
+        return any ? row : null;
+    }
+
+    TextView tagChip(String lab, int col) {
+        TextView c = mk(10, col, true);
+        c.setText(lab);
+        c.setPadding(dp(6), dp(1), dp(6), dp(1));
+        return c;
     }
 
     void addFundSeg(Flow f, String t, double v) {

@@ -5,40 +5,40 @@
    "md5": "4f73e5179e588ebdbf8a920129e5f428"
   },
   "boardflow.json": {
-   "bytes": 19661,
-   "md5": "aa0fee5ddfb5b5c73c0badbe9c617480"
+   "bytes": 19572,
+   "md5": "fcf0c8ebe648fc6385018deba59e796c"
   },
   "boardhot.json": {
-   "bytes": 57940,
-   "md5": "2d47d98c899a1d0c98216d07622425bc"
+   "bytes": 57702,
+   "md5": "419d06329d2a1a64d5d48b4c2f6901dd"
   },
   "bucket_alpha.json": {
-   "bytes": 12919,
-   "md5": "55421606380338d19da74c641f13d5f6"
+   "bytes": 12908,
+   "md5": "30eb09001f79e84501bfa7a4fbede739"
   },
   "bucket_alpha_strict.json": {
-   "bytes": 13060,
-   "md5": "8e30cdd262c70c6d545f38dc42b1ffa3"
+   "bytes": 13056,
+   "md5": "c4f7fcd6ed6a34900f5a09e7e84050a7"
   },
   "chain.json": {
    "bytes": 1221,
    "md5": "bc8d619ee049d03c7e1fb2c6dad30ad4"
   },
   "demon_pool.json": {
-   "bytes": 3653,
-   "md5": "a1b1b4baf499a8446f4091a4d3a8bddf"
+   "bytes": 5321,
+   "md5": "802142837064a13a5163d9f7bb31c87d"
   },
   "intraday.json": {
    "bytes": 296,
    "md5": "e897586ad27504a6355cffb575762b2c"
   },
   "lhb.json": {
-   "bytes": 50038,
-   "md5": "8c526837aba48880461912f704c069ce"
+   "bytes": 49772,
+   "md5": "871d5e7bc2ec490b68e6a46592af341f"
   },
   "lhb5.json": {
-   "bytes": 104675,
-   "md5": "1d34ee37f9432e38f8aa340713a52465"
+   "bytes": 104176,
+   "md5": "194c637fbc6fc8fc2b3a5c5f2f986297"
   },
   "maxexp.json": {
    "bytes": 1461,
@@ -49,24 +49,24 @@
    "md5": "56e0edf63668ba0778d4fefa8caf082f"
   },
   "pick.json": {
-   "bytes": 25412,
-   "md5": "9a8e43db5282cb2e848014ccdd23bf86"
+   "bytes": 39756,
+   "md5": "998be88557f34f183bd0b70df7839b91"
   },
   "pick_strict.json": {
-   "bytes": 17858,
-   "md5": "4fc7b5c2d29b2e6d10c46dc6a46b414f"
+   "bytes": 39164,
+   "md5": "36f2ae6708bcea9be7cb0edf3c3f8b62"
   },
   "prof.txt": {
    "bytes": 77835,
    "md5": "4c09bcf33b105c215b2dbd2db70a48cd"
   },
   "profiles_strict.json": {
-   "bytes": 2887334,
-   "md5": "6366185489aaae616074b75cb44613aa"
+   "bytes": 2890684,
+   "md5": "21f065a2d0bdcc127b0fbda2765b6a63"
   },
   "profiles_zigzag.json": {
-   "bytes": 2840644,
-   "md5": "bf060b8edbedcdfce1f95884bc9710ad"
+   "bytes": 2840676,
+   "md5": "5cb68b28e5252e3eedeb1230acab626a"
   },
   "pullback.json": {
    "bytes": 3791,
@@ -74,27 +74,27 @@
   },
   "regime.json": {
    "bytes": 152,
-   "md5": "a35d9370c3731b06422f4678ed3a8669"
+   "md5": "bb3209b8da6f8b00238345a6291bed6b"
   },
   "seats.json": {
-   "bytes": 22421,
-   "md5": "3412ee82ab5f960e533ddba07c21c550"
+   "bytes": 22550,
+   "md5": "9ec30a5729999db40e6efe09def1d00c"
   },
   "shouyin.json": {
    "bytes": 3173,
    "md5": "dfe867deffbc2fb6be44ae1f1091ba97"
   },
   "stock_net_strict.json": {
-   "bytes": 1906534,
-   "md5": "0c907a916fcb2262637c93db6439b0ae"
+   "bytes": 1340756,
+   "md5": "178170604939f64cc356201547d0a216"
   },
   "stock_net_zigzag.json": {
-   "bytes": 1905095,
-   "md5": "3cbc5f362503c9c0820e38823bee65d0"
+   "bytes": 1663276,
+   "md5": "aa9f602faf3c8c07c3753f6e315ac2a6"
   },
   "stockflow.json": {
-   "bytes": 114913,
-   "md5": "ed8ce419bdcb4f42fe9f4c21c16ac9da"
+   "bytes": 112074,
+   "md5": "188e8564a8815296e18d4874d02ae396"
   },
   "strong_daily.json": {
    "bytes": 30532,
@@ -105,30 +105,30 @@
    "md5": "7f3a6ed0a8c968c85a18544fd766622e"
   },
   "tactics.json": {
-   "bytes": 63300,
-   "md5": "cd2559090b2c0ed3d4032e00ab60d071"
+   "bytes": 63296,
+   "md5": "8e882092d4b7e1ec402c700ad39395a9"
   },
   "tactics_strict.json": {
-   "bytes": 78642,
-   "md5": "161b9a6d16fc02545eada5565d16921b"
+   "bytes": 79704,
+   "md5": "bfa5e977d4919599482c754602281c61"
   },
   "track.json": {
-   "bytes": 8520162,
-   "md5": "77317b98adacbacb3d13c974ea5bdd2f"
+   "bytes": 8846365,
+   "md5": "29aabfecd020776a9f6201980cf48dfd"
   },
   "track_strict.json": {
-   "bytes": 8495699,
-   "md5": "a6fb2f5191fc3b994c4b24681eee75f7"
+   "bytes": 8819712,
+   "md5": "272a7e53f680061a78bd1171557e1db3"
   },
   "wr_strict.json": {
-   "bytes": 51952,
-   "md5": "f4142eebfedbd522c1356d0882b00f6f"
+   "bytes": 51418,
+   "md5": "5be9aa05493f92e1a2c515e8f16951c2"
   },
   "wr_zigzag.json": {
-   "bytes": 51841,
-   "md5": "c32be4ce7bf4d2870ff899f2486fa41c"
+   "bytes": 51454,
+   "md5": "9a361cc414124a772721a53cefe5b09a"
   }
  },
  "n": 32,
- "ver": "20261219-0042"
+ "ver": "20261221-1949"
 }

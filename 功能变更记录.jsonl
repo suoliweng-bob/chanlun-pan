@@ -1943,3 +1943,6 @@
 {"date": "2026-12-21", "id": "ALL", "action": "校验", "source": "自动", "note": "功能表驱动校验：822 项断言，FAIL 0，manual 528", "result": "pass"}
 {"date": "2026-12-22", "id": "ALL", "action": "校验", "source": "自动", "note": "功能表驱动校验：822 项断言，FAIL 3，manual 528", "result": "fail"}
 {"date": "2026-12-22", "id": "PC", "action": "修改", "source": "自动", "note": "PC 4.15.12：信号侧合规残留下线（候选/盯盘行白名单去买点/持有/止损/目标价，资金榜后端停透传 prob）；妖股池板高分组与量价位置标签；资金榜按代码补现价；复盘历史快照网格轨道错位修复。门禁 173 class / fp PASS / JS 0 错。未改闸门/打分/分层/排序/阈值。", "result": "pass"}
+{"date": "2026-12-22", "id": "ALL", "action": "校验", "source": "自动", "note": "功能表驱动校验：822 项断言，FAIL 5，manual 528", "result": "fail"}
+{"date": "2026-12-22", "id": "ALL", "action": "校验", "source": "自动", "note": "功能表驱动校验：822 项断言，FAIL 3，manual 528", "result": "fail"}
+{"date": "2026-12-22", "id": "ALL", "action": "校验", "source": "自动", "note": "功能表驱动校验：822 项断言，FAIL 3，manual 528", "result": "fail"}
