@@ -104,6 +104,20 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 .mktbar .ix{display:inline-flex;align-items:center;gap:4px}
 .mktbar .ix b{font-weight:500;color:var(--t1)}
 .mktbar .sep{width:1px;height:12px;background:var(--line2)}
+.wibar{
+  flex:0 0 auto;display:flex;align-items:center;gap:14px;padding:4px 12px;
+  background:var(--panel2);border-bottom:1px solid var(--line);
+  font-size:11.5px;color:var(--t2);overflow:hidden;white-space:nowrap;
+}
+.wibar .wi-tag{color:var(--t3)}
+.wibar .wi-ev{display:inline-flex;align-items:center;gap:6px;cursor:pointer;color:var(--t2)}
+.wibar .wi-ev b{font-weight:500;color:var(--t1)}
+.wibar .wi-ev:hover{color:var(--t1)}
+.wibar .wi-sep{width:1px;height:12px;background:var(--line2)}
+.wibar .wi-bd{display:inline-flex;align-items:center;gap:10px;cursor:pointer;overflow:hidden}
+.wibar .wi-bd-it{display:inline-flex;gap:4px;align-items:center;overflow:hidden}
+.wibar .wi-bd-it i{font-style:normal;font-weight:500}
+.wibar .wi-bd:hover{color:var(--t1)}
 .up{color:var(--up)} .dn{color:var(--dn)} .fl{color:var(--t3)}
 
 /* ---------- 工具条 34 ---------- */
@@ -739,6 +753,10 @@ html[data-theme="light"] .logbox .ln{color:#3C4A5A}
 .bl-up{width:64px;text-align:right;color:var(--t3)}
 .bl-upR{width:48px;text-align:right;color:var(--t2)}
 .bl-amt{width:60px;text-align:right;color:var(--t2)}
+.bl-sorts{margin-left:auto;display:inline-flex;gap:6px;align-items:center}
+.bl-sort{font-size:10.5px;color:var(--t3);cursor:pointer;padding:0 6px;border-radius:3px}
+.bl-sort:hover{background:var(--panel3);color:var(--t2)}
+.bl-sort.on{color:var(--gold);background:var(--panel3)}
 .bdbody{flex:1;display:flex;min-height:0}
 .bdleft{
   width:288px;flex:0 0 288px;overflow-y:auto;border-right:1px solid var(--line);
@@ -1735,6 +1753,9 @@ html[data-theme="light"] .mbx{background:#F1F5FB}
     <button class="btn" id="kvol" title="K 线下面的成交量副图。关掉只留价格；矮窗口下面它自己会让位">量</button>
     <div class="meta" id="sizes"></div>
   </div>
+
+  <!-- 盘中监测摘要条：仅盯盘台视图显示，复用 STRONG.intraday/events，点击跳对应视图；只读陈列，不改口径 -->
+  <div id="watch-intra-bar" class="wibar" hidden></div>
 
   <!-- 主体 -->
   <main class="body">
@@ -6873,6 +6894,7 @@ function loadStrong(){
   return get("/api/strong").then(function(d){
     STRONG = d;
     renderStrong();
+    renderWatchIntra();
   }).catch(function(e){
     STRONG = null;
     $("st-pb-rows").innerHTML = '<div class="empty">强势接口失败<br>'+esc(e.message)+'</div>';
@@ -9883,7 +9905,8 @@ function switchView(v){
     setTimeout(drawDetail, 30);
     setTimeout(drawDetail, 160);
   }
-  if (v === "watch") setTimeout(drawK, 30);
+  if (v === "watch"){ setTimeout(drawK, 30); renderWatchIntra(); }
+  else { var wbar=$("watch-intra-bar"); if(wbar) wbar.hidden=true; }
   if (v === "grid") setTimeout(gridPaint, 30);
   // 换页后右栏才可见，这时候才知道内容有没有溢出、要不要给底边压暗
   setTimeout(function(){ applyFold(); }, 0);
@@ -12801,17 +12824,57 @@ function loadBoard(){
   return BD_P;
 }
 
+/* 盯盘台首页摘要条：汇总在册异动事件数 + 领涨板块 Top3；复用 STRONG 数据，不新取数。
+   空态（盘后 / 无事件无板块）整条隐藏；点击跳强势事件流或板块榜。只读陈列，不改口径。 */
+function renderWatchIntra(){
+  var bar=$("watch-intra-bar"); if(!bar) return;
+  // 仅盯盘台视图显示；异步回包晚于切页时也要据此隐藏，避免摘要条常驻别的视图。
+  if (typeof VIEWCUR!=="undefined" && VIEWCUR!=="watch"){ bar.hidden=true; bar.innerHTML=""; return; }
+  var intr=(STRONG&&STRONG.intraday)||{};
+  var ev=evtDedup((STRONG&&STRONG.events)||[]);
+  var boards=intr.boards||[];
+  if(!ev.length && !boards.length){ bar.hidden=true; bar.innerHTML=""; return; }
+  var cL=0,cV=0,cB=0;
+  ev.forEach(function(e){
+    if(e.type==="limit") cL++; else if(e.type==="volume") cV++; else if(e.type==="break") cB++;
+  });
+  var qt=intr.boardsQt||"";
+  var hhmm=qt.length>=12?qt.substr(8,2)+":"+qt.substr(10,2):"";
+  var h='<span class="wi-tag">盘中'+(hhmm?(" · "+hhmm):"")+'</span>'
+    +'<span class="wi-ev" data-jump="strong">板 <b>'+cL+'</b> · 量 <b>'+cV+'</b> · 破 <b>'+cB+'</b></span>';
+  if(boards.length){
+    h+='<span class="wi-sep"></span><span class="wi-bd" data-jump="board">'+boards.slice(0,3).map(function(b){
+      var col=(Number(b.chg)||0)>=0?"var(--red)":"var(--blue)";
+      return '<span class="wi-bd-it">'+esc(b.name||"")+'<i style="color:'+col+'">'+pct(b.chg)+'</i></span>';
+    }).join("")+'</span>';
+  }
+  bar.innerHTML=h; bar.hidden=false;
+  var js=bar.querySelectorAll("[data-jump]");
+  for(var i=0;i<js.length;i++){ js[i].onclick=function(){ switchView(this.getAttribute("data-jump")); }; }
+}
+
 /* 盘中板块实时聚合（intraday.boards）：全市场行情按板块等权聚合；净额无源留空，标注盘后快照。
-   只陈列价/量/家数/内外盘差，不做板块评级、不代表个股受益；缺表/盘后空榜即隐藏。 */
+   只陈列价/量/家数/内外盘差，不做板块评级、不代表个股受益；缺表/盘后空榜即隐藏。
+   排序切换为浏览层重排（涨幅均值 / 上涨占比 / 成交额），不改后端聚合与入选口径。 */
+var bdLiveSort = "chg";
 function renderBoardLive(){
   var box=$("bd-board-live"); if(!box) return;
   var intr=(STRONG&&STRONG.intraday)||{};
   var boards=intr.boards||[];
   if(!boards.length){ box.hidden=true; box.innerHTML=""; return; }
   var qt=intr.boardsQt||"";
-  var top=boards.slice(0,15);
+  var sortK = ["chg","upR","amt"].indexOf(bdLiveSort) >= 0 ? bdLiveSort : "chg";
+  var ranks = boards.slice().sort(function(a,b){
+    return (Number(b[sortK])||0) - (Number(a[sortK])||0);
+  });
+  var top=ranks.slice(0,15);
+  var keys=[["chg","涨幅"],["upR","占比"],["amt","成交"]];
+  var tabs=keys.map(function(k){
+    return '<span class="bl-sort'+(k[0]===sortK?" on":"")+'" data-k="'+k[0]+'">'+k[1]+'</span>';
+  }).join("");
   var h='<div class="bl-head">盘中板块聚合 · 截至 '+(qt||"—")
-    +'<span class="dim">　等权涨幅均值 / 上涨占比 / 成交合计；主力净额无源，见下方收盘快照</span></div>';
+    +'<span class="dim">　等权涨幅均值 / 上涨占比 / 成交合计；主力净额无源，见下方收盘快照</span>'
+    +'<span class="bl-sorts">'+tabs+'</span></div>';
   h+='<div class="bl-grid">';
   top.forEach(function(b){
     var col=(Number(b.chg)||0)>=0?"var(--red)":"var(--blue)";
@@ -12826,6 +12889,10 @@ function renderBoardLive(){
   h+='</div>';
   box.innerHTML=h;
   box.hidden=false;
+  var sk=box.querySelectorAll(".bl-sort");
+  for(var i=0;i<sk.length;i++){
+    sk[i].onclick=function(){ bdLiveSort=this.getAttribute("data-k"); renderBoardLive(); };
+  }
 }
 
 /* 从个股跳到它所在的板块（FR-154 的另一半：板块 → 个股上去，个股 → 板块下来）。
@@ -14336,6 +14403,8 @@ function boot(){
     openStream();
     qStart();
     drawK();
+    // 首页盯盘台默认不进强势视图，STRONG 为空；后台补拉一次，供顶部摘要条汇总盘中异动/板块，不切视图。
+    if(!STRONG) loadStrong();
     // #pick 直接进选股页：截图和"打开就到选股"都靠它，省得再点一次
     var qp = (location.search.match(/[?&]p=([a-z0-9]+)/) || [])[1];
     if (qp && PERIODS[qp]) { setPeriod(qp); }
