@@ -27,7 +27,7 @@ public class Serve {
        两边的功能集合、发布节奏都不一样，硬合并只会让"这是哪个端的问题"更难问清。
        前端顶栏那个 "ver v12" 是**数据版本号**（每跑一轮 +1），跟这个不是一回事，
        容易看错，所以顶栏改叫"参数"，产品版本挪到设置页「关于」。 */
-    static final String APP = "4.15.19";
+    static final String APP = "4.15.21";
     static final String BUILD = "20261223";
     static volatile int V = 0;          // 数据版本号，前端靠它判断要不要重拉
     static volatile int CYCLE = 0;      // 已成功跑过几轮
@@ -5237,6 +5237,44 @@ public class Serve {
                 // 这一批没取到就是没取到：调用方按"缺价"处理，不编数
             }
         }
+        return q;
+    }
+
+    /**
+     * 全市场批量并发拉取：8 路线程池并行分批，Future 8s 超时；返回 key=市场前缀+代码，口径同 qtRaw。
+     * 串行一轮全市场约 30s，并发约 4s；供板块实时聚合用，在册小批量仍走 qtRaw 串行即可。
+     */
+    static Map<String, String[]> qtRawParallel(java.util.List<String> codes) {
+        final Map<String, String[]> q = java.util.Collections.synchronizedMap(new HashMap<String, String[]>());
+        if (codes == null || codes.isEmpty()) return q;
+        final int n = codes.size();
+        java.util.concurrent.ExecutorService ex = java.util.concurrent.Executors.newFixedThreadPool(8);
+        java.util.List<java.util.concurrent.Future<?>> fs = new java.util.ArrayList<java.util.concurrent.Future<?>>();
+        for (int s0 = 0; s0 < n; s0 += 60) {
+            final int from = s0, to = Math.min(s0 + 60, n);
+            fs.add(ex.submit(new Runnable() { public void run() {
+                StringBuilder u = new StringBuilder("https://qt.gtimg.cn/q=");
+                for (int i = from; i < to; i++) {
+                    if (i > from) u.append(",");
+                    u.append(Data.mkt(codes.get(i))).append(codes.get(i));
+                }
+                try {
+                    String t = Data.http(u.toString(), null, "GBK", 3000, 5000);
+                    for (String line : t.split(";")) {
+                        line = line.trim();
+                        if (!line.startsWith("v_")) continue;
+                        int eq = line.indexOf('=');
+                        if (eq < 0) continue;
+                        String[] f = line.substring(eq + 1).replace("\"", "").split("~");
+                        if (f.length > 49) q.put(line.substring(2, eq), f);
+                    }
+                } catch (Throwable ignore) { }
+            }}));
+        }
+        for (java.util.concurrent.Future<?> f : fs) {
+            try { f.get(8, TimeUnit.SECONDS); } catch (Throwable ignore) { }
+        }
+        ex.shutdownNow();
         return q;
     }
 

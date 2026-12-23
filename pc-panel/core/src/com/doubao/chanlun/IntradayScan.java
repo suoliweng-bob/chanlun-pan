@@ -24,9 +24,9 @@ import java.util.concurrent.ConcurrentHashMap;
  * P2-a 盘中派生：在册票当日轨迹累积 + 异动事件流（只读观察，不进首选、不出买卖点）。
  *
  * 背景：pullback.json / shouyin.json / demon_pool.json 都是收盘落盘台账，盘中打开看到的是上一
- * 交易日的分层与档位。本类在交易时段每 10 分钟一轮，对「已在册」的票取一轮快照，累积当日轨迹，
- * 并按既有口径生成触板 / 放量 / 破位事件；不回写台账 tier/stage、不更新成妖率，分层/成妖仍走离线
- * 台账 T+4 事后回溯。
+ * 交易日的分层与档位。本类在交易时段双节拍运行：在册事件扫描 2 分钟一轮、全市场板块聚合 5 分钟一轮，
+ * 对「已在册」的票取一轮快照，累积当日轨迹，并按既有口径生成触板 / 放量 / 破位事件；不回写台账
+ * tier/stage、不更新成妖率，分层/成妖仍走离线台账 T+4 事后回溯。
  *
  * 口径与边界（改一处等于改两处，前端按同一口径渲染）：
  *   ① 派生对象仅限离线台账在册票（pullback + shouyin + demon items）；avoid 留档不跑盘中轨迹。
@@ -56,14 +56,18 @@ public final class IntradayScan {
     static final Map<String, WatchMeta> META = new ConcurrentHashMap<String, WatchMeta>();
     /** 全市场板块映射（静态表 code->板块名）；板块实时聚合结果（当日，跨日重置）。 */
     static Map<String, String> CODE_BOARD = null;
-    static JSONArray BOARDS = new JSONArray();
-    static String BOARDS_QT = "";
+    static volatile JSONArray BOARDS = new JSONArray();
+    static volatile String BOARDS_QT = "";
 
     // 事件阈值：沿用前端既有角标 / StrongOverlay 口径，单点维护，不新增阈值。
     static final double LIMIT_CHGP = 9.5;
     static final double VOL_VR = 2.0;
     // 板块聚合：成员少于该数的板块不进排行，避免单票左右板块均值。
     static final int MIN_MEMBERS = 5;
+    // 在册事件扫描节拍：2 分钟一轮（在册仅 1 批行情，算力极轻）。
+    static final long WATCH_INTERVAL = 120_000L;
+    // 全市场板块聚合节拍：5 分钟一轮（全市场约 87 批，并发拉取）。
+    static final long BOARD_INTERVAL = 300_000L;
 
     static final class WatchMeta {
         final String nm;
@@ -83,27 +87,46 @@ public final class IntradayScan {
 
     public static void start(final Path assets, final Path dataDir) {
         setDirs(assets, dataDir);
-        Thread t = new Thread(new Runnable() {
+        // 双节拍拆分：在册事件扫描与全市场板块聚合各自独立线程，互不拖累。
+        // 非交易时段各线程判时段直接返回，不空转取数；聚合失败/慢不阻塞在册事件落盘。
+        Thread watch = new Thread(new Runnable() {
             @Override public void run() {
                 try { Thread.sleep(8000); } catch (InterruptedException e) { return; }
                 while (true) {
-                    try { tick(); } catch (Throwable e) {
-                        System.err.println("INTRADAY 线程出错: " + e);
+                    try { tickWatch(); } catch (Throwable e) {
+                        System.err.println("INTRADAY-watch 线程出错: " + e);
                     }
-                    // 10 分钟一轮；非交易时段 tick 内直接返回，不空转取数。
-                    try { Thread.sleep(600_000L); } catch (InterruptedException e) { return; }
+                    try { Thread.sleep(WATCH_INTERVAL); } catch (InterruptedException e) { return; }
                 }
             }
-        }, "intraday-scan");
-        t.setDaemon(true);
-        t.start();
+        }, "intraday-watch");
+        watch.setDaemon(true);
+        Thread board = new Thread(new Runnable() {
+            @Override public void run() {
+                try { Thread.sleep(12000); } catch (InterruptedException e) { return; }
+                while (true) {
+                    try { tickBoard(); } catch (Throwable e) {
+                        System.err.println("INTRADAY-board 线程出错: " + e);
+                    }
+                    try { Thread.sleep(BOARD_INTERVAL); } catch (InterruptedException e) { return; }
+                }
+            }
+        }, "intraday-board");
+        board.setDaemon(true);
+        watch.start();
+        board.start();
     }
 
-    static void tick() {
-        if (!Data.isTradingSession()) return;
+    /** 跨自然日重置（两线程共用，串行化避免同时 reset）。 */
+    static synchronized void ensureDate() {
         String today = LocalDate.now().format(YMD);
         if (!today.equals(date)) reset(today);
+    }
 
+    /** 在册事件扫描：collect 在册清单 → 拉行情 → 追加轨迹 / 记事件；不跑全市场聚合。 */
+    static void tickWatch() {
+        if (!Data.isTradingSession()) return;
+        ensureDate();
         List<String> codes = collect();
         if (codes.isEmpty()) return;
         Map<String, String[]> q = Serve.qtRaw(codes);
@@ -161,7 +184,13 @@ public final class IntradayScan {
             }
             got++;
         }
-        // 板块实时聚合（全市场）；失败降级空榜，不影响在册轨迹落盘。
+        write();
+    }
+
+    /** 全市场板块聚合：独立节拍；聚合失败降级空榜，不影响在册轨迹与事件落盘。 */
+    static void tickBoard() {
+        if (!Data.isTradingSession()) return;
+        ensureDate();
         aggregateBoards();
         write();
     }
@@ -247,7 +276,7 @@ public final class IntradayScan {
             if (CODE_BOARD == null) loadBoardMap();
             if (CODE_BOARD == null || CODE_BOARD.isEmpty()) return;
             List<String> codes = new ArrayList<String>(CODE_BOARD.keySet());
-            Map<String, String[]> q = Serve.qtRaw(codes);
+            Map<String, String[]> q = Serve.qtRawParallel(codes);
             // [chgSum, up, total, amtSum(亿), inOutSum(外盘-内盘)]
             Map<String, double[]> agg = new LinkedHashMap<String, double[]>();
             String qt = null;
@@ -331,8 +360,8 @@ public final class IntradayScan {
         date = today;
     }
 
-    /** 落盘（tmp + move 原子替换）。 */
-    static void write() {
+    /** 落盘（tmp + move 原子替换）；双节拍线程共用，串行化避免同名 tmp 交错与对象读到半截。 */
+    static synchronized void write() {
         if (DATA == null) return;
         try {
             Files.createDirectories(DATA);

@@ -6820,7 +6820,7 @@ function openStream(){
       if (d.v != null && d.v !== lastV){
         lastV = d.v;
         PERF_T0 = performance.now();   // 从"收到新版本"开始算，到界面更新完为止
-        refreshAll();
+        refreshAll().then(function(){ loadStrongSilent(); });
       }
       if (d.cycle != null) $("cycle").textContent = d.cycle;
       // 帧里带着"距下一轮还有几秒"：每收到一帧就重置本地倒计时，包括 15 秒保活帧
@@ -6890,16 +6890,56 @@ var ST_TIER = {
   3:["中等承接", "t3"], 4:["温和观察", "t4"]
 };
 
+function applyStrong(d){
+  STRONG = d;
+  renderStrong();
+  renderWatchIntra();
+  // 停在板块/妖股视图时，顺带刷新板块聚合榜与妖股段；其余视图各自渲染。
+  if (VIEWCUR === "board") renderBoardLive();
+  else if (VIEWCUR === "demon") renderDemon();
+}
 function loadStrong(){
-  return get("/api/strong").then(function(d){
-    STRONG = d;
-    renderStrong();
-    renderWatchIntra();
-  }).catch(function(e){
+  return get("/api/strong").then(function(d){ applyStrong(d); })
+  .catch(function(e){
     STRONG = null;
     $("st-pb-rows").innerHTML = '<div class="empty">强势接口失败<br>'+esc(e.message)+'</div>';
     $("st-sy-rows").innerHTML = '<div class="empty">—</div>';
     $("stday").textContent = "—";
+  });
+}
+/* 静默重拉：定时器 / SSE 顺带刷新监测段；失败保留旧 STRONG 与已渲染内容，不清空、不弹空壳。
+   只取后端已落盘结果，不改判定/阈值/入选口径。 */
+function loadStrongSilent(){
+  return get("/api/strong").then(function(d){ applyStrong(d); }).catch(function(){});
+}
+
+/* ---------------- 监测段静默定时重拉（A 档） ----------------
+   交易时段内，停留监测相关视图时每 45s 取一次最新事件流 / 板块榜 / 首页摘要条；
+   非交易时段或停在个股/选股/资金/复盘等视图不发请求；连续失败退避，不清空已渲染。 */
+var MS = {timer:null, ms:45000, fails:0};
+var MS_VIEWS = ["watch", "strong", "board", "demon"];
+function msStart(){
+  if (location.search.indexOf("nosse") >= 0) return;
+  if (MS.timer) return;
+  MS.timer = setInterval(msTick, MS.ms);
+}
+function msSetMs(ms){
+  MS.ms = ms;
+  if (MS.timer) clearInterval(MS.timer);
+  MS.timer = setInterval(msTick, ms);
+}
+function msTick(){
+  if (MS_VIEWS.indexOf(VIEWCUR) < 0) return;
+  var intr = (STRONG && STRONG.intraday) || {};
+  if (intr.live === false) return;            // 明确盘后：不发请求
+  loadStrongSilent().then(function(){
+    MS.fails = 0;
+    var ni = (STRONG && STRONG.intraday) || {};
+    if (ni.live === false && MS.ms !== 60000) msSetMs(60000);
+    else if (ni.live === true && MS.ms !== 45000) msSetMs(45000);
+  }).catch(function(){
+    MS.fails++;
+    if (MS.fails >= 3 && MS.ms !== 15000) msSetMs(15000);   // 网络退避，别每 45s 撞一次
   });
 }
 
@@ -14402,6 +14442,7 @@ function boot(){
   .then(function(){
     openStream();
     qStart();
+    msStart();
     drawK();
     // 首页盯盘台默认不进强势视图，STRONG 为空；后台补拉一次，供顶部摘要条汇总盘中异动/板块，不切视图。
     if(!STRONG) loadStrong();
