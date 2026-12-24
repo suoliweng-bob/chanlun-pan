@@ -87,7 +87,7 @@ def candidate_lookup():
 
 
 def height_dist(rows):
-    dist = {"1": 0, "2": 0, "3": 0, ">=4": 0}
+    dist = {"0": 0, "1": 0, "2": 0, "3": 0, ">=4": 0}
     for r in rows:
         h = r.get("prev_lu") or 0
         dist[">=4" if h >= 4 else str(h)] += 1

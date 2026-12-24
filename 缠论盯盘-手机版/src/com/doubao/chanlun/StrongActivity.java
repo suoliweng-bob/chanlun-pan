@@ -282,13 +282,6 @@ public class StrongActivity extends Activity {
         nm.setText(w.nm + "  " + w.c);
         nm.setLayoutParams(new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1));
         l1.addView(nm);
-        TextView st = mk(10, statusColor(w.curStatus), true);
-        st.setText(statusLabel(w.curStatus));
-        st.setPadding(dp(6), dp(1), dp(6), dp(1));
-        l1.addView(st);
-        TextView day = mk(11, GY2, false);
-        day.setText("第 " + w.dayNo + " 天");
-        l1.addView(day);
         if (w.nx1 != null) {
             TextView nx = mk(13, chColor(w.nx1), true);
             nx.setText("T+1 " + signed(w.nx1) + "%");
@@ -296,10 +289,35 @@ public class StrongActivity extends Activity {
         }
         card.addView(l1);
 
+        // meta 顺序对齐 PC 台账行：阶段 · 状态 · 第N天 · 入池日 · 池型 · 板块（纯展示，不改判定口径）
         LinearLayout meta = new LinearLayout(this);
         meta.setOrientation(LinearLayout.HORIZONTAL);
         meta.setGravity(Gravity.CENTER_VERTICAL);
         meta.setPadding(0, dp(3), 0, 0);
+        TextView stg = mk(10, stageColor(w.stage), true);
+        stg.setText(stageLabel(w.stage));
+        stg.setPadding(dp(6), dp(1), dp(6), dp(1));
+        meta.addView(stg);
+        TextView st = mk(10, statusColor(w.curStatus), true);
+        st.setText(statusLabel(w.curStatus));
+        st.setPadding(dp(6), dp(1), dp(6), dp(1));
+        meta.addView(st);
+        TextView day = mk(10, GY2, false);
+        day.setText("第 " + w.dayNo + " 天");
+        day.setPadding(dp(6), dp(1), dp(6), dp(1));
+        meta.addView(day);
+        if (!w.d0.isEmpty()) {
+            TextView d0 = mk(10, GY2, false);
+            d0.setText("入池 " + fmtDay(w.d0));
+            d0.setPadding(dp(6), dp(1), dp(6), dp(1));
+            meta.addView(d0);
+        }
+        if (!w.pool.isEmpty()) {
+            TextView pk = mk(10, GY2, false);
+            pk.setText(w.pool);
+            pk.setPadding(dp(6), dp(1), dp(6), dp(1));
+            meta.addView(pk);
+        }
         if (!w.board.isEmpty()) {
             TextView bk = mk(10, BL, true);
             bk.setText(w.board);
@@ -315,12 +333,6 @@ public class StrongActivity extends Activity {
                 }
             });
             meta.addView(bk);
-        }
-        if (!w.pool.isEmpty()) {
-            TextView pk = mk(10, GY2, false);
-            pk.setText(w.pool);
-            pk.setPadding(dp(6), dp(1), dp(6), dp(1));
-            meta.addView(pk);
         }
         card.addView(meta);
 
