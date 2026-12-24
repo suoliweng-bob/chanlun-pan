@@ -389,6 +389,13 @@ details.dm-avoid[open]>summary::before{content:"▾"}
 .st-ctl{display:flex;flex-wrap:wrap;gap:8px 10px;align-items:center;padding:2px 0 6px}
 .st-sel{height:22px;background:var(--panel3);color:var(--t2);border:1px solid var(--line2);border-radius:3px;font-size:11px;padding:0 6px;cursor:pointer}
 .st-filt{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.q-input{height:22px;background:var(--panel3);color:var(--t1);border:1px solid var(--line2);border-radius:3px;font-size:11px;padding:0 6px;min-width:180px}
+.q-input:focus{outline:none;border-color:var(--gold)}
+.dir-btn,.clear-btn{height:22px;background:var(--panel3);color:var(--t2);border:1px solid var(--line2);border-radius:3px;font-size:11px;padding:0 8px;cursor:pointer}
+.dir-btn.on{color:var(--gold);border-color:var(--gold)}
+.clear-btn:hover{color:var(--t1);border-color:var(--line1)}
+.dm-flash{animation:dmFlash 1.4s ease}
+@keyframes dmFlash{0%{background:var(--panel3)}30%{background:rgba(196,160,84,.25)}100%{background:transparent}}
 /* A3 次级筛选组折叠：折叠条 + 展开后的次组 chips；板块主筛选不折叠 */
 .filt-fold{display:inline-flex;flex-wrap:wrap;gap:6px;align-items:center}
 .filt-toggle{height:20px;line-height:18px;padding:0 8px;border:1px dashed var(--line2);border-radius:3px;background:transparent;color:var(--t3);font-size:10.5px;cursor:pointer;user-select:none}
@@ -2234,6 +2241,7 @@ html[data-theme="light"] .mbx{background:#F1F5FB}
         </div>
         <div class="mfilter" id="mfilt" hidden>
           <input id="mallq" placeholder="表内过滤：代码 / 名称 / 板块…（只筛这两段榜，不发请求）" autocomplete="off">
+          <button type="button" id="mall-clear" class="clear-btn" title="清除当前关键词">清除</button>
           <span class="dim" id="malln"></span>
         </div>
         <div class="mnyline" id="mnote"></div>
@@ -2274,6 +2282,10 @@ html[data-theme="light"] .mbx{background:#F1F5FB}
               <option value="ma5d">距MA5</option>
               <option value="dd">距20高</option>
             </select>
+            <button type="button" id="st-dir" class="dir-btn" title="切换排序升降方向">降 ↓</button>
+            <input id="st-q" class="q-input" placeholder="关键词：代码 / 名称 / 板块 / 题材…（本地筛，不发请求）" autocomplete="off">
+            <button type="button" id="st-clear" class="clear-btn" title="清除当前筛选与关键词">清除</button>
+            <span id="st-cur" class="dim"></span>
             <span id="st-filt" class="st-filt"></span>
           </div>
           <div class="stsec">
@@ -2294,6 +2306,19 @@ html[data-theme="light"] .mbx{background:#F1F5FB}
         <div class="stpane" id="stp-track" hidden></div>
         <div class="stpane" id="stp-cyb" hidden>
           <div class="st-speed" id="st-cyb-speed"></div>
+          <div class="st-ctl">
+            <select id="st-cyb-sort" class="st-sel" title="浏览层排序，不改入选口径">
+              <option value="">默认原序</option>
+              <option value="ch">涨幅</option>
+              <option value="vr">量比</option>
+              <option value="f5">5日主力</option>
+              <option value="ma5d">距MA5</option>
+              <option value="dd">距20高</option>
+            </select>
+            <button type="button" id="st-cyb-dir" class="dir-btn" title="切换排序升降方向">降 ↓</button>
+            <button type="button" id="st-cyb-clear" class="clear-btn" title="清除本页筛选">清除</button>
+            <span id="st-cyb-filt" class="st-filt"></span>
+          </div>
           <div class="stgrid cybrow sthead-row">
             <div class="r num">#</div><div>代码</div><div>名称</div><div>板块</div>
             <div class="r">现价</div><div class="r">涨幅</div><div class="r">量比</div><div class="r">距20高</div>
@@ -2303,6 +2328,19 @@ html[data-theme="light"] .mbx{background:#F1F5FB}
         </div>
         <div class="stpane" id="stp-low" hidden>
           <div class="st-speed" id="st-low-speed"></div>
+          <div class="st-ctl">
+            <select id="st-low-sort" class="st-sel" title="浏览层排序，不改入选口径">
+              <option value="">默认原序</option>
+              <option value="ch">涨幅</option>
+              <option value="vr">量比</option>
+              <option value="f5">5日主力</option>
+              <option value="ma5d">距MA5</option>
+              <option value="dd">距20高</option>
+            </select>
+            <button type="button" id="st-low-dir" class="dir-btn" title="切换排序升降方向">降 ↓</button>
+            <button type="button" id="st-low-clear" class="clear-btn" title="清除本页筛选">清除</button>
+            <span id="st-low-filt" class="st-filt"></span>
+          </div>
           <div class="stgrid cybrow sthead-row">
             <div class="r num">#</div><div>代码</div><div>名称</div><div>板块</div>
             <div class="r">现价</div><div class="r">涨幅</div><div class="r">量比</div><div class="r">距20高</div>
@@ -2330,6 +2368,10 @@ html[data-theme="light"] .mbx{background:#F1F5FB}
             <option value="height">高板</option>
             <option value="dayNo">入池天数</option>
           </select>
+          <button type="button" id="dm-dir" class="dir-btn" title="切换排序升降方向">降 ↓</button>
+          <input id="dm-q" class="q-input" placeholder="关键词：代码 / 名称 / 板块…（本地筛，不发请求）" autocomplete="off">
+          <button type="button" id="dm-clear" class="clear-btn" title="清除当前筛选与关键词">清除</button>
+          <span id="dm-cur" class="dim"></span>
           <span id="dm-filt" class="st-filt"></span>
         </div>
         <div class="stsec">
@@ -6393,7 +6435,13 @@ function bindAdd(){
   })();
   // P0：浏览层排序 / 筛选，只改陈列组织，不改榜单口径；事件只绑一次，回调重渲染今日段
   var stSort=$("st-sort");
-  if(stSort) stSort.onchange=function(){ ST_SORT=this.value; rerenderToday(); };
+  if(stSort) stSort.onchange=function(){ ST_SORT=this.value; stSave(); stCtlSync(); rerenderToday(); };
+  var stDir=$("st-dir");
+  if(stDir) stDir.onclick=function(){ ST_SORT_DIR=(ST_SORT_DIR==="asc")?"desc":"asc"; stSave(); stCtlSync(); rerenderToday(); };
+  var stQ=$("st-q");
+  if(stQ) stQ.oninput=function(){ ST_Q=this.value.trim(); stSave(); rerenderToday(); };
+  var stClr=$("st-clear");
+  if(stClr) stClr.onclick=function(){ ST_SORT=""; ST_SORT_DIR="desc"; ST_BOARD=""; F_TIER=""; ST_Q=""; stSave(); stCtlSync(); rerenderToday(); };
   var stFilt=$("st-filt");
   if(stFilt) stFilt.addEventListener("click", function(ev){
     var tg=ev.target.closest?ev.target.closest(".filt-toggle"):null;
@@ -6403,23 +6451,47 @@ function bindAdd(){
     var f=c.getAttribute("data-f"), v=c.getAttribute("data-v");
     if(f==="board"){ ST_BOARD=(ST_BOARD===v)?"":v; }
     else if(f==="tier"){ F_TIER=(F_TIER===v)?"":v; }
-    rerenderToday();
+    stSave(); rerenderToday();
+  });
+  // cyb/low 子页：排序/方向/板块 chips/清除；子页独立状态与记忆
+  var cybSort=$("st-cyb-sort"), cybDir=$("st-cyb-dir"), cybClr=$("st-cyb-clear"), cybFilt=$("st-cyb-filt");
+  if(cybSort) cybSort.onchange=function(){ CYB_SORT=this.value; cybSave(); cybCtlSync(); renderCyb(); };
+  if(cybDir) cybDir.onclick=function(){ CYB_DIR=(CYB_DIR==="asc")?"desc":"asc"; cybSave(); cybCtlSync(); renderCyb(); };
+  if(cybClr) cybClr.onclick=function(){ CYB_SORT=""; CYB_DIR="desc"; CYB_BOARD=""; cybSave(); cybCtlSync(); renderCyb(); };
+  if(cybFilt) cybFilt.addEventListener("click", function(ev){
+    var c=ev.target.closest?ev.target.closest(".filt"):null; if(!c) return;
+    CYB_BOARD=c.getAttribute("data-b")||""; cybSave(); renderCyb();
+  });
+  var lowSort=$("st-low-sort"), lowDir=$("st-low-dir"), lowClr=$("st-low-clear"), lowFilt=$("st-low-filt");
+  if(lowSort) lowSort.onchange=function(){ LOW_SORT=this.value; lowSave(); lowCtlSync(); renderLow(); };
+  if(lowDir) lowDir.onclick=function(){ LOW_DIR=(LOW_DIR==="asc")?"desc":"asc"; lowSave(); lowCtlSync(); renderLow(); };
+  if(lowClr) lowClr.onclick=function(){ LOW_SORT=""; LOW_DIR="desc"; LOW_BOARD=""; lowSave(); lowCtlSync(); renderLow(); };
+  if(lowFilt) lowFilt.addEventListener("click", function(ev){
+    var c=ev.target.closest?ev.target.closest(".filt"):null; if(!c) return;
+    LOW_BOARD=c.getAttribute("data-b")||""; lowSave(); renderLow();
   });
   // D1/D2：妖股池浏览层排序/筛选，事件委托挂在静态容器上，重渲染不丢
   var dmSort=$("dm-sort");
-  if(dmSort) dmSort.onchange=function(){ DM_SORT=this.value; renderDemon(); };
+  if(dmSort) dmSort.onchange=function(){ DM_SORT=this.value; dmSave(); dmCtlSync(); renderDemon(); };
+  var dmDir=$("dm-dir");
+  if(dmDir) dmDir.onclick=function(){ DM_SORT_DIR=(DM_SORT_DIR==="asc")?"desc":"asc"; dmSave(); dmCtlSync(); renderDemon(); };
+  var dmQ=$("dm-q");
+  if(dmQ) dmQ.oninput=function(){ DM_Q=this.value.trim(); dmSave(); renderDemon(); };
+  var dmClr=$("dm-clear");
+  if(dmClr) dmClr.onclick=function(){ DM_SORT=""; DM_SORT_DIR="desc"; DM_BOARD=""; DM_STAGE_F=""; DM_H_F=""; DM_Q=""; dmSave(); dmCtlSync(); renderDemon(); };
   var dmFilt=$("dm-filt");
   if(dmFilt) dmFilt.addEventListener("click", function(ev){
     var tg=ev.target.closest?ev.target.closest(".filt-toggle"):null;
     if(tg){ var k=tg.getAttribute("data-filt"); FILT_OPEN[k]=!FILT_OPEN[k]; renderDemon(); return; }
+    var nav=ev.target.closest?ev.target.closest("[data-nav]"):null;
+    if(nav){ dmLocate(nav.getAttribute("data-nav")); return; }
     var c=ev.target.closest?ev.target.closest(".st-chip"):null;
     if(!c) return;
     var f=c.getAttribute("data-f"), v=c.getAttribute("data-v");
     if(f==="board"){ DM_BOARD=(DM_BOARD===v)?"":v; }
     else if(f==="stage"){ DM_STAGE_F=(DM_STAGE_F===v)?"":v; }
-    else if(f==="tier"){ DM_TIER_F=(DM_TIER_F===v)?"":v; }
     else if(f==="h"){ DM_H_F=(DM_H_F===v)?"":v; }
-    renderDemon();
+    dmSave(); renderDemon();
   });
   // ---- T-95 轻预览抽屉的按钮 ----
   if ($("pd-close")) $("pd-close").onclick = closeBrief;
@@ -7089,7 +7161,13 @@ function msTick(){
 /* ---------------- 妖股池（独立观察池，只读陈列，不与强榜三池混排） ---------------- */
 /* D1/D2/D3：妖股池浏览层排序/筛选/速读；仅改陈列组织，不改分层、入选与定性口径。
    空轨迹（traj 为空）票：轨迹相关键判缺档，排序排末尾、不计入速读统计；不补 0、不造行情。 */
-var DM_SORT = "", DM_BOARD = "", DM_STAGE_F = "", DM_TIER_F = "", DM_H_F = "";
+var DM_SORT = "", DM_SORT_DIR = "desc", DM_BOARD = "", DM_STAGE_F = "", DM_TIER_F = "", DM_H_F = "", DM_Q = "";
+(function(){
+  var d=filtLoad(FILT_KEYS.dm,{sort:"",dir:"desc",board:"",stage:"",tier:"",h:"",q:""});
+  DM_SORT=d.sort||""; DM_SORT_DIR=(d.dir==="asc")?"asc":"desc"; DM_BOARD=d.board||"";
+  DM_STAGE_F=d.stage||""; DM_TIER_F=d.tier||""; DM_H_F=d.h||""; DM_Q=d.q||"";
+})();
+function dmSave(){ filtSave(FILT_KEYS.dm,{sort:DM_SORT,dir:DM_SORT_DIR,board:DM_BOARD,stage:DM_STAGE_F,tier:DM_TIER_F,h:DM_H_F,q:DM_Q}); }
 function dmLast(it){ if(!it.traj || !it.traj.length) return null; return it.traj[it.traj.length-1]; }
 function dmNum(v){ return (v==null || v==="") ? NaN : Number(v); }
 function dmSortVal(it, k){
@@ -7111,15 +7189,24 @@ function dmCond(it){
 }
 function dmApply(list){
   var a=(list||[]).slice();
+  if(DM_Q){
+    var q=DM_Q.toLowerCase().trim(), toks=q.split(/\s+/);
+    a=a.filter(function(x){
+      var s=(String(x.c||"")+" "+String(x.nm||"")+" "+String(x.ind||"")).toLowerCase();
+      for(var t=0;t<toks.length;t++) if(toks[t] && s.indexOf(toks[t])<0) return false;
+      return true;
+    });
+  }
   if(DM_BOARD) a=a.filter(function(x){ return x.ind===DM_BOARD; });
   if(DM_STAGE_F) a=a.filter(function(x){ return x.stage===DM_STAGE_F; });
-  if(DM_TIER_F) a=a.filter(function(x){ return x.tier===DM_TIER_F; });
+  /* 方案A：分层 tier 由 core/watch 分组本身表达，不再做行二次过滤；分层 chip 改为定位入口 */
   if(DM_H_F) a=a.filter(function(x){ return String(x.height||0)===DM_H_F; });
   if(DM_SORT){
+    var d=(DM_SORT_DIR==="asc")?1:-1;
     a.sort(function(x,y){
       var xv=dmSortVal(x,DM_SORT), yv=dmSortVal(y,DM_SORT);
       if(isNaN(xv)) xv=-Infinity; if(isNaN(yv)) yv=-Infinity;
-      return yv-xv;
+      return d*(yv-xv);
     });
   } else {
     /* 默认：入池日 d0 新→旧（缺日期末尾），同日保持板高从高到低；稳定排序，不改分层口径 */
@@ -7132,11 +7219,10 @@ function dmApply(list){
   return a;
 }
 function dmFiltHtml(items){
-  var boards=[], stages={}, tiers={}, hs=[];
+  var boards=[], stages={}, hs=[];
   (items||[]).forEach(function(x){
     if(x.ind && boards.indexOf(x.ind)<0) boards.push(x.ind);
     if(x.stage) stages[x.stage]=1;
-    if(x.tier) tiers[x.tier]=1;
     var h=x.height||0; if(hs.indexOf(h)<0) hs.push(h);
   });
   hs.sort(function(a,b){return b-a;});
@@ -7149,10 +7235,10 @@ function dmFiltHtml(items){
   var sub='<span class="std-sub" style="margin-left:6px">板高</span>'+h;
   sub+='<span class="std-sub" style="margin-left:6px">状态</span>';
   Object.keys(stages).forEach(function(s){ sub+=chip("stage",s,(DM_STAGE[s]||DM_STAGE.active).t,DM_STAGE_F===s); });
-  sub+='<span class="std-sub" style="margin-left:6px">分层</span>';
-  sub+=chip("tier","","全部",DM_TIER_F==="");
-  Object.keys(tiers).forEach(function(t){ sub+=chip("tier",t,t==="core"?"重点":"苗子",DM_TIER_F===t); });
-  var cnt=(DM_H_F===""?0:1)+(DM_STAGE_F===""?0:1)+(DM_TIER_F===""?0:1);
+  sub+='<span class="std-sub" style="margin-left:6px">分层定位</span>';
+  /* 方案A：分层不再做行过滤，chip 仅为定位/高亮入口，滚到对应分组并 flash；分组即分层，始终完整陈列 */
+  sub+='<span class="st-chip" data-nav="core">重点</span><span class="st-chip" data-nav="watch">苗子</span>';
+  var cnt=(DM_H_F===""?0:1)+(DM_STAGE_F===""?0:1)+(DM_BOARD===""?0:1);
   return main + filtFoldHtml("dm", sub, cnt);
 }
 function dmSpeedHtml(items){
@@ -7352,12 +7438,13 @@ function renderDemon(){
   var core = dmApply(items.filter(function(x){ return x.tier === "core"; }));
   var watch = dmApply(items.filter(function(x){ return x.tier === "watch"; }));
   var avoid = stat.avoid || [];
-  var filting = !!(DM_BOARD || DM_STAGE_F || DM_TIER_F || DM_H_F);
-  var emptyAll = filting ? "当前筛选无匹配标的，可点上方「全部」chip 重置" : null;
+  var coreRaw = items.filter(function(x){ return x.tier === "core"; }).length;
+  var watchRaw = items.filter(function(x){ return x.tier === "watch"; }).length;
+  var filting = !!(DM_BOARD || DM_STAGE_F || DM_H_F || DM_Q);
   $("dm-core-rows").innerHTML = core.length ? dmGroupHtml(core)
-    : (emptyAll || "暂无重点跟踪（高标 + 资金支撑组合）");
+    : (filting && coreRaw > 0 ? "当前筛选无匹配重点跟踪，可点上方「全部」或清除关键词重置" : "暂无重点跟踪（高标 + 资金支撑组合）");
   $("dm-watch-rows").innerHTML = watch.length ? dmGroupHtml(watch)
-    : (emptyAll || "暂无观察苗子");
+    : (filting && watchRaw > 0 ? "当前筛选无匹配观察苗子，可点上方「全部」或清除关键词重置" : "暂无观察苗子");
   var ct=$("dm-core-title"); if(ct) ct.textContent="重点跟踪 · "+core.length+" 只";
   var wt=$("dm-watch-title"); if(wt) wt.textContent="观察苗子 · "+watch.length+" 只";
   $("dm-avoid-rows").innerHTML = avoid.length
@@ -7610,9 +7697,64 @@ function stCompareCell(r){
 }
 
 /* P0：浏览层排序/筛选状态（只改陈列组织，不改榜单入选/分类/排序口径） */
-var ST_SORT = "", ST_BOARD = "", F_TIER = "";
+var ST_SORT = "", ST_SORT_DIR = "desc", ST_BOARD = "", F_TIER = "", ST_Q = "";
+var CYB_SORT = "", CYB_DIR = "desc", CYB_BOARD = "";
+var LOW_SORT = "", LOW_DIR = "desc", LOW_BOARD = "";
 /* A3 次级筛选组折叠开关（内存态，默认收起）；只折叠既有控件，不新增/删除筛选条件 */
 var FILT_OPEN = {};
+/* 筛选/排序状态本机记忆：复用主题/密度 localStorage 范式，try/catch 兜底；仅本机，不跨设备跟随。
+   只记浏览层筛选/排序/方向/关键词，不记入选闸门、打分、分层与阈值。 */
+var FILT_KEYS = { st:"v4.filter.st", cyb:"v4.filter.cyb", low:"v4.filter.low", dm:"v4.filter.dm", money:"v4.filter.money" };
+function filtLoad(key, def){ try{ var v=JSON.parse(localStorage.getItem(key)||"null"); return (v && typeof v==="object") ? Object.assign(def, v) : def; }catch(e){ return def; } }
+function filtSave(key, obj){ try{ localStorage.setItem(key, JSON.stringify(obj||{})); }catch(e){} }
+(function(){
+  var s=filtLoad(FILT_KEYS.st,{sort:"",dir:"desc",board:"",tier:"",q:""});
+  ST_SORT=s.sort||""; ST_SORT_DIR=(s.dir==="asc")?"asc":"desc"; ST_BOARD=s.board||""; F_TIER=(s.tier==null)?"":String(s.tier); ST_Q=s.q||"";
+  var c=filtLoad(FILT_KEYS.cyb,{sort:"",dir:"desc",board:""});
+  CYB_SORT=c.sort||""; CYB_DIR=(c.dir==="asc")?"asc":"desc"; CYB_BOARD=c.board||"";
+  var l=filtLoad(FILT_KEYS.low,{sort:"",dir:"desc",board:""});
+  LOW_SORT=l.sort||""; LOW_DIR=(l.dir==="asc")?"asc":"desc"; LOW_BOARD=l.board||"";
+})();
+function stSave(){ filtSave(FILT_KEYS.st,{sort:ST_SORT,dir:ST_SORT_DIR,board:ST_BOARD,tier:F_TIER,q:ST_Q}); }
+function cybSave(){ filtSave(FILT_KEYS.cyb,{sort:CYB_SORT,dir:CYB_DIR,board:CYB_BOARD}); }
+function lowSave(){ filtSave(FILT_KEYS.low,{sort:LOW_SORT,dir:LOW_DIR,board:LOW_BOARD}); }
+/* 控件状态回填：排序下拉 / 方向按钮 / 关键词框 / 生效组合回显；重开或重置后对齐本机记忆 */
+function stCtlSync(){
+  var s=$("st-sort"); if(s) s.value=ST_SORT;
+  paintDir($("st-dir"), ST_SORT_DIR);
+  var q=$("st-q"); if(q && document.activeElement!==q) q.value=ST_Q;
+  var parts=[];
+  if(ST_BOARD) parts.push(ST_BOARD);
+  if(F_TIER!=="") parts.push("梯队 "+F_TIER);
+  if(ST_Q) parts.push("关键词「"+ST_Q+"」");
+  curText($("st-cur"), parts);
+}
+function cybCtlSync(){
+  var s=$("st-cyb-sort"); if(s) s.value=CYB_SORT;
+  paintDir($("st-cyb-dir"), CYB_DIR);
+}
+function lowCtlSync(){
+  var s=$("st-low-sort"); if(s) s.value=LOW_SORT;
+  paintDir($("st-low-dir"), LOW_DIR);
+}
+function dmCtlSync(){
+  var s=$("dm-sort"); if(s) s.value=DM_SORT;
+  paintDir($("dm-dir"), DM_SORT_DIR);
+  var q=$("dm-q"); if(q && document.activeElement!==q) q.value=DM_Q;
+  var parts=[];
+  if(DM_BOARD) parts.push(DM_BOARD);
+  if(DM_STAGE_F) parts.push((DM_STAGE[DM_STAGE_F]||{}).t||DM_STAGE_F);
+  if(DM_H_F) parts.push("高 "+DM_H_F+"板");
+  if(DM_Q) parts.push("关键词「"+DM_Q+"」");
+  curText($("dm-cur"), parts);
+}
+/* 分层定位：滚到对应分组并 flash 高亮；不隐藏行 */
+function dmLocate(nav){
+  var box = nav==="watch" ? $("dm-watch-rows") : $("dm-core-rows");
+  if(!box) return;
+  box.scrollIntoView({behavior:"smooth", block:"start"});
+  box.classList.remove("dm-flash"); void box.offsetWidth; box.classList.add("dm-flash");
+}
 /* A3 次级 chips 折叠条：body 为次组既有 chips；cnt 为次组当前已选枚数，回显在折叠条上 */
 function filtFoldHtml(key, body, cnt){
   if (!body) return "";
@@ -7623,16 +7765,43 @@ function filtFoldHtml(key, body, cnt){
     + '<span class="filt-body"' + (open ? "" : " hidden") + ">" + body + "</span></span>";
 }
 function stNum(v){ return (v == null || v === "") ? NaN : Number(v); }
+function dirLabel(dir){ return dir==="asc" ? "升 ↑" : "降 ↓"; }
+function paintDir(btn, dir){ if(!btn) return; btn.textContent=dirLabel(dir); btn.classList.toggle("on", dir==="asc"); }
+function curText(el, parts){ if(!el) return; el.innerHTML = parts.length ? "已选 <b>"+parts.map(esc).join(" · ")+"</b>" : ""; }
+/* 本地关键词命中：代码/名称/板块/题材，空格分词全部命中；纯前端，不发请求 */
+function stRowsHit(r, q){
+  if (!q) return true;
+  var toks = String(q).toLowerCase().split(/\s+/);
+  var s = (String(r.code||r.c||"") + " " + String(r.name||r.nm||"") + " "
+    + String(r.bname||"") + " " + String(r.theme_name||r.theme||"")).toLowerCase();
+  for (var t=0;t<toks.length;t++) if (toks[t] && s.indexOf(toks[t])<0) return false;
+  return true;
+}
 function stApplyFilter(rows){
   var a = (rows || []).slice();
+  if (ST_Q) a = a.filter(function(r){ return stRowsHit(r, ST_Q); });
   if (ST_BOARD) a = a.filter(function(r){ return r.bname === ST_BOARD; });
   if (F_TIER !== "") a = a.filter(function(r){ return String(r.tier) === F_TIER; });
   if (ST_SORT){
-    var k = ST_SORT;
+    var k = ST_SORT, d = (ST_SORT_DIR === "asc") ? 1 : -1;
     a.sort(function(x, y){
       var a1 = stNum(x[k]), b1 = stNum(y[k]);
       if (isNaN(a1)) a1 = -Infinity; if (isNaN(b1)) b1 = -Infinity;
-      return b1 - a1;
+      return d * (b1 - a1);
+    });
+  }
+  return a;
+}
+/* cyb/low 子页通用本地过滤：板块 chips + 排序方向；字段与今日观察对齐，缺档沉底 */
+function subApply(rows, sort, dir, board){
+  var a = (rows || []).slice();
+  if (board) a = a.filter(function(r){ return r.bname === board; });
+  if (sort){
+    var d = (dir === "asc") ? 1 : -1;
+    a.sort(function(x, y){
+      var a1 = stNum(x[sort]), b1 = stNum(y[sort]);
+      if (isNaN(a1)) a1 = -Infinity; if (isNaN(b1)) b1 = -Infinity;
+      return d * (b1 - a1);
     });
   }
   return a;
@@ -7754,14 +7923,26 @@ function stRowHtml(r, i){
   return main + sub;
 }
 
+/* cyb/low 子页板块 chips：全部 + 各板块；仅本页浏览筛选，不改动入选口径 */
+function subBoardChips(rows, board){
+  var bn = [];
+  (rows || []).forEach(function(x){ if(x.bname && bn.indexOf(x.bname)<0) bn.push(x.bname); });
+  var h = '<button type="button" class="filt'+(board?"":" on")+'" data-b="">全部</button>';
+  bn.forEach(function(b){ h += '<button type="button" class="filt'+(board===b?" on":"")+'" data-b="'+esc(b)+'">'+esc(b)+'</button>'; });
+  return h;
+}
 function stRenderSeg(rows, boxId, headId, title, pool){
   var box = $(boxId);
   var hd = $(headId);
+  var rawN = rows ? rows.length : 0;
   rows = stApplyFilter(rows);
   var n = rows ? rows.length : 0;
-  if (hd) hd.textContent = title + " · " + n + " 只";
+  var filting = !!(ST_Q || ST_BOARD || F_TIER !== "");
+  if (hd) hd.textContent = title + " · " + n + (filting && n !== rawN ? " / 共 " + rawN : "") + " 只";
   if (!rows || !rows.length){
-    box.innerHTML = '<div class="empty">这一段今日没有形态观察票<br>'
+    box.innerHTML = filting && rawN > 0
+      ? '<div class="empty">没有符合当前筛选的票<br><span style="color:#5F6E7E">是被当前条件筛掉，不是榜单为空；可点上方「全部」或清除关键词重置</span></div>'
+      : '<div class="empty">这一段今日没有形态观察票<br>'
       + '<span style="color:#5F6E7E">空就是空，不是取数失败</span></div>';
     return;
   }
@@ -8506,21 +8687,26 @@ function cybRowHtml(r,i,risk){
 function renderCyb(){
   var box=$("st-cyb-rows"); if(!box) return;
   var sp=$("st-cyb-speed");
+  var fc=$("st-cyb-filt");
   var cy=(STRONG&&STRONG.cyb)||{};
-  var rows=cy.rows||[];
+  var raw=cy.rows||[];
   var risk=cy.risk||[];
+  var rows=subApply(raw, CYB_SORT, CYB_DIR, CYB_BOARD);
+  if(fc) fc.innerHTML=subBoardChips(raw, CYB_BOARD);
   if(sp){
-    sp.innerHTML='<span class="kv">观察 <b>'+rows.length+'</b></span>'
+    sp.innerHTML='<span class="kv">观察 <b>'+rows.length+'</b>'+(rows.length!==raw.length?' / 共 '+raw.length:'')+'</span>'
       +'<span class="kv">风险区 <b>'+risk.length+'</b></span>'
       +'<span class="kv">低位未连板 · 次日观察</span>'
       +'<span class="dim">资金为席位/资金流事实陈列，不构成买卖建议；短线交易风险大。</span>';
   }
-  if(!rows.length && !risk.length){
+  if(!raw.length && !risk.length){
     box.innerHTML='<div class="empty">今日没有低位观察票<br><span style="color:#5F6E7E">空就是空，不是取数失败</span></div>'; return;
   }
   var h="";
   if(rows.length){
     rows.forEach(function(r,i){ h+=cybRowHtml(r,i,false); });
+  } else if(CYB_BOARD && raw.length){
+    h+='<div class="empty">没有符合当前板块筛选的票<br><span style="color:#5F6E7E">是被当前条件筛掉，不是榜单为空；可点「全部」重置</span></div>';
   }
   if(risk.length){
     h+='<div class="cyb-group"><span>公告风险区</span><span class="cy-note">命中减持/解禁/预亏/问询/停牌/退市风险，仅陈列类别与日期，不做利好利空叙事</span></div>';
@@ -8543,18 +8729,25 @@ function renderCyb(){
 function renderLow(){
   var box=$("st-low-rows"); if(!box) return;
   var sp=$("st-low-speed");
+  var fc=$("st-low-filt");
   var lw=(STRONG&&STRONG.low)||{};
-  var rows=lw.rows||[];
+  var raw=lw.rows||[];
+  var rows=subApply(raw, LOW_SORT, LOW_DIR, LOW_BOARD);
+  if(fc) fc.innerHTML=subBoardChips(raw, LOW_BOARD);
   if(sp){
-    sp.innerHTML='<span class="kv">观察 <b>'+rows.length+'</b></span>'
+    sp.innerHTML='<span class="kv">观察 <b>'+rows.length+'</b>'+(rows.length!==raw.length?' / 共 '+raw.length:'')+'</span>'
       +'<span class="kv">2~4元 · 严格剔除 · 次日观察</span>'
       +'<span class="dim">低价不等于低估；资金为席位/资金流事实陈列，不构成买卖建议；短线交易风险大。</span>';
   }
-  if(!rows.length){
+  if(!raw.length){
     box.innerHTML='<div class="empty">今日没有低价观察票<br><span style="color:#5F6E7E">空就是空，不是取数失败</span></div>'; return;
   }
   var h="";
-  rows.forEach(function(r,i){ h+=cybRowHtml(r,i,false); });
+  if(rows.length){
+    rows.forEach(function(r,i){ h+=cybRowHtml(r,i,false); });
+  } else if(LOW_BOARD){
+    h+='<div class="empty">没有符合当前板块筛选的票<br><span style="color:#5F6E7E">是被当前条件筛掉，不是榜单为空；可点「全部」重置</span></div>';
+  }
   box.innerHTML=h;
   var trs=box.querySelectorAll(".strow");
   for(var j=0;j<trs.length;j++){
@@ -9070,6 +9263,15 @@ function renderPick(){
  * 数据是 T 日盘后，标日期，不当实时。
  */
 var MNY = { seg:"today", win:1, sort:"net", desc:true, data:null, open:{}, req:0, q:"" };
+(function(){ var m=filtLoad(FILT_KEYS.money,{q:"",sort:"net",desc:true}); MNY.q=m.q||""; MNY.sort=m.sort||"net"; MNY.desc=(m.desc==null)?true:!!m.desc; })();
+function moneySave(){ filtSave(FILT_KEYS.money,{q:MNY.q,sort:MNY.sort,desc:MNY.desc}); }
+function mMoneyHit(r, q){
+  if (!q) return true;
+  var toks = String(q).toLowerCase().split(/\s+/);
+  var s = (String(r.c||"") + " " + String(r.nm||"") + " " + String(r.ind||"")).toLowerCase();
+  for (var t=0;t<toks.length;t++) if (toks[t] && s.indexOf(toks[t])<0) return false;
+  return true;
+}
 
 function mdate(v){         // 产线的日期有两种写法：2026-12-04 / 20261204，显示统一成前者
   var s = String(v||"");
@@ -9403,6 +9605,7 @@ function mnySort(k){
   if (!col || col.ns) return;   // sp 是数组，排它没有意义，点表头就当没点
   if (MNY.sort === k) MNY.desc = !MNY.desc;
   else { MNY.sort = k; MNY.desc = !!(col.r || col.k==="lb" || col.k==="n"); }
+  moneySave();
   renderMoney();
 }
 function mval(r, k){
@@ -10187,19 +10390,14 @@ function renderMoneyAll(){
     + "「净额/市值」= 主力净额 ÷ 总市值，跨市值可比；不用净额÷成交额——那个比值会让小盘票天然占优。";
   mheadHtml();
   var h = "", i;
-  // T-111：表内过滤——只留命中行（代码/名称/板块，空格分词全都要命中）
+  // T-111：表内过滤——只留命中行（代码/名称/板块，空格分词全都要命中）；纯前端，不发请求
   var q = (MNY.q || "").toLowerCase().trim();
-  var hit = function(x){
-    if (!q) return true;
-    var s = (String(x.c || "") + " " + String(x.nm || "") + " " + String(x.ind || "")).toLowerCase();
-    var toks = q.split(/\s+/);
-    for (var t = 0; t < toks.length; t++) if (toks[t] && s.indexOf(toks[t]) < 0) return false;
-    return true;
-  };
   var topAll = d.top || [], botAll = d.bot || [];
-  var topArr = topAll.filter(hit), botArr = botAll.filter(hit);
+  var topArr = topAll.filter(function(x){ return mMoneyHit(x, q); });
+  var botArr = botAll.filter(function(x){ return mMoneyHit(x, q); });
+  var rawN = topAll.length + botAll.length;
   if ($("malln")) $("malln").textContent = q
-    ? ("命中 " + (topArr.length + botArr.length) + " / " + (topAll.length + botAll.length) + " 行")
+    ? ("命中 " + (topArr.length + botArr.length) + " / 共 " + rawN + " 行")
     : "";
   // 四格二级分组：桶内保持既有净额主序，分组只改陈列位置，不改排序、不改取数
   function quadGroups(arr){
@@ -10217,7 +10415,9 @@ function renderMoneyAll(){
     });
   }
   if (!topArr.length && !botArr.length){
-    h += '<div class="empty">全市场资金榜暂无数据（当日净额未落盘或行情未取到，不造数）</div>';
+    h += q && rawN > 0
+      ? '<div class="empty">没有符合当前关键词的票<br><span style="color:#5F6E7E">是被当前条件筛掉，不是榜单为空；可清除上方关键词重置</span></div>'
+      : '<div class="empty">全市场资金榜暂无数据（当日净额未落盘或行情未取到，不造数）</div>';
   } else {
     h += msecRow("主力净流入前 " + topArr.length + (q ? "（过滤后）" : ""), "按净额降序");
     appendQuad(topArr, ["up_in", "down_in", "na"], "价涨流入 / 价跌承接");
@@ -10343,10 +10543,19 @@ function bindMoney(){
       if (!ev.target.closest("#mcols-pop") && ev.target !== cBtn) cPop.hidden = true;
     });
   }
-  // T-111：表内过滤只筛已取到的那 60 行，不发请求、不改口径
+  // T-111：表内过滤只筛已取到的那 60 行，不发请求、不改口径；关键词本机记忆
   var mq = $("mallq");
-  if (mq) mq.oninput = function(){
-    MNY.q = this.value.trim();
+  if (mq){
+    mq.value = MNY.q || "";
+    mq.oninput = function(){
+      MNY.q = this.value.trim(); moneySave();
+      if (msegNow() === "all") renderMoneyAll();
+    };
+  }
+  var mClr = $("mall-clear");
+  if (mClr) mClr.onclick = function(){
+    MNY.q = ""; moneySave();
+    if (mq) mq.value = "";
     if (msegNow() === "all") renderMoneyAll();
   };
 }
@@ -14922,6 +15131,8 @@ function boot(){
   bindSet();
   bindAdd();
   bindMoney();
+  /* 回填本机记忆的筛选/排序/方向/关键词到控件 */
+  stCtlSync(); cybCtlSync(); lowCtlSync(); dmCtlSync();
   // 记忆的后端那一份最多等 500ms（本地服务通常几十毫秒就回），换机器时才用得上；
   // 超时也不卡首屏，照本地那份走。
   Promise.race([memPull(), new Promise(function(r){ setTimeout(r, 500); })])
