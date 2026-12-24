@@ -130,6 +130,7 @@ public final class IntradayScan {
         List<String> codes = collect();
         if (codes.isEmpty()) return;
         Map<String, String[]> q = Serve.qtRaw(codes);
+        Map<String, double[]> em = fetchEmNet(codes);
         long now = System.currentTimeMillis();
         String qt = null;
         int got = 0;
@@ -170,6 +171,11 @@ public final class IntradayScan {
             last.put("vr", round2(vr));
             last.put("turn", round2(turn));
             last.put("amt", round2(amt));
+            double[] emv = em.get(c);
+            if (emv != null) {
+                last.put("emNet", round2(emv[0]));
+                last.put("emPct", round2(emv[1]));
+            }
             w.put("last", last);
             w.put("nm", m != null ? m.nm : "");
             w.put("pool", m != null ? m.pool : "");
@@ -262,6 +268,48 @@ public final class IntradayScan {
             }
         } catch (Throwable ignore) {
         }
+    }
+
+    /**
+     * 东财 push2 个股盘中主力净流入：f62 主力净流入（元）、f184 主力净占比（%）。
+     * 口径：东财"主力=超大单+大单"，是大单分类口径，非席位净额、非北向；与盘后产线表当日净额分栏陈列，
+     * 不混算。取不到 / 字段为 "-" 留空（不写该票），不补 0、不用旧缓存冒充当日；接口失败降级空 map，
+     * 不阻塞在册轨迹与事件落盘。返回 code -> [主力净流入(亿), 净占比%]。
+     */
+    static Map<String, double[]> fetchEmNet(List<String> codes) {
+        Map<String, double[]> out = new LinkedHashMap<String, double[]>();
+        if (codes == null || codes.isEmpty()) return out;
+        try {
+            for (int s0 = 0; s0 < codes.size(); s0 += 50) {
+                StringBuilder sec = new StringBuilder();
+                int e = Math.min(s0 + 50, codes.size());
+                for (int i = s0; i < e; i++) {
+                    String c = codes.get(i);
+                    String secid = (c.startsWith("6") || c.startsWith("9")) ? "1." : "0.";
+                    if (i > s0) sec.append(",");
+                    sec.append(secid).append(c);
+                }
+                String u = "https://push2.eastmoney.com/api/qt/ulist.np/get?fltt=2&invt=2"
+                        + "&fields=f12,f62,f184&secids=" + sec;
+                String t = Data.http(u, "https://quote.eastmoney.com/", "UTF-8", 3000, 5000);
+                JSONObject o = new JSONObject(t);
+                JSONObject d = o.optJSONObject("data");
+                JSONArray diff = d == null ? null : d.optJSONArray("diff");
+                for (int j = 0; diff != null && j < diff.length(); j++) {
+                    JSONObject x = diff.optJSONObject(j);
+                    if (x == null) continue;
+                    String c = x.optString("f12", "");
+                    if (!c.matches("\\d{6}")) continue;
+                    Object f62 = x.opt("f62");
+                    if (f62 == null || "-".equals(String.valueOf(f62))) continue;
+                    double net = num(String.valueOf(f62)) / 1e8;   // 元 -> 亿
+                    double pct = num(String.valueOf(x.opt("f184")));
+                    out.put(c, new double[]{round2(net), round2(pct)});
+                }
+            }
+        } catch (Throwable ignore) {
+        }
+        return out;
     }
 
     /**

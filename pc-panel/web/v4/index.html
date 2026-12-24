@@ -132,6 +132,19 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 .tab:hover{background:var(--panel3);color:var(--t1)}
 .tab.on{background:var(--panel3);color:var(--gold);box-shadow:inset 0 -2px 0 var(--gold)}
 .tab.dis{color:var(--t3);cursor:not-allowed}
+/* C1：收进「更多」的低频导航项，原 tab 保留供 switchView 高亮同步，仅视觉隐藏 */
+.tab-extra{display:none}
+.navmore{position:relative;flex:0 0 auto}
+.navmore-btn{height:26px;padding:0 10px;border-radius:3px;font-size:12px;color:var(--t2);
+  display:inline-flex;align-items:center;gap:4px;background:none;border:0;cursor:pointer}
+.navmore-btn:hover{background:var(--panel3);color:var(--t1)}
+.navmore-btn.on{color:var(--gold)}
+.navmore-caret{font-size:9px;color:var(--t3)}
+.navmore-menu{position:absolute;top:30px;left:0;z-index:60;min-width:96px;overflow:hidden;
+  background:var(--panel3);border:1px solid var(--line2);border-radius:4px;box-shadow:0 4px 14px rgba(0,0,0,.35)}
+.navmore-it{height:26px;line-height:26px;padding:0 12px;font-size:12px;color:var(--t2);
+  cursor:pointer;white-space:nowrap}
+.navmore-it:hover{background:var(--panel2);color:var(--t1)}
 .grp{display:flex;gap:2px;margin-left:10px}
 .g{height:22px;line-height:22px;padding:0 8px;border-radius:3px;font-size:11.5px;
    color:var(--t3);cursor:pointer;white-space:nowrap}
@@ -249,6 +262,8 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 .stcell{min-width:0}
 .stcell .r{text-align:right}
 .st-sub{font-size:9.5px;color:var(--t2);text-align:right;margin-top:1px}
+.st-sub .st-mini{grid-column:1/-1;display:flex;align-items:center;justify-content:flex-start;margin-top:2px;text-align:left}
+.st-sub .st-mini .st-mini-traj{margin-top:0}
 .stmarks{margin-top:1px;text-align:right;white-space:normal}
 .stmark{display:inline-block;height:15px;line-height:15px;padding:0 4px;border-radius:3px;font-size:9px;margin-left:3px}
 .st-brk{color:var(--red);border:1px solid var(--red)}
@@ -281,7 +296,7 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 .dm-code{font-size:10px;color:var(--t3);margin-left:5px}
 .dm-ev-cond{font-size:10px;color:var(--t3);margin-top:1px}
 .dm-meta{margin-left:auto;display:flex;align-items:center;gap:10px;font-size:10.5px;color:var(--t2)}
-.dm-meta .sub{font-size:10px;color:var(--t3)}
+.dm-meta .sub,.cr-meta .sub{font-size:10px;color:var(--t3)}
 .dm-cond{display:inline-flex;align-items:center;gap:4px}
 .dm-grp{margin-top:6px}
 .dm-grp-t{font-size:11px;color:var(--t2);margin:2px 0 4px;padding-left:2px;border-left:2px solid var(--blue)}
@@ -306,6 +321,21 @@ details.dm-avoid[open]>summary::before{content:"▾"}
 .dm-chip.volume{color:var(--gold);border:1px solid var(--gold)}
 .dm-chip.break{color:var(--blue);border:1px solid var(--blue)}
 .dm-ev-time{color:var(--t3);font-size:10px}
+.ev-rel{color:var(--t3);font-size:10px}
+.ev-chips{display:inline-flex;align-items:center;gap:4px;flex-wrap:wrap}
+.ev-pool{font-size:10px;color:var(--t3);margin-left:5px}
+.ev-price{color:var(--t3);min-width:44px;text-align:right}
+/* C3 公共行卡骨架（与 .dm-row/.strow 并存过渡，逐视图迁移；任一步可单视图回退旧类）。
+   主行 .cr-main 左置名称/代码/状态，右侧 .cr-meta 放行情与入池信息；.cr-group/.cr-tags/.cr-op 为后续分组预留。 */
+.card-row{display:flex;align-items:center;gap:10px;padding:5px 6px;border-bottom:1px solid rgba(255,255,255,.04);cursor:pointer}
+.card-row:hover{background:var(--panel2)}
+.card-row .cr-main{min-width:0;flex:1}
+.card-row .cr-main>div{display:flex;flex-wrap:wrap;align-items:center;gap:4px}
+.card-row .cr-meta{margin-left:auto;display:flex;align-items:center;gap:10px;font-size:10.5px;color:var(--t2)}
+.card-row .cr-group{display:inline-flex;align-items:center;gap:6px}
+.card-row .cr-group.qt{padding-left:10px;border-left:1px solid var(--line)}
+.card-row .cr-tags{display:inline-flex;flex-wrap:wrap;gap:3px;align-items:center}
+.card-row .cr-op{display:inline-flex;align-items:center;gap:6px;margin-left:auto}
 .st-ov{display:inline-flex;align-items:center;gap:6px;margin-left:10px;font-size:10.5px;color:var(--t2)}
 .st-ov b{font-weight:600;color:var(--t1)}
 .st-ov .dot{display:inline-block;width:7px;height:7px;border-radius:50%}
@@ -343,6 +373,12 @@ details.dm-avoid[open]>summary::before{content:"▾"}
 .st-ctl{display:flex;flex-wrap:wrap;gap:8px 10px;align-items:center;padding:2px 0 6px}
 .st-sel{height:22px;background:var(--panel3);color:var(--t2);border:1px solid var(--line2);border-radius:3px;font-size:11px;padding:0 6px;cursor:pointer}
 .st-filt{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+/* A3 次级筛选组折叠：折叠条 + 展开后的次组 chips；板块主筛选不折叠 */
+.filt-fold{display:inline-flex;flex-wrap:wrap;gap:6px;align-items:center}
+.filt-toggle{height:20px;line-height:18px;padding:0 8px;border:1px dashed var(--line2);border-radius:3px;background:transparent;color:var(--t3);font-size:10.5px;cursor:pointer;user-select:none}
+.filt-toggle.on{color:var(--gold);border-color:var(--gold);border-style:solid}
+.filt-cnt{display:inline-block;min-width:14px;padding:0 4px;border-radius:8px;background:var(--gold);color:#1a1408;font-size:10px;line-height:14px;text-align:center}
+.filt-body{display:inline-flex;flex-wrap:wrap;gap:6px;align-items:center}
 .st-chip{height:20px;line-height:18px;padding:0 8px;border:1px solid var(--line2);border-radius:3px;background:var(--panel3);color:var(--t3);font-size:10.5px;cursor:pointer;user-select:none}
 .st-chip.on{color:var(--gold);border-color:var(--gold)}
 .st-add{flex:0 0 auto;height:18px;padding:0 7px;border:1px solid var(--line2);border-radius:3px;background:var(--panel3);color:var(--t2);font-size:10.5px;cursor:pointer;white-space:nowrap}
@@ -1137,7 +1173,15 @@ html[data-theme="light"] .logbox .ln{color:#3C4A5A}
 
 /* ---------- 资金观测（T-54 / E5 + E6） ---------- */
 .mnywrap{flex:1;display:flex;flex-direction:column;min-height:0;min-width:0}
-.mnyhead{display:flex;align-items:center;gap:10px;padding:8px 10px;border-bottom:1px solid var(--line);flex:0 0 auto}
+.mnyhead{position:relative;display:flex;align-items:center;gap:10px;padding:8px 10px;border-bottom:1px solid var(--line);flex:0 0 auto}
+/* C2 列显隐：隐藏列表头/行体同格 display:none；轨道宽在 mheadHtml 置 0px */
+.mnyhd>div.hide,.mrow>div.hide{display:none!important}
+.mcols-pop{position:absolute;right:10px;top:34px;z-index:40;min-width:150px;padding:8px 10px;background:var(--panel2);border:1px solid var(--line2);border-radius:4px;box-shadow:0 4px 14px rgba(0,0,0,.45);display:flex;flex-direction:column;gap:6px}
+.mcol-item{display:flex;align-items:center;gap:7px;font-size:11px;color:var(--t2);cursor:pointer;user-select:none}
+.mcol-item input{cursor:pointer}
+.mcol-item.core{color:var(--t3)}
+.mcol-item .dim{font-size:10px;color:var(--t3);margin-left:auto}
+.mcol-item input:disabled{opacity:.45}
 .segsw,.winbar{display:flex;gap:2px;background:var(--panel2);border:1px solid var(--line);border-radius:4px;padding:2px}
 .sg,.wn{font-size:11px;padding:3px 9px;border-radius:3px;cursor:pointer;color:var(--t2);white-space:nowrap;user-select:none}
 .sg:hover,.wn:hover{color:var(--t1)}
@@ -1171,8 +1215,8 @@ html[data-theme="light"] .logbox .ln{color:#3C4A5A}
 .mrow .dstk{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .mrow .indlk{cursor:pointer;border-bottom:1px dotted transparent}
 .mrow .indlk:hover{color:var(--gold);border-bottom-color:var(--gold)}
-.std-meta .indlk,.dm-meta .indlk{cursor:pointer;border-bottom:1px dotted transparent}
-.std-meta .indlk:hover,.dm-meta .indlk:hover{color:var(--gold);border-bottom-color:var(--gold)}
+.std-meta .indlk,.dm-meta .indlk,.cr-meta .indlk{cursor:pointer;border-bottom:1px dotted transparent}
+.std-meta .indlk:hover,.dm-meta .indlk:hover,.cr-meta .indlk:hover{color:var(--gold);border-bottom-color:var(--gold)}
 .madd{margin-left:8px;flex:0 0 auto;height:22px;padding:0 10px;font-size:11px;cursor:pointer;
   background:#1b2a1c;color:#9fe8b6;border:1px solid #2f6b43;border-radius:3px}
 .madd:hover{color:#c6ffd9;border-color:#4dd17b}
@@ -1742,8 +1786,16 @@ html[data-theme="light"] .mbx{background:#F1F5FB}
     <div class="tab" data-v="money">资金</div>
     <div class="tab" data-v="strong">强势</div>
     <div class="tab" data-v="demon">妖股</div>
-    <div class="tab" data-v="review">复盘</div>
-    <div class="tab" data-v="set">设置</div>
+    <!-- C1：低频项复盘/设置收进「更多」下拉；原 .tab[data-v] DOM 保留，复用 switchView 路由与高亮 -->
+    <div class="tab tab-extra" data-v="review">复盘</div>
+    <div class="tab tab-extra" data-v="set">设置</div>
+    <div class="navmore" id="navmore">
+      <button class="navmore-btn" id="navmore-btn" type="button">更多 <span class="navmore-caret">▾</span></button>
+      <div class="navmore-menu" id="navmore-menu" hidden>
+        <div class="navmore-it" data-v="review">复盘</div>
+        <div class="navmore-it" data-v="set">设置</div>
+      </div>
+    </div>
     <input class="search" id="q" placeholder="代码 / 名称 定位…" autocomplete="off">
     <!-- T-65：池里没有那只票时，这里给一句实话，别让框里打着字、画面一点反应没有 -->
     <span class="qhint" id="qhint" hidden></span>
@@ -2155,6 +2207,8 @@ html[data-theme="light"] .mbx{background:#F1F5FB}
           </div>
           <div class="mnyinfo" id="minfo">—</div>
           <button class="mexp" id="mexp" title="导出当前这一段榜单为 CSV（带 BOM，Excel 直接打开不乱码）">导出</button>
+          <button class="mexp" id="mcols-btn" title="勾选要显示的列（核心列常驻不可关；导出 CSV 仍带全部列）">列▾</button>
+          <div class="mcols-pop" id="mcols-pop" hidden></div>
           <button class="madd" id="maddw" hidden title="把勾选的票一次加进观察（Ctrl/⌘ 点击多选，Shift 连选）">加进观察</button>
           <button class="madd" id="maddm" hidden title="把勾选的票一次加进主线（Ctrl/⌘ 点击多选，Shift 连选）">加进主线</button>
         </div>
@@ -5380,7 +5434,7 @@ function stipBind(){
     var rt = ev.relatedTarget;
     var box = $("stip");
     if (box && rt && box.contains && box.contains(rt)) return;
-    if (rt && rt.closest && rt.closest(".row,.prow,.chip,tr,.dm-row")) return;
+    if (rt && rt.closest && rt.closest(".row,.prow,.chip,tr,.dm-row,.card-row")) return;
     stipHideSoon();
   }, true);
   // 候选表行：与盯盘行同一套字段，另加"为什么入选"（why）
@@ -6279,6 +6333,8 @@ function bindAdd(){
   if(stSort) stSort.onchange=function(){ ST_SORT=this.value; rerenderToday(); };
   var stFilt=$("st-filt");
   if(stFilt) stFilt.addEventListener("click", function(ev){
+    var tg=ev.target.closest?ev.target.closest(".filt-toggle"):null;
+    if(tg){ var k=tg.getAttribute("data-filt"); FILT_OPEN[k]=!FILT_OPEN[k]; rerenderToday(); return; }
     var c=ev.target.closest?ev.target.closest(".st-chip"):null;
     if(!c) return;
     var f=c.getAttribute("data-f"), v=c.getAttribute("data-v");
@@ -6291,6 +6347,8 @@ function bindAdd(){
   if(dmSort) dmSort.onchange=function(){ DM_SORT=this.value; renderDemon(); };
   var dmFilt=$("dm-filt");
   if(dmFilt) dmFilt.addEventListener("click", function(ev){
+    var tg=ev.target.closest?ev.target.closest(".filt-toggle"):null;
+    if(tg){ var k=tg.getAttribute("data-filt"); FILT_OPEN[k]=!FILT_OPEN[k]; renderDemon(); return; }
     var c=ev.target.closest?ev.target.closest(".st-chip"):null;
     if(!c) return;
     var f=c.getAttribute("data-f"), v=c.getAttribute("data-v");
@@ -6739,7 +6797,7 @@ function applyQuote(d){
     el.textContent = d.qt.substr(8,2) + ":" + d.qt.substr(10,2) + ":" + d.qt.substr(12,2);
 }
 
-/* P1：把快照现价/涨幅回填到强榜 .strow 与妖股 .dm-row；异动仅做提示角标，不改台账档位 */
+/* P1：把快照现价/涨幅回填到强榜 .strow 与妖股 .card-row；异动仅做提示角标，不改台账档位 */
 function stApplyQuote(by){
   function paint(pe, ce, q){
     if (pe){ pe.textContent = fmt2(q.p); pe.className = "r " + cls(q.chgp); }
@@ -6752,7 +6810,7 @@ function stApplyQuote(by){
     paint(srows[i].querySelector('[data-k="price"]'), srows[i].querySelector('[data-k="chgp"]'), q);
     stFlagAlert(srows[i], q);
   }
-  var drows = document.querySelectorAll(".dm-row[data-code]");
+  var drows = document.querySelectorAll(".dm-row[data-code],.card-row[data-code]:not(.ev-row)");
   for (var j = 0; j < drows.length; j++){
     var c2 = drows[j].getAttribute("data-code"), q2 = by[c2];
     if (!q2) continue;
@@ -6996,15 +7054,16 @@ function dmFiltHtml(items){
   function hLab(h){ return h>=4?"四板+":(h===3?"三板":(h===2?"二板":(h===1?"一板":(h||0)+"板"))); }
   var h=chip("h","","全部",DM_H_F==="");
   hs.forEach(function(v){ h+=chip("h",String(v),hLab(v),DM_H_F===String(v)); });
-  var html='<span class="std-sub">板块</span>'+chip("board","","全部",DM_BOARD==="");
-  boards.forEach(function(b){ html+=chip("board",b,b,DM_BOARD===b); });
-  html+='<span class="std-sub" style="margin-left:6px">板高</span>'+h;
-  html+='<span class="std-sub" style="margin-left:6px">状态</span>';
-  Object.keys(stages).forEach(function(s){ html+=chip("stage",s,(DM_STAGE[s]||DM_STAGE.active).t,DM_STAGE_F===s); });
-  html+='<span class="std-sub" style="margin-left:6px">分层</span>';
-  html+=chip("tier","","全部",DM_TIER_F==="");
-  Object.keys(tiers).forEach(function(t){ html+=chip("tier",t,t==="core"?"重点":"苗子",DM_TIER_F===t); });
-  return html;
+  var main='<span class="std-sub">板块</span>'+chip("board","","全部",DM_BOARD==="");
+  boards.forEach(function(b){ main+=chip("board",b,b,DM_BOARD===b); });
+  var sub='<span class="std-sub" style="margin-left:6px">板高</span>'+h;
+  sub+='<span class="std-sub" style="margin-left:6px">状态</span>';
+  Object.keys(stages).forEach(function(s){ sub+=chip("stage",s,(DM_STAGE[s]||DM_STAGE.active).t,DM_STAGE_F===s); });
+  sub+='<span class="std-sub" style="margin-left:6px">分层</span>';
+  sub+=chip("tier","","全部",DM_TIER_F==="");
+  Object.keys(tiers).forEach(function(t){ sub+=chip("tier",t,t==="core"?"重点":"苗子",DM_TIER_F===t); });
+  var cnt=(DM_H_F===""?0:1)+(DM_STAGE_F===""?0:1)+(DM_TIER_F===""?0:1);
+  return main + filtFoldHtml("dm", sub, cnt);
 }
 function dmSpeedHtml(items){
   var n=(items||[]).length, valid=0, up=0, dn=0, vrHot=0, maUp=0, nearHi=0;
@@ -7148,18 +7207,24 @@ function dmRowHtml(it){
   var fund = [];
   if (w && w.f5 != null) fund.push('<span class="sub">5日主力 ' + fmt2(w.f5) + '亿</span>');
   if (w && w.sf != null) fund.push('<span class="sub">当日净额 <span class="' + cls(w.sf) + '">' + (Number(w.sf)>=0?"+":"") + fmt2(w.sf) + '亿</span></span>');
-  return '<div class="dm-row" data-code="' + esc(it.c) + '">'
-    + '<div class="dm-main"><div><span class="dm-nm">' + esc(it.nm) + '</span><span class="dm-code">' + esc(it.c) + "</span> " + holdTag + tierTag + poolTag + roleTag + "</div>"
+  var emDm = emNetHtml(it.c);
+  if (emDm) fund.push(emDm);
+  return '<div class="card-row" data-code="' + esc(it.c) + '">'
+    + '<div class="cr-main"><div><span class="dm-nm">' + esc(it.nm) + '</span><span class="dm-code">' + esc(it.c) + "</span> " + holdTag + tierTag + poolTag + roleTag + "</div>"
     + dmTrajHtml(it.traj) + "</div>"
-    + '<div class="dm-meta"><span>入池 ' + esc(stdDay(it.d0)) + "</span><span>第 " + (it.dayNo || 0) + " 天</span>"
+    + '<div class="cr-meta">'
+    + '<span class="cr-group in"><span>入池 ' + esc(stdDay(it.d0)) + "</span><span>第 " + (it.dayNo || 0) + " 天</span>"
     + "<span>高 " + (it.height || 0) + "板</span><span>" + esc(it.netQ || "—") + "</span>"
+    + (it.ind ? '<span class="indlk" data-board="'+esc(it.ind)+'">'+esc(it.ind)+"</span>" : "") + "</span>"
+    + '<span class="cr-group qt">'
     + (fund.length ? '<span class="dm-fund">' + fund.join("") + "</span>" : "")
-    + (it.ind ? '<span class="indlk" data-board="'+esc(it.ind)+'">'+esc(it.ind)+"</span>" : "")
     + (pos ? '<span class="dim">'+esc(pos)+"</span>" : "")
     + (condTag ? '<span class="dm-cond">'+condTag+"</span>" : "")
     + dirTag
     + '<span class="dm-px" data-k="price"><span class="dim">—</span></span>'
-    + '<span data-k="chgp"></span>' + dmStagePill(it.stage) + addBtn + "</div>"
+    + '<span data-k="chgp"></span></span>'
+    + '<span class="cr-op">' + dmStagePill(it.stage) + addBtn + "</span>"
+    + "</div>"
     + "</div>";
 }
 function dmHLabel(h){ return h>=4?"四板+":(h===3?"三板":(h===2?"二板":(h===1?"一板":(h||0)+"板"))); }
@@ -7224,7 +7289,7 @@ function renderDemon(){
     + "<div>妖股池为形态观察，分层/成妖为 T+4 事后回溯，非成妖概率、非买点；不进首选、不出买卖点、不承诺收益。"
     + (stat.small ? " 当前样本 n<40，仅陈列不下结论。" : "") + "</div></details>";
 
-  var rows = document.querySelectorAll("#view-demon .dm-row");
+  var rows = document.querySelectorAll("#view-demon .dm-row,#view-demon .card-row:not(.ev-row)");
   for (var i = 0; i < rows.length; i++){
     rows[i].onclick = function(){
       var c = this.getAttribute("data-code");
@@ -7259,6 +7324,21 @@ function evtStamp(e){
   if (e.ts) return String(e.ts);
   return "";
 }
+/* B2 事件相对时间：优先 qt(YYYYMMDDHHmm) 其次 ts 毫秒；<1 分钟「刚刚」、<60 分钟「X 分钟前」，≥1 小时留空（仅显绝对时分）；缺时间返空，不造时点 */
+function evRel(e){
+  var ms = 0;
+  if (e.qt && e.qt.length >= 12){
+    var y=+e.qt.substr(0,4), mo=+e.qt.substr(4,2)-1, d=+e.qt.substr(6,2), h=+e.qt.substr(8,2), mi=+e.qt.substr(10,2);
+    ms = new Date(y,mo,d,h,mi).getTime();
+  } else if (e.ts){ ms = Number(e.ts); }
+  if (!ms || isNaN(ms)) return "";
+  var diff = Date.now() - ms;
+  if (diff < 0) return "刚刚";
+  var min = Math.floor(diff/60000);
+  if (min < 1) return "刚刚";
+  if (min < 60) return min + " 分钟前";
+  return "";
+}
 /* N7 同票同类当日去重：键 c+type，保留时点最新一条；不设分级阈值（待规则回测），仅降噪不刷屏 */
 function evtDedup(list){
   var by = {}, order = [];
@@ -7271,6 +7351,10 @@ function evtDedup(list){
 }
 /* P2 盘中异动事件流（只读浏览）：触板 / 放量 / 破位按时间回看；时点与口径标注，不回改台账档位。
    scope=demon 只看妖股池在册事件；scope=strong 只看回踩/首阴在册事件（旧数据无 pool 字段兜底全显）。 */
+/* 事件来源池短标：与后端 collect() 的 pool 标签对应；空 pool 不显，不臆造。 */
+function evPoolTag(p){
+  return {pullback:"回踩", shouyin:"首阴", cyb:"创业", low:"低价", demon:"妖股"}[p] || "";
+}
 function renderEvents(){ renderEventsInto("dm-ev-meta", "dm-ev-rows", "demon"); }
 function renderEventsInto(metaId, boxId, scope){
   var ev = (STRONG && STRONG.events) || [];
@@ -7293,18 +7377,40 @@ function renderEventsInto(metaId, boxId, scope){
     volume: ["量", "volume", "量比≥2.0 放量"],
     break:  ["破", "break", "跌破入榜日MA5"]
   };
-  box.innerHTML = ev.map(function(e){
-    var t = T[e.type] || [e.type, "", ""];
-    var col = (Number(e.chgp) || 0) >= 0 ? "var(--red)" : "var(--blue)";
-    var vr = (e.vr == null) ? "—" : "量比 " + Number(e.vr).toFixed(2);
-    return '<div class="dm-row" data-code="' + esc(e.c) + '">'
-      + '<span class="dm-chip ' + t[1] + '">' + t[0] + '</span>'
-      + '<span class="dm-main"><div class="dm-nm">' + esc(e.nm || "") + '<span class="dm-code">' + esc(e.c) + '</span></div>'
-      + (t[2] ? '<div class="dm-ev-cond">' + esc(t[2]) + '</div>' : '') + '</span>'
-      + '<span class="dm-meta"><span class="dm-ev-time">' + evTime(e) + '</span>'
-      + '<span style="color:' + col + '">' + pct(e.chgp) + '</span><span>' + vr + '</span></span></div>';
+  // 同票多事件合并一行：类型 chip 并列，主信息（名称/现价/涨幅/量比/时点）取最新一条；组间按最新时点倒序。
+  var byCode = {}, order = [];
+  ev.forEach(function(e){
+    var k = e.c || "";
+    if (!byCode[k]){ byCode[k] = {rep:e, types:[], stamp:evtStamp(e)}; order.push(k); }
+    var g = byCode[k];
+    if (evtStamp(e) > g.stamp){ g.rep = e; g.stamp = evtStamp(e); }
+    if (g.types.indexOf(e.type) < 0) g.types.push(e.type);
+  });
+  var groups = order.map(function(k){ return byCode[k]; });
+  groups.sort(function(a,b){ return b.stamp > a.stamp ? 1 : (b.stamp < a.stamp ? -1 : 0); });
+  box.innerHTML = groups.map(function(g){
+    var rep = g.rep;
+    var tlist = g.types.map(function(x){ return T[x] || [x, "", ""]; });
+    var chips = tlist.map(function(t){ return '<span class="dm-chip ' + t[1] + '">' + t[0] + '</span>'; }).join("");
+    var conds = tlist.map(function(t){ return t[2]; }).filter(Boolean);
+    var cond = conds.join("；");
+    var pl = evPoolTag(rep.pool);
+    var poolTag = pl ? '<span class="ev-pool">' + esc(pl) + '</span>' : "";
+    var col = (rep.chgp == null || rep.chgp === "") ? "var(--t2)" : ((Number(rep.chgp) || 0) >= 0 ? "var(--red)" : "var(--blue)");
+    var px = (rep.p == null || rep.p === "") ? "—" : Number(rep.p).toFixed(2);
+    var vr = (rep.vr == null) ? "—" : "量比 " + Number(rep.vr).toFixed(2);
+    var rel = evRel(rep);
+    var tip = cond ? ' title="' + esc(cond) + '"' : "";
+    return '<div class="card-row ev-row" data-code="' + esc(rep.c) + '">'
+      + '<span class="ev-chips">' + chips + '</span>'
+      + '<div class="cr-main"><div class="dm-nm">' + esc(rep.nm || "") + '<span class="dm-code">' + esc(rep.c) + '</span>' + poolTag + '</div>'
+      + (cond ? '<div class="dm-ev-cond"' + tip + '>' + esc(cond) + '</div>' : '') + '</div>'
+      + '<div class="cr-meta"><span class="dm-ev-time">' + evTime(rep) + '</span>'
+      + (rel ? '<span class="ev-rel">' + esc(rel) + '</span>' : '')
+      + '<span class="ev-price">' + px + '</span>'
+      + '<span style="color:' + col + '">' + pct(rep.chgp) + '</span><span>' + vr + '</span></div></div>';
   }).join("");
-  var rows = box.querySelectorAll(".dm-row");
+  var rows = box.querySelectorAll(".card-row");
   for (var i = 0; i < rows.length; i++){
     rows[i].onclick = function(){
       var c = this.getAttribute("data-code");
@@ -7334,6 +7440,46 @@ function stTierMeta(t){
   return M[t] || null;
 }
 /* 按 code 回查强榜两桶 / 妖股在册行；详情观察要点优先取在榜行位置/资金/节奏字段，回查不到再退回 DET。只读回显，不改台账。 */
+/* 盘中派生快照（intraday.watch）在册对象；缺档返 null，不补空壳 */
+function intraWatch(code){
+  var w = (STRONG && STRONG.intraday && STRONG.intraday.watch) || {};
+  return w[code] || null;
+}
+/* 盘中派生快照（intraday.watch）末根 last；与台账 f5/sf 分栏，缺档返空对象，不补 0 */
+function intraLast(code){
+  var x = intraWatch(code);
+  return (x && x.last) ? x.last : {};
+}
+/* B4 在册票盘中迷你走势：取 intraday.watch[code].traj 实时点(ts/p/chgp/vr)，≥2 个有效价点画折线；单点/缺档返空，不用台账历史轨迹冒充盘中 */
+function stTrajMini(code){
+  var x = intraWatch(code);
+  var traj = x && x.traj;
+  if (!traj || !traj.length) return "";
+  var pts = traj.map(function(t){ return {p:Number(t.p), chgp:t.chgp}; })
+    .filter(function(q){ return !isNaN(q.p) && q.p > 0; });
+  if (pts.length < 2) return "";
+  var W=Math.min(pts.length*14,140), H=18, pad=2;
+  var min=Math.min.apply(null,pts.map(function(q){return q.p;}));
+  var max=Math.max.apply(null,pts.map(function(q){return q.p;}));
+  var rng=(max-min)===0?1:(max-min);
+  var X=function(i){ return pad+(W-2*pad)*i/(pts.length-1); };
+  var Y=function(v){ return H-pad-(H-2*pad)*(v-min)/rng; };
+  var last=pts[pts.length-1], prev=pts[pts.length-2];
+  var col=last.p>=prev.p?"var(--red)":"var(--blue)";
+  var poly=pts.map(function(q,i){ return X(i).toFixed(1)+","+Y(q.p).toFixed(1); }).join(" ");
+  var circles=pts.map(function(q,i){
+    var tip=esc("价 "+q.p.toFixed(2)+(q.chgp==null?"":"  "+Number(q.chgp).toFixed(2)+"%"));
+    return '<circle cx="'+X(i).toFixed(1)+'" cy="'+Y(q.p).toFixed(1)+'" r="2.2" fill="'+col+'"><title>'+tip+'</title></circle>';
+  }).join("");
+  return '<svg class="dm-traj-svg st-mini-traj" viewBox="0 0 '+W+' '+H+'" width="'+W+'" height="'+H+'">'
+    +'<polyline points="'+poly+'" fill="none" stroke="'+col+'" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="round"/>'+circles+'</svg>';
+}
+/* 盘中主力净额子格：东财大单口径（超大单+大单）盘中累计，非席位净额；与盘后产线当日净额分栏，缺档留空 */
+function emNetHtml(code){
+  var em = intraLast(code);
+  if (em.emNet == null) return "";
+  return '<span class="sub" title="东财大单口径（超大单+大单）盘中累计，非席位净额；与盘后产线当日净额分栏，时点以行情快照为准">盘中主力 <span class="'+cls(em.emNet)+'">'+(Number(em.emNet)>=0?"+":"")+fmt2(em.emNet)+'亿</span></span>';
+}
 function stWatchRow(code){
   if(!STRONG || !code) return null;
   var segs=[["pullback","rows","code"],["shouyin","rows","code"]];
@@ -7375,6 +7521,17 @@ function stCompareCell(r){
 
 /* P0：浏览层排序/筛选状态（只改陈列组织，不改榜单入选/分类/排序口径） */
 var ST_SORT = "", ST_BOARD = "", F_TIER = "";
+/* A3 次级筛选组折叠开关（内存态，默认收起）；只折叠既有控件，不新增/删除筛选条件 */
+var FILT_OPEN = {};
+/* A3 次级 chips 折叠条：body 为次组既有 chips；cnt 为次组当前已选枚数，回显在折叠条上 */
+function filtFoldHtml(key, body, cnt){
+  if (!body) return "";
+  var open = !!FILT_OPEN[key];
+  return '<span class="filt-fold">'
+    + '<button type="button" class="filt-toggle' + (cnt > 0 ? " on" : "") + '" data-filt="' + key + '">'
+    + '更多筛选 ' + (open ? "▾" : "▸") + (cnt > 0 ? ' <span class="filt-cnt">' + cnt + "</span>" : "") + "</button>"
+    + '<span class="filt-body"' + (open ? "" : " hidden") + ">" + body + "</span></span>";
+}
 function stNum(v){ return (v == null || v === "") ? NaN : Number(v); }
 function stApplyFilter(rows){
   var a = (rows || []).slice();
@@ -7431,11 +7588,13 @@ function stFiltHtml(all){
   var h = chip("board", "", "全部板块", ST_BOARD === "");
   boards.forEach(function(b){ h += chip("board", b, b, ST_BOARD === b); });
   var th = Object.keys(tiers).sort();
+  var sub = "";
   if (th.length){
-    h += '<span class="std-sub" style="margin-left:6px">梯队</span>';
-    h += chip("tier", "", "全部", F_TIER === "");
-    th.forEach(function(t){ h += chip("tier", t, t + " 档", F_TIER === t); });
+    sub += '<span class="std-sub" style="margin-left:6px">梯队</span>';
+    sub += chip("tier", "", "全部", F_TIER === "");
+    th.forEach(function(t){ sub += chip("tier", t, t + " 档", F_TIER === t); });
   }
+  h += filtFoldHtml("st", sub, F_TIER === "" ? 0 : 1);
   return h;
 }
 /* 标签格默认只露前 2 枚，多余折成 +N；全量标签在行 title 悬停兜底，不换行撑高 */
@@ -7488,9 +7647,12 @@ function stRowHtml(r, i){
     + '<div class="st-tags" title="' + esc((r.tags || []).join(' · ') + (r.hot_fund ? ' · 资金确认' : '')) + '">' + poolTag + tags + fund + '</div>'
     + '<div>' + (ovt ? '<span class="ovt '+ovt[1]+'">'+ovt[0]+'</span>' : '—') + '</div>'
     + '<div>' + stCompareCell(r) + '</div></div>';
+  var mini = stTrajMini(r.code);
   var sub = '<div class="strow st-sub' + (pool ? " pool" : " nopool") + '" data-code="' + esc(r.code) + '">'
     + '<span class="sub">5日主力 ' + (r.f5 == null ? "—" : Number(r.f5).toFixed(2)) + '亿</span>'
     + '<span class="sub">当日净额 <span class="' + cls(r.sf) + '">' + (r.sf == null ? "—" : Number(r.sf).toFixed(2) + "亿") + '</span></span>'
+    + emNetHtml(r.code)
+    + (mini ? '<span class="sub st-mini" title="盘中实时走势（在册轨迹点）">' + mini + '</span>' : '')
     + '<span class="sub">3日 <span class="' + cls(r.n3) + '">' + (r.n3 == null ? "—" : Number(r.n3).toFixed(2)) + '</span> · 5日 <span class="' + cls(r.n5) + '">' + (r.n5 == null ? "—" : Number(r.n5).toFixed(2)) + '</span></span>'
     + '<span class="sub">量比 ' + (r.vr == null ? "—" : Number(r.vr).toFixed(2)) + '</span>'
     + '<span class="sub">20日均额 ' + (r.amt == null ? "—" : Number(r.amt).toFixed(2) + "亿") + '</span>'
@@ -8223,6 +8385,7 @@ function cybRowHtml(r,i,risk){
     +'<span class="sub">距MA5 '+(r.ma5d==null?"—":pct(r.ma5d))+'</span>'
     +'<span class="sub">题材 '+esc(themeName)+'</span>'
     +'<span class="sub">5日主力 '+(r.f5==null?"—":Number(r.f5).toFixed(2)+"亿")+'</span>'
+    + emNetHtml(r.code)
     +(pool?'<span class="st-add in">已在池</span>':'<span class="sub">不在观察池</span>')
     +'</div>';
   var main='<div class="strow cybrow '+(risk?"cyb-risk ":"")+(pool?"pool":"nopool")+'" data-code="'+esc(r.code)+'" title="'+(pool?"点进个股详情":"该票不在当前观察池，仅形态观察")+'">'
@@ -8838,6 +9001,61 @@ function mpctOr(v){
 }
 function msegNow(){ return (MNY.data && MNY.data.seg) ? MNY.data.seg : MNY.seg; }
 function mwinNow(){ return (MNY.data && MNY.data.win) ? MNY.data.win : MNY.win; }
+/* C2 列显隐：按视图/段记忆次要列勾选；核心列常驻不可关。只调陈列，不改入选/排序/口径；导出仍全列。 */
+var MCOLV = {}, MCOLV_K = "v4.mcol.v1";
+try { MCOLV = JSON.parse(localStorage.getItem(MCOLV_K) || "{}") || {}; } catch(e){ MCOLV = {}; }
+function mColKey(){ var s = msegNow(); return (s === "today") ? (mwinNow() > 1 ? "multi" : "today") : s; }
+function mColOn(k){ var s = MCOLV[mColKey()]; return !s || s[k] !== 0; }
+function mColSet(k, on){
+  var key = mColKey();
+  if (!MCOLV[key]) MCOLV[key] = {};
+  if (on) delete MCOLV[key][k]; else MCOLV[key][k] = 0;
+  try { localStorage.setItem(MCOLV_K, JSON.stringify(MCOLV)); } catch(e){}
+}
+/* 该段是否有可收折的次要列（seat/tac 列少，不进列菜单） */
+function mColToggleable(){
+  var cs = mcols();
+  for (var i=0;i<cs.length;i++) if (!cs[i].core && cs[i].k !== "x") return true;
+  return false;
+}
+/* C2 列菜单：列出当前段列，核心列常驻禁用；次要列勾选即显隐，记忆按段存 */
+function mColsPopHtml(){
+  var cs = mcols(), h = "";
+  for (var i=0;i<cs.length;i++){
+    var c = cs[i];
+    if (c.k === "x") continue;
+    var core = !!c.core, on = mColOn(c.k);
+    h += '<label class="mcol-item' + (core ? " core" : "") + '">'
+      + '<input type="checkbox" data-colk="' + c.k + '" ' + (on ? "checked" : "") + (core ? " disabled" : "") + ">"
+      + "<span>" + esc(c.t) + "</span>" + (core ? '<i class="dim">常驻</i>' : "")
+      + "</label>";
+  }
+  return h;
+}
+function mColsPopToggle(){
+  var pop = $("mcols-pop"), btn = $("mcols-btn");
+  if (!pop || !btn) return;
+  if (pop.hidden){
+    pop.innerHTML = mColsPopHtml();
+    pop.hidden = false;
+  } else {
+    pop.hidden = true;
+  }
+}
+/* 行体后置：按 mcols 顺序对齐主行格，隐藏列同格 display:none（展开卡在主行之后，不受影响） */
+function mColApply(){
+  var cs = mcols();
+  var rows = $("mbody") ? $("mbody").querySelectorAll(".mrow") : [];
+  for (var ri=0;ri<rows.length;ri++){
+    var cells = rows[ri].children;
+    for (var i=0;i<cs.length && i<cells.length;i++){
+      var c = cs[i];
+      var off = c.k !== "x" && !mColOn(c.k);
+      cells[i].setAttribute("data-col", c.k);
+      cells[i].classList.toggle("hide", off);
+    }
+  }
+}
 /** 迷你资金柱：inputs 是逐上榜日的净额（万元，正买负卖），宽 60 高 16。
  *  只画有上榜的日子，不补零——补零会画出一排"平"的假象，让人以为那几天没上榜等于不买不卖。
  *  尺子按自身最大绝对值归一，所以两根柱子之间只能比方向与相对高低，不能跨票比大小。 */
@@ -8878,15 +9096,15 @@ function mspark(arr){
 function mcols(){
   // T-79：全市场榜只给绝对值，不做净额÷成交额（那个比值会让小盘票天然占优）
   if (msegNow() === "all") return [
-    {k:"c",t:"代码",w:"62"},
-    {k:"nm",t:"名称",w:"104"},
-    {k:"ind",t:"板块",w:"132"},
+    {k:"c",t:"代码",w:"62",core:1},
+    {k:"nm",t:"名称",w:"104",core:1},
+    {k:"ind",t:"板块",w:"132",core:1},
     // T-111：先给价，再给涨跌——只看"涨了 10%"不知道它是在 5 块还是 500 块
-    {k:"px",t:"现价",w:"62",r:1},
-    {k:"chg",t:"涨跌",w:"66",r:1},
-    {k:"net",t:"主力净额",w:"88",r:1},
+    {k:"px",t:"现价",w:"62",r:1,core:1},
+    {k:"chg",t:"涨跌",w:"66",r:1,core:1},
+    {k:"net",t:"主力净额",w:"88",r:1,core:1},
     // 净额占市值（%）：跨市值可比的"买了它多大一块"，不是"占成交额"
-    {k:"np",t:"净额/市值",w:"76",r:1},
+    {k:"np",t:"净额/市值",w:"76",r:1,core:1},
     {k:"vr",t:"量比",w:"54",r:1},
     {k:"mcap",t:"总市值",w:"76",r:1},
     {k:"amt",t:"成交额",w:"74",r:1},
@@ -8914,9 +9132,9 @@ function mcols(){
     {k:"top",t:"谁在做（按金额）",w:"1fr",ns:1}
   ];
   if (msegNow() === "board") return [
-    {k:"bk",t:"板块",w:"1fr"},
-    {k:"n",t:"上榜只",w:"66",r:1},
-    {k:"net",t:"净买",w:"88",r:1},
+    {k:"bk",t:"板块",w:"1fr",core:1},
+    {k:"n",t:"上榜只",w:"66",r:1,core:1},
+    {k:"net",t:"净买",w:"88",r:1,core:1},
     {k:"org",t:"机构",w:"82",r:1},
     {k:"north",t:"北向",w:"82",r:1},
     {k:"you",t:"游资营业部",w:"92",r:1},
@@ -8924,11 +9142,11 @@ function mcols(){
     {k:"top",t:"净买最重",w:"150"}
   ];
   if (mwinNow() > 1) return [
-    {k:"c",t:"代码",w:"58"},
-    {k:"nm",t:"名称",w:"84"},
-    {k:"bk",t:"板块",w:"1fr"},
-    {k:"px",t:"现价",w:"62",r:1},
-    {k:"net",t:"净买",w:"84",r:1},
+    {k:"c",t:"代码",w:"58",core:1},
+    {k:"nm",t:"名称",w:"84",core:1},
+    {k:"bk",t:"板块",w:"1fr",core:1},
+    {k:"px",t:"现价",w:"62",r:1,core:1},
+    {k:"net",t:"净买",w:"84",r:1,core:1},
     {k:"org",t:"机构",w:"76",r:1},
     {k:"north",t:"北向",w:"76",r:1},
     {k:"you",t:"游资营业部",w:"92",r:1},
@@ -8939,15 +9157,15 @@ function mcols(){
     {k:"chg",t:"最近涨幅",w:"74",r:1}
   ];
   return [
-    {k:"c",t:"代码",w:"58"},
-    {k:"nm",t:"名称",w:"84"},
+    {k:"c",t:"代码",w:"58",core:1},
+    {k:"nm",t:"名称",w:"84",core:1},
     // T-84：只看"哪只票净买最多"看不出钱在往哪条线走，板块归属是这个榜缺的最后一块
-    {k:"ind",t:"板块",w:"96"},
-    {k:"px",t:"现价",w:"62",r:1},
-    {k:"chg",t:"涨幅",w:"58",r:1},
+    {k:"ind",t:"板块",w:"96",core:1},
+    {k:"px",t:"现价",w:"62",r:1,core:1},
+    {k:"chg",t:"涨幅",w:"58",r:1,core:1},
     // 距20线：收盘相对 MA20 的偏离（%）。榜单里唯一的"位置"信息，决定追不追得动
     {k:"m20",t:"距20线",w:"62",r:1},
-    {k:"net",t:"净买",w:"82",r:1},
+    {k:"net",t:"净买",w:"82",r:1,core:1},
     // 10日：过去 10 个交易日内上榜日的净额序列，不是连续 10 天。数组不能排序
     {k:"sp",t:"10日",w:"66",ns:1},
     {k:"amt",t:"成交",w:"80",r:1},
@@ -8956,17 +9174,19 @@ function mcols(){
     {k:"brk",t:"营业部",w:"76",r:1},
     {k:"top1",t:"单席",w:"52",r:1},
     {k:"lb",t:"板",w:"36",r:1},
-    {k:"why",t:"上榜原因",w:"1fr"}
+    {k:"why",t:"上榜原因",w:"1fr",core:1}
   ];
 }
 function mheadHtml(){
   var cs = mcols(), h = "", w = [];
   for (var i=0;i<cs.length;i++){
     var c = cs[i];
+    var off = (c.k !== "x") && !mColOn(c.k);
     // 列宽写成 "58" 这种裸数字要补 px：grid-template-columns 认 "58px"，不认 "58"
-    w.push(/^[0-9]+$/.test(c.w) ? (c.w + "px") : c.w);
+    // 隐藏列轨道写 0px，表头/行体同格一并 display:none，后续格不占位、不错位
+    w.push(off ? "0px" : (/^[0-9]+$/.test(c.w) ? (c.w + "px") : c.w));
     var on = (c.k === MNY.sort);
-    h += '<div class="'+(c.r?"r ":"")+(on?"sort":"")+'" data-k="'+c.k+'">'
+    h += '<div class="'+(c.r?"r ":"")+(on?"sort ":"")+(off?"hide ":"")+'" data-k="'+c.k+'" data-col="'+c.k+'">'
        + esc(c.t) + (on ? (MNY.desc ? " ↓" : " ↑") : "") + '</div>';
   }
   var el = $("mhead");
@@ -9634,12 +9854,13 @@ function renderMoney(){
         + '<div class="r ' + cls(r.brk) + '">' + mcell(r.brk) + '</div>'
         + '<div class="r">' + (r.top1>=0 ? Math.round(r.top1*100)+"%" : "—") + '</div>'
         + '<div class="r">' + (r.lb!=null && r.lb>=0 ? r.lb : "—") + '</div>'
-        + '<div class="mut">' + esc(r.why || "") + '</div>'
+        + '<div class="mut" title="' + esc(r.why || "") + '">' + (r.why ? esc(r.why) : "—") + '</div>'
         + '</div>';
       if (on) h += mBuySell(r);
     }
   }
   $("mbody").innerHTML = h;
+  mColApply();
   MSMROWS = [];
   var rows = $("mbody").children;
   for (var j=0;j<rows.length;j++){
@@ -9807,6 +10028,7 @@ function renderMoneyAll(){
     appendQuad(botArr, ["up_out", "down_out", "na"], "价涨流出背离 / 价跌流出");
   }
   $("mbody").innerHTML = h;
+  mColApply();
   MSMROWS = [];
   var rows = $("mbody").children;
   for (var j=0;j<rows.length;j++){
@@ -9880,6 +10102,7 @@ function mnySeg(s){
   $("mwin").style.display = (s === "today") ? "flex" : "none";
   // T-111：表内过滤条只服务全市场榜（5000 只里 top/bot 30 之外没有入口）
   if ($("mfilt")) $("mfilt").hidden = (s !== "all");
+  if ($("mcols-pop")) $("mcols-pop").hidden = true;
   loadMoney();
 }
 function mnyWin(w){
@@ -9896,6 +10119,32 @@ function bindMoney(){
   var wn = document.querySelectorAll("#mwin .wn");
   for (var j=0;j<wn.length;j++){
     wn[j].onclick = function(){ mnyWin(this.getAttribute("data-w")); };
+  }
+  // C2 列显隐菜单：仅在有次要列的段显示；勾选只调陈列，导出仍全列
+  var cBtn = $("mcols-btn"), cPop = $("mcols-pop");
+  if (cBtn && cPop){
+    cBtn.onclick = function(ev){
+      ev.stopPropagation();
+      if (!mColToggleable()){ toast("这一段列少，暂不收折", true); return; }
+      mColsPopToggle();
+    };
+    cPop.onchange = function(ev){
+      var it = ev.target.closest ? ev.target.closest(".mcol-item") : null;
+      var inp = it ? it.querySelector("input[data-colk]") : null;
+      if (!inp) return;
+      var k = inp.getAttribute("data-colk");
+      var cs = mcols(), col = null;
+      for (var ci=0;ci<cs.length;ci++) if (cs[ci].k === k) col = cs[ci];
+      if (!col || col.core) return;
+      mColSet(k, inp.checked);
+      renderMoney();
+      cPop.innerHTML = mColsPopHtml();
+    };
+    document.addEventListener("click", function(ev){
+      if (cPop.hidden) return;
+      if (!ev.target.closest) return;
+      if (!ev.target.closest("#mcols-pop") && ev.target !== cBtn) cPop.hidden = true;
+    });
   }
   // T-111：表内过滤只筛已取到的那 60 行，不发请求、不改口径
   var mq = $("mallq");
@@ -9914,6 +10163,7 @@ function switchView(v){
   for (var i=0;i<tabs.length;i++){
     tabs[i].classList.toggle("on", tabs[i].getAttribute("data-v") === v);
   }
+  if (typeof syncNavMore === "function") syncNavMore();
   $("view-watch").hidden = (v !== "watch");
   $("view-detail").hidden = (v !== "detail");
   $("view-pick").hidden  = (v !== "pick");
@@ -9951,6 +10201,15 @@ function switchView(v){
   // 换页后右栏才可见，这时候才知道内容有没有溢出、要不要给底边压暗
   setTimeout(function(){ applyFold(); }, 0);
   memSave();                         // T-110：记下停在哪一页
+}
+
+/* C1：「更多」下拉态同步——当前停在复盘/设置时按钮高亮；切走即收起菜单 */
+function syncNavMore(){
+  var b = $("navmore-btn");
+  if (!b) return;
+  b.classList.toggle("on", VIEWCUR === "review" || VIEWCUR === "set");
+  var m = $("navmore-menu");
+  if (m) m.hidden = true;
 }
 
 /* ---------------- 交互 ---------------- */
@@ -10035,6 +10294,24 @@ function bind(){
   for (var ti=0;ti<tabs.length;ti++){
     tabs[ti].onclick = function(){ switchView(this.getAttribute("data-v")); };
   }
+  /* C1：更多下拉开合；菜单项复用原 .tab click，走既有 switchView 路由与高亮 */
+  (function(){
+    var more = $("navmore"), btn = $("navmore-btn"), menu = $("navmore-menu");
+    if (!more || !btn) return;
+    btn.onclick = function(ev){ ev.stopPropagation(); if (menu) menu.hidden = !menu.hidden; };
+    var its = menu ? menu.querySelectorAll(".navmore-it") : [];
+    for (var k=0;k<its.length;k++){
+      its[k].onclick = function(ev){
+        ev.stopPropagation();
+        var v = this.getAttribute("data-v");
+        var t = document.querySelector('.tab[data-v="' + v + '"]');
+        if (t) t.click();
+      };
+    }
+    document.addEventListener("click", function(ev){
+      if (menu && !menu.hidden && !more.contains(ev.target)) menu.hidden = true;
+    });
+  })();
   $("q").oninput = qLocate;
   if ($("qhint")) $("qhint").onclick = function(ev){
     var t = ev.target;
@@ -12914,6 +13191,7 @@ function renderBoardLive(){
   }).join("");
   var h='<div class="bl-head">盘中板块聚合 · 截至 '+(qt||"—")
     +'<span class="dim">　等权涨幅均值 / 上涨占比 / 成交合计；主力净额无源，见下方收盘快照</span>'
+    +'<span class="dim">　共 '+boards.length+' 个板块 · 按当前排序取前 '+top.length+'</span>'
     +'<span class="bl-sorts">'+tabs+'</span></div>';
   h+='<div class="bl-grid">';
   top.forEach(function(b){
