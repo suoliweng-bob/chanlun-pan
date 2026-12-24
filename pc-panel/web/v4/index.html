@@ -255,6 +255,8 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 /* C1：强势页低频子 tab（题材链/跨批对照）收进「更多」下拉，常驻项保留原 .stab 路由与高亮 */
 .stmore{position:relative;flex:0 0 auto}
 .stmore-menu{position:absolute;top:24px;left:0;z-index:60;min-width:104px;overflow:hidden;display:flex;flex-direction:column;gap:2px;padding:4px;background:var(--panel2);border:1px solid var(--line2);border-radius:4px;box-shadow:0 4px 14px rgba(0,0,0,.45)}
+/* display:flex 会盖掉 UA 的 [hidden]{display:none}，补一条兜底，避免收起后浮层仍盖住内容 */
+.stmore-menu[hidden],.navmore-menu[hidden]{display:none}
 .stmore-menu.pop-up,.navmore-menu.pop-up{top:auto;bottom:4px}
 .stmore-menu .stab{background:transparent;border-radius:3px;white-space:nowrap}
 .stmore-menu .stab.on{color:var(--gold)}
@@ -303,7 +305,9 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 .ovt.q-downout{color:var(--red);border:1px solid var(--red)}
 /* ---------- 妖股池（独立观察，与强榜三池隔离） ---------- */
 .dm-stacks{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:2px}
-.dm-stack{display:inline-flex;align-items:center;gap:6px;height:22px;padding:0 10px;border-radius:3px;background:var(--panel3);font-size:11px;color:var(--t2)}
+.dm-stack{display:inline-flex;align-items:center;gap:6px;height:22px;padding:0 10px;border-radius:3px;background:var(--panel3);font-size:11px;color:var(--t2);cursor:pointer;user-select:none;border:1px solid transparent}
+.dm-stack:hover{color:var(--t1)}
+.dm-stack.on{color:var(--gold);border-color:var(--gold)}
 .dm-stack b{font-weight:600;color:var(--t1)}
 .dm-row{display:flex;align-items:center;gap:10px;padding:5px 6px;border-bottom:1px solid rgba(255,255,255,.04);cursor:pointer}
 .dm-row:hover{background:var(--panel2)}
@@ -386,6 +390,7 @@ details.dm-avoid[open]>summary::before{content:"▾"}
 .stnote-det div{margin-top:4px;color:var(--t3)}
 /* P0：今日段速读条 + 浏览层排序/筛选控件 + 行内入池 */
 .st-speed{display:flex;flex-wrap:wrap;gap:4px 12px;padding:1px 2px 3px;font-size:10.5px;color:var(--t2)}
+.st-speed .kv{display:inline-flex;align-items:baseline;justify-content:flex-start;height:auto;gap:4px}
 .st-speed .kv b{color:var(--t1);font-weight:600}
 .st-ctl{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;padding:1px 0 4px}
 .st-sel{height:22px;background:var(--panel3);color:var(--t2);border:1px solid var(--line2);border-radius:3px;font-size:11px;padding:0 6px;cursor:pointer}
@@ -886,7 +891,7 @@ html[data-theme="light"] .logbox .ln{color:#3C4A5A}
    "潮宏基"被截成"潮…"——名字是这一屏最不能省的东西，宁可一行少放两格。 */
 /* 12.42：一行里多了「超额 / 占板」两小字，190px 装不下会被挤成省略号，
    所以最小列宽抬到 245；窄屏时列数变少、行数变多，但不出现截断。 */
-.bwg{display:grid;grid-template-columns:repeat(auto-fill,minmax(272px,1fr));gap:3px 8px}
+.bwg{display:grid;grid-template-columns:repeat(auto-fill,minmax(288px,1fr));gap:3px 10px}
 /* 12.7：热度分拆成四项百分位。一个 87 分可能是"涨停堆的"，也可能是"普涨堆的"，
    这两种在短线里完全不是一回事，所以把加权前的四项摆出来给人自己看。 */
 .cmp{display:flex;flex-wrap:wrap;align-items:center;gap:5px 16px;font-size:11px;color:var(--t2);
@@ -919,11 +924,11 @@ html[data-theme="light"] .logbox .ln{color:#3C4A5A}
 .shp.td{border-left-color:#31547A}
 .shp.st{margin-top:-3px;border-left-color:#3C4A58}
 .shp.fz{border-left-color:#2F5340}
-.bc{display:flex;align-items:baseline;gap:4px;padding:2px 4px;border-radius:3px;cursor:pointer;
-    font-size:11.5px;line-height:1.5;overflow:hidden}
+.bc{display:flex;align-items:baseline;gap:2px 6px;padding:2px 4px;border-radius:3px;cursor:pointer;
+    font-size:11.5px;line-height:1.5;overflow:hidden;flex-wrap:wrap;row-gap:1px}
 .bc:hover{background:#18212B}
 .bc .c{color:var(--t3);font-family:var(--mono,monospace);font-size:10.5px}
-.bc .n{color:var(--t1);flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bc .n{color:var(--t1);flex:1 1 45%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .bw .bz{font-size:10px;color:#5F6E7E}
 .bc .p{font-variant-numeric:tabular-nums}
 .bc .px{color:var(--t1);font-variant-numeric:tabular-nums;font-size:11px}
@@ -1205,6 +1210,7 @@ html[data-theme="light"] .logbox .ln{color:#3C4A5A}
 /* C2 列显隐：隐藏列表头/行体同格 display:none；轨道宽在 mheadHtml 置 0px */
 .mnyhd>div.hide,.mrow>div.hide{display:none!important}
 .mcols-pop{position:absolute;right:10px;top:34px;z-index:40;min-width:150px;max-height:min(70vh,calc(100vh - 80px));overflow-y:auto;overflow-x:hidden;padding:8px 10px;background:var(--panel2);border:1px solid var(--line2);border-radius:4px;box-shadow:0 4px 14px rgba(0,0,0,.45);display:flex;flex-direction:column;gap:6px}
+.mcols-pop[hidden]{display:none}
 .mcols-pop.pop-up{top:auto;bottom:4px}
 .mcols-pop::-webkit-scrollbar{width:8px}
 .mcols-pop::-webkit-scrollbar-thumb{background:var(--line2);border-radius:4px}
@@ -6509,6 +6515,15 @@ function bindAdd(){
     else if(f==="h"){ DM_H_F=(DM_H_F===v)?"":v; }
     dmSave(); dmCtlSync(); renderDemon();
   });
+  /* 顶部状态块与下方状态 chips 共用 DM_STAGE_F，点击即按该阶段过滤、再点取消 */
+  var dmStacks=$("dm-stacks");
+  if(dmStacks) dmStacks.addEventListener("click", function(ev){
+    var c=ev.target.closest?ev.target.closest(".dm-stack"):null;
+    if(!c) return;
+    var v=c.getAttribute("data-v");
+    DM_STAGE_F=(DM_STAGE_F===v)?"":v;
+    dmSave(); dmCtlSync(); renderDemon();
+  });
   // ---- T-95 轻预览抽屉的按钮 ----
   if ($("pd-close")) $("pd-close").onclick = closeBrief;
   if ($("pd-watch")) $("pd-watch").onclick = function(){ pdPool("watch"); };
@@ -7450,7 +7465,7 @@ function renderDemon(){
   var stacks = stat.byStage || {};
   var stackHtml = ["active", "strong", "warn", "archived"].map(function(k){
     var m = DM_STAGE[k];
-    return '<span class="dm-stack">' + m.t + " <b>" + (stacks[k] || 0) + "</b></span>";
+    return '<span class="dm-stack'+(DM_STAGE_F===k?" on":"")+'" data-f="stage" data-v="'+k+'">' + m.t + " <b>" + (stacks[k] || 0) + "</b></span>";
   }).join("");
   $("dm-stacks").innerHTML = stackHtml;
 
@@ -9515,20 +9530,20 @@ function mspark(arr){
 function mcols(){
   // T-79：全市场榜只给绝对值，不做净额÷成交额（那个比值会让小盘票天然占优）
   if (msegNow() === "all") return [
-    {k:"c",t:"代码",w:"62",core:1},
-    {k:"nm",t:"名称",w:"104",core:1},
-    {k:"ind",t:"板块",w:"132",core:1},
+    {k:"c",t:"代码",w:"58",core:1},
+    {k:"nm",t:"名称",w:"126",core:1},
+    {k:"ind",t:"板块",w:"106",core:1},
     // T-111：先给价，再给涨跌——只看"涨了 10%"不知道它是在 5 块还是 500 块
-    {k:"px",t:"现价",w:"62",r:1,core:1},
-    {k:"chg",t:"涨跌",w:"66",r:1,core:1},
-    {k:"net",t:"主力净额",w:"88",r:1,core:1},
+    {k:"px",t:"现价",w:"58",r:1,core:1},
+    {k:"chg",t:"涨跌",w:"62",r:1,core:1},
+    {k:"net",t:"主力净额",w:"82",r:1,core:1},
     // 净额占市值（%）：跨市值可比的"买了它多大一块"，不是"占成交额"
-    {k:"np",t:"净额/市值",w:"76",r:1,core:1},
-    {k:"vr",t:"量比",w:"54",r:1},
-    {k:"mcap",t:"总市值",w:"76",r:1},
-    {k:"amt",t:"成交额",w:"74",r:1},
-    {k:"turn",t:"换手",w:"60",r:1},
-    {k:"amp",t:"振幅",w:"58",r:1},
+    {k:"np",t:"净额/市值",w:"70",r:1,core:1},
+    {k:"vr",t:"量比",w:"50",r:1},
+    {k:"mcap",t:"总市值",w:"72",r:1},
+    {k:"amt",t:"成交额",w:"70",r:1},
+    {k:"turn",t:"换手",w:"56",r:1},
+    {k:"amp",t:"振幅",w:"54",r:1},
     {k:"x",t:"",w:"1fr"}
   ];
   if (msegNow() === "seat") return [
@@ -10733,6 +10748,7 @@ function bind(){
         var v = this.getAttribute("data-v");
         var t = document.querySelector('.tab[data-v="' + v + '"]');
         if (t) t.click();
+        if (menu) menu.hidden = true;
       };
     }
     document.addEventListener("click", function(ev){
