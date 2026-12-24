@@ -252,6 +252,12 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 .stab{height:22px;line-height:22px;padding:0 10px;border-radius:3px;cursor:pointer;color:var(--t2);background:var(--panel3);border:1px solid transparent;font-size:12px;user-select:none}
 .stab:hover{color:var(--t1)}
 .stab.on{color:var(--gold);border-color:var(--line2)}
+/* C1：强势页低频子 tab（题材链/跨批对照）收进「更多」下拉，常驻项保留原 .stab 路由与高亮 */
+.stmore{position:relative;flex:0 0 auto}
+.stmore-menu{position:absolute;top:24px;left:0;z-index:60;min-width:104px;overflow:hidden;display:flex;flex-direction:column;gap:2px;padding:4px;background:var(--panel2);border:1px solid var(--line2);border-radius:4px;box-shadow:0 4px 14px rgba(0,0,0,.45)}
+.stmore-menu .stab{background:transparent;border-radius:3px;white-space:nowrap}
+.stmore-menu .stab.on{color:var(--gold)}
+.stmore-caret{font-size:9px;color:var(--t3)}
 .stpane{flex:1;display:flex;flex-direction:column;min-height:0}
 .stpane[hidden]{display:none}
 .stgrid,.strow{grid-template-columns:34px 62px minmax(96px,1fr) minmax(84px,1fr) 58px 58px 84px minmax(72px,1fr) 60px 92px}
@@ -2246,11 +2252,16 @@ html[data-theme="light"] .mbx{background:#F1F5FB}
         </div>
         <div class="sttabs" id="st-tabs">
           <div class="stab on" data-s="today">今日观察</div>
-          <div class="stab" data-s="chain">题材链</div>
-          <div class="stab" data-s="link">跨批对照</div>
           <div class="stab" data-s="track">台账跟踪</div>
           <div class="stab" data-s="cyb">创业板次日</div>
           <div class="stab" data-s="low">低价观察</div>
+          <div class="stmore" id="st-more">
+            <button class="stab" id="st-more-btn" type="button">更多 <span class="stmore-caret">▾</span></button>
+            <div class="stmore-menu" id="st-more-menu" hidden>
+              <div class="stab" data-s="chain">题材链</div>
+              <div class="stab" data-s="link">跨批对照</div>
+            </div>
+          </div>
         </div>
         <div class="stpane" id="stp-today">
           <div id="st-speed" class="st-speed"></div>
@@ -6366,8 +6377,20 @@ function bindAdd(){
   var stTabs=$("st-tabs");
   if(stTabs) stTabs.addEventListener("click", function(ev){
     var t=ev.target.closest?ev.target.closest(".stab"):null;
-    if(t) switchStTab(t.getAttribute("data-s"));
+    if(!t) return;
+    var s=t.getAttribute("data-s");
+    if(!s) return; // 「更多」按钮无 data-s，开合走按钮自身绑定
+    switchStTab(s);
+    var m=$("st-more-menu"); if(m) m.hidden=true;
   });
+  (function(){
+    var more=$("st-more"), btn=$("st-more-btn"), menu=$("st-more-menu");
+    if(!more||!btn) return;
+    btn.onclick=function(ev){ ev.stopPropagation(); if(menu) menu.hidden=!menu.hidden; };
+    document.addEventListener("click", function(ev){
+      if(menu && !menu.hidden && !more.contains(ev.target)) menu.hidden=true;
+    });
+  })();
   // P0：浏览层排序 / 筛选，只改陈列组织，不改榜单口径；事件只绑一次，回调重渲染今日段
   var stSort=$("st-sort");
   if(stSort) stSort.onchange=function(){ ST_SORT=this.value; rerenderToday(); };
@@ -8516,6 +8539,8 @@ function switchStTab(s){
   STTAB=s||'today';
   var tabs=document.querySelectorAll('#st-tabs .stab');
   for(var i=0;i<tabs.length;i++) tabs[i].classList.toggle('on', tabs[i].getAttribute('data-s')===STTAB);
+  var mb=$("st-more-btn");
+  if(mb) mb.classList.toggle('on', STTAB==='chain'||STTAB==='link');
   ['today','chain','link','track','cyb','low'].forEach(function(k){ var p=$('stp-'+k); if(p) p.hidden=(k!==STTAB); });
 }
 
