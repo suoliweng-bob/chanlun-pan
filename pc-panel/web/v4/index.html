@@ -775,6 +775,7 @@ html[data-theme="light"] .logbox .ln{color:#3C4A5A}
 /* ---------- 板块 ---------- */
 #view-board{flex-direction:column}
 .bdbar{
+  position:relative;
   height:32px;flex:0 0 32px;display:flex;align-items:center;gap:10px;padding:0 12px;
   background:var(--panel2);border-bottom:1px solid var(--line);font-size:11px;color:var(--t2);
 }
@@ -821,13 +822,14 @@ html[data-theme="light"] .logbox .ln{color:#3C4A5A}
   /* 12.8（T-73）：涨幅中位后面插一列「今日中位」。这一列装两个值（今日中位 + 上涨占比），
      按"数字+徽章"的规律要留 20%：vm 上 84px 就够，真机雅黑把「+2.39% 100%」截成了「10…」，
      所以真机上再给 12px → 94。这是同类问题第三次（82→100、58→70、84→94），规律本身没变。 */
-  grid-template-columns:minmax(120px,220px) 50px 66px 90px 64px 50px 56px 42px 44px 96px 72px 66px 40px 38px 1fr;
+  grid-template-columns:var(--bcols, minmax(120px,220px) 50px 66px 90px 64px 50px 56px 42px 44px 96px 72px 66px 40px 38px 1fr);
   font-size:11.5px;
   /* T-91：不再保底 1000px。第一列 minmax(120,220) 本来就能缩到 120，
      窄屏（1920 屏开 150% → 可用约 941）让名字列收窄、数值列不动，正好整表装下；
      真要更窄，.bdright 上有横向滚动兜着。固定 min-width 反而把最后 3 列推出屏幕。 */
 }
 .bdgrid>div{padding:2px 6px;line-height:1.42;border-bottom:1px solid #12181F;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bdgrid>div.hide{display:none!important}
 /* 今日中位：主值用正常字号带涨跌色，上涨占比缩成 10px 灰字跟在后面。
    两个值放一格是因为它们必须一起读——只报中位会被"一只票拉起来"骗过去。 */
 .bdgrid .lmc b{font-weight:500}
@@ -2334,6 +2336,8 @@ html[data-theme="light"] .mbx{background:#F1F5FB}
         <span class="warn" id="bd-flowday"></span>
         <span class="lvchip" id="bd-live" title="全市场现价扫描的时间与覆盖面"></span>
         <div class="grow"></div>
+        <button class="mexp" id="bd-cols-btn" title="勾选要显示的列（核心列常驻不可关；不改动榜单口径与排序）">列▾</button>
+        <div class="mcols-pop" id="bd-cols-pop" hidden></div>
         <span>热度 = 四项百分位（跨天可比）　资金 = 当日收盘快照（与盘中实时不同时点）</span>
       </div>
       <div id="bd-board-live" class="bdlive" hidden></div>
@@ -9056,6 +9060,102 @@ function mColApply(){
     }
   }
 }
+
+/* C2 板块榜列显隐：与资金榜同机制，独立记忆段；核心常驻、次要可收，初始全显。
+   列序与 bdRowFrag / 表头一一对应；x 为尾余量轨道，不进菜单。纯陈列组织，不改榜单口径/排序/阈值。 */
+var BDCOLV = {}, BDCOLV_K = "v4.mcol.bd.v1";
+try { BDCOLV = JSON.parse(localStorage.getItem(BDCOLV_K) || "{}") || {}; } catch(e){ BDCOLV = {}; }
+function bdCols(){ return [
+  {k:"nm", t:"板块", core:1},
+  {k:"s", t:"热度", core:1},
+  {k:"m1", t:"涨幅中位", core:1},
+  {k:"lm1", t:"今日中位", core:1},
+  {k:"m5", t:"5日"},
+  {k:"u", t:"上涨%"},
+  {k:"a", t:"额环比"},
+  {k:"zt", t:"涨停"},
+  {k:"onb", t:"在榜"},
+  {k:"mf", t:"净额亿", core:1},
+  {k:"st", t:"资金节奏", core:1},
+  {k:"flow", t:"流入"},
+  {k:"c", t:"成分"},
+  {k:"cn", t:"候选"},
+  {k:"x", t:"", w:"1fr"}
+]; }
+var BD_COLS_W = ["minmax(120px,220px)","50px","66px","90px","64px","50px","56px","42px","44px","96px","72px","66px","40px","38px","1fr"];
+function bdColOn(k){ return BDCOLV[k] !== 0; }
+function bdColSet(k, on){
+  if (on) delete BDCOLV[k]; else BDCOLV[k] = 0;
+  try { localStorage.setItem(BDCOLV_K, JSON.stringify(BDCOLV)); } catch(e){}
+}
+function bdColsPopHtml(){
+  var cs = bdCols(), h = "";
+  for (var i=0;i<cs.length;i++){
+    var c = cs[i];
+    if (c.k === "x") continue;
+    var core = !!c.core, on = bdColOn(c.k);
+    h += '<label class="mcol-item' + (core ? " core" : "") + '">'
+      + '<input type="checkbox" data-colk="' + c.k + '" ' + (on ? "checked" : "") + (core ? " disabled" : "") + ">"
+      + "<span>" + esc(c.t) + "</span>" + (core ? '<i class="dim">常驻</i>' : "")
+      + "</label>";
+  }
+  return h;
+}
+function bdColApply(){
+  var box = $("bd-rows"); if (!box) return;
+  var cs = bdCols(), w = [], i;
+  var heads = box.querySelectorAll(":scope > .hd");
+  for (i=0;i<cs.length && i<heads.length;i++){
+    var hc = cs[i], hoff = hc.k !== "x" && !bdColOn(hc.k);
+    heads[i].setAttribute("data-col", hc.k);
+    heads[i].classList.toggle("hide", hoff);
+  }
+  // 板块行 15 格全为平级直接子节点（首格带 .rowb），展开卡根节点 .bw 不参与分组
+  var rowCells = Array.prototype.filter.call(box.children, function(el){
+    return !el.classList.contains("hd") && !el.classList.contains("bw");
+  });
+  var per = cs.length;
+  for (var ri=0;ri*per < rowCells.length;ri++){
+    var grp = rowCells.slice(ri*per, ri*per+per);
+    for (i=0;i<cs.length && i<grp.length;i++){
+      var c = cs[i], off = c.k !== "x" && !bdColOn(c.k);
+      grp[i].setAttribute("data-col", c.k);
+      grp[i].classList.toggle("hide", off);
+    }
+  }
+  for (i=0;i<cs.length;i++){
+    var cc = cs[i], off = cc.k !== "x" && !bdColOn(cc.k);
+    w.push(off ? "0px" : BD_COLS_W[i]);
+  }
+  box.style.setProperty("--bcols", w.join(" "));
+}
+function bdBindCols(){
+  var cBtn = $("bd-cols-btn"), cPop = $("bd-cols-pop");
+  if (!cBtn || !cPop || cBtn.dataset.bound) return;
+  cBtn.dataset.bound = "1";
+  cBtn.onclick = function(ev){
+    ev.stopPropagation();
+    if (cPop.hidden){ cPop.innerHTML = bdColsPopHtml(); cPop.hidden = false; }
+    else cPop.hidden = true;
+  };
+  cPop.onchange = function(ev){
+    var it = ev.target.closest ? ev.target.closest(".mcol-item") : null;
+    var inp = it ? it.querySelector("input[data-colk]") : null;
+    if (!inp) return;
+    var k = inp.getAttribute("data-colk");
+    var cs = bdCols(), col = null;
+    for (var ci=0;ci<cs.length;ci++) if (cs[ci].k === k) col = cs[ci];
+    if (!col || col.core) return;
+    bdColSet(k, inp.checked);
+    renderBoard();
+    cPop.innerHTML = bdColsPopHtml();
+  };
+  document.addEventListener("click", function(ev){
+    if (cPop.hidden) return;
+    if (!ev.target.closest) return;
+    if (!ev.target.closest("#bd-cols-pop") && ev.target !== cBtn) cPop.hidden = true;
+  });
+}
 /** 迷你资金柱：inputs 是逐上榜日的净额（万元，正买负卖），宽 60 高 16。
  *  只画有上榜的日子，不补零——补零会画出一排"平"的假象，让人以为那几天没上榜等于不买不卖。
  *  尺子按自身最大绝对值归一，所以两根柱子之间只能比方向与相对高低，不能跨票比大小。 */
@@ -14135,6 +14235,8 @@ function renderBoard(){
     box.appendChild(emp);
   }
   box.scrollTop = 0;
+  bdBindCols();
+  bdColApply();
 
   var rbs = $("bd-rows").querySelectorAll(".rowb");
   for (var w=0;w<rbs.length;w++){
