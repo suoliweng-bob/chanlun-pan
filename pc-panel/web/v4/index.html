@@ -6787,6 +6787,10 @@ function stQuoteCodes(){
     for (i = 0; i < sy.length; i++) add(sy[i].code);
     for (i = 0; i < dm.length; i++) add(dm[i].c);
   }
+  // 资金页个股行纳入心跳报价代码集；席位/板块聚合行无 c 自动跳过
+  if (MNY.data && MNY.data.rows){
+    for (i = 0; i < MNY.data.rows.length; i++) if (MNY.data.rows[i].c) add(MNY.data.rows[i].c);
+  }
   return cs;
 }
 
@@ -6884,6 +6888,15 @@ function stApplyQuote(by){
     if (pe2) pe2.innerHTML = '<span style="color:' + col + '">' + fmt2(q2.p) + "</span>";
     if (ce2) ce2.innerHTML = '<span style="color:' + col + '">' + pct(q2.chgp) + "</span>";
     stFlagAlert(drows[j], q2);
+  }
+  // 资金页个股行：代码在 .cd 文本；席位/板块聚合行无 .cd 自动跳过，不回填聚合格
+  var mrows = document.querySelectorAll("#mbody .mrow");
+  for (var k3 = 0; k3 < mrows.length; k3++){
+    var mcd = mrows[k3].querySelector(".cd");
+    if (!mcd) continue;
+    var c3 = (mcd.textContent || "").trim(), q3 = by[c3];
+    if (!q3) continue;
+    paint(mrows[k3].querySelector('[data-k="price"]'), mrows[k3].querySelector('[data-k="chgp"]'), q3);
   }
   // 写回内存行：只更新快照价/涨幅/额/量比，台账字段不覆盖
   if (STRONG){
@@ -7039,7 +7052,7 @@ function loadStrongSilent(){
    交易时段内，停留监测相关视图时每 45s 取一次最新事件流 / 板块榜 / 首页摘要条；
    非交易时段或停在个股/选股/资金/复盘等视图不发请求；连续失败退避，不清空已渲染。 */
 var MS = {timer:null, ms:45000, fails:0};
-var MS_VIEWS = ["watch", "strong", "board", "demon"];
+var MS_VIEWS = ["watch", "strong", "board", "demon", "money"];
 function msStart(){
   if (location.search.indexOf("nosse") >= 0) return;
   if (MS.timer) return;
@@ -7054,6 +7067,14 @@ function msTick(){
   if (MS_VIEWS.indexOf(VIEWCUR) < 0) return;
   var intr = (STRONG && STRONG.intraday) || {};
   if (intr.live === false) return;            // 明确盘后：不发请求
+  if (VIEWCUR === "money"){
+    // 资金页纳入同节拍轮询：重拉当前段已落盘的扫描结果；盘后 live=false 已在上方拦截
+    loadMoney().then(function(){ MS.fails = 0; }).catch(function(){
+      MS.fails++;
+      if (MS.fails >= 3 && MS.ms !== 15000) msSetMs(15000);
+    });
+    return;
+  }
   loadStrongSilent().then(function(){
     MS.fails = 0;
     var ni = (STRONG && STRONG.intraday) || {};
@@ -7101,7 +7122,12 @@ function dmApply(list){
       return yv-xv;
     });
   } else {
-    a.sort(function(x,y){ return (y.height||0)-(x.height||0); });   /* 默认段内按板高从高到低陈列 */
+    /* 默认：入池日 d0 新→旧（缺日期末尾），同日保持板高从高到低；稳定排序，不改分层口径 */
+    a.sort(function(x,y){
+      var xd=String(x.d0||""), yd=String(y.d0||"");
+      if(xd!==yd){ if(!xd) return 1; if(!yd) return -1; return xd<yd?1:-1; }
+      return (y.height||0)-(x.height||0);
+    });
   }
   return a;
 }
@@ -8367,6 +8393,13 @@ function renderTrack(){
   var settled=tr.settled||[];
   var items=w.items||[];
   var stat=tr.stat||{};
+  /* 浏览层：入池/入批日新→旧，缺日期排末尾；原生稳定排序，同日保持原序。仅陈列组织，不改入选/分层/排序口径 */
+  function byDateDesc(a,b,key){
+    var x=String(a[key]||""), y=String(b[key]||"");
+    if(x===y) return 0;
+    if(!x) return 1; if(!y) return -1;
+    return x<y?1:-1;
+  }
   if(!tr.ver&&!settled.length&&!Object.keys(w).length){
     box.innerHTML='<div class="std-empty">台账跟踪尚未生成（缺表留空，不补 0、不造数）</div>'; return;
   }
@@ -8396,13 +8429,15 @@ function renderTrack(){
     h+='<div class="std-day">在榜跟踪（'+items.length+'）</div>';
     STAGE_ORDER.forEach(function(k){
       var arr=stacks[k]; if(!arr.length) return;
+      arr=arr.slice().sort(function(a,b){ return byDateDesc(a,b,"d0"); });
       h+='<div class="std-sub" style="padding:2px 0">'+STAGE_LABEL[k]+' · '+arr.length+' 只</div>';
       arr.forEach(function(it){ h+=stdWatchRowHtml(it); });
     });
   }
   if(settled.length){
-    h+='<div class="std-day">已结算样本（'+settled.length+'）</div>';
-    settled.forEach(function(s){
+    var sd=settled.slice().sort(function(a,b){ return byDateDesc(a,b,"d"); });
+    h+='<div class="std-day">已结算样本（'+sd.length+'）</div>';
+    sd.forEach(function(s){
       var nx1=s.nx1==null?'—':pct(s.nx1);
       var nx4=s.nx4==null?'—':pct(s.nx4);
       var ovtM=s.ovt?stdOvt(s.ovt):null;
@@ -9975,7 +10010,7 @@ function renderMoney(){
         + '<div class="cd">' + esc(r.c) + '</div>'
         + '<div class="nm">' + esc(r.nm) + '</div>'
         + '<div class="mut indlk">' + esc(r.bk || r.ind || "—") + '</div>'
-        + '<div class="r">' + (r.px==null ? "—" : Number(r.px).toFixed(2)) + '</div>'
+        + '<div class="r" data-k="price">' + (r.px==null ? "—" : Number(r.px).toFixed(2)) + '</div>'
         + '<div class="r ' + cls(r.net) + '">' + mnum(r.net) + '</div>'
         + '<div class="r ' + cls(r.org) + '">' + mcell(r.org) + '</div>'
         + '<div class="r ' + cls(r.north) + '">' + mcell(r.north) + '</div>'
@@ -9984,7 +10019,7 @@ function renderMoney(){
         + '<div class="r">' + r.din + '</div>'
         + '<div class="r">' + r.dout + '</div>'
         + '<div class="r">' + (r.lb!=null && r.lb>=0 ? r.lb : "—") + '</div>'
-        + '<div class="r ' + cls(r.chg) + '">' + pct(r.chg) + '</div>'
+        + '<div class="r ' + cls(r.chg) + '" data-k="chgp">' + pct(r.chg) + '</div>'
         + '</div>';
       if (on) h += mDayList(r);
     } else {
@@ -10003,8 +10038,8 @@ function renderMoney(){
             return t; })()
         + '</div>'
         + '<div class="mut indlk">' + esc(r.ind || "—") + '</div>'
-        + '<div class="r">' + (r.px==null ? "—" : Number(r.px).toFixed(2)) + '</div>'
-        + '<div class="r ' + cls(r.chg) + '">' + pct(r.chg) + '</div>'
+        + '<div class="r" data-k="price">' + (r.px==null ? "—" : Number(r.px).toFixed(2)) + '</div>'
+        + '<div class="r ' + cls(r.chg) + '" data-k="chgp">' + pct(r.chg) + '</div>'
         + '<div class="r ' + cls(r.m20) + '" title="收盘相对 20 日均线：正值在上方，负值在下方">'
         + (r.m20==null ? "—" : pct(r.m20)) + '</div>'
         + '<div class="r ' + cls(r.net) + '">' + mnum(r.net) + '</div>'
