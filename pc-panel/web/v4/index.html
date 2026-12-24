@@ -347,6 +347,18 @@ details.dm-avoid[open]>summary::before{content:"▾"}
 .ev-chips{display:inline-flex;align-items:center;gap:4px;flex-wrap:wrap}
 .ev-pool{font-size:10px;color:var(--t3);margin-left:5px}
 .ev-price{color:var(--t3);min-width:44px;text-align:right}
+/* #615 异动段类型筛选条：全部/板/量/破，本地过滤不发请求；计数随类型小计 */
+.ev-filt{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:1px 2px 4px}
+.ev-fchip{height:18px;padding:0 7px;border:1px solid var(--line2);border-radius:3px;font-size:10px;color:var(--t2);background:transparent;cursor:pointer;white-space:nowrap;display:inline-flex;align-items:center;gap:3px}
+.ev-fchip.on{color:var(--gold);border-color:var(--gold)}
+.ev-fchip .n{color:var(--t3);font-size:9.5px}
+.ev-fchip.on .n{color:var(--gold)}
+/* 最近 5 分钟内事件高亮 + 小标；超 1 小时历史事件淡化（不删行，仅降视觉权重） */
+.ev-row.ev-new{background:rgba(224,196,90,.07)}
+.ev-newtag{display:inline-flex;align-items:center;height:14px;padding:0 4px;border-radius:3px;font-size:8.5px;color:var(--gold);border:1px solid var(--gold);margin-left:4px}
+.ev-row.ev-old{opacity:.55}
+.ev-more-btn{padding:7px 6px;font-size:10.5px;color:var(--t3);cursor:pointer;text-align:center;border-top:1px dashed var(--line2)}
+.ev-more-btn:hover{color:var(--gold)}
 /* C3 公共行卡骨架（与 .dm-row/.strow 并存过渡，逐视图迁移；任一步可单视图回退旧类）。
    主行 .cr-main 左置名称/代码/状态，右侧 .cr-meta 放行情与入池信息；.cr-group/.cr-tags/.cr-op 为后续分组预留。 */
 .card-row{display:flex;align-items:center;gap:10px;padding:5px 6px;border-bottom:1px solid rgba(255,255,255,.04);cursor:pointer}
@@ -2302,6 +2314,7 @@ html[data-theme="light"] .mbx{background:#F1F5FB}
           </div>
           <div class="stsec">
             <div class="sec-t">盘中异动 <span class="dim" id="st-ev-meta"></span></div>
+            <div class="ev-filt" id="st-ev-filt"></div>
             <div class="stbody" id="st-ev-rows"><div class="empty">正在读取…</div></div>
           </div>
           <div class="stsec">
@@ -2388,6 +2401,7 @@ html[data-theme="light"] .mbx{background:#F1F5FB}
         </div>
         <div class="stsec">
           <div class="sec-t">盘中异动 <span class="dim" id="dm-ev-meta"></span></div>
+          <div class="ev-filt" id="dm-ev-filt"></div>
           <div class="stbody" id="dm-ev-rows"><div class="empty">正在读取…</div></div>
         </div>
         <div class="stsec">
@@ -7560,6 +7574,18 @@ function evRel(e){
   if (min < 60) return min + " 分钟前";
   return "";
 }
+/* #615 异动段本地筛选 / 展开 / 高亮状态；仅浏览层，不发请求、不改入选口径 */
+var EVFILT = {strong:"all", demon:"all"};
+var EVEXP = {strong:false, demon:false};
+/* 事件时点毫秒（qt 优先，其次 ts）；缺时间返 0，不造时点 */
+function evtMs(e){
+  if (e.qt && e.qt.length >= 12){
+    var y=+e.qt.substr(0,4), mo=+e.qt.substr(4,2)-1, d=+e.qt.substr(6,2), h=+e.qt.substr(8,2), mi=+e.qt.substr(10,2);
+    return new Date(y,mo,d,h,mi).getTime();
+  }
+  if (e.ts) return Number(e.ts);
+  return 0;
+}
 /* N7 同票同类当日去重：键 c+type，保留时点最新一条；不设分级阈值（待规则回测），仅降噪不刷屏 */
 function evtDedup(list){
   var by = {}, order = [];
@@ -7585,20 +7611,16 @@ function renderEventsInto(metaId, boxId, scope){
     return scope === "demon" ? p === "demon" : p !== "demon";
   }
   ev = evtDedup(ev.filter(inScope));
-  var meta = $(metaId);
-  if (meta) meta.textContent = (intr.live ? "交易时段" : "盘后") + " · 在册 " + (intr.n || 0) + " 只";
-  var box = $(boxId);
+  var meta = $(metaId), box = $(boxId), filt = $(metaId.replace("-meta","-filt"));
   if (!box) return;
-  if (!ev.length){
-    box.innerHTML = '<div class="empty">盘中暂无异动（盘后或在册票未触发触板 / 放量 / 破位）</div>';
-    return;
-  }
+
   var T = {
     limit:  ["板", "limit",  "涨幅≥9.5% 触板"],
     volume: ["量", "volume", "量比≥2.0 放量"],
     break:  ["破", "break", "跌破入榜日MA5"]
   };
-  // 同票多事件合并一行：类型 chip 并列，主信息（名称/现价/涨幅/量比/时点）取最新一条；组间按最新时点倒序。
+
+  // 同票多事件合并一行：类型 chip 并列，主信息取最新一条；组间按最新时点倒序。
   var byCode = {}, order = [];
   ev.forEach(function(e){
     var k = e.c || "";
@@ -7609,28 +7631,85 @@ function renderEventsInto(metaId, boxId, scope){
   });
   var groups = order.map(function(k){ return byCode[k]; });
   groups.sort(function(a,b){ return b.stamp > a.stamp ? 1 : (b.stamp < a.stamp ? -1 : 0); });
-  box.innerHTML = groups.map(function(g){
+
+  // 类型小计：一行多类型各计一票。
+  var cnt = {limit:0, volume:0, break:0};
+  groups.forEach(function(g){ g.types.forEach(function(t){ if (cnt[t] != null) cnt[t]++; }); });
+  var total = groups.length;
+
+  if (meta){
+    var head = [(intr.live ? "交易时段" : "盘后") + " · 在册 " + (intr.n || 0) + " 只", "事件 " + total];
+    if (total > 0) head.push("板 " + cnt.limit + " · 量 " + cnt.volume + " · 破 " + cnt.break);
+    meta.textContent = head.join(" · ");
+  }
+
+  // 类型筛选条（本地过滤，不发请求）；无事件也保留空条占位。
+  var FOPT = [["all","全部",total],["limit","板",cnt.limit],["volume","量",cnt.volume],["break","破",cnt.break]];
+  if (filt){
+    filt.innerHTML = FOPT.map(function(f){
+      var on = EVFILT[scope] === f[0];
+      return '<button type="button" class="ev-fchip' + (on ? " on" : "") + '" data-f="' + f[0] + '">' + f[1] + '<span class="n">' + f[2] + '</span></button>';
+    }).join("");
+    var btns = filt.querySelectorAll(".ev-fchip");
+    for (var bi = 0; bi < btns.length; bi++){
+      btns[bi].onclick = function(){ EVFILT[scope] = this.getAttribute("data-f"); EVEXP[scope] = false; renderEventsInto(metaId, boxId, scope); };
+    }
+  }
+
+  var fkey = EVFILT[scope];
+  var shown = groups.filter(function(g){ return fkey === "all" || g.types.indexOf(fkey) >= 0; });
+
+  if (!shown.length){
+    box.innerHTML = '<div class="empty">盘中暂无异动（盘后或在册票未触发触板 / 放量 / 破位）</div>';
+    return;
+  }
+
+  var COLLAPSE = 12, expanded = EVEXP[scope];
+  var vis = expanded ? shown : shown.slice(0, COLLAPSE);
+  var now = Date.now();
+
+  box.innerHTML = vis.map(function(g){
     var rep = g.rep;
+    // 行情回填：优先取盘中最新 watch 快照，取不到回退事件当时快照；时点仍显事件时点。
+    var last = intraLast(rep.c);
+    var p    = (last.p    != null && last.p    !== "") ? last.p    : rep.p;
+    var chgp = (last.chgp != null && last.chgp !== "") ? last.chgp : rep.chgp;
+    var vr   = (last.vr   != null)                     ? last.vr   : rep.vr;
+
     var tlist = g.types.map(function(x){ return T[x] || [x, "", ""]; });
     var chips = tlist.map(function(t){ return '<span class="dm-chip ' + t[1] + '">' + t[0] + '</span>'; }).join("");
     var conds = tlist.map(function(t){ return t[2]; }).filter(Boolean);
     var cond = conds.join("；");
     var pl = evPoolTag(rep.pool);
     var poolTag = pl ? '<span class="ev-pool">' + esc(pl) + '</span>' : "";
-    var col = (rep.chgp == null || rep.chgp === "") ? "var(--t2)" : ((Number(rep.chgp) || 0) >= 0 ? "var(--red)" : "var(--blue)");
-    var px = (rep.p == null || rep.p === "") ? "—" : Number(rep.p).toFixed(2);
-    var vr = (rep.vr == null) ? "—" : "量比 " + Number(rep.vr).toFixed(2);
+    var col = (chgp == null || chgp === "") ? "var(--t2)" : ((Number(chgp) || 0) >= 0 ? "var(--red)" : "var(--blue)");
+    var px = (p == null || p === "") ? "—" : Number(p).toFixed(2);
+    var vrTxt = (vr == null) ? "—" : "量比 " + Number(vr).toFixed(2);
     var rel = evRel(rep);
     var tip = cond ? ' title="' + esc(cond) + '"' : "";
-    return '<div class="card-row ev-row" data-code="' + esc(rep.c) + '">'
+
+    var ms = evtMs(rep), diff = ms ? now - ms : null;
+    var isNew = diff != null && diff >= 0 && diff < 5 * 60000;
+    var isOld = diff != null && diff >= 60 * 60000;
+    var cls = "card-row ev-row" + (isNew ? " ev-new" : "") + (isOld ? " ev-old" : "");
+    var newTag = isNew ? '<span class="ev-newtag">新</span>' : "";
+
+    return '<div class="' + cls + '" data-code="' + esc(rep.c) + '">'
       + '<span class="ev-chips">' + chips + '</span>'
-      + '<div class="cr-main"><div class="dm-nm">' + esc(rep.nm || "") + '<span class="dm-code">' + esc(rep.c) + '</span>' + poolTag + '</div>'
+      + '<div class="cr-main"><div class="dm-nm">' + esc(rep.nm || "") + '<span class="dm-code">' + esc(rep.c) + '</span>' + poolTag + newTag + '</div>'
       + (cond ? '<div class="dm-ev-cond"' + tip + '>' + esc(cond) + '</div>' : '') + '</div>'
       + '<div class="cr-meta"><span class="dm-ev-time">' + evTime(rep) + '</span>'
       + (rel ? '<span class="ev-rel">' + esc(rel) + '</span>' : '')
       + '<span class="ev-price">' + px + '</span>'
-      + '<span style="color:' + col + '">' + pct(rep.chgp) + '</span><span>' + vr + '</span></div></div>';
+      + '<span style="color:' + col + '">' + pct(chgp) + '</span><span>' + vrTxt + '</span></div></div>';
   }).join("");
+
+  if (shown.length > COLLAPSE){
+    var rest = shown.length - COLLAPSE;
+    var btnTxt = expanded ? "收起历史事件" : "展开其余 " + rest + " 条历史事件";
+    box.innerHTML += '<div class="ev-more-btn">' + btnTxt + '</div>';
+  }
+
   var rows = box.querySelectorAll(".card-row");
   for (var i = 0; i < rows.length; i++){
     rows[i].onclick = function(){
@@ -7638,6 +7717,8 @@ function renderEventsInto(metaId, boxId, scope){
       if (c){ select(c); DET = null; DETCODE = ""; switchView("detail"); }
     };
   }
+  var more = box.querySelector(".ev-more-btn");
+  if (more){ more.onclick = function(){ EVEXP[scope] = !EVEXP[scope]; renderEventsInto(metaId, boxId, scope); }; }
 }
 function loadDemon(){
   if (STRONG && STRONG.demon){ renderDemon(); return Promise.resolve(); }

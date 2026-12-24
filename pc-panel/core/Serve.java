@@ -6899,6 +6899,16 @@ public class Serve {
     }
 
     /**
+     * 盘中派生（在册轨迹 / 异动事件 / 板块聚合）落盘后叫醒 SSE：版本号 +1 并通知等待线程。
+     * 与主轮次 V++ 同源、单调递增；前端收到版本变化即重拉 /api/strong，事件不必等下一轮轮询。
+     * 供 IntradayScan.write() 在落盘成功后调用；不新增事件口径、不改阈值。
+     */
+    static void bumpVersion() {
+        V++;
+        synchronized (VCHG) { VCHG.notifyAll(); }
+    }
+
+    /**
      * SSE：只推"版本变了"，不推数据本身。
      * 前端收到后自己决定拉哪些（shell 全量 / rows 指定代码），服务端不关心页面要看什么。
      * 这样一条连接可以服务任意多个视图，也不用为"谁在订阅什么"维护状态。

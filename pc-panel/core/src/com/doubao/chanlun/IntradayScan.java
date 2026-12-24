@@ -429,6 +429,8 @@ public final class IntradayScan {
             Path tmp = DATA.resolve(FILE + ".tmp");
             Files.write(tmp, o.toString().getBytes(StandardCharsets.UTF_8));
             Files.move(tmp, p, StandardCopyOption.REPLACE_EXISTING);
+            // 落盘成功即叫醒 SSE：版本号 +1，前端收到后重拉 /api/strong，新事件不等轮询节拍。
+            Serve.bumpVersion();
         } catch (Throwable e) {
             System.err.println("INTRADAY 落盘失败: " + e);
         }
