@@ -151,11 +151,11 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 .navmore-btn.on{color:var(--gold)}
 .navmore-caret{font-size:9px;color:var(--t3)}
 .navmore-menu{position:absolute;top:30px;left:0;z-index:60;min-width:96px;overflow:hidden;
-  background:var(--panel3);border:1px solid var(--line2);border-radius:4px;box-shadow:0 4px 14px rgba(0,0,0,.35)}
+  background:var(--panel3);border:1px solid var(--line2);border-radius:4px;box-shadow:0 4px 14px rgba(0,0,0,.45)}
 .navmore-it{height:26px;line-height:26px;padding:0 12px;font-size:12px;color:var(--t2);
   cursor:pointer;white-space:nowrap}
 .navmore-it:hover{background:var(--panel2);color:var(--t1)}
-.grp{display:flex;gap:2px;margin-left:10px}
+.grp{display:flex;gap:2px;margin-left:10px;flex:0 1 auto;min-width:0}
 .g{height:22px;line-height:22px;padding:0 8px;border-radius:3px;font-size:11.5px;
    color:var(--t3);cursor:pointer;white-space:nowrap}
 .g:hover{background:var(--panel3);color:var(--t2)}
@@ -163,7 +163,7 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 .g b{font-weight:400;margin-left:4px;color:var(--t3);font-variant-numeric:tabular-nums}
 .g.on b{color:var(--gold)}
 .search{
-  margin-left:8px;height:24px;width:180px;padding:0 8px;border-radius:3px;
+  margin-left:8px;flex:0 1 180px;min-width:110px;height:24px;padding:0 8px;border-radius:3px;
   border:1px solid var(--line2);background:var(--panel2);color:var(--t1);outline:none;
   font:inherit;font-size:11.5px;
 }
@@ -255,6 +255,7 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 /* C1：强势页低频子 tab（题材链/跨批对照）收进「更多」下拉，常驻项保留原 .stab 路由与高亮 */
 .stmore{position:relative;flex:0 0 auto}
 .stmore-menu{position:absolute;top:24px;left:0;z-index:60;min-width:104px;overflow:hidden;display:flex;flex-direction:column;gap:2px;padding:4px;background:var(--panel2);border:1px solid var(--line2);border-radius:4px;box-shadow:0 4px 14px rgba(0,0,0,.45)}
+.stmore-menu.pop-up,.navmore-menu.pop-up{top:auto;bottom:4px}
 .stmore-menu .stab{background:transparent;border-radius:3px;white-space:nowrap}
 .stmore-menu .stab.on{color:var(--gold)}
 .stmore-caret{font-size:9px;color:var(--t3)}
@@ -384,11 +385,12 @@ details.dm-avoid[open]>summary::before{content:"▾"}
 .stnote-det summary{cursor:pointer;color:var(--t3);font-size:10.5px}
 .stnote-det div{margin-top:4px;color:var(--t3)}
 /* P0：今日段速读条 + 浏览层排序/筛选控件 + 行内入池 */
-.st-speed{display:flex;flex-wrap:wrap;gap:6px 14px;padding:2px 2px 4px;font-size:10.5px;color:var(--t2)}
+.st-speed{display:flex;flex-wrap:wrap;gap:4px 12px;padding:1px 2px 3px;font-size:10.5px;color:var(--t2)}
 .st-speed .kv b{color:var(--t1);font-weight:600}
-.st-ctl{display:flex;flex-wrap:wrap;gap:8px 10px;align-items:center;padding:2px 0 6px}
+.st-ctl{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;padding:1px 0 4px}
 .st-sel{height:22px;background:var(--panel3);color:var(--t2);border:1px solid var(--line2);border-radius:3px;font-size:11px;padding:0 6px;cursor:pointer}
 .st-filt{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.filt-lab{font-size:10px;color:var(--t2);margin:0 2px 0 0;white-space:nowrap}
 .q-input{height:22px;background:var(--panel3);color:var(--t1);border:1px solid var(--line2);border-radius:3px;font-size:11px;padding:0 6px;min-width:180px}
 .q-input:focus{outline:none;border-color:var(--gold)}
 .dir-btn,.clear-btn{height:22px;background:var(--panel3);color:var(--t2);border:1px solid var(--line2);border-radius:3px;font-size:11px;padding:0 8px;cursor:pointer}
@@ -1202,8 +1204,11 @@ html[data-theme="light"] .logbox .ln{color:#3C4A5A}
 .mnyhead{position:relative;display:flex;align-items:center;gap:10px;padding:8px 10px;border-bottom:1px solid var(--line);flex:0 0 auto}
 /* C2 列显隐：隐藏列表头/行体同格 display:none；轨道宽在 mheadHtml 置 0px */
 .mnyhd>div.hide,.mrow>div.hide{display:none!important}
-.mcols-pop{position:absolute;right:10px;top:34px;z-index:40;min-width:150px;padding:8px 10px;background:var(--panel2);border:1px solid var(--line2);border-radius:4px;box-shadow:0 4px 14px rgba(0,0,0,.45);display:flex;flex-direction:column;gap:6px}
-.mcol-item{display:flex;align-items:center;gap:7px;font-size:11px;color:var(--t2);cursor:pointer;user-select:none}
+.mcols-pop{position:absolute;right:10px;top:34px;z-index:40;min-width:150px;max-height:min(70vh,calc(100vh - 80px));overflow-y:auto;overflow-x:hidden;padding:8px 10px;background:var(--panel2);border:1px solid var(--line2);border-radius:4px;box-shadow:0 4px 14px rgba(0,0,0,.45);display:flex;flex-direction:column;gap:6px}
+.mcols-pop.pop-up{top:auto;bottom:4px}
+.mcols-pop::-webkit-scrollbar{width:8px}
+.mcols-pop::-webkit-scrollbar-thumb{background:var(--line2);border-radius:4px}
+.mcol-item{display:flex;align-items:center;gap:7px;font-size:11px;color:var(--t2);cursor:pointer;user-select:none;white-space:nowrap}
 .mcol-item input{cursor:pointer}
 .mcol-item.core{color:var(--t3)}
 .mcol-item .dim{font-size:10px;color:var(--t3);margin-left:auto}
@@ -2693,6 +2698,17 @@ var TIER = {
 };
 
 var $ = function(id){ return document.getElementById(id); };
+/* 浮层放置兜底：菜单展开后若下方空间不足且上方更宽，翻向上方；否则压到下方可用高度内滚动。只调定位/高度，不改内容/口径 */
+function popPlace(btn, pop){
+  if(!btn || !pop) return;
+  pop.classList.remove("pop-up");
+  if(pop.hidden) return;
+  var br=btn.getBoundingClientRect(), pr=pop.getBoundingClientRect();
+  var below=window.innerHeight-br.bottom-8, above=br.top-8;
+  var flip=pr.height>below && above>below;
+  if(flip) pop.classList.add("pop-up");
+  pop.style.maxHeight=Math.max((flip?above:below)-6,120)+"px";
+}
 var SH = null, ROWS = [], SEL = null, K = null, MS_LAST = null;
 var ROWS0 = [];                 // 池子原始序，排序/过滤都从它派生，不再原地改
 var GRP = "";                   // 可做度过滤："" = 全部
@@ -6428,7 +6444,7 @@ function bindAdd(){
   (function(){
     var more=$("st-more"), btn=$("st-more-btn"), menu=$("st-more-menu");
     if(!more||!btn) return;
-    btn.onclick=function(ev){ ev.stopPropagation(); if(menu) menu.hidden=!menu.hidden; };
+    btn.onclick=function(ev){ ev.stopPropagation(); if(!menu) return; menu.hidden=!menu.hidden; popPlace(btn,menu); };
     document.addEventListener("click", function(ev){
       if(menu && !menu.hidden && !more.contains(ev.target)) menu.hidden=true;
     });
@@ -7236,12 +7252,12 @@ function dmFiltHtml(items){
   function hLab(h){ return h>=4?"四板+":(h===3?"三板":(h===2?"二板":(h===1?"一板":(h||0)+"板"))); }
   var h=chip("h","","全部",DM_H_F==="");
   hs.forEach(function(v){ h+=chip("h",String(v),hLab(v),DM_H_F===String(v)); });
-  var main='<span class="std-sub">板块</span>'+chip("board","","全部",DM_BOARD==="");
+  var main='<span class="filt-lab">板块</span>'+chip("board","","全部",DM_BOARD==="");
   boards.forEach(function(b){ main+=chip("board",b,b,DM_BOARD===b); });
-  var sub='<span class="std-sub" style="margin-left:6px">板高</span>'+h;
-  sub+='<span class="std-sub" style="margin-left:6px">状态</span>';
+  var sub='<span class="filt-lab" style="margin-left:6px">板高</span>'+h;
+  sub+='<span class="filt-lab" style="margin-left:6px">状态</span>';
   Object.keys(stages).forEach(function(s){ sub+=chip("stage",s,(DM_STAGE[s]||DM_STAGE.active).t,DM_STAGE_F===s); });
-  sub+='<span class="std-sub" style="margin-left:6px">分层定位</span>';
+  sub+='<span class="filt-lab" style="margin-left:6px">分层定位</span>';
   /* 方案A：分层不再做行过滤，chip 仅为定位/高亮入口，滚到对应分组并 flash；分组即分层，始终完整陈列 */
   sub+='<span class="st-chip" data-nav="core">重点</span><span class="st-chip" data-nav="watch">苗子</span>';
   var cnt=(DM_H_F===""?0:1)+(DM_STAGE_F===""?0:1)+(DM_BOARD===""?0:1);
@@ -7852,7 +7868,7 @@ function stFiltHtml(all){
   var th = Object.keys(tiers).sort();
   var sub = "";
   if (th.length){
-    sub += '<span class="std-sub" style="margin-left:6px">梯队</span>';
+    sub += '<span class="filt-lab" style="margin-left:6px">梯队</span>';
     sub += chip("tier", "", "全部", F_TIER === "");
     th.forEach(function(t){ sub += chip("tier", t, t + " 档", F_TIER === t); });
   }
@@ -9439,6 +9455,7 @@ function bdBindCols(){
     ev.stopPropagation();
     if (cPop.hidden){ cPop.innerHTML = bdColsPopHtml(); cPop.hidden = false; }
     else cPop.hidden = true;
+    popPlace(cBtn, cPop);
   };
   cPop.onchange = function(ev){
     var it = ev.target.closest ? ev.target.closest(".mcol-item") : null;
@@ -10527,6 +10544,7 @@ function bindMoney(){
       ev.stopPropagation();
       if (!mColToggleable()){ toast("这一段列少，暂不收折", true); return; }
       mColsPopToggle();
+      popPlace(cBtn, cPop);
     };
     cPop.onchange = function(ev){
       var it = ev.target.closest ? ev.target.closest(".mcol-item") : null;
@@ -10707,7 +10725,7 @@ function bind(){
   (function(){
     var more = $("navmore"), btn = $("navmore-btn"), menu = $("navmore-menu");
     if (!more || !btn) return;
-    btn.onclick = function(ev){ ev.stopPropagation(); if (menu) menu.hidden = !menu.hidden; };
+    btn.onclick = function(ev){ ev.stopPropagation(); if(!menu) return; menu.hidden = !menu.hidden; popPlace(btn, menu); };
     var its = menu ? menu.querySelectorAll(".navmore-it") : [];
     for (var k=0;k<its.length;k++){
       its[k].onclick = function(ev){
