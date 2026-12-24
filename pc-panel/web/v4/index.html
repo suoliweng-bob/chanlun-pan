@@ -6439,7 +6439,7 @@ function bindAdd(){
   var stDir=$("st-dir");
   if(stDir) stDir.onclick=function(){ ST_SORT_DIR=(ST_SORT_DIR==="asc")?"desc":"asc"; stSave(); stCtlSync(); rerenderToday(); };
   var stQ=$("st-q");
-  if(stQ) stQ.oninput=function(){ ST_Q=this.value.trim(); stSave(); rerenderToday(); };
+  if(stQ) stQ.oninput=function(){ ST_Q=this.value.trim(); stSave(); stCtlSync(); rerenderToday(); };
   var stClr=$("st-clear");
   if(stClr) stClr.onclick=function(){ ST_SORT=""; ST_SORT_DIR="desc"; ST_BOARD=""; F_TIER=""; ST_Q=""; stSave(); stCtlSync(); rerenderToday(); };
   var stFilt=$("st-filt");
@@ -6451,7 +6451,7 @@ function bindAdd(){
     var f=c.getAttribute("data-f"), v=c.getAttribute("data-v");
     if(f==="board"){ ST_BOARD=(ST_BOARD===v)?"":v; }
     else if(f==="tier"){ F_TIER=(F_TIER===v)?"":v; }
-    stSave(); rerenderToday();
+    stSave(); stCtlSync(); rerenderToday();
   });
   // cyb/low 子页：排序/方向/板块 chips/清除；子页独立状态与记忆
   var cybSort=$("st-cyb-sort"), cybDir=$("st-cyb-dir"), cybClr=$("st-cyb-clear"), cybFilt=$("st-cyb-filt");
@@ -6460,7 +6460,7 @@ function bindAdd(){
   if(cybClr) cybClr.onclick=function(){ CYB_SORT=""; CYB_DIR="desc"; CYB_BOARD=""; cybSave(); cybCtlSync(); renderCyb(); };
   if(cybFilt) cybFilt.addEventListener("click", function(ev){
     var c=ev.target.closest?ev.target.closest(".filt"):null; if(!c) return;
-    CYB_BOARD=c.getAttribute("data-b")||""; cybSave(); renderCyb();
+    CYB_BOARD=c.getAttribute("data-b")||""; cybSave(); cybCtlSync(); renderCyb();
   });
   var lowSort=$("st-low-sort"), lowDir=$("st-low-dir"), lowClr=$("st-low-clear"), lowFilt=$("st-low-filt");
   if(lowSort) lowSort.onchange=function(){ LOW_SORT=this.value; lowSave(); lowCtlSync(); renderLow(); };
@@ -6468,7 +6468,7 @@ function bindAdd(){
   if(lowClr) lowClr.onclick=function(){ LOW_SORT=""; LOW_DIR="desc"; LOW_BOARD=""; lowSave(); lowCtlSync(); renderLow(); };
   if(lowFilt) lowFilt.addEventListener("click", function(ev){
     var c=ev.target.closest?ev.target.closest(".filt"):null; if(!c) return;
-    LOW_BOARD=c.getAttribute("data-b")||""; lowSave(); renderLow();
+    LOW_BOARD=c.getAttribute("data-b")||""; lowSave(); lowCtlSync(); renderLow();
   });
   // D1/D2：妖股池浏览层排序/筛选，事件委托挂在静态容器上，重渲染不丢
   var dmSort=$("dm-sort");
@@ -6476,7 +6476,7 @@ function bindAdd(){
   var dmDir=$("dm-dir");
   if(dmDir) dmDir.onclick=function(){ DM_SORT_DIR=(DM_SORT_DIR==="asc")?"desc":"asc"; dmSave(); dmCtlSync(); renderDemon(); };
   var dmQ=$("dm-q");
-  if(dmQ) dmQ.oninput=function(){ DM_Q=this.value.trim(); dmSave(); renderDemon(); };
+  if(dmQ) dmQ.oninput=function(){ DM_Q=this.value.trim(); dmSave(); dmCtlSync(); renderDemon(); };
   var dmClr=$("dm-clear");
   if(dmClr) dmClr.onclick=function(){ DM_SORT=""; DM_SORT_DIR="desc"; DM_BOARD=""; DM_STAGE_F=""; DM_H_F=""; DM_Q=""; dmSave(); dmCtlSync(); renderDemon(); };
   var dmFilt=$("dm-filt");
@@ -6491,7 +6491,7 @@ function bindAdd(){
     if(f==="board"){ DM_BOARD=(DM_BOARD===v)?"":v; }
     else if(f==="stage"){ DM_STAGE_F=(DM_STAGE_F===v)?"":v; }
     else if(f==="h"){ DM_H_F=(DM_H_F===v)?"":v; }
-    dmSave(); renderDemon();
+    dmSave(); dmCtlSync(); renderDemon();
   });
   // ---- T-95 轻预览抽屉的按钮 ----
   if ($("pd-close")) $("pd-close").onclick = closeBrief;
@@ -7158,6 +7158,12 @@ function msTick(){
   });
 }
 
+/* 筛选/排序状态本机记忆：复用主题/密度 localStorage 范式，try/catch 兜底；仅本机，不跨设备跟随。
+   只记浏览层筛选/排序/方向/关键词，不记入选闸门、打分、分层与阈值。 */
+var FILT_KEYS = { st:"v4.filter.st", cyb:"v4.filter.cyb", low:"v4.filter.low", dm:"v4.filter.dm", money:"v4.filter.money" };
+function filtLoad(key, def){ try{ var v=JSON.parse(localStorage.getItem(key)||"null"); return (v && typeof v==="object") ? Object.assign(def, v) : def; }catch(e){ return def; } }
+function filtSave(key, obj){ try{ localStorage.setItem(key, JSON.stringify(obj||{})); }catch(e){} }
+
 /* ---------------- 妖股池（独立观察池，只读陈列，不与强榜三池混排） ---------------- */
 /* D1/D2/D3：妖股池浏览层排序/筛选/速读；仅改陈列组织，不改分层、入选与定性口径。
    空轨迹（traj 为空）票：轨迹相关键判缺档，排序排末尾、不计入速读统计；不补 0、不造行情。 */
@@ -7703,10 +7709,7 @@ var LOW_SORT = "", LOW_DIR = "desc", LOW_BOARD = "";
 /* A3 次级筛选组折叠开关（内存态，默认收起）；只折叠既有控件，不新增/删除筛选条件 */
 var FILT_OPEN = {};
 /* 筛选/排序状态本机记忆：复用主题/密度 localStorage 范式，try/catch 兜底；仅本机，不跨设备跟随。
-   只记浏览层筛选/排序/方向/关键词，不记入选闸门、打分、分层与阈值。 */
-var FILT_KEYS = { st:"v4.filter.st", cyb:"v4.filter.cyb", low:"v4.filter.low", dm:"v4.filter.dm", money:"v4.filter.money" };
-function filtLoad(key, def){ try{ var v=JSON.parse(localStorage.getItem(key)||"null"); return (v && typeof v==="object") ? Object.assign(def, v) : def; }catch(e){ return def; } }
-function filtSave(key, obj){ try{ localStorage.setItem(key, JSON.stringify(obj||{})); }catch(e){} }
+   只记浏览层筛选/排序/方向/关键词，不记入选闸门、打分、分层与阈值。（FILT_KEYS/filtLoad/filtSave 已上移至妖股块之前） */
 (function(){
   var s=filtLoad(FILT_KEYS.st,{sort:"",dir:"desc",board:"",tier:"",q:""});
   ST_SORT=s.sort||""; ST_SORT_DIR=(s.dir==="asc")?"asc":"desc"; ST_BOARD=s.board||""; F_TIER=(s.tier==null)?"":String(s.tier); ST_Q=s.q||"";
