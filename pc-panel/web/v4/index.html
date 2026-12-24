@@ -60,6 +60,16 @@ body{
   -webkit-font-smoothing:antialiased; overflow:hidden;
   font-variant-numeric:tabular-nums;
 }
+/* A2 密度两档：默认紧凑（现状）；舒适档只放宽列表行高/纵向留白、辅助小字 10→10.5。
+   不改列内容、列宽、判定口径；档位存 localStorage，重开沿用。 */
+html[data-density="comfy"] .strow{min-height:27px}
+html[data-density="comfy"] .prow{height:28px}
+html[data-density="comfy"] .dm-row,html[data-density="comfy"] .card-row{padding:8px 6px}
+html[data-density="comfy"] .cybrow.cy-sub{padding:5px 8px 9px}
+html[data-density="comfy"] .dm-code,html[data-density="comfy"] .dm-ev-cond,
+html[data-density="comfy"] .dm-meta .sub,html[data-density="comfy"] .cr-meta .sub,
+html[data-density="comfy"] .ev-rel,html[data-density="comfy"] .ev-pool,
+html[data-density="comfy"] .dm-ev-time,html[data-density="comfy"] .cyb-group .cy-note{font-size:10.5px}
 button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 .app{display:flex;flex-direction:column;height:100vh;min-width:0}
 
@@ -1772,6 +1782,7 @@ html[data-theme="light"] .mbx{background:#F1F5FB}
     <button class="btn" id="back" title="返回上一层：回到上一个视点（Alt+← 或 Backspace）。返回栈也进记忆，重开浏览器还能退一次">← 返回</button>
     <button class="btn" id="grid" title="多股同列：2/3 格并排看 K 线（Ctrl+G）">同列</button>
     <button class="btn" id="theme" title="切换深色/浅色主题（Ctrl+Shift+L）">主题 深</button>
+    <button class="btn" id="density" title="切换列表密度：紧凑（现状）/ 舒适（放宽行高与留白），不改动列内容与口径">密度 紧凑</button>
     <button class="btn" id="shot-top" title="把当前这一屏存成 PNG，带时间戳与免责（Ctrl+Shift+S）">截图</button>
     <button class="btn" id="bell" title="新票进池时弹桌面通知（需要 http 模式打开）">提醒 —</button>
     <button class="btn" id="refresh">刷新 F5</button>
@@ -2339,7 +2350,7 @@ html[data-theme="light"] .mbx{background:#F1F5FB}
         <div class="grow"></div>
         <button class="mexp" id="bd-cols-btn" title="勾选要显示的列（核心列常驻不可关；不改动榜单口径与排序）">列▾</button>
         <div class="mcols-pop" id="bd-cols-pop" hidden></div>
-        <span>热度 = 四项百分位（跨天可比）　资金 = 当日收盘快照（与盘中实时不同时点）</span>
+        <span class="lvchip" title="热度 = 四项百分位（跨天可比）；资金 = 当日收盘快照，与盘中实时是不同时点，分栏陈列、不混算">口径 ⓘ</span>
       </div>
       <div id="bd-board-live" class="bdlive" hidden></div>
       <div class="bdbody">
@@ -2560,6 +2571,30 @@ function toggleTheme(){
   var m = location.search.match(/[?&]theme=(dark|gray|light)\b/);
   if (m) t = m[1];
   applyTheme(t);
+})();
+
+/* A2 列表密度两档：紧凑（默认，现状行高/留白）/ 舒适（放宽行高与纵向留白、辅助小字 10.5px）。
+   只调版式，不改列内容、列宽、判定口径；存 localStorage，重开沿用。 */
+var DENSITY_KEY = "v4.density";
+var DENSITY_ORDER = ["compact", "comfy"];
+var DENSITY_NAME = {compact:"紧凑", comfy:"舒适"};
+function applyDensity(d){
+  if (DENSITY_ORDER.indexOf(d) < 0) d = "compact";
+  document.documentElement.setAttribute("data-density", d);
+  var b = document.getElementById("density");
+  if (b) b.textContent = "密度 " + DENSITY_NAME[d];
+}
+function toggleDensity(){
+  var cur = document.documentElement.getAttribute("data-density") || "compact";
+  var nx = DENSITY_ORDER[(DENSITY_ORDER.indexOf(cur) + 1) % DENSITY_ORDER.length];
+  try { localStorage.setItem(DENSITY_KEY, nx); } catch(e){}
+  applyDensity(nx);
+  toast("密度：" + DENSITY_NAME[nx]);
+}
+(function(){
+  var d = "compact";
+  try { d = localStorage.getItem(DENSITY_KEY) || "compact"; } catch(e){}
+  applyDensity(d);
 })();
 
 /* ---------------- 18 列定义（需求 7.2） ---------------- */
@@ -6456,6 +6491,7 @@ function bindAdd(){
   })();
   if ($("shot-top")) $("shot-top").onclick = shotPage;
   if ($("theme")) $("theme").onclick = toggleTheme;
+  if ($("density")) $("density").onclick = toggleDensity;
   // ---- 多股同列（T-47） ----
   if ($("back")) $("back").onclick = function(){ memBack(); };
   if ($("grid")) $("grid").onclick = function(){
@@ -9490,7 +9526,7 @@ function mDayList(r, days){
     var a = d[i] || [];
     h += '<span>' + String(a[0]||"").slice(4,6) + "-" + String(a[0]||"").slice(6,8)
        + ' <b class="'+cls(a[1])+'">' + mnum(a[1]) + '</b>'
-       + ' 机' + mnum(a[2]) + ' 北' + mnum(a[3]) + ' 游' + mnum(a[4])
+       + ' 机' + mcell(a[2]) + ' 北' + mcell(a[3]) + ' 游' + mcell(a[4])
        + ' 板' + (a[5]>=0?a[5]:"—") + ' ' + pct(a[6]) + '</span>';
   }
   return h + '</div></div>';
@@ -9537,7 +9573,7 @@ function tacDetail(b, rule){
     h += '<span>' + esc(x.nm) + ' <i>' + esc(x.c) + '</i> '
       + '<b class="' + cls(x.chg) + '">' + pct(x.chg) + '</b>'
       + ' 板' + (x.lb >= 0 ? x.lb : "—") + (x.zt ? ' <b>涨停</b>' : '')
-      + ' 游' + mnum(x.you) + '</span>';
+      + ' 游' + mcell(x.you) + '</span>';
   }
   return h + '</div><div class="w">' + esc(rule || "") + '</div></div>';
 }
