@@ -150,7 +150,8 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 .navmore-btn:hover{background:var(--panel3);color:var(--t1)}
 .navmore-btn.on{color:var(--gold)}
 .navmore-caret{font-size:9px;color:var(--t3)}
-.navmore-menu{position:absolute;top:30px;left:0;z-index:60;min-width:96px;overflow:hidden;
+/* 导航「更多」菜单挂在被横滚裁剪的 .toolbar 内，absolute 会被工具栏盒裁掉；改 fixed 脱离裁剪上下文，坐标由 popPlace 按按钮视口位置写入 */
+.navmore-menu{position:fixed;z-index:60;min-width:96px;overflow:hidden;
   background:var(--panel3);border:1px solid var(--line2);border-radius:4px;box-shadow:0 4px 14px rgba(0,0,0,.45)}
 .navmore-it{height:26px;line-height:26px;padding:0 12px;font-size:12px;color:var(--t2);
   cursor:pointer;white-space:nowrap}
@@ -1829,7 +1830,7 @@ html[data-theme="light"] .mbx{background:#F1F5FB}
     <div class="tab tab-extra" data-v="set">设置</div>
     <div class="navmore" id="navmore">
       <button class="navmore-btn" id="navmore-btn" type="button">更多 <span class="navmore-caret">▾</span></button>
-      <div class="navmore-menu" id="navmore-menu" hidden>
+      <div class="navmore-menu pop-fixed" id="navmore-menu" hidden>
         <div class="navmore-it" data-v="review">复盘</div>
         <div class="navmore-it" data-v="set">设置</div>
       </div>
@@ -2714,6 +2715,12 @@ function popPlace(btn, pop){
   var flip=pr.height>below && above>below;
   if(flip) pop.classList.add("pop-up");
   pop.style.maxHeight=Math.max((flip?above:below)-6,120)+"px";
+  /* fixed 浮层脱离工具栏裁剪上下文，按按钮视口坐标落位；absolute 菜单保持 CSS 相对定位不动 */
+  if(pop.classList.contains("pop-fixed")){
+    pop.style.left=br.left+"px";
+    pop.style.bottom="auto";
+    pop.style.top=(flip?br.top-pr.height-4:br.bottom+4)+"px";
+  }
 }
 var SH = null, ROWS = [], SEL = null, K = null, MS_LAST = null;
 var ROWS0 = [];                 // 池子原始序，排序/过滤都从它派生，不再原地改
