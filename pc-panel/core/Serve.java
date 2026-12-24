@@ -5,6 +5,7 @@ import java.net.*;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.*;
 import java.util.*;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.TimeUnit;
 
 /**
@@ -37,6 +38,10 @@ public class Serve {
     static volatile long LAST_MS = 0;
     static volatile boolean STOP = false;
     static volatile Process CUR;
+
+    /* B2 增量事件帧：当前在连的 SSE 连接。emit 新事件时遍历广播一条 ev 帧，
+       前端并入本地事件流；版本号全量重拉仍是断线/漏帧兜底。单连接写失败不影响其他。 */
+    static final List<Socket> SSE_CLIENTS = new CopyOnWriteArrayList<Socket>();
 
     /* ---- 扫描进度（T-45 / FR-124）----
        Runner 起的是独立进程，能看见的只有它往 stdout 打的 `STAGE i n 名称`。
@@ -6914,6 +6919,7 @@ public class Serve {
      * 这样一条连接可以服务任意多个视图，也不用为"谁在订阅什么"维护状态。
      */
     static void stream(Socket s) {
+        SSE_CLIENTS.add(s);
         try {
             s.setSoTimeout(0);
             s.setTcpNoDelay(true);
@@ -6969,6 +6975,29 @@ public class Serve {
             }
         } catch (Throwable ignore) {
             // 客户端关页面就会走到这里，是正常路径，不记日志
+        } finally {
+            SSE_CLIENTS.remove(s);
+        }
+    }
+
+    /**
+     * B2 增量事件帧：把刚记的事件对象广播给所有在连 SSE 连接。
+     * 单连接写失败只跳过该连接，不抛回采集线程；帧体只含事件字段，不含 watch/boards。
+     */
+    static void pushEvent(org.json.JSONObject e) {
+        if (e == null || SSE_CLIENTS.isEmpty()) return;
+        String body;
+        try { body = "data: {\"ev\":" + e.toString() + "}\n\n"; }
+        catch (Throwable ignore) { return; }
+        byte[] buf = body.getBytes(StandardCharsets.UTF_8);
+        for (Socket s : SSE_CLIENTS) {
+            try {
+                OutputStream o = s.getOutputStream();
+                o.write(buf);
+                o.flush();
+            } catch (Throwable ignore) {
+                // 该连接半开/已关：交由断线重连与版本号全量兜底，不在这里清理。
+            }
         }
     }
 

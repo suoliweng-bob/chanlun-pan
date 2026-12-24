@@ -62,6 +62,9 @@ public final class IntradayScan {
     // 事件阈值：沿用前端既有角标 / StrongOverlay 口径，单点维护，不新增阈值。
     static final double LIMIT_CHGP = 9.5;
     static final double VOL_VR = 2.0;
+    // C2 冲高回落（A 温和，人工拍板）：当日最高相对昨收涨幅 ≥5%，现价较高点回撤 ≥3%。
+    static final double PULLHI_HIGH = 5.0;
+    static final double PULLHI_BACK = 3.0;
     // 板块聚合：成员少于该数的板块不进排行，避免单票左右板块均值。
     static final int MIN_MEMBERS = 5;
     // 在册事件扫描节拍：2 分钟一轮（在册仅 1 批行情，算力极轻）。
@@ -140,6 +143,8 @@ public final class IntradayScan {
             if (f == null || f.length <= 49) continue;
             double p = num(f[3]);
             if (p <= 0) continue;                       // 停牌不给价
+            double pc = num(f[4]);
+            double hi = num(f[33]);
             double chgp = num(f[32]);
             double vr = num(f[49]);
             double turn = num(f[38]);
@@ -165,6 +170,13 @@ public final class IntradayScan {
                 traj.put(pt);
             }
 
+            // 当日轨迹最高（含本轮点）：放量突破按"创当日新高"判定。
+            double trajMaxP = 0;
+            for (int ti = 0; ti < traj.length(); ti++) {
+                JSONObject tp = traj.optJSONObject(ti);
+                if (tp != null) trajMaxP = Math.max(trajMaxP, tp.optDouble("p", 0));
+            }
+
             JSONObject last = new JSONObject();
             last.put("p", round2(p));
             last.put("chgp", round2(chgp));
@@ -182,11 +194,32 @@ public final class IntradayScan {
             // 第一版在册内无全市场新进扫描，fresh 固定 false，不造新进标记。
             w.put("fresh", false);
 
+            String nm = m != null ? m.nm : "";
             String pool = m != null ? m.pool : "";
-            emit(c, m != null ? m.nm : "", pool, "limit", chgp, p, vr, now, qt);
-            emit(c, m != null ? m.nm : "", pool, "volume", chgp, p, vr, now, qt);
+            emit(c, nm, pool, "limit", chgp, p, vr, now, qt);
+            emit(c, nm, pool, "volume", chgp, p, vr, now, qt);
             if (m != null && m.ma50 > 0 && p < m.ma50) {
-                emit(c, m.nm, m.pool, "break", chgp, p, vr, now, qt);
+                emit(c, nm, pool, "break", chgp, p, vr, now, qt);
+            }
+            // C1 封板打开（炸板）：摸过涨停价但现价未封住；口径复用情绪段 blown 判定。
+            if (pc > 0) {
+                double lim = nm.contains("ST") ? 5.0 : Serve.limitOf(c);
+                double ztp = round2(pc * (1 + lim / 100.0));
+                if (hi >= ztp - 0.011 && p < ztp - 0.011) {
+                    emit(c, nm, pool, "blown", chgp, p, vr, now, qt);
+                }
+            }
+            // C2 冲高回落（A 温和）：最高涨幅 ≥5%，现价较高点回撤 ≥3%。
+            if (pc > 0 && hi > 0) {
+                double highChg = (hi / pc - 1) * 100;
+                double back = (hi - p) / hi * 100;
+                if (highChg >= PULLHI_HIGH && back >= PULLHI_BACK) {
+                    emit(c, nm, pool, "pullhigh", chgp, p, vr, now, qt);
+                }
+            }
+            // C3 放量突破（a 创当日新高）：量比 ≥2.0 且现价 ≥ 当日轨迹最高。
+            if (vr >= VOL_VR && trajMaxP > 0 && p >= trajMaxP - 0.001) {
+                emit(c, nm, pool, "volbreak", chgp, p, vr, now, qt);
             }
             got++;
         }
@@ -373,16 +406,17 @@ public final class IntradayScan {
         }
     }
 
-    /** 记一条事件；同票同类型当日去重。type: limit / volume / break。 */
+    /** 记一条事件；同票同类型当日去重。type: limit / volume / break / blown / pullhigh / volbreak。 */
     static void emit(String c, String nm, String pool, String type, double chgp, double p,
                      double vr, long now, String qt) {
         String key = c + "|" + type;
+        JSONObject e;
         synchronized (EVENTS) {
             if (EV_DONE.contains(key)) return;
             if ("limit".equals(type) && chgp < LIMIT_CHGP) return;
             if ("volume".equals(type) && vr < VOL_VR) return;
             EV_DONE.add(key);
-            JSONObject e = new JSONObject();
+            e = new JSONObject();
             e.put("ts", now);
             if (qt != null) e.put("qt", qt);
             e.put("c", c);
@@ -394,6 +428,8 @@ public final class IntradayScan {
             e.put("vr", round2(vr));
             EVENTS.put(e);
         }
+        // B2：去重落事件后广播增量帧；不持锁调网络，单连接失败不影响其他。
+        Serve.pushEvent(e);
     }
 
     /** 跨自然日清空当日状态。 */
