@@ -783,13 +783,14 @@ html[data-theme="light"] .logbox .ln{color:#3C4A5A}
 .bdlive{flex:0 0 auto;padding:6px 12px;border-bottom:1px solid var(--line);background:var(--panel)}
 .bl-head{font-size:11px;color:var(--t2);margin-bottom:4px}
 .bl-head .dim{color:var(--t3)}
-.bl-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:2px 10px}
+.bl-grid{display:block}
 .bl-row{display:flex;align-items:center;gap:8px;font-size:11px;padding:2px 0;overflow:hidden}
-.bl-nm{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--t1)}
-.bl-chg{width:52px;text-align:right;font-weight:500}
-.bl-up{width:64px;text-align:right;color:var(--t3)}
-.bl-upR{width:48px;text-align:right;color:var(--t2)}
-.bl-amt{width:60px;text-align:right;color:var(--t2)}
+.bl-nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--t1)}
+.bl-chg{width:46px;text-align:right;font-weight:500}
+.bl-up{width:52px;text-align:right;color:var(--t3)}
+.bl-upR{width:42px;text-align:right;color:var(--t2)}
+.bl-amt{width:54px;text-align:right;color:var(--t2)}
+.bl-io{width:54px;text-align:right;font-variant-numeric:tabular-nums}
 .bl-sorts{margin-left:auto;display:inline-flex;gap:6px;align-items:center}
 .bl-sort{font-size:10.5px;color:var(--t3);cursor:pointer;padding:0 6px;border-radius:3px}
 .bl-sort:hover{background:var(--panel3);color:var(--t2)}
@@ -13290,18 +13291,28 @@ function renderBoardLive(){
     return '<span class="bl-sort'+(k[0]===sortK?" on":"")+'" data-k="'+k[0]+'">'+k[1]+'</span>';
   }).join("");
   var h='<div class="bl-head">盘中板块聚合 · 截至 '+(qt||"—")
-    +'<span class="dim">　等权涨幅均值 / 上涨占比 / 成交合计；主力净额无源，见下方收盘快照</span>'
+    +'<span class="dim">　等权涨幅均值 / 上涨占比 / 成交合计；净额为收盘快照，见下方板块榜</span>'
+    +'<span class="dim">　内外盘差=外盘−内盘（成分合计，弱方向参照，非主力净额，跨板块不可比）</span>'
     +'<span class="dim">　共 '+boards.length+' 个板块 · 按当前排序取前 '+top.length+'</span>'
     +'<span class="bl-sorts">'+tabs+'</span></div>';
   h+='<div class="bl-grid">';
   top.forEach(function(b){
     var col=(Number(b.chg)||0)>=0?"var(--red)":"var(--blue)";
+    var io=b.inOut;
+    var ioTxt, ioCls="fl";
+    if (io==null || io===""){ ioTxt="—"; }
+    else {
+      var nio=Number(io);
+      ioCls=cls(nio);
+      ioTxt=(nio>=0?"+":"−")+volTxt(Math.abs(nio));
+    }
     h+='<div class="bl-row">'
       +'<span class="bl-nm" title="'+esc(b.name)+'">'+esc(b.name)+'</span>'
       +'<span class="bl-chg" style="color:'+col+'">'+pct(b.chg)+'</span>'
       +'<span class="bl-up">'+(b.up||0)+'/'+(b.total||0)+' 涨</span>'
       +'<span class="bl-upR">'+pct(b.upR)+'</span>'
       +'<span class="bl-amt">'+Number(b.amt||0).toFixed(1)+'亿</span>'
+      +'<span class="bl-io '+ioCls+'" title="内外盘差（外盘−内盘，成分合计）：仅弱方向参照，非主力净额，成分数不同不可跨板块比较">'+ioTxt+'</span>'
       +'</div>';
   });
   h+='</div>';

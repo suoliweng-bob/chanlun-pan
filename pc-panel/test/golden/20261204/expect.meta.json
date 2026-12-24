@@ -7,8 +7,8 @@
     "opt_amt": 0.800000011920929,
     "opt_chg_min": 2
   },
-  "built": "2026-12-08 02:04:26",
-  "sample_fp": "bucket_alpha.json=3bdcf4ba;bucket_alpha_strict.json=a7cfb453;",
+  "built": "2026-12-24 14:05:58",
+  "sample_fp": "bucket_alpha.json=d73c4a59;bucket_alpha_strict.json=0ed352df;",
   "fp": "7c8e3f1b",
   "rows": 3
 }
