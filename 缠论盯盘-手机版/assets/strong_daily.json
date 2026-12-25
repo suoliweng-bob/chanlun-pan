@@ -1,7 +1,7 @@
 {
  "ver": "1.1",
- "gen": "2026-12-23 19:37:32",
- "asof": "20261223",
+ "gen": "2026-12-25 09:33:55",
+ "asof": "20261224",
  "note": "强榜逐日观察对比：只做形态陈列，不进首选、不出买卖点、不承诺收益；走妖标记仅 T+4 到期后给出，未到期留空；分组 n<40 标 small 不下结论；历史表现非预测。",
  "days": [
   {
@@ -345,11 +345,7 @@
      "ovt": "weak",
      "nx1": -6.65,
      "nx4": null,
-     "demon": null,
-     "vr": 0.78,
-     "ma5d": 9.49,
-     "dd": -1.3,
-     "hf": false
+     "demon": null
     },
     {
      "c": "000409",
@@ -2367,13 +2363,9 @@
      "tier_role": "高标回踩",
      "act_role": [],
      "ovt": "",
-     "nx1": null,
+     "nx1": -1.76,
      "nx4": null,
-     "demon": null,
-     "vr": 5.37,
-     "ma5d": 8.89,
-     "dd": -7.0,
-     "hf": false
+     "demon": null
     },
     {
      "c": "002406",
@@ -2394,13 +2386,9 @@
       "新面孔"
      ],
      "ovt": "",
-     "nx1": null,
+     "nx1": 4.04,
      "nx4": null,
-     "demon": null,
-     "vr": 3.2,
-     "ma5d": 6.7,
-     "dd": -8.2,
-     "hf": true
+     "demon": null
     },
     {
      "c": "003026",
@@ -2421,13 +2409,9 @@
       "新面孔"
      ],
      "ovt": "",
-     "nx1": null,
+     "nx1": 4.26,
      "nx4": null,
-     "demon": null,
-     "vr": 1.96,
-     "ma5d": 7.41,
-     "dd": -3.0,
-     "hf": false
+     "demon": null
     },
     {
      "c": "603178",
@@ -2448,13 +2432,9 @@
       "新面孔"
      ],
      "ovt": "",
-     "nx1": null,
+     "nx1": -3.38,
      "nx4": null,
-     "demon": null,
-     "vr": 4.29,
-     "ma5d": 4.65,
-     "dd": -10.9,
-     "hf": false
+     "demon": null
     },
     {
      "c": "605179",
@@ -2479,11 +2459,7 @@
      "ovt": "weak",
      "nx1": -6.65,
      "nx4": null,
-     "demon": null,
-     "vr": 0.78,
-     "ma5d": 9.49,
-     "dd": -1.3,
-     "hf": false
+     "demon": null
     },
     {
      "c": "603777",
@@ -2501,13 +2477,9 @@
      "tier_role": "中等承接",
      "act_role": [],
      "ovt": "",
-     "nx1": null,
+     "nx1": -2.08,
      "nx4": null,
-     "demon": null,
-     "vr": 2.12,
-     "ma5d": 5.89,
-     "dd": -4.6,
-     "hf": true
+     "demon": null
     },
     {
      "c": "605118",
@@ -2525,13 +2497,9 @@
      "tier_role": "中等承接",
      "act_role": [],
      "ovt": "",
-     "nx1": null,
+     "nx1": 3.19,
      "nx4": null,
-     "demon": null,
-     "vr": 2.0,
-     "ma5d": 3.05,
-     "dd": -6.9,
-     "hf": true
+     "demon": null
     },
     {
      "c": "000736",
@@ -2549,13 +2517,9 @@
      "tier_role": "中等承接",
      "act_role": [],
      "ovt": "",
-     "nx1": null,
+     "nx1": -4.63,
      "nx4": null,
-     "demon": null,
-     "vr": 4.6,
-     "ma5d": 3.85,
-     "dd": -6.4,
-     "hf": false
+     "demon": null
     },
     {
      "c": "603360",
@@ -2573,13 +2537,9 @@
      "tier_role": "中等承接",
      "act_role": [],
      "ovt": "",
-     "nx1": null,
+     "nx1": 1.95,
      "nx4": null,
-     "demon": null,
-     "vr": 0.05,
-     "ma5d": -0.47,
-     "dd": -10.0,
-     "hf": false
+     "demon": null
     },
     {
      "c": "300433",
@@ -3272,6 +3232,917 @@
      "demon": null
     }
    ]
+  },
+  {
+   "d": "20261224",
+   "n": 38,
+   "pb": 7,
+   "sy": 1,
+   "rows": [
+    {
+     "c": "002197",
+     "nm": "证通电子",
+     "pool": "pb",
+     "lu": 1,
+     "ch": -0.93,
+     "f5": 11.258,
+     "tier": 4,
+     "streak": 1,
+     "board": "其他计算机设备",
+     "role": [
+      "温和观察",
+      "新面孔"
+     ],
+     "tier_role": "温和观察",
+     "act_role": [
+      "新面孔"
+     ],
+     "ovt": "",
+     "nx1": null,
+     "nx4": null,
+     "demon": null,
+     "vr": 1.13,
+     "ma5d": 3.39,
+     "dd": -22.1,
+     "hf": true
+    },
+    {
+     "c": "600467",
+     "nm": "好当家",
+     "pool": "pb",
+     "lu": 1,
+     "ch": -1.78,
+     "f5": 6.733,
+     "tier": 4,
+     "streak": 1,
+     "board": "农林牧渔",
+     "role": [
+      "温和观察",
+      "新面孔"
+     ],
+     "tier_role": "温和观察",
+     "act_role": [
+      "新面孔"
+     ],
+     "ovt": "",
+     "nx1": null,
+     "nx4": null,
+     "demon": null,
+     "vr": 1.32,
+     "ma5d": 2.22,
+     "dd": -21.7,
+     "hf": false
+    },
+    {
+     "c": "002889",
+     "nm": "东方嘉盛",
+     "pool": "pb",
+     "lu": 1,
+     "ch": 1.52,
+     "f5": 4.725,
+     "tier": 4,
+     "streak": 1,
+     "board": "物流",
+     "role": [
+      "温和观察",
+      "新面孔"
+     ],
+     "tier_role": "温和观察",
+     "act_role": [
+      "新面孔"
+     ],
+     "ovt": "",
+     "nx1": null,
+     "nx4": null,
+     "demon": null,
+     "vr": 1.95,
+     "ma5d": 7.33,
+     "dd": -4.0,
+     "hf": false
+    },
+    {
+     "c": "002519",
+     "nm": "银河电子",
+     "pool": "pb",
+     "lu": 1,
+     "ch": -0.2,
+     "f5": 3.31,
+     "tier": 4,
+     "streak": 1,
+     "board": "地面兵装Ⅲ",
+     "role": [
+      "温和观察",
+      "新面孔"
+     ],
+     "tier_role": "温和观察",
+     "act_role": [
+      "新面孔"
+     ],
+     "ovt": "",
+     "nx1": null,
+     "nx4": null,
+     "demon": null,
+     "vr": 3.38,
+     "ma5d": 4.52,
+     "dd": -5.8,
+     "hf": false
+    },
+    {
+     "c": "301655",
+     "nm": "绿控传动",
+     "pool": "pb",
+     "lu": 1,
+     "ch": 2.43,
+     "f5": 2.296,
+     "tier": 4,
+     "streak": 1,
+     "board": "汽车电子电气系统",
+     "role": [
+      "温和观察",
+      "新面孔"
+     ],
+     "tier_role": "温和观察",
+     "act_role": [
+      "新面孔"
+     ],
+     "ovt": "",
+     "nx1": null,
+     "nx4": null,
+     "demon": null,
+     "vr": 3.7,
+     "ma5d": 13.7,
+     "dd": 0.0,
+     "hf": false
+    },
+    {
+     "c": "001296",
+     "nm": "长江材料",
+     "pool": "pb",
+     "lu": 1,
+     "ch": 0.16,
+     "f5": 1.148,
+     "tier": 4,
+     "streak": 1,
+     "board": "非金属材料Ⅲ",
+     "role": [
+      "温和观察",
+      "新面孔"
+     ],
+     "tier_role": "温和观察",
+     "act_role": [
+      "新面孔"
+     ],
+     "ovt": "",
+     "nx1": null,
+     "nx4": null,
+     "demon": null,
+     "vr": 4.07,
+     "ma5d": 6.52,
+     "dd": -7.6,
+     "hf": false
+    },
+    {
+     "c": "603335",
+     "nm": "迪生力",
+     "pool": "pb",
+     "lu": 1,
+     "ch": 1.18,
+     "f5": 0.638,
+     "tier": 4,
+     "streak": 1,
+     "board": "汽车零部件",
+     "role": [
+      "温和观察",
+      "新面孔"
+     ],
+     "tier_role": "温和观察",
+     "act_role": [
+      "新面孔"
+     ],
+     "ovt": "",
+     "nx1": null,
+     "nx4": null,
+     "demon": null,
+     "vr": 1.17,
+     "ma5d": 5.87,
+     "dd": -1.0,
+     "hf": false
+    },
+    {
+     "c": "002338",
+     "nm": "奥普光电",
+     "pool": "sy",
+     "lu": 2,
+     "ch": -4.44,
+     "f5": 8.306,
+     "tier": 3,
+     "streak": 1,
+     "board": "军工电子Ⅲ",
+     "role": [
+      "中等承接"
+     ],
+     "tier_role": "中等承接",
+     "act_role": [],
+     "ovt": "",
+     "nx1": null,
+     "nx4": null,
+     "demon": null,
+     "vr": 1.53,
+     "ma5d": 6.2,
+     "dd": -4.6,
+     "hf": true
+    },
+    {
+     "c": "300017",
+     "nm": "网宿科技",
+     "pool": "cyb",
+     "lu": 0,
+     "ch": -2.89,
+     "f5": 8.717,
+     "tier": 4,
+     "streak": 1,
+     "board": "IT服务Ⅲ",
+     "role": [
+      "温和观察",
+      "新面孔"
+     ],
+     "tier_role": "温和观察",
+     "act_role": [
+      "新面孔"
+     ],
+     "ovt": "",
+     "nx1": null,
+     "nx4": null,
+     "demon": null
+    },
+    {
+     "c": "300058",
+     "nm": "蓝色光标",
+     "pool": "cyb",
+     "lu": 0,
+     "ch": 0.56,
+     "f5": 6.528,
+     "tier": 4,
+     "streak": 1,
+     "board": "传媒",
+     "role": [
+      "温和观察",
+      "新面孔"
+     ],
+     "tier_role": "温和观察",
+     "act_role": [
+      "新面孔"
+     ],
+     "ovt": "",
+     "nx1": null,
+     "nx4": null,
+     "demon": null
+    },
+    {
+     "c": "300748",
+     "nm": "金力永磁",
+     "pool": "cyb",
+     "lu": 0,
+     "ch": -0.27,
+     "f5": 4.236,
+     "tier": 4,
+     "streak": 1,
+     "board": "有色金属",
+     "role": [
+      "温和观察",
+      "新面孔"
+     ],
+     "tier_role": "温和观察",
+     "act_role": [
+      "新面孔"
+     ],
+     "ovt": "",
+     "nx1": null,
+     "nx4": null,
+     "demon": null
+    },
+    {
+     "c": "300418",
+     "nm": "昆仑万维",
+     "pool": "cyb",
+     "lu": 0,
+     "ch": 0.34,
+     "f5": 2.473,
+     "tier": 4,
+     "streak": 3,
+     "board": "传媒",
+     "role": [
+      "温和观察",
+      "反包回归"
+     ],
+     "tier_role": "温和观察",
+     "act_role": [
+      "反包"
+     ],
+     "ovt": "",
+     "nx1": 0.34,
+     "nx4": null,
+     "demon": null
+    },
+    {
+     "c": "300750",
+     "nm": "宁德时代",
+     "pool": "cyb",
+     "lu": 0,
+     "ch": 1.42,
+     "f5": 8.554,
+     "tier": 4,
+     "streak": 3,
+     "board": "电池",
+     "role": [
+      "温和观察",
+      "反包回归"
+     ],
+     "tier_role": "温和观察",
+     "act_role": [
+      "反包"
+     ],
+     "ovt": "",
+     "nx1": 1.42,
+     "nx4": null,
+     "demon": null
+    },
+    {
+     "c": "300015",
+     "nm": "爱尔眼科",
+     "pool": "cyb",
+     "lu": 0,
+     "ch": -0.67,
+     "f5": 1.917,
+     "tier": 4,
+     "streak": 1,
+     "board": "医疗服务",
+     "role": [
+      "温和观察",
+      "新面孔"
+     ],
+     "tier_role": "温和观察",
+     "act_role": [
+      "新面孔"
+     ],
+     "ovt": "",
+     "nx1": null,
+     "nx4": null,
+     "demon": null
+    },
+    {
+     "c": "300624",
+     "nm": "万兴科技",
+     "pool": "cyb",
+     "lu": 0,
+     "ch": 1.75,
+     "f5": 1.999,
+     "tier": 4,
+     "streak": 3,
+     "board": "软件开发",
+     "role": [
+      "温和观察",
+      "反包回归"
+     ],
+     "tier_role": "温和观察",
+     "act_role": [
+      "反包"
+     ],
+     "ovt": "",
+     "nx1": -3.33,
+     "nx4": null,
+     "demon": null
+    },
+    {
+     "c": "300300",
+     "nm": "海峡创新",
+     "pool": "cyb",
+     "lu": 0,
+     "ch": 2.29,
+     "f5": 1.89,
+     "tier": 4,
+     "streak": 1,
+     "board": "IT服务Ⅲ",
+     "role": [
+      "温和观察",
+      "新面孔"
+     ],
+     "tier_role": "温和观察",
+     "act_role": [
+      "新面孔"
+     ],
+     "ovt": "",
+     "nx1": null,
+     "nx4": null,
+     "demon": null
+    },
+    {
+     "c": "300773",
+     "nm": "拉卡拉",
+     "pool": "cyb",
+     "lu": 0,
+     "ch": 2.81,
+     "f5": 1.539,
+     "tier": 4,
+     "streak": 1,
+     "board": "金融信息服务",
+     "role": [
+      "温和观察",
+      "新面孔"
+     ],
+     "tier_role": "温和观察",
+     "act_role": [
+      "新面孔"
+     ],
+     "ovt": "",
+     "nx1": null,
+     "nx4": null,
+     "demon": null
+    },
+    {
+     "c": "300759",
+     "nm": "康龙化成",
+     "pool": "cyb",
+     "lu": 0,
+     "ch": 0.06,
+     "f5": 1.343,
+     "tier": 4,
+     "streak": 3,
+     "board": "医疗研发外包",
+     "role": [
+      "温和观察",
+      "反包回归"
+     ],
+     "tier_role": "温和观察",
+     "act_role": [
+      "反包"
+     ],
+     "ovt": "",
+     "nx1": -0.59,
+     "nx4": null,
+     "demon": null
+    },
+    {
+     "c": "300244",
+     "nm": "迪安诊断",
+     "pool": "cyb",
+     "lu": 0,
+     "ch": 0.87,
+     "f5": 1.252,
+     "tier": 4,
+     "streak": 1,
+     "board": "诊断服务",
+     "role": [
+      "温和观察",
+      "新面孔"
+     ],
+     "tier_role": "温和观察",
+     "act_role": [
+      "新面孔"
+     ],
+     "ovt": "",
+     "nx1": null,
+     "nx4": null,
+     "demon": null
+    },
+    {
+     "c": "301148",
+     "nm": "嘉戎技术",
+     "pool": "cyb",
+     "lu": 0,
+     "ch": -0.18,
+     "f5": 1.118,
+     "tier": 4,
+     "streak": 1,
+     "board": "水务及水治理",
+     "role": [
+      "温和观察",
+      "新面孔"
+     ],
+     "tier_role": "温和观察",
+     "act_role": [
+      "新面孔"
+     ],
+     "ovt": "",
+     "nx1": null,
+     "nx4": null,
+     "demon": null
+    },
+    {
+     "c": "300785",
+     "nm": "值得买",
+     "pool": "cyb",
+     "lu": 0,
+     "ch": 1.26,
+     "f5": 1.04,
+     "tier": 4,
+     "streak": 1,
+     "board": "传媒",
+     "role": [
+      "温和观察",
+      "新面孔"
+     ],
+     "tier_role": "温和观察",
+     "act_role": [
+      "新面孔"
+     ],
+     "ovt": "",
+     "nx1": null,
+     "nx4": null,
+     "demon": null
+    },
+    {
+     "c": "300836",
+     "nm": "佰奥智能",
+     "pool": "cyb",
+     "lu": 0,
+     "ch": 1.96,
+     "f5": 1.038,
+     "tier": 4,
+     "streak": 1,
+     "board": "其他专用设备",
+     "role": [
+      "温和观察",
+      "新面孔"
+     ],
+     "tier_role": "温和观察",
+     "act_role": [
+      "新面孔"
+     ],
+     "ovt": "",
+     "nx1": null,
+     "nx4": null,
+     "demon": null
+    },
+    {
+     "c": "300705",
+     "nm": "九典制药",
+     "pool": "cyb",
+     "lu": 0,
+     "ch": 0.35,
+     "f5": 0.923,
+     "tier": 4,
+     "streak": 1,
+     "board": "化学制剂",
+     "role": [
+      "温和观察",
+      "新面孔"
+     ],
+     "tier_role": "温和观察",
+     "act_role": [
+      "新面孔"
+     ],
+     "ovt": "",
+     "nx1": null,
+     "nx4": null,
+     "demon": null
+    },
+    {
+     "c": "600016",
+     "nm": "民生银行",
+     "pool": "low",
+     "lu": 0,
+     "ch": 0.29,
+     "f5": 1.972,
+     "tier": 4,
+     "streak": 1,
+     "board": "银行Ⅱ",
+     "role": [
+      "温和观察",
+      "新面孔"
+     ],
+     "tier_role": "温和观察",
+     "act_role": [
+      "新面孔"
+     ],
+     "ovt": "",
+     "nx1": null,
+     "nx4": null,
+     "demon": null
+    },
+    {
+     "c": "000560",
+     "nm": "我爱我家",
+     "pool": "low",
+     "lu": 0,
+     "ch": -4.47,
+     "f5": 4.708,
+     "tier": 4,
+     "streak": 3,
+     "board": "房产租赁经纪",
+     "role": [
+      "温和观察",
+      "反包回归"
+     ],
+     "tier_role": "温和观察",
+     "act_role": [
+      "反包"
+     ],
+     "ovt": "",
+     "nx1": -4.47,
+     "nx4": null,
+     "demon": null
+    },
+    {
+     "c": "000796",
+     "nm": "凯撒旅业",
+     "pool": "low",
+     "lu": 0,
+     "ch": -2.93,
+     "f5": 3.071,
+     "tier": 4,
+     "streak": 2,
+     "board": "旅游综合",
+     "role": [
+      "温和观察",
+      "反包回归"
+     ],
+     "tier_role": "温和观察",
+     "act_role": [
+      "反包"
+     ],
+     "ovt": "",
+     "nx1": -1.76,
+     "nx4": null,
+     "demon": null
+    },
+    {
+     "c": "601018",
+     "nm": "宁波港",
+     "pool": "low",
+     "lu": 0,
+     "ch": 4.01,
+     "f5": 2.605,
+     "tier": 4,
+     "streak": 3,
+     "board": "航运港口",
+     "role": [
+      "温和观察",
+      "反包回归"
+     ],
+     "tier_role": "温和观察",
+     "act_role": [
+      "反包"
+     ],
+     "ovt": "",
+     "nx1": 4.01,
+     "nx4": null,
+     "demon": null
+    },
+    {
+     "c": "002021",
+     "nm": "中捷资源",
+     "pool": "low",
+     "lu": 0,
+     "ch": -3.42,
+     "f5": 2.472,
+     "tier": 4,
+     "streak": 3,
+     "board": "纺织服装设备",
+     "role": [
+      "温和观察",
+      "反包回归"
+     ],
+     "tier_role": "温和观察",
+     "act_role": [
+      "反包"
+     ],
+     "ovt": "",
+     "nx1": -3.42,
+     "nx4": null,
+     "demon": null
+    },
+    {
+     "c": "000566",
+     "nm": "海南海药",
+     "pool": "low",
+     "lu": 0,
+     "ch": -3.8,
+     "f5": 3.329,
+     "tier": 4,
+     "streak": 4,
+     "board": "化学制药",
+     "role": [
+      "温和观察",
+      "反包回归"
+     ],
+     "tier_role": "温和观察",
+     "act_role": [
+      "反包"
+     ],
+     "ovt": "",
+     "nx1": 5.05,
+     "nx4": null,
+     "demon": null
+    },
+    {
+     "c": "600868",
+     "nm": "梅雁吉祥",
+     "pool": "low",
+     "lu": 0,
+     "ch": 0.8,
+     "f5": 2.601,
+     "tier": 4,
+     "streak": 4,
+     "board": "水力发电",
+     "role": [
+      "温和观察",
+      "反包回归"
+     ],
+     "tier_role": "温和观察",
+     "act_role": [
+      "反包"
+     ],
+     "ovt": "",
+     "nx1": -4.23,
+     "nx4": null,
+     "demon": null
+    },
+    {
+     "c": "601868",
+     "nm": "中国能建",
+     "pool": "low",
+     "lu": 0,
+     "ch": 0.43,
+     "f5": 1.742,
+     "tier": 4,
+     "streak": 1,
+     "board": "基建市政工程",
+     "role": [
+      "温和观察",
+      "新面孔"
+     ],
+     "tier_role": "温和观察",
+     "act_role": [
+      "新面孔"
+     ],
+     "ovt": "",
+     "nx1": null,
+     "nx4": null,
+     "demon": null
+    },
+    {
+     "c": "002191",
+     "nm": "劲嘉股份",
+     "pool": "low",
+     "lu": 0,
+     "ch": 10.06,
+     "f5": 2.521,
+     "tier": 4,
+     "streak": 1,
+     "board": "纸包装",
+     "role": [
+      "温和观察",
+      "新面孔"
+     ],
+     "tier_role": "温和观察",
+     "act_role": [
+      "新面孔"
+     ],
+     "ovt": "",
+     "nx1": null,
+     "nx4": null,
+     "demon": null
+    },
+    {
+     "c": "300078",
+     "nm": "思创智联",
+     "pool": "low",
+     "lu": 0,
+     "ch": -2.35,
+     "f5": 1.401,
+     "tier": 4,
+     "streak": 3,
+     "board": "IT服务Ⅲ",
+     "role": [
+      "温和观察",
+      "反包回归"
+     ],
+     "tier_role": "温和观察",
+     "act_role": [
+      "反包"
+     ],
+     "ovt": "",
+     "nx1": -2.35,
+     "nx4": null,
+     "demon": null
+    },
+    {
+     "c": "002005",
+     "nm": "德豪润达",
+     "pool": "low",
+     "lu": 0,
+     "ch": 10.09,
+     "f5": 1.169,
+     "tier": 4,
+     "streak": 1,
+     "board": "家用电器",
+     "role": [
+      "温和观察",
+      "新面孔"
+     ],
+     "tier_role": "温和观察",
+     "act_role": [
+      "新面孔"
+     ],
+     "ovt": "",
+     "nx1": null,
+     "nx4": null,
+     "demon": null
+    },
+    {
+     "c": "600611",
+     "nm": "大众交通",
+     "pool": "low",
+     "lu": 0,
+     "ch": -3.18,
+     "f5": 0.969,
+     "tier": 4,
+     "streak": 1,
+     "board": "铁路公路",
+     "role": [
+      "温和观察",
+      "新面孔"
+     ],
+     "tier_role": "温和观察",
+     "act_role": [
+      "新面孔"
+     ],
+     "ovt": "",
+     "nx1": null,
+     "nx4": null,
+     "demon": null
+    },
+    {
+     "c": "600293",
+     "nm": "三峡新材",
+     "pool": "low",
+     "lu": 0,
+     "ch": 10.18,
+     "f5": 1.126,
+     "tier": 4,
+     "streak": 1,
+     "board": "玻璃玻纤",
+     "role": [
+      "温和观察",
+      "新面孔"
+     ],
+     "tier_role": "温和观察",
+     "act_role": [
+      "新面孔"
+     ],
+     "ovt": "",
+     "nx1": null,
+     "nx4": null,
+     "demon": null
+    },
+    {
+     "c": "601228",
+     "nm": "广州港",
+     "pool": "low",
+     "lu": 0,
+     "ch": 2.55,
+     "f5": 0.844,
+     "tier": 4,
+     "streak": 1,
+     "board": "航运港口",
+     "role": [
+      "温和观察",
+      "新面孔"
+     ],
+     "tier_role": "温和观察",
+     "act_role": [
+      "新面孔"
+     ],
+     "ovt": "",
+     "nx1": null,
+     "nx4": null,
+     "demon": null
+    },
+    {
+     "c": "000736",
+     "nm": "中交发展",
+     "pool": "low",
+     "lu": 0,
+     "ch": -4.63,
+     "f5": 0.877,
+     "tier": 4,
+     "streak": 2,
+     "board": "物业管理",
+     "role": [
+      "温和观察",
+      "反包回归"
+     ],
+     "tier_role": "温和观察",
+     "act_role": [
+      "反包"
+     ],
+     "ovt": "",
+     "nx1": -4.63,
+     "nx4": null,
+     "demon": null
+    }
+   ]
   }
  ],
  "links": [
@@ -3885,6 +4756,208 @@
      "win": 22.0
     }
    }
+  },
+  {
+   "dp": "20261223",
+   "dc": "20261224",
+   "n_prev": 39,
+   "n_cur": 38,
+   "repeat": [
+    "000560",
+    "000566",
+    "000736",
+    "000796",
+    "002021",
+    "300078",
+    "300418",
+    "300624",
+    "300750",
+    "300759",
+    "600868",
+    "601018"
+   ],
+   "relay": [
+    {
+     "board": "IT服务Ⅲ",
+     "prev": [
+      "300078"
+     ],
+     "cur": [
+      "300017",
+      "300300",
+      "300078"
+     ]
+    },
+    {
+     "board": "传媒",
+     "prev": [
+      "300418"
+     ],
+     "cur": [
+      "300058",
+      "300418",
+      "300785"
+     ]
+    },
+    {
+     "board": "农林牧渔",
+     "prev": [
+      "300498"
+     ],
+     "cur": [
+      "600467"
+     ]
+    },
+    {
+     "board": "化学制药",
+     "prev": [
+      "000566"
+     ],
+     "cur": [
+      "000566"
+     ]
+    },
+    {
+     "board": "医疗研发外包",
+     "prev": [
+      "300759"
+     ],
+     "cur": [
+      "300759"
+     ]
+    },
+    {
+     "board": "家用电器",
+     "prev": [
+      "300217"
+     ],
+     "cur": [
+      "002005"
+     ]
+    },
+    {
+     "board": "房产租赁经纪",
+     "prev": [
+      "000560"
+     ],
+     "cur": [
+      "000560"
+     ]
+    },
+    {
+     "board": "旅游综合",
+     "prev": [
+      "000796"
+     ],
+     "cur": [
+      "000796"
+     ]
+    },
+    {
+     "board": "水力发电",
+     "prev": [
+      "600868"
+     ],
+     "cur": [
+      "600868"
+     ]
+    },
+    {
+     "board": "汽车零部件",
+     "prev": [
+      "300100"
+     ],
+     "cur": [
+      "603335"
+     ]
+    },
+    {
+     "board": "物业管理",
+     "prev": [
+      "000736"
+     ],
+     "cur": [
+      "000736"
+     ]
+    },
+    {
+     "board": "电池",
+     "prev": [
+      "300750"
+     ],
+     "cur": [
+      "300750"
+     ]
+    },
+    {
+     "board": "纺织服装设备",
+     "prev": [
+      "002021"
+     ],
+     "cur": [
+      "002021"
+     ]
+    },
+    {
+     "board": "航运港口",
+     "prev": [
+      "601018"
+     ],
+     "cur": [
+      "601018",
+      "601228"
+     ]
+    },
+    {
+     "board": "软件开发",
+     "prev": [
+      "300454",
+      "300624"
+     ],
+     "cur": [
+      "300624"
+     ]
+    },
+    {
+     "board": "铁路公路",
+     "prev": [
+      "000886"
+     ],
+     "cur": [
+      "600611"
+     ]
+    }
+   ],
+   "repeat_rate": 0.3077,
+   "relay_rate": 0.5526,
+   "h_prev": {
+    "0": 30,
+    "1": 4,
+    "2": 4,
+    "3": 1,
+    ">=4": 0
+   },
+   "h_cur": {
+    "0": 30,
+    "1": 7,
+    "2": 1,
+    "3": 0,
+    ">=4": 0
+   },
+   "ovt_stat": {
+    "未分档": {
+     "n": 38,
+     "small": true,
+     "avg1": -1.86,
+     "win": 26.3
+    },
+    "weak": {
+     "n": 1,
+     "small": true,
+     "avg1": -6.65,
+     "win": 0.0
+    }
+   }
   }
  ],
  "chains": [
@@ -4059,6 +5132,84 @@
      "prev_node": "300078",
      "edge": "L1",
      "alive": true
+    },
+    {
+     "d": "20261224",
+     "c": "300017",
+     "nm": "网宿科技",
+     "pool": "cyb",
+     "lu": 0,
+     "tier": 4,
+     "streak": 1,
+     "board": "IT服务Ⅲ",
+     "tier_role": "温和观察",
+     "act_role": [
+      "新面孔"
+     ],
+     "ovt": "",
+     "ch": -2.89,
+     "f5": 8.717,
+     "vr": null,
+     "ma5d": null,
+     "dd": null,
+     "nx1": null,
+     "nx4": null,
+     "demon": null,
+     "prev_node": "300078",
+     "edge": "L2",
+     "alive": true
+    },
+    {
+     "d": "20261224",
+     "c": "300300",
+     "nm": "海峡创新",
+     "pool": "cyb",
+     "lu": 0,
+     "tier": 4,
+     "streak": 1,
+     "board": "IT服务Ⅲ",
+     "tier_role": "温和观察",
+     "act_role": [
+      "新面孔"
+     ],
+     "ovt": "",
+     "ch": 2.29,
+     "f5": 1.89,
+     "vr": null,
+     "ma5d": null,
+     "dd": null,
+     "nx1": null,
+     "nx4": null,
+     "demon": null,
+     "prev_node": "300078",
+     "edge": "L2",
+     "alive": true
+    },
+    {
+     "d": "20261224",
+     "c": "300078",
+     "nm": "思创智联",
+     "pool": "low",
+     "lu": 0,
+     "tier": 4,
+     "streak": 3,
+     "board": "IT服务Ⅲ",
+     "tier_role": "温和观察",
+     "act_role": [
+      "反包"
+     ],
+     "ovt": "",
+     "ch": -2.35,
+     "f5": 1.401,
+     "vr": null,
+     "ma5d": null,
+     "dd": null,
+     "nx1": -2.35,
+     "nx4": null,
+     "demon": null,
+     "prev_node": "300078",
+     "edge": "L1",
+     "alive": true
     }
    ],
    "edges": [
@@ -4067,9 +5218,27 @@
      "from": "300078",
      "to": "300078",
      "board": "IT服务Ⅲ"
+    },
+    {
+     "type": "L2",
+     "from": "300078",
+     "to": "300017",
+     "board": "IT服务Ⅲ"
+    },
+    {
+     "type": "L2",
+     "from": "300078",
+     "to": "300300",
+     "board": "IT服务Ⅲ"
+    },
+    {
+     "type": "L1",
+     "from": "300078",
+     "to": "300078",
+     "board": "IT服务Ⅲ"
     }
    ],
-   "n_alive": 2,
+   "n_alive": 5,
    "single": false,
    "stage": "active",
    "grade": "ST_IDLE",
@@ -4257,7 +5426,7 @@
      "demon": null,
      "prev_node": "",
      "edge": "",
-     "alive": true
+     "alive": false
     },
     {
      "d": "20261223",
@@ -4283,6 +5452,32 @@
      "demon": null,
      "prev_node": "300498",
      "edge": "L1",
+     "alive": false
+    },
+    {
+     "d": "20261224",
+     "c": "600467",
+     "nm": "好当家",
+     "pool": "pb",
+     "lu": 1,
+     "tier": 4,
+     "streak": 1,
+     "board": "农林牧渔",
+     "tier_role": "温和观察",
+     "act_role": [
+      "新面孔"
+     ],
+     "ovt": "",
+     "ch": -1.78,
+     "f5": 6.733,
+     "vr": 1.32,
+     "ma5d": 2.22,
+     "dd": -21.7,
+     "nx1": null,
+     "nx4": null,
+     "demon": null,
+     "prev_node": "300498",
+     "edge": "L2",
      "alive": true
     }
    ],
@@ -4292,9 +5487,15 @@
      "from": "300498",
      "to": "300498",
      "board": "农林牧渔"
+    },
+    {
+     "type": "L2",
+     "from": "300498",
+     "to": "600467",
+     "board": "农林牧渔"
     }
    ],
-   "n_alive": 2,
+   "n_alive": 1,
    "single": false,
    "stage": "active",
    "grade": "ST_IDLE",
@@ -4352,7 +5553,7 @@
      "demon": null,
      "prev_node": "601633",
      "edge": "L2",
-     "alive": true
+     "alive": false
     },
     {
      "d": "20261221",
@@ -4378,7 +5579,7 @@
      "demon": null,
      "prev_node": "",
      "edge": "",
-     "alive": true
+     "alive": false
     },
     {
      "d": "20261222",
@@ -4404,7 +5605,7 @@
      "demon": null,
      "prev_node": "000572",
      "edge": "L1",
-     "alive": true
+     "alive": false
     },
     {
      "d": "20261223",
@@ -4430,7 +5631,7 @@
      "demon": null,
      "prev_node": "000572",
      "edge": "L1",
-     "alive": true
+     "alive": false
     }
    ],
    "edges": [
@@ -4453,11 +5654,11 @@
      "board": "综合乘用车"
     }
    ],
-   "n_alive": 4,
+   "n_alive": 0,
    "single": false,
-   "stage": "active",
+   "stage": "archived",
    "grade": "ST_IDLE",
-   "state": ""
+   "state": "ebb"
   },
   {
    "chain_id": "物流",
@@ -4488,12 +5689,38 @@
      "prev_node": "",
      "edge": "",
      "alive": false
+    },
+    {
+     "d": "20261224",
+     "c": "002889",
+     "nm": "东方嘉盛",
+     "pool": "pb",
+     "lu": 1,
+     "tier": 4,
+     "streak": 1,
+     "board": "物流",
+     "tier_role": "温和观察",
+     "act_role": [
+      "新面孔"
+     ],
+     "ovt": "",
+     "ch": 1.52,
+     "f5": 4.725,
+     "vr": 1.95,
+     "ma5d": 7.33,
+     "dd": -4.0,
+     "nx1": null,
+     "nx4": null,
+     "demon": null,
+     "prev_node": "",
+     "edge": "",
+     "alive": true
     }
    ],
    "edges": [],
-   "n_alive": 0,
-   "single": true,
-   "stage": "archived",
+   "n_alive": 1,
+   "single": false,
+   "stage": "active",
    "grade": "ST_IDLE",
    "state": ""
   },
@@ -4591,7 +5818,7 @@
      "demon": null,
      "prev_node": "",
      "edge": "",
-     "alive": true
+     "alive": false
     },
     {
      "d": "20261223",
@@ -4617,7 +5844,7 @@
      "demon": null,
      "prev_node": "601908",
      "edge": "L1",
-     "alive": true
+     "alive": false
     }
    ],
    "edges": [
@@ -4628,11 +5855,11 @@
      "board": "公用事业"
     }
    ],
-   "n_alive": 2,
+   "n_alive": 0,
    "single": false,
-   "stage": "active",
+   "stage": "archived",
    "grade": "ST_IDLE",
-   "state": ""
+   "state": "ebb"
   },
   {
    "chain_id": "房地产开发",
@@ -4860,6 +6087,32 @@
      "prev_node": "003039",
      "edge": "L2",
      "alive": false
+    },
+    {
+     "d": "20261224",
+     "c": "301148",
+     "nm": "嘉戎技术",
+     "pool": "cyb",
+     "lu": 0,
+     "tier": 4,
+     "streak": 1,
+     "board": "水务及水治理",
+     "tier_role": "温和观察",
+     "act_role": [
+      "新面孔"
+     ],
+     "ovt": "",
+     "ch": -0.18,
+     "f5": 1.118,
+     "vr": null,
+     "ma5d": null,
+     "dd": null,
+     "nx1": null,
+     "nx4": null,
+     "demon": null,
+     "prev_node": "",
+     "edge": "",
+     "alive": true
     }
    ],
    "edges": [
@@ -4870,11 +6123,11 @@
      "board": "水务及水治理"
     }
    ],
-   "n_alive": 0,
+   "n_alive": 1,
    "single": false,
-   "stage": "archived",
+   "stage": "active",
    "grade": "ST_IDLE",
-   "state": "ebb"
+   "state": ""
   },
   {
    "chain_id": "乳品",
@@ -4896,15 +6149,15 @@
      "ovt": "weak",
      "ch": -10.01,
      "f5": 5.837,
-     "vr": 0.78,
-     "ma5d": 9.49,
-     "dd": -1.3,
+     "vr": null,
+     "ma5d": null,
+     "dd": null,
      "nx1": -6.65,
      "nx4": null,
      "demon": null,
      "prev_node": "",
      "edge": "",
-     "alive": true
+     "alive": false
     },
     {
      "d": "20261223",
@@ -4923,23 +6176,23 @@
      "ovt": "weak",
      "ch": 2.74,
      "f5": 0.827,
-     "vr": 0.78,
-     "ma5d": 9.49,
-     "dd": -1.3,
+     "vr": null,
+     "ma5d": null,
+     "dd": null,
      "nx1": -6.65,
      "nx4": null,
      "demon": null,
      "prev_node": "",
      "edge": "",
-     "alive": true
+     "alive": false
     }
    ],
    "edges": [],
-   "n_alive": 2,
+   "n_alive": 0,
    "single": false,
-   "stage": "warn",
-   "grade": "ST_BAD",
-   "state": "diverge"
+   "stage": "archived",
+   "grade": "ST_IDLE",
+   "state": "ebb"
   },
   {
    "chain_id": "化学原料",
@@ -5029,7 +6282,7 @@
      "demon": null,
      "prev_node": "",
      "edge": "",
-     "alive": true
+     "alive": false
     },
     {
      "d": "20261222",
@@ -5055,7 +6308,7 @@
      "demon": null,
      "prev_node": "",
      "edge": "",
-     "alive": true
+     "alive": false
     },
     {
      "d": "20261223",
@@ -5081,7 +6334,7 @@
      "demon": null,
      "prev_node": "000546",
      "edge": "L1",
-     "alive": true
+     "alive": false
     }
    ],
    "edges": [
@@ -5092,11 +6345,11 @@
      "board": "环保"
     }
    ],
-   "n_alive": 3,
+   "n_alive": 0,
    "single": false,
-   "stage": "active",
+   "stage": "archived",
    "grade": "ST_IDLE",
-   "state": ""
+   "state": "ebb"
   },
   {
    "chain_id": "电机Ⅲ",
@@ -5151,7 +6404,7 @@
      "prev_node": "",
      "edge": "",
      "alive": false,
-     "stage": "active"
+     "stage": "strong"
     }
    ],
    "edges": [],
@@ -5269,23 +6522,23 @@
      "ovt": "",
      "ch": 1.34,
      "f5": 3.496,
-     "vr": 1.96,
-     "ma5d": 7.41,
-     "dd": -3.0,
-     "nx1": null,
+     "vr": null,
+     "ma5d": null,
+     "dd": null,
+     "nx1": 4.26,
      "nx4": null,
      "demon": null,
      "prev_node": "",
      "edge": "",
-     "alive": true
+     "alive": false
     }
    ],
    "edges": [],
-   "n_alive": 1,
+   "n_alive": 0,
    "single": false,
-   "stage": "active",
+   "stage": "archived",
    "grade": "ST_IDLE",
-   "state": ""
+   "state": "ebb"
   },
   {
    "chain_id": "专用设备",
@@ -5316,7 +6569,7 @@
      "prev_node": "",
      "edge": "",
      "alive": false,
-     "stage": "warn"
+     "stage": "archived"
     },
     {
      "d": "20261221",
@@ -5343,7 +6596,7 @@
      "prev_node": "",
      "edge": "",
      "alive": false,
-     "stage": "warn"
+     "stage": "archived"
     }
    ],
    "edges": [],
@@ -5407,7 +6660,7 @@
      "demon": null,
      "prev_node": "",
      "edge": "",
-     "alive": true
+     "alive": false
     },
     {
      "d": "20261223",
@@ -5433,7 +6686,7 @@
      "demon": null,
      "prev_node": "300458",
      "edge": "L1",
-     "alive": true
+     "alive": false
     }
    ],
    "edges": [
@@ -5444,11 +6697,11 @@
      "board": "半导体"
     }
    ],
-   "n_alive": 2,
+   "n_alive": 0,
    "single": false,
-   "stage": "active",
+   "stage": "archived",
    "grade": "ST_IDLE",
-   "state": ""
+   "state": "ebb"
   },
   {
    "chain_id": "汽车零部件",
@@ -5532,7 +6785,7 @@
      "prev_node": "002472",
      "edge": "L2",
      "alive": false,
-     "stage": "strong"
+     "stage": "active"
     },
     {
      "d": "20261222",
@@ -5610,7 +6863,7 @@
      "demon": null,
      "prev_node": "",
      "edge": "",
-     "alive": true
+     "alive": false
     },
     {
      "d": "20261223",
@@ -5636,6 +6889,32 @@
      "demon": null,
      "prev_node": "300100",
      "edge": "L1",
+     "alive": false
+    },
+    {
+     "d": "20261224",
+     "c": "603335",
+     "nm": "迪生力",
+     "pool": "pb",
+     "lu": 1,
+     "tier": 4,
+     "streak": 1,
+     "board": "汽车零部件",
+     "tier_role": "温和观察",
+     "act_role": [
+      "新面孔"
+     ],
+     "ovt": "",
+     "ch": 1.18,
+     "f5": 0.638,
+     "vr": 1.17,
+     "ma5d": 5.87,
+     "dd": -1.0,
+     "nx1": null,
+     "nx4": null,
+     "demon": null,
+     "prev_node": "300100",
+     "edge": "L2",
      "alive": true
     }
    ],
@@ -5657,9 +6936,15 @@
      "from": "300100",
      "to": "300100",
      "board": "汽车零部件"
+    },
+    {
+     "type": "L2",
+     "from": "300100",
+     "to": "603335",
+     "board": "汽车零部件"
     }
    ],
-   "n_alive": 2,
+   "n_alive": 1,
    "single": false,
    "stage": "active",
    "grade": "ST_IDLE",
@@ -5808,7 +7093,7 @@
      "prev_node": "",
      "edge": "",
      "alive": false,
-     "stage": "active"
+     "stage": "strong"
     }
    ],
    "edges": [],
@@ -5847,7 +7132,7 @@
      "prev_node": "",
      "edge": "",
      "alive": false,
-     "stage": "archived"
+     "stage": "strong"
     },
     {
      "d": "20261222",
@@ -5899,7 +7184,7 @@
      "demon": null,
      "prev_node": "",
      "edge": "",
-     "alive": true
+     "alive": false
     },
     {
      "d": "20261223",
@@ -5925,7 +7210,7 @@
      "demon": null,
      "prev_node": "300768",
      "edge": "L1",
-     "alive": true
+     "alive": false
     }
    ],
    "edges": [
@@ -5936,11 +7221,11 @@
      "board": "横向通用软件"
     }
    ],
-   "n_alive": 2,
+   "n_alive": 0,
    "single": false,
-   "stage": "active",
+   "stage": "archived",
    "grade": "ST_IDLE",
-   "state": ""
+   "state": "ebb"
   },
   {
    "chain_id": "传媒",
@@ -6023,6 +7308,84 @@
      "prev_node": "300418",
      "edge": "L1",
      "alive": true
+    },
+    {
+     "d": "20261224",
+     "c": "300058",
+     "nm": "蓝色光标",
+     "pool": "cyb",
+     "lu": 0,
+     "tier": 4,
+     "streak": 1,
+     "board": "传媒",
+     "tier_role": "温和观察",
+     "act_role": [
+      "新面孔"
+     ],
+     "ovt": "",
+     "ch": 0.56,
+     "f5": 6.528,
+     "vr": null,
+     "ma5d": null,
+     "dd": null,
+     "nx1": null,
+     "nx4": null,
+     "demon": null,
+     "prev_node": "300418",
+     "edge": "L2",
+     "alive": true
+    },
+    {
+     "d": "20261224",
+     "c": "300418",
+     "nm": "昆仑万维",
+     "pool": "cyb",
+     "lu": 0,
+     "tier": 4,
+     "streak": 3,
+     "board": "传媒",
+     "tier_role": "温和观察",
+     "act_role": [
+      "反包"
+     ],
+     "ovt": "",
+     "ch": 0.34,
+     "f5": 2.473,
+     "vr": null,
+     "ma5d": null,
+     "dd": null,
+     "nx1": 0.34,
+     "nx4": null,
+     "demon": null,
+     "prev_node": "300418",
+     "edge": "L1",
+     "alive": true
+    },
+    {
+     "d": "20261224",
+     "c": "300785",
+     "nm": "值得买",
+     "pool": "cyb",
+     "lu": 0,
+     "tier": 4,
+     "streak": 1,
+     "board": "传媒",
+     "tier_role": "温和观察",
+     "act_role": [
+      "新面孔"
+     ],
+     "ovt": "",
+     "ch": 1.26,
+     "f5": 1.04,
+     "vr": null,
+     "ma5d": null,
+     "dd": null,
+     "nx1": null,
+     "nx4": null,
+     "demon": null,
+     "prev_node": "300418",
+     "edge": "L2",
+     "alive": true
     }
    ],
    "edges": [
@@ -6031,9 +7394,27 @@
      "from": "300418",
      "to": "300418",
      "board": "传媒"
+    },
+    {
+     "type": "L2",
+     "from": "300418",
+     "to": "300058",
+     "board": "传媒"
+    },
+    {
+     "type": "L1",
+     "from": "300418",
+     "to": "300418",
+     "board": "传媒"
+    },
+    {
+     "type": "L2",
+     "from": "300418",
+     "to": "300785",
+     "board": "传媒"
     }
    ],
-   "n_alive": 2,
+   "n_alive": 5,
    "single": false,
    "stage": "active",
    "grade": "ST_IDLE",
@@ -6132,6 +7513,32 @@
      "prev_node": "002009",
      "edge": "L2",
      "alive": false
+    },
+    {
+     "d": "20261224",
+     "c": "300836",
+     "nm": "佰奥智能",
+     "pool": "cyb",
+     "lu": 0,
+     "tier": 4,
+     "streak": 1,
+     "board": "其他专用设备",
+     "tier_role": "温和观察",
+     "act_role": [
+      "新面孔"
+     ],
+     "ovt": "",
+     "ch": 1.96,
+     "f5": 1.038,
+     "vr": null,
+     "ma5d": null,
+     "dd": null,
+     "nx1": null,
+     "nx4": null,
+     "demon": null,
+     "prev_node": "",
+     "edge": "",
+     "alive": true
     }
    ],
    "edges": [
@@ -6142,11 +7549,11 @@
      "board": "其他专用设备"
     }
    ],
-   "n_alive": 0,
+   "n_alive": 1,
    "single": false,
-   "stage": "archived",
+   "stage": "active",
    "grade": "ST_IDLE",
-   "state": "ebb"
+   "state": ""
   },
   {
    "chain_id": "底盘与发动机系统",
@@ -6194,15 +7601,16 @@
      "ovt": "",
      "ch": 0.84,
      "f5": 3.772,
-     "vr": 3.2,
-     "ma5d": 6.7,
-     "dd": -8.2,
-     "nx1": null,
+     "vr": null,
+     "ma5d": null,
+     "dd": null,
+     "nx1": 4.04,
      "nx4": null,
      "demon": null,
      "prev_node": "",
      "edge": "",
-     "alive": true
+     "alive": false,
+     "stage": "strong"
     },
     {
      "d": "20261223",
@@ -6220,23 +7628,23 @@
      "ovt": "",
      "ch": -1.99,
      "f5": 2.109,
-     "vr": 4.29,
-     "ma5d": 4.65,
-     "dd": -10.9,
-     "nx1": null,
+     "vr": null,
+     "ma5d": null,
+     "dd": null,
+     "nx1": -3.38,
      "nx4": null,
      "demon": null,
      "prev_node": "",
      "edge": "",
-     "alive": true
+     "alive": false
     }
    ],
    "edges": [],
-   "n_alive": 2,
+   "n_alive": 0,
    "single": false,
-   "stage": "active",
+   "stage": "archived",
    "grade": "ST_IDLE",
-   "state": ""
+   "state": "ebb"
   },
   {
    "chain_id": "其他电子Ⅲ",
@@ -6393,7 +7801,7 @@
      "demon": null,
      "prev_node": "",
      "edge": "",
-     "alive": true
+     "alive": false
     },
     {
      "d": "20261223",
@@ -6419,7 +7827,7 @@
      "demon": null,
      "prev_node": "300620",
      "edge": "L1",
-     "alive": true
+     "alive": false
     }
    ],
    "edges": [
@@ -6430,11 +7838,11 @@
      "board": "通信设备"
     }
    ],
-   "n_alive": 2,
+   "n_alive": 0,
    "single": false,
-   "stage": "active",
+   "stage": "archived",
    "grade": "ST_IDLE",
-   "state": ""
+   "state": "ebb"
   },
   {
    "chain_id": "特种纸",
@@ -6579,12 +7987,37 @@
      "prev_node": "",
      "edge": "",
      "alive": false
+    },
+    {
+     "d": "20261224",
+     "c": "002338",
+     "nm": "奥普光电",
+     "pool": "sy",
+     "lu": 2,
+     "tier": 3,
+     "streak": 1,
+     "board": "军工电子Ⅲ",
+     "tier_role": "中等承接",
+     "act_role": [],
+     "ovt": "",
+     "ch": -4.44,
+     "f5": 8.306,
+     "vr": 1.53,
+     "ma5d": 6.2,
+     "dd": -4.6,
+     "nx1": null,
+     "nx4": null,
+     "demon": null,
+     "prev_node": "",
+     "edge": "",
+     "alive": true,
+     "stage": "active"
     }
    ],
    "edges": [],
-   "n_alive": 0,
-   "single": true,
-   "stage": "archived",
+   "n_alive": 1,
+   "single": false,
+   "stage": "active",
    "grade": "ST_IDLE",
    "state": ""
   },
@@ -6642,7 +8075,7 @@
      "demon": null,
      "prev_node": "",
      "edge": "",
-     "alive": true
+     "alive": false
     },
     {
      "d": "20261223",
@@ -6668,7 +8101,7 @@
      "demon": null,
      "prev_node": "002692",
      "edge": "L1",
-     "alive": true
+     "alive": false
     }
    ],
    "edges": [
@@ -6679,11 +8112,11 @@
      "board": "线缆部件及其他"
     }
    ],
-   "n_alive": 2,
+   "n_alive": 0,
    "single": false,
-   "stage": "warn",
+   "stage": "archived",
    "grade": "ST_IDLE",
-   "state": "diverge"
+   "state": "ebb"
   },
   {
    "chain_id": "通信线缆及配套",
@@ -6750,7 +8183,7 @@
      "prev_node": "",
      "edge": "",
      "alive": false,
-     "stage": "warn"
+     "stage": "archived"
     }
    ],
    "edges": [],
@@ -6789,7 +8222,7 @@
      "prev_node": "",
      "edge": "",
      "alive": false,
-     "stage": "active"
+     "stage": "warn"
     }
    ],
    "edges": [],
@@ -6918,6 +8351,32 @@
      "prev_node": "600868",
      "edge": "L1",
      "alive": true
+    },
+    {
+     "d": "20261224",
+     "c": "600868",
+     "nm": "梅雁吉祥",
+     "pool": "low",
+     "lu": 0,
+     "tier": 4,
+     "streak": 4,
+     "board": "水力发电",
+     "tier_role": "温和观察",
+     "act_role": [
+      "反包"
+     ],
+     "ovt": "",
+     "ch": 0.8,
+     "f5": 2.601,
+     "vr": null,
+     "ma5d": null,
+     "dd": null,
+     "nx1": -4.23,
+     "nx4": null,
+     "demon": null,
+     "prev_node": "600868",
+     "edge": "L1",
+     "alive": true
     }
    ],
    "edges": [
@@ -6932,9 +8391,15 @@
      "from": "600868",
      "to": "600868",
      "board": "水力发电"
+    },
+    {
+     "type": "L1",
+     "from": "600868",
+     "to": "600868",
+     "board": "水力发电"
     }
    ],
-   "n_alive": 3,
+   "n_alive": 4,
    "single": false,
    "stage": "active",
    "grade": "ST_IDLE",
@@ -7021,6 +8486,32 @@
      "prev_node": "000566",
      "edge": "L1",
      "alive": true
+    },
+    {
+     "d": "20261224",
+     "c": "000566",
+     "nm": "海南海药",
+     "pool": "low",
+     "lu": 0,
+     "tier": 4,
+     "streak": 4,
+     "board": "化学制药",
+     "tier_role": "温和观察",
+     "act_role": [
+      "反包"
+     ],
+     "ovt": "",
+     "ch": -3.8,
+     "f5": 3.329,
+     "vr": null,
+     "ma5d": null,
+     "dd": null,
+     "nx1": 5.05,
+     "nx4": null,
+     "demon": null,
+     "prev_node": "000566",
+     "edge": "L1",
+     "alive": true
     }
    ],
    "edges": [
@@ -7035,9 +8526,15 @@
      "from": "000566",
      "to": "000566",
      "board": "化学制药"
+    },
+    {
+     "type": "L1",
+     "from": "000566",
+     "to": "000566",
+     "board": "化学制药"
     }
    ],
-   "n_alive": 3,
+   "n_alive": 4,
    "single": false,
    "stage": "active",
    "grade": "ST_IDLE",
@@ -7070,7 +8567,7 @@
      "prev_node": "",
      "edge": "",
      "alive": false,
-     "stage": "active"
+     "stage": "strong"
     },
     {
      "d": "20261222",
@@ -7097,7 +8594,7 @@
      "demon": null,
      "prev_node": "",
      "edge": "",
-     "alive": true
+     "alive": false
     },
     {
      "d": "20261223",
@@ -7123,6 +8620,32 @@
      "demon": null,
      "prev_node": "300217",
      "edge": "L1",
+     "alive": false
+    },
+    {
+     "d": "20261224",
+     "c": "002005",
+     "nm": "德豪润达",
+     "pool": "low",
+     "lu": 0,
+     "tier": 4,
+     "streak": 1,
+     "board": "家用电器",
+     "tier_role": "温和观察",
+     "act_role": [
+      "新面孔"
+     ],
+     "ovt": "",
+     "ch": 10.09,
+     "f5": 1.169,
+     "vr": null,
+     "ma5d": null,
+     "dd": null,
+     "nx1": null,
+     "nx4": null,
+     "demon": null,
+     "prev_node": "300217",
+     "edge": "L2",
      "alive": true
     }
    ],
@@ -7132,9 +8655,15 @@
      "from": "300217",
      "to": "300217",
      "board": "家用电器"
+    },
+    {
+     "type": "L2",
+     "from": "300217",
+     "to": "002005",
+     "board": "家用电器"
     }
    ],
-   "n_alive": 2,
+   "n_alive": 1,
    "single": false,
    "stage": "active",
    "grade": "ST_IDLE",
@@ -7205,7 +8734,7 @@
      "prev_node": "",
      "edge": "",
      "alive": false,
-     "stage": "active"
+     "stage": "archived"
     },
     {
      "d": "20261223",
@@ -7221,15 +8750,16 @@
      "ovt": "",
      "ch": -6.93,
      "f5": 3.712,
-     "vr": 2.0,
-     "ma5d": 3.05,
-     "dd": -6.9,
-     "nx1": null,
+     "vr": null,
+     "ma5d": null,
+     "dd": null,
+     "nx1": 3.19,
      "nx4": null,
      "demon": null,
      "prev_node": "000066",
      "edge": "L2",
-     "alive": true
+     "alive": false,
+     "stage": "strong"
     }
    ],
    "edges": [
@@ -7240,11 +8770,11 @@
      "board": "计算机设备"
     }
    ],
-   "n_alive": 1,
+   "n_alive": 0,
    "single": false,
-   "stage": "active",
+   "stage": "archived",
    "grade": "ST_IDLE",
-   "state": ""
+   "state": "ebb"
   },
   {
    "chain_id": "医疗服务",
@@ -7275,12 +8805,38 @@
      "prev_node": "",
      "edge": "",
      "alive": false
+    },
+    {
+     "d": "20261224",
+     "c": "300015",
+     "nm": "爱尔眼科",
+     "pool": "cyb",
+     "lu": 0,
+     "tier": 4,
+     "streak": 1,
+     "board": "医疗服务",
+     "tier_role": "温和观察",
+     "act_role": [
+      "新面孔"
+     ],
+     "ovt": "",
+     "ch": -0.67,
+     "f5": 1.917,
+     "vr": null,
+     "ma5d": null,
+     "dd": null,
+     "nx1": null,
+     "nx4": null,
+     "demon": null,
+     "prev_node": "",
+     "edge": "",
+     "alive": true
     }
    ],
    "edges": [],
-   "n_alive": 0,
-   "single": true,
-   "stage": "archived",
+   "n_alive": 1,
+   "single": false,
+   "stage": "active",
    "grade": "ST_IDLE",
    "state": ""
   },
@@ -7351,7 +8907,7 @@
      "prev_node": "",
      "edge": "",
      "alive": false,
-     "stage": "active"
+     "stage": "archived"
     }
    ],
    "edges": [],
@@ -7389,7 +8945,7 @@
      "demon": null,
      "prev_node": "",
      "edge": "",
-     "alive": true
+     "alive": false
     },
     {
      "d": "20261223",
@@ -7415,7 +8971,7 @@
      "demon": null,
      "prev_node": "300433",
      "edge": "L1",
-     "alive": true
+     "alive": false
     }
    ],
    "edges": [
@@ -7426,11 +8982,11 @@
      "board": "消费电子"
     }
    ],
-   "n_alive": 2,
+   "n_alive": 0,
    "single": false,
-   "stage": "active",
+   "stage": "archived",
    "grade": "ST_IDLE",
-   "state": ""
+   "state": "ebb"
   },
   {
    "chain_id": "计算机",
@@ -7460,7 +9016,7 @@
      "demon": null,
      "prev_node": "",
      "edge": "",
-     "alive": true
+     "alive": false
     },
     {
      "d": "20261223",
@@ -7486,7 +9042,7 @@
      "demon": null,
      "prev_node": "300369",
      "edge": "L1",
-     "alive": true
+     "alive": false
     }
    ],
    "edges": [
@@ -7497,11 +9053,11 @@
      "board": "计算机"
     }
    ],
-   "n_alive": 2,
+   "n_alive": 0,
    "single": false,
-   "stage": "active",
+   "stage": "archived",
    "grade": "ST_IDLE",
-   "state": ""
+   "state": "ebb"
   },
   {
    "chain_id": "软件开发",
@@ -7531,7 +9087,7 @@
      "demon": null,
      "prev_node": "",
      "edge": "",
-     "alive": true
+     "alive": false
     },
     {
      "d": "20261222",
@@ -7583,7 +9139,7 @@
      "demon": null,
      "prev_node": "300454",
      "edge": "L1",
-     "alive": true
+     "alive": false
     },
     {
      "d": "20261223",
@@ -7610,6 +9166,32 @@
      "prev_node": "300624",
      "edge": "L1",
      "alive": true
+    },
+    {
+     "d": "20261224",
+     "c": "300624",
+     "nm": "万兴科技",
+     "pool": "cyb",
+     "lu": 0,
+     "tier": 4,
+     "streak": 3,
+     "board": "软件开发",
+     "tier_role": "温和观察",
+     "act_role": [
+      "反包"
+     ],
+     "ovt": "",
+     "ch": 1.75,
+     "f5": 1.999,
+     "vr": null,
+     "ma5d": null,
+     "dd": null,
+     "nx1": -3.33,
+     "nx4": null,
+     "demon": null,
+     "prev_node": "300624",
+     "edge": "L1",
+     "alive": true
     }
    ],
    "edges": [
@@ -7624,9 +9206,15 @@
      "from": "300624",
      "to": "300624",
      "board": "软件开发"
+    },
+    {
+     "type": "L1",
+     "from": "300624",
+     "to": "300624",
+     "board": "软件开发"
     }
    ],
-   "n_alive": 4,
+   "n_alive": 3,
    "single": false,
    "stage": "active",
    "grade": "ST_IDLE",
@@ -7660,7 +9248,7 @@
      "demon": null,
      "prev_node": "",
      "edge": "",
-     "alive": true
+     "alive": false
     },
     {
      "d": "20261223",
@@ -7686,7 +9274,7 @@
      "demon": null,
      "prev_node": "300224",
      "edge": "L1",
-     "alive": true
+     "alive": false
     }
    ],
    "edges": [
@@ -7697,11 +9285,11 @@
      "board": "磁性材料"
     }
    ],
-   "n_alive": 2,
+   "n_alive": 0,
    "single": false,
-   "stage": "active",
+   "stage": "archived",
    "grade": "ST_IDLE",
-   "state": ""
+   "state": "ebb"
   },
   {
    "chain_id": "医疗研发外包",
@@ -7758,6 +9346,32 @@
      "prev_node": "300759",
      "edge": "L1",
      "alive": true
+    },
+    {
+     "d": "20261224",
+     "c": "300759",
+     "nm": "康龙化成",
+     "pool": "cyb",
+     "lu": 0,
+     "tier": 4,
+     "streak": 3,
+     "board": "医疗研发外包",
+     "tier_role": "温和观察",
+     "act_role": [
+      "反包"
+     ],
+     "ovt": "",
+     "ch": 0.06,
+     "f5": 1.343,
+     "vr": null,
+     "ma5d": null,
+     "dd": null,
+     "nx1": -0.59,
+     "nx4": null,
+     "demon": null,
+     "prev_node": "300759",
+     "edge": "L1",
+     "alive": true
     }
    ],
    "edges": [
@@ -7766,9 +9380,15 @@
      "from": "300759",
      "to": "300759",
      "board": "医疗研发外包"
+    },
+    {
+     "type": "L1",
+     "from": "300759",
+     "to": "300759",
+     "board": "医疗研发外包"
     }
    ],
-   "n_alive": 2,
+   "n_alive": 3,
    "single": false,
    "stage": "active",
    "grade": "ST_IDLE",
@@ -7802,7 +9422,7 @@
      "demon": null,
      "prev_node": "",
      "edge": "",
-     "alive": true
+     "alive": false
     },
     {
      "d": "20261223",
@@ -7828,7 +9448,7 @@
      "demon": null,
      "prev_node": "300953",
      "edge": "L1",
-     "alive": true
+     "alive": false
     }
    ],
    "edges": [
@@ -7839,11 +9459,11 @@
      "board": "锂电池"
     }
    ],
-   "n_alive": 2,
+   "n_alive": 0,
    "single": false,
-   "stage": "active",
+   "stage": "archived",
    "grade": "ST_IDLE",
-   "state": ""
+   "state": "ebb"
   },
   {
    "chain_id": "电池",
@@ -7900,6 +9520,32 @@
      "prev_node": "300750",
      "edge": "L1",
      "alive": true
+    },
+    {
+     "d": "20261224",
+     "c": "300750",
+     "nm": "宁德时代",
+     "pool": "cyb",
+     "lu": 0,
+     "tier": 4,
+     "streak": 3,
+     "board": "电池",
+     "tier_role": "温和观察",
+     "act_role": [
+      "反包"
+     ],
+     "ovt": "",
+     "ch": 1.42,
+     "f5": 8.554,
+     "vr": null,
+     "ma5d": null,
+     "dd": null,
+     "nx1": 1.42,
+     "nx4": null,
+     "demon": null,
+     "prev_node": "300750",
+     "edge": "L1",
+     "alive": true
     }
    ],
    "edges": [
@@ -7908,9 +9554,15 @@
      "from": "300750",
      "to": "300750",
      "board": "电池"
+    },
+    {
+     "type": "L1",
+     "from": "300750",
+     "to": "300750",
+     "board": "电池"
     }
    ],
-   "n_alive": 2,
+   "n_alive": 3,
    "single": false,
    "stage": "active",
    "grade": "ST_IDLE",
@@ -7971,6 +9623,32 @@
      "prev_node": "000560",
      "edge": "L1",
      "alive": true
+    },
+    {
+     "d": "20261224",
+     "c": "000560",
+     "nm": "我爱我家",
+     "pool": "low",
+     "lu": 0,
+     "tier": 4,
+     "streak": 3,
+     "board": "房产租赁经纪",
+     "tier_role": "温和观察",
+     "act_role": [
+      "反包"
+     ],
+     "ovt": "",
+     "ch": -4.47,
+     "f5": 4.708,
+     "vr": null,
+     "ma5d": null,
+     "dd": null,
+     "nx1": -4.47,
+     "nx4": null,
+     "demon": null,
+     "prev_node": "000560",
+     "edge": "L1",
+     "alive": true
     }
    ],
    "edges": [
@@ -7979,9 +9657,15 @@
      "from": "000560",
      "to": "000560",
      "board": "房产租赁经纪"
+    },
+    {
+     "type": "L1",
+     "from": "000560",
+     "to": "000560",
+     "board": "房产租赁经纪"
     }
    ],
-   "n_alive": 2,
+   "n_alive": 3,
    "single": false,
    "stage": "active",
    "grade": "ST_IDLE",
@@ -8042,6 +9726,32 @@
      "prev_node": "002021",
      "edge": "L1",
      "alive": true
+    },
+    {
+     "d": "20261224",
+     "c": "002021",
+     "nm": "中捷资源",
+     "pool": "low",
+     "lu": 0,
+     "tier": 4,
+     "streak": 3,
+     "board": "纺织服装设备",
+     "tier_role": "温和观察",
+     "act_role": [
+      "反包"
+     ],
+     "ovt": "",
+     "ch": -3.42,
+     "f5": 2.472,
+     "vr": null,
+     "ma5d": null,
+     "dd": null,
+     "nx1": -3.42,
+     "nx4": null,
+     "demon": null,
+     "prev_node": "002021",
+     "edge": "L1",
+     "alive": true
     }
    ],
    "edges": [
@@ -8050,9 +9760,15 @@
      "from": "002021",
      "to": "002021",
      "board": "纺织服装设备"
+    },
+    {
+     "type": "L1",
+     "from": "002021",
+     "to": "002021",
+     "board": "纺织服装设备"
     }
    ],
-   "n_alive": 2,
+   "n_alive": 3,
    "single": false,
    "stage": "active",
    "grade": "ST_IDLE",
@@ -8086,7 +9802,7 @@
      "demon": null,
      "prev_node": "",
      "edge": "",
-     "alive": true
+     "alive": false
     },
     {
      "d": "20261223",
@@ -8112,7 +9828,7 @@
      "demon": null,
      "prev_node": "601975",
      "edge": "L1",
-     "alive": true
+     "alive": false
     }
    ],
    "edges": [
@@ -8123,11 +9839,11 @@
      "board": "航运"
     }
    ],
-   "n_alive": 2,
+   "n_alive": 0,
    "single": false,
-   "stage": "active",
+   "stage": "archived",
    "grade": "ST_IDLE",
-   "state": ""
+   "state": "ebb"
   },
   {
    "chain_id": "航空机场",
@@ -8157,7 +9873,7 @@
      "demon": null,
      "prev_node": "",
      "edge": "",
-     "alive": true
+     "alive": false
     },
     {
      "d": "20261223",
@@ -8183,7 +9899,7 @@
      "demon": null,
      "prev_node": "600115",
      "edge": "L1",
-     "alive": true
+     "alive": false
     }
    ],
    "edges": [
@@ -8194,11 +9910,11 @@
      "board": "航空机场"
     }
    ],
-   "n_alive": 2,
+   "n_alive": 0,
    "single": false,
-   "stage": "active",
+   "stage": "archived",
    "grade": "ST_IDLE",
-   "state": ""
+   "state": "ebb"
   },
   {
    "chain_id": "其他纺织",
@@ -8228,7 +9944,7 @@
      "demon": null,
      "prev_node": "",
      "edge": "",
-     "alive": true
+     "alive": false
     },
     {
      "d": "20261223",
@@ -8254,7 +9970,7 @@
      "demon": null,
      "prev_node": "000955",
      "edge": "L1",
-     "alive": true
+     "alive": false
     }
    ],
    "edges": [
@@ -8265,11 +9981,11 @@
      "board": "其他纺织"
     }
    ],
-   "n_alive": 2,
+   "n_alive": 0,
    "single": false,
-   "stage": "active",
+   "stage": "archived",
    "grade": "ST_IDLE",
-   "state": ""
+   "state": "ebb"
   },
   {
    "chain_id": "航运港口",
@@ -8326,6 +10042,58 @@
      "prev_node": "601018",
      "edge": "L1",
      "alive": true
+    },
+    {
+     "d": "20261224",
+     "c": "601018",
+     "nm": "宁波港",
+     "pool": "low",
+     "lu": 0,
+     "tier": 4,
+     "streak": 3,
+     "board": "航运港口",
+     "tier_role": "温和观察",
+     "act_role": [
+      "反包"
+     ],
+     "ovt": "",
+     "ch": 4.01,
+     "f5": 2.605,
+     "vr": null,
+     "ma5d": null,
+     "dd": null,
+     "nx1": 4.01,
+     "nx4": null,
+     "demon": null,
+     "prev_node": "601018",
+     "edge": "L1",
+     "alive": true
+    },
+    {
+     "d": "20261224",
+     "c": "601228",
+     "nm": "广州港",
+     "pool": "low",
+     "lu": 0,
+     "tier": 4,
+     "streak": 1,
+     "board": "航运港口",
+     "tier_role": "温和观察",
+     "act_role": [
+      "新面孔"
+     ],
+     "ovt": "",
+     "ch": 2.55,
+     "f5": 0.844,
+     "vr": null,
+     "ma5d": null,
+     "dd": null,
+     "nx1": null,
+     "nx4": null,
+     "demon": null,
+     "prev_node": "601018",
+     "edge": "L2",
+     "alive": true
     }
    ],
    "edges": [
@@ -8334,9 +10102,21 @@
      "from": "601018",
      "to": "601018",
      "board": "航运港口"
+    },
+    {
+     "type": "L1",
+     "from": "601018",
+     "to": "601018",
+     "board": "航运港口"
+    },
+    {
+     "type": "L2",
+     "from": "601018",
+     "to": "601228",
+     "board": "航运港口"
     }
    ],
-   "n_alive": 2,
+   "n_alive": 4,
    "single": false,
    "stage": "active",
    "grade": "ST_IDLE",
@@ -8370,7 +10150,7 @@
      "demon": null,
      "prev_node": "",
      "edge": "",
-     "alive": true
+     "alive": false
     },
     {
      "d": "20261223",
@@ -8396,6 +10176,32 @@
      "demon": null,
      "prev_node": "000886",
      "edge": "L1",
+     "alive": false
+    },
+    {
+     "d": "20261224",
+     "c": "600611",
+     "nm": "大众交通",
+     "pool": "low",
+     "lu": 0,
+     "tier": 4,
+     "streak": 1,
+     "board": "铁路公路",
+     "tier_role": "温和观察",
+     "act_role": [
+      "新面孔"
+     ],
+     "ovt": "",
+     "ch": -3.18,
+     "f5": 0.969,
+     "vr": null,
+     "ma5d": null,
+     "dd": null,
+     "nx1": null,
+     "nx4": null,
+     "demon": null,
+     "prev_node": "000886",
+     "edge": "L2",
      "alive": true
     }
    ],
@@ -8405,9 +10211,15 @@
      "from": "000886",
      "to": "000886",
      "board": "铁路公路"
+    },
+    {
+     "type": "L2",
+     "from": "000886",
+     "to": "600611",
+     "board": "铁路公路"
     }
    ],
-   "n_alive": 2,
+   "n_alive": 1,
    "single": false,
    "stage": "active",
    "grade": "ST_IDLE",
@@ -8441,7 +10253,7 @@
      "demon": null,
      "prev_node": "",
      "edge": "",
-     "alive": true
+     "alive": false
     },
     {
      "d": "20261223",
@@ -8467,7 +10279,7 @@
      "demon": null,
      "prev_node": "002526",
      "edge": "L1",
-     "alive": true
+     "alive": false
     }
    ],
    "edges": [
@@ -8478,11 +10290,11 @@
      "board": "能源及重型设备"
     }
    ],
-   "n_alive": 2,
+   "n_alive": 0,
    "single": false,
-   "stage": "active",
+   "stage": "archived",
    "grade": "ST_IDLE",
-   "state": ""
+   "state": "ebb"
   },
   {
    "chain_id": "旅游综合",
@@ -8502,20 +10314,53 @@
      "ovt": "",
      "ch": -2.93,
      "f5": 3.071,
-     "vr": 5.37,
-     "ma5d": 8.89,
-     "dd": -7.0,
-     "nx1": null,
+     "vr": null,
+     "ma5d": null,
+     "dd": null,
+     "nx1": -1.76,
      "nx4": null,
      "demon": null,
      "prev_node": "",
      "edge": "",
      "alive": true
+    },
+    {
+     "d": "20261224",
+     "c": "000796",
+     "nm": "凯撒旅业",
+     "pool": "low",
+     "lu": 0,
+     "tier": 4,
+     "streak": 2,
+     "board": "旅游综合",
+     "tier_role": "温和观察",
+     "act_role": [
+      "反包"
+     ],
+     "ovt": "",
+     "ch": -2.93,
+     "f5": 3.071,
+     "vr": null,
+     "ma5d": null,
+     "dd": null,
+     "nx1": -1.76,
+     "nx4": null,
+     "demon": null,
+     "prev_node": "000796",
+     "edge": "L1",
+     "alive": true
     }
    ],
-   "edges": [],
-   "n_alive": 1,
-   "single": true,
+   "edges": [
+    {
+     "type": "L1",
+     "from": "000796",
+     "to": "000796",
+     "board": "旅游综合"
+    }
+   ],
+   "n_alive": 2,
+   "single": false,
    "stage": "active",
    "grade": "ST_IDLE",
    "state": ""
@@ -8538,21 +10383,22 @@
      "ovt": "",
      "ch": -4.62,
      "f5": 3.834,
-     "vr": 2.12,
-     "ma5d": 5.89,
-     "dd": -4.6,
-     "nx1": null,
+     "vr": null,
+     "ma5d": null,
+     "dd": null,
+     "nx1": -2.08,
      "nx4": null,
      "demon": null,
      "prev_node": "",
      "edge": "",
-     "alive": true
+     "alive": false,
+     "stage": "active"
     }
    ],
    "edges": [],
-   "n_alive": 1,
+   "n_alive": 0,
    "single": true,
-   "stage": "active",
+   "stage": "archived",
    "grade": "ST_IDLE",
    "state": ""
   },
@@ -8574,20 +10420,53 @@
      "ovt": "",
      "ch": -6.39,
      "f5": 1.094,
-     "vr": 4.6,
-     "ma5d": 3.85,
-     "dd": -6.4,
-     "nx1": null,
+     "vr": null,
+     "ma5d": null,
+     "dd": null,
+     "nx1": -4.63,
      "nx4": null,
      "demon": null,
      "prev_node": "",
      "edge": "",
      "alive": true
+    },
+    {
+     "d": "20261224",
+     "c": "000736",
+     "nm": "中交发展",
+     "pool": "low",
+     "lu": 0,
+     "tier": 4,
+     "streak": 2,
+     "board": "物业管理",
+     "tier_role": "温和观察",
+     "act_role": [
+      "反包"
+     ],
+     "ovt": "",
+     "ch": -4.63,
+     "f5": 0.877,
+     "vr": null,
+     "ma5d": null,
+     "dd": null,
+     "nx1": -4.63,
+     "nx4": null,
+     "demon": null,
+     "prev_node": "000736",
+     "edge": "L1",
+     "alive": true
     }
    ],
-   "edges": [],
-   "n_alive": 1,
-   "single": true,
+   "edges": [
+    {
+     "type": "L1",
+     "from": "000736",
+     "to": "000736",
+     "board": "物业管理"
+    }
+   ],
+   "n_alive": 2,
+   "single": false,
    "stage": "active",
    "grade": "ST_IDLE",
    "state": ""
@@ -8610,9 +10489,87 @@
      "ovt": "",
      "ch": -9.98,
      "f5": 3.558,
-     "vr": 0.05,
-     "ma5d": -0.47,
-     "dd": -10.0,
+     "vr": null,
+     "ma5d": null,
+     "dd": null,
+     "nx1": 1.95,
+     "nx4": null,
+     "demon": null,
+     "prev_node": "",
+     "edge": "",
+     "alive": false,
+     "stage": "active"
+    }
+   ],
+   "edges": [],
+   "n_alive": 0,
+   "single": true,
+   "stage": "archived",
+   "grade": "ST_IDLE",
+   "state": ""
+  },
+  {
+   "chain_id": "其他计算机设备",
+   "board": "其他计算机设备",
+   "nodes": [
+    {
+     "d": "20261224",
+     "c": "002197",
+     "nm": "证通电子",
+     "pool": "pb",
+     "lu": 1,
+     "tier": 4,
+     "streak": 1,
+     "board": "其他计算机设备",
+     "tier_role": "温和观察",
+     "act_role": [
+      "新面孔"
+     ],
+     "ovt": "",
+     "ch": -0.93,
+     "f5": 11.258,
+     "vr": 1.13,
+     "ma5d": 3.39,
+     "dd": -22.1,
+     "nx1": null,
+     "nx4": null,
+     "demon": null,
+     "prev_node": "",
+     "edge": "",
+     "alive": true,
+     "stage": "active"
+    }
+   ],
+   "edges": [],
+   "n_alive": 1,
+   "single": true,
+   "stage": "active",
+   "grade": "ST_IDLE",
+   "state": ""
+  },
+  {
+   "chain_id": "地面兵装Ⅲ",
+   "board": "地面兵装Ⅲ",
+   "nodes": [
+    {
+     "d": "20261224",
+     "c": "002519",
+     "nm": "银河电子",
+     "pool": "pb",
+     "lu": 1,
+     "tier": 4,
+     "streak": 1,
+     "board": "地面兵装Ⅲ",
+     "tier_role": "温和观察",
+     "act_role": [
+      "新面孔"
+     ],
+     "ovt": "",
+     "ch": -0.2,
+     "f5": 3.31,
+     "vr": 3.38,
+     "ma5d": 4.52,
+     "dd": -5.8,
      "nx1": null,
      "nx4": null,
      "demon": null,
@@ -8624,7 +10581,387 @@
    "edges": [],
    "n_alive": 1,
    "single": true,
-   "stage": "warn",
+   "stage": "active",
+   "grade": "ST_IDLE",
+   "state": ""
+  },
+  {
+   "chain_id": "汽车电子电气系统",
+   "board": "汽车电子电气系统",
+   "nodes": [
+    {
+     "d": "20261224",
+     "c": "301655",
+     "nm": "绿控传动",
+     "pool": "pb",
+     "lu": 1,
+     "tier": 4,
+     "streak": 1,
+     "board": "汽车电子电气系统",
+     "tier_role": "温和观察",
+     "act_role": [
+      "新面孔"
+     ],
+     "ovt": "",
+     "ch": 2.43,
+     "f5": 2.296,
+     "vr": 3.7,
+     "ma5d": 13.7,
+     "dd": 0.0,
+     "nx1": null,
+     "nx4": null,
+     "demon": null,
+     "prev_node": "",
+     "edge": "",
+     "alive": true
+    }
+   ],
+   "edges": [],
+   "n_alive": 1,
+   "single": true,
+   "stage": "active",
+   "grade": "ST_IDLE",
+   "state": ""
+  },
+  {
+   "chain_id": "非金属材料Ⅲ",
+   "board": "非金属材料Ⅲ",
+   "nodes": [
+    {
+     "d": "20261224",
+     "c": "001296",
+     "nm": "长江材料",
+     "pool": "pb",
+     "lu": 1,
+     "tier": 4,
+     "streak": 1,
+     "board": "非金属材料Ⅲ",
+     "tier_role": "温和观察",
+     "act_role": [
+      "新面孔"
+     ],
+     "ovt": "",
+     "ch": 0.16,
+     "f5": 1.148,
+     "vr": 4.07,
+     "ma5d": 6.52,
+     "dd": -7.6,
+     "nx1": null,
+     "nx4": null,
+     "demon": null,
+     "prev_node": "",
+     "edge": "",
+     "alive": true
+    }
+   ],
+   "edges": [],
+   "n_alive": 1,
+   "single": true,
+   "stage": "active",
+   "grade": "ST_IDLE",
+   "state": ""
+  },
+  {
+   "chain_id": "有色金属",
+   "board": "有色金属",
+   "nodes": [
+    {
+     "d": "20261224",
+     "c": "300748",
+     "nm": "金力永磁",
+     "pool": "cyb",
+     "lu": 0,
+     "tier": 4,
+     "streak": 1,
+     "board": "有色金属",
+     "tier_role": "温和观察",
+     "act_role": [
+      "新面孔"
+     ],
+     "ovt": "",
+     "ch": -0.27,
+     "f5": 4.236,
+     "vr": null,
+     "ma5d": null,
+     "dd": null,
+     "nx1": null,
+     "nx4": null,
+     "demon": null,
+     "prev_node": "",
+     "edge": "",
+     "alive": true
+    }
+   ],
+   "edges": [],
+   "n_alive": 1,
+   "single": true,
+   "stage": "active",
+   "grade": "ST_IDLE",
+   "state": ""
+  },
+  {
+   "chain_id": "金融信息服务",
+   "board": "金融信息服务",
+   "nodes": [
+    {
+     "d": "20261224",
+     "c": "300773",
+     "nm": "拉卡拉",
+     "pool": "cyb",
+     "lu": 0,
+     "tier": 4,
+     "streak": 1,
+     "board": "金融信息服务",
+     "tier_role": "温和观察",
+     "act_role": [
+      "新面孔"
+     ],
+     "ovt": "",
+     "ch": 2.81,
+     "f5": 1.539,
+     "vr": null,
+     "ma5d": null,
+     "dd": null,
+     "nx1": null,
+     "nx4": null,
+     "demon": null,
+     "prev_node": "",
+     "edge": "",
+     "alive": true
+    }
+   ],
+   "edges": [],
+   "n_alive": 1,
+   "single": true,
+   "stage": "active",
+   "grade": "ST_IDLE",
+   "state": ""
+  },
+  {
+   "chain_id": "诊断服务",
+   "board": "诊断服务",
+   "nodes": [
+    {
+     "d": "20261224",
+     "c": "300244",
+     "nm": "迪安诊断",
+     "pool": "cyb",
+     "lu": 0,
+     "tier": 4,
+     "streak": 1,
+     "board": "诊断服务",
+     "tier_role": "温和观察",
+     "act_role": [
+      "新面孔"
+     ],
+     "ovt": "",
+     "ch": 0.87,
+     "f5": 1.252,
+     "vr": null,
+     "ma5d": null,
+     "dd": null,
+     "nx1": null,
+     "nx4": null,
+     "demon": null,
+     "prev_node": "",
+     "edge": "",
+     "alive": true
+    }
+   ],
+   "edges": [],
+   "n_alive": 1,
+   "single": true,
+   "stage": "active",
+   "grade": "ST_IDLE",
+   "state": ""
+  },
+  {
+   "chain_id": "化学制剂",
+   "board": "化学制剂",
+   "nodes": [
+    {
+     "d": "20261224",
+     "c": "300705",
+     "nm": "九典制药",
+     "pool": "cyb",
+     "lu": 0,
+     "tier": 4,
+     "streak": 1,
+     "board": "化学制剂",
+     "tier_role": "温和观察",
+     "act_role": [
+      "新面孔"
+     ],
+     "ovt": "",
+     "ch": 0.35,
+     "f5": 0.923,
+     "vr": null,
+     "ma5d": null,
+     "dd": null,
+     "nx1": null,
+     "nx4": null,
+     "demon": null,
+     "prev_node": "",
+     "edge": "",
+     "alive": true
+    }
+   ],
+   "edges": [],
+   "n_alive": 1,
+   "single": true,
+   "stage": "active",
+   "grade": "ST_IDLE",
+   "state": ""
+  },
+  {
+   "chain_id": "银行Ⅱ",
+   "board": "银行Ⅱ",
+   "nodes": [
+    {
+     "d": "20261224",
+     "c": "600016",
+     "nm": "民生银行",
+     "pool": "low",
+     "lu": 0,
+     "tier": 4,
+     "streak": 1,
+     "board": "银行Ⅱ",
+     "tier_role": "温和观察",
+     "act_role": [
+      "新面孔"
+     ],
+     "ovt": "",
+     "ch": 0.29,
+     "f5": 1.972,
+     "vr": null,
+     "ma5d": null,
+     "dd": null,
+     "nx1": null,
+     "nx4": null,
+     "demon": null,
+     "prev_node": "",
+     "edge": "",
+     "alive": true
+    }
+   ],
+   "edges": [],
+   "n_alive": 1,
+   "single": true,
+   "stage": "active",
+   "grade": "ST_IDLE",
+   "state": ""
+  },
+  {
+   "chain_id": "基建市政工程",
+   "board": "基建市政工程",
+   "nodes": [
+    {
+     "d": "20261224",
+     "c": "601868",
+     "nm": "中国能建",
+     "pool": "low",
+     "lu": 0,
+     "tier": 4,
+     "streak": 1,
+     "board": "基建市政工程",
+     "tier_role": "温和观察",
+     "act_role": [
+      "新面孔"
+     ],
+     "ovt": "",
+     "ch": 0.43,
+     "f5": 1.742,
+     "vr": null,
+     "ma5d": null,
+     "dd": null,
+     "nx1": null,
+     "nx4": null,
+     "demon": null,
+     "prev_node": "",
+     "edge": "",
+     "alive": true
+    }
+   ],
+   "edges": [],
+   "n_alive": 1,
+   "single": true,
+   "stage": "active",
+   "grade": "ST_IDLE",
+   "state": ""
+  },
+  {
+   "chain_id": "纸包装",
+   "board": "纸包装",
+   "nodes": [
+    {
+     "d": "20261224",
+     "c": "002191",
+     "nm": "劲嘉股份",
+     "pool": "low",
+     "lu": 0,
+     "tier": 4,
+     "streak": 1,
+     "board": "纸包装",
+     "tier_role": "温和观察",
+     "act_role": [
+      "新面孔"
+     ],
+     "ovt": "",
+     "ch": 10.06,
+     "f5": 2.521,
+     "vr": null,
+     "ma5d": null,
+     "dd": null,
+     "nx1": null,
+     "nx4": null,
+     "demon": null,
+     "prev_node": "",
+     "edge": "",
+     "alive": true
+    }
+   ],
+   "edges": [],
+   "n_alive": 1,
+   "single": true,
+   "stage": "active",
+   "grade": "ST_IDLE",
+   "state": ""
+  },
+  {
+   "chain_id": "玻璃玻纤",
+   "board": "玻璃玻纤",
+   "nodes": [
+    {
+     "d": "20261224",
+     "c": "600293",
+     "nm": "三峡新材",
+     "pool": "low",
+     "lu": 0,
+     "tier": 4,
+     "streak": 1,
+     "board": "玻璃玻纤",
+     "tier_role": "温和观察",
+     "act_role": [
+      "新面孔"
+     ],
+     "ovt": "",
+     "ch": 10.18,
+     "f5": 1.126,
+     "vr": null,
+     "ma5d": null,
+     "dd": null,
+     "nx1": null,
+     "nx4": null,
+     "demon": null,
+     "prev_node": "",
+     "edge": "",
+     "alive": true
+    }
+   ],
+   "edges": [],
+   "n_alive": 1,
+   "single": true,
+   "stage": "active",
    "grade": "ST_IDLE",
    "state": ""
   }

@@ -1,6 +1,6 @@
 {
  "ver": 1,
- "upd": "20261223",
+ "upd": "20261225",
  "meta": {
   "label": "妖股池只读观察；分层/成妖为 T+4 事后回溯，非成妖概率、非买点；n<40 small 不下结论",
   "note": "core=重点跟踪(高标+资金支撑)；watch=观察苗子；avoid=不入池留档；stage: active观察中/strong走强中/warn预警/archived已归档；traj 逐日项 d/ch/close/vsMa5/vsHigh/volR/band/status；缺数留空",
@@ -20,8 +20,8 @@
    "tier": "watch",
    "height": 1,
    "netQ": "Q4",
-   "dayNo": 1,
-   "stage": "warn",
+   "dayNo": 2,
+   "stage": "archived",
    "curStatus": "bad",
    "nx1": -6.32,
    "traj": [
@@ -32,6 +32,16 @@
      "vsMa5": -1.98,
      "vsHigh": -6.32,
      "volR": 1.04,
+     "band": "weak",
+     "status": "bad"
+    },
+    {
+     "d": "20261224",
+     "ch": 0.47,
+     "close": 12.96,
+     "vsMa5": -1.7,
+     "vsHigh": -5.88,
+     "volR": 0.58,
      "band": "weak",
      "status": "bad"
     }
@@ -46,9 +56,9 @@
    "tier": "watch",
    "height": 1,
    "netQ": "Q4",
-   "dayNo": 3,
-   "stage": "warn",
-   "curStatus": "weak",
+   "dayNo": 4,
+   "stage": "active",
+   "curStatus": "hold",
    "nx1": 0.64,
    "traj": [
     {
@@ -80,6 +90,16 @@
      "volR": 0.99,
      "band": "down",
      "status": "weak"
+    },
+    {
+     "d": "20261224",
+     "ch": 1.35,
+     "close": 19.53,
+     "vsMa5": 1.37,
+     "vsHigh": -2.59,
+     "volR": 0.97,
+     "band": "hold",
+     "status": "hold"
     }
    ],
    "ind": "汽车零部件"
@@ -92,7 +112,7 @@
    "tier": "watch",
    "height": 1,
    "netQ": "Q4",
-   "dayNo": 2,
+   "dayNo": 3,
    "stage": "archived",
    "curStatus": "bad",
    "nx1": -4.8,
@@ -116,6 +136,16 @@
      "volR": 0.76,
      "band": "weak",
      "status": "bad"
+    },
+    {
+     "d": "20261224",
+     "ch": 3.38,
+     "close": 5.2,
+     "vsMa5": -2.95,
+     "vsHigh": -7.64,
+     "volR": 0.73,
+     "band": "weak",
+     "status": "bad"
     }
    ],
    "ind": "专用设备"
@@ -128,7 +158,7 @@
    "tier": "core",
    "height": 4,
    "netQ": "Q4",
-   "dayNo": 1,
+   "dayNo": 2,
    "stage": "archived",
    "curStatus": "bad",
    "nx1": -9.98,
@@ -142,9 +172,34 @@
      "volR": 1.66,
      "band": "broken",
      "status": "bad"
+    },
+    {
+     "d": "20261224",
+     "ch": -3.67,
+     "close": 11.56,
+     "vsMa5": -11.3,
+     "vsHigh": -13.28,
+     "volR": 1.08,
+     "band": "weak",
+     "status": "bad"
     }
    ],
    "ind": "品牌消费电子"
+  },
+  {
+   "c": "002197",
+   "nm": "证通电子",
+   "pool": "pb",
+   "d0": "20261224",
+   "tier": "watch",
+   "height": 1,
+   "netQ": "Q4",
+   "ind": "其他计算机设备",
+   "dayNo": 0,
+   "stage": "active",
+   "curStatus": "idle",
+   "nx1": null,
+   "traj": []
   },
   {
    "c": "002212",
@@ -154,9 +209,9 @@
    "tier": "watch",
    "height": 1,
    "netQ": "Q4",
-   "dayNo": 4,
-   "stage": "archived",
-   "curStatus": "bad",
+   "dayNo": 5,
+   "stage": "strong",
+   "curStatus": "strong",
    "nx1": -3.24,
    "traj": [
     {
@@ -198,9 +253,34 @@
      "volR": 0.79,
      "band": "weak",
      "status": "bad"
+    },
+    {
+     "d": "20261224",
+     "ch": 10.0,
+     "close": 7.7,
+     "vsMa5": 6.65,
+     "vsHigh": 0.0,
+     "volR": 0.28,
+     "band": "strong",
+     "status": "strong"
     }
    ],
    "ind": "横向通用软件"
+  },
+  {
+   "c": "002338",
+   "nm": "奥普光电",
+   "pool": "sy",
+   "d0": "20261224",
+   "tier": "watch",
+   "height": 2,
+   "netQ": "Q4",
+   "ind": "军工电子Ⅲ",
+   "dayNo": 0,
+   "stage": "active",
+   "curStatus": "idle",
+   "nx1": null,
+   "traj": []
   },
   {
    "c": "002406",
@@ -211,11 +291,22 @@
    "height": 1,
    "netQ": "Q4",
    "ind": "底盘与发动机系统",
-   "dayNo": 0,
-   "stage": "active",
-   "curStatus": "idle",
-   "nx1": null,
-   "traj": []
+   "dayNo": 1,
+   "stage": "strong",
+   "curStatus": "strong",
+   "nx1": 4.04,
+   "traj": [
+    {
+     "d": "20261224",
+     "ch": 4.04,
+     "close": 7.46,
+     "vsMa5": 7.8,
+     "vsHigh": 0.0,
+     "volR": 1.9,
+     "band": "strong",
+     "status": "strong"
+    }
+   ]
   },
   {
    "c": "002472",
@@ -225,9 +316,9 @@
    "tier": "watch",
    "height": 1,
    "netQ": "Q4",
-   "dayNo": 4,
-   "stage": "active",
-   "curStatus": "hold",
+   "dayNo": 5,
+   "stage": "strong",
+   "curStatus": "strong",
    "nx1": -3.05,
    "traj": [
     {
@@ -269,6 +360,16 @@
      "volR": 0.64,
      "band": "flat",
      "status": "hold"
+    },
+    {
+     "d": "20261224",
+     "ch": 9.99,
+     "close": 56.9,
+     "vsMa5": 9.65,
+     "vsHigh": 0.0,
+     "volR": 0.98,
+     "band": "strong",
+     "status": "strong"
     }
    ],
    "ind": "汽车零部件"
@@ -281,9 +382,9 @@
    "tier": "core",
    "height": 3,
    "netQ": "Q4",
-   "dayNo": 1,
-   "stage": "strong",
-   "curStatus": "strong",
+   "dayNo": 2,
+   "stage": "active",
+   "curStatus": "hold",
    "nx1": 5.81,
    "traj": [
     {
@@ -295,6 +396,16 @@
      "volR": 3.33,
      "band": "strong",
      "status": "strong"
+    },
+    {
+     "d": "20261224",
+     "ch": -2.87,
+     "close": 11.15,
+     "vsMa5": 1.35,
+     "vsHigh": -2.87,
+     "volR": 1.61,
+     "band": "flat",
+     "status": "hold"
     }
    ],
    "ind": "通信设备"
@@ -307,9 +418,9 @@
    "tier": "watch",
    "height": 3,
    "netQ": "Q3",
-   "dayNo": 1,
-   "stage": "warn",
-   "curStatus": "weak",
+   "dayNo": 2,
+   "stage": "strong",
+   "curStatus": "strong",
    "nx1": -3.96,
    "traj": [
     {
@@ -321,6 +432,16 @@
      "volR": 1.18,
      "band": "down",
      "status": "weak"
+    },
+    {
+     "d": "20261224",
+     "ch": 10.0,
+     "close": 13.86,
+     "vsMa5": 8.42,
+     "vsHigh": 0.0,
+     "volR": 1.29,
+     "band": "strong",
+     "status": "strong"
     }
    ],
    "ind": "家用电器"
@@ -333,9 +454,9 @@
    "tier": "watch",
    "height": 1,
    "netQ": "Q4",
-   "dayNo": 4,
-   "stage": "active",
-   "curStatus": "hold",
+   "dayNo": 5,
+   "stage": "strong",
+   "curStatus": "strong",
    "nx1": -2.71,
    "traj": [
     {
@@ -370,13 +491,23 @@
     },
     {
      "d": "20261223",
-     "ch": -0.82,
-     "close": 57.93,
-     "vsMa5": 0.92,
-     "vsHigh": -0.82,
-     "volR": 0.37,
-     "band": "flat",
-     "status": "hold"
+     "ch": -2.77,
+     "close": 56.79,
+     "vsMa5": -0.67,
+     "vsHigh": -2.77,
+     "volR": 0.66,
+     "band": "weak",
+     "status": "bad"
+    },
+    {
+     "d": "20261224",
+     "ch": 10.0,
+     "close": 62.47,
+     "vsMa5": 7.18,
+     "vsHigh": 0.0,
+     "volR": 1.22,
+     "band": "strong",
+     "status": "strong"
     }
    ],
    "ind": "机器人"
@@ -389,7 +520,7 @@
    "tier": "watch",
    "height": 1,
    "netQ": "Q4",
-   "dayNo": 2,
+   "dayNo": 3,
    "stage": "archived",
    "curStatus": "bad",
    "nx1": -4.94,
@@ -413,6 +544,16 @@
      "volR": 0.77,
      "band": "broken",
      "status": "bad"
+    },
+    {
+     "d": "20261224",
+     "ch": 1.53,
+     "close": 8.63,
+     "vsMa5": -6.74,
+     "vsHigh": -12.92,
+     "volR": 0.68,
+     "band": "weak",
+     "status": "bad"
     }
    ],
    "ind": "火力发电"
@@ -425,7 +566,7 @@
    "tier": "core",
    "height": 3,
    "netQ": "Q4",
-   "dayNo": 3,
+   "dayNo": 4,
    "stage": "archived",
    "curStatus": "bad",
    "nx1": 2.33,
@@ -459,6 +600,16 @@
      "volR": 1.0,
      "band": "broken",
      "status": "bad"
+    },
+    {
+     "d": "20261224",
+     "ch": 1.53,
+     "close": 11.92,
+     "vsMa5": -8.8,
+     "vsHigh": -17.74,
+     "volR": 0.63,
+     "band": "weak",
+     "status": "bad"
     }
    ],
    "ind": "模拟芯片设计"
@@ -472,11 +623,22 @@
    "height": 2,
    "netQ": "Q3",
    "ind": "农化制品",
-   "dayNo": 0,
+   "dayNo": 1,
    "stage": "active",
-   "curStatus": "idle",
-   "nx1": null,
-   "traj": []
+   "curStatus": "hold",
+   "nx1": 1.95,
+   "traj": [
+    {
+     "d": "20261224",
+     "ch": 1.95,
+     "close": 12.05,
+     "vsMa5": 0.77,
+     "vsHigh": 0.0,
+     "volR": 2.65,
+     "band": "hold",
+     "status": "hold"
+    }
+   ]
   },
   {
    "c": "603690",
@@ -486,9 +648,9 @@
    "tier": "watch",
    "height": 1,
    "netQ": "Q4",
-   "dayNo": 2,
-   "stage": "active",
-   "curStatus": "hold",
+   "dayNo": 3,
+   "stage": "warn",
+   "curStatus": "bad",
    "nx1": -2.93,
    "traj": [
     {
@@ -510,6 +672,16 @@
      "volR": 0.94,
      "band": "hold",
      "status": "hold"
+    },
+    {
+     "d": "20261224",
+     "ch": -6.88,
+     "close": 19.5,
+     "vsMa5": -5.7,
+     "vsHigh": -7.84,
+     "volR": 0.85,
+     "band": "weak",
+     "status": "bad"
     }
    ],
    "ind": "半导体设备"
@@ -522,9 +694,9 @@
    "tier": "watch",
    "height": 2,
    "netQ": "Q4",
-   "dayNo": 3,
-   "stage": "warn",
-   "curStatus": "bad",
+   "dayNo": 4,
+   "stage": "strong",
+   "curStatus": "strong",
    "nx1": 1.55,
    "traj": [
     {
@@ -549,13 +721,23 @@
     },
     {
      "d": "20261223",
-     "ch": -1.94,
-     "close": 62.66,
-     "vsMa5": -1.88,
-     "vsHigh": -1.94,
-     "volR": 0.46,
+     "ch": -2.69,
+     "close": 62.18,
+     "vsMa5": -2.49,
+     "vsHigh": -2.69,
+     "volR": 0.72,
      "band": "weak",
      "status": "bad"
+    },
+    {
+     "d": "20261224",
+     "ch": 4.97,
+     "close": 65.27,
+     "vsMa5": 2.76,
+     "vsHigh": 0.0,
+     "volR": 0.9,
+     "band": "strong",
+     "status": "strong"
     }
    ],
    "ind": "电机Ⅲ"
@@ -569,11 +751,22 @@
    "height": 2,
    "netQ": "Q4",
    "ind": "零食",
-   "dayNo": 0,
+   "dayNo": 1,
    "stage": "active",
-   "curStatus": "idle",
-   "nx1": null,
-   "traj": []
+   "curStatus": "hold",
+   "nx1": -2.08,
+   "traj": [
+    {
+     "d": "20261224",
+     "ch": -2.08,
+     "close": 13.67,
+     "vsMa5": 1.53,
+     "vsHigh": -2.08,
+     "volR": 1.49,
+     "band": "flat",
+     "status": "hold"
+    }
+   ]
   },
   {
    "c": "605118",
@@ -584,73 +777,91 @@
    "height": 2,
    "netQ": "Q3",
    "ind": "计算机设备",
-   "dayNo": 0,
-   "stage": "active",
-   "curStatus": "idle",
-   "nx1": null,
-   "traj": []
+   "dayNo": 1,
+   "stage": "strong",
+   "curStatus": "strong",
+   "nx1": 3.19,
+   "traj": [
+    {
+     "d": "20261224",
+     "ch": 3.19,
+     "close": 28.13,
+     "vsMa5": 3.79,
+     "vsHigh": 0.0,
+     "volR": 1.51,
+     "band": "strong",
+     "status": "strong"
+    }
+   ]
   }
  ],
  "stat": {
-  "n": 17,
+  "n": 19,
   "small": true,
   "byTier": {
    "core": 3,
-   "watch": 14,
-   "avoid": 5
+   "watch": 16,
+   "avoid": 6
   },
   "byStage": {
-   "active": 7,
-   "strong": 1,
-   "warn": 4,
+   "active": 6,
+   "strong": 7,
+   "warn": 1,
    "archived": 5
   },
   "avoid": [
    {
-    "c": "000796",
-    "nm": "凯撒旅业",
-    "height": 3,
-    "netQ": "Q2",
+    "c": "600467",
+    "nm": "好当家",
+    "height": 1,
+    "netQ": "Q3",
     "pool": "pb",
-    "ind": "旅游综合"
+    "ind": "农林牧渔"
    },
    {
-    "c": "003026",
-    "nm": "中晶科技",
+    "c": "002889",
+    "nm": "东方嘉盛",
+    "height": 1,
+    "netQ": "Q3",
+    "pool": "pb",
+    "ind": "物流"
+   },
+   {
+    "c": "002519",
+    "nm": "银河电子",
     "height": 1,
     "netQ": "Q2",
     "pool": "pb",
-    "ind": "半导体材料"
+    "ind": "地面兵装Ⅲ"
    },
    {
-    "c": "603178",
-    "nm": "圣龙股份",
+    "c": "301655",
+    "nm": "绿控传动",
+    "height": 1,
+    "netQ": "Q2",
+    "pool": "pb"
+   },
+   {
+    "c": "001296",
+    "nm": "长江材料",
     "height": 1,
     "netQ": "Q1",
     "pool": "pb",
-    "ind": "底盘与发动机系统"
+    "ind": "非金属材料Ⅲ"
    },
    {
-    "c": "605179",
-    "nm": "一鸣食品",
+    "c": "603335",
+    "nm": "迪生力",
     "height": 1,
     "netQ": "Q1",
     "pool": "pb",
-    "ind": "乳品"
-   },
-   {
-    "c": "000736",
-    "nm": "中交发展",
-    "height": 2,
-    "netQ": "Q1",
-    "pool": "sy",
-    "ind": "物业管理"
+    "ind": "汽车零部件"
    }
   ],
-  "booked": 9,
-  "settled": 13,
-  "pending": 4,
-  "cacheLatest": "20261223",
+  "booked": 8,
+  "settled": 17,
+  "pending": 2,
+  "cacheLatest": "20261224",
   "missing": 0,
   "stale": false
  }

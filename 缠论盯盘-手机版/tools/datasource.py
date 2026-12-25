@@ -107,8 +107,16 @@ def _fetch_ths_sina_fallback(code, ctx):
 
     两源都是不复权、同口径：重叠日期以同花顺为准，只把新浪独有的新日期补进来。
     若新浪也没有更新日期（停牌等），原样返回同花顺数据，不硬造、不拿前复权源顶替。
+
+    主源硬封（403/超时）不重试：单次尝试，抛错立即置空交新浪兜底，避免在主源
+    重试上空等拖垮并发（2026-12-25 同花顺 403 期间实测：主源重试 4 次把并发卡死）。
     """
-    out = _fetch_ths_year_line(code, ctx)
+    once = dict(ctx)
+    once["retry_call"] = lambda fn: fn()
+    try:
+        out = _fetch_ths_year_line(code, once)
+    except Exception:
+        out = []
     latest = int(str(ctx.get("latest") or 0)[:8])
     last = int(str(out[-1][0])[:8]) if out else 0
     if latest and last < latest:
