@@ -131,6 +131,23 @@ def latest_date():
     return best or "unknown"
 
 
+def pick_asof_cmd(cmd):
+    """定稿批的 pick 命令统一钉到底座末根交易日，走离线回放口径。
+
+    盘中/盘前触发定稿批时，pick.py 实时路径取实时指数接口返回当天日期，
+    而底座 K 线末根还是上一交易日，两者错位会被 L5 守门挡回（#622）。
+    这里给 pick.py 注入 --asof <底座末根>，日期/行情/切片全部以底座为准；
+    非 pick 命令原样返回。底座日期取不到（unknown）时拒绝注入并报错退出，
+    不带着缺失的 asof 跑批。
+    """
+    if cmd and cmd[0] == "pick.py":
+        d = latest_date()
+        if str(d) == "unknown":
+            return None, "底座交易日取不到（latest_date=unknown），拒绝注入 --asof"
+        return list(cmd) + ["--asof", str(d)], None
+    return cmd, None
+
+
 def data_ver():
     return "%s-%s" % (latest_date(), bars_fingerprint())
 
@@ -612,7 +629,11 @@ def cmd_run(a):
                 if c[0] == "__publish__":
                     print("    [builtin] publish: manifest + %d 张内置表" % len(ASSET_FILES))
                 else:
-                    print("    " + " ".join(c))
+                    c2, err = pick_asof_cmd(c)
+                    if err:
+                        print("    [守卫] %s" % err)
+                        return 1
+                    print("    " + " ".join(c2))
         return 0
 
     for l, why in todo:
@@ -628,9 +649,14 @@ def cmd_run(a):
                     okall = False
                     break
                 continue
-            print("    $ %s" % " ".join(c))
+            c2, err = pick_asof_cmd(c)
+            if err:
+                okall = False
+                print("    [守卫] %s" % err)
+                break
+            print("    $ %s" % " ".join(c2))
             try:
-                p, sec = run_cmd(c, timeout=7200)
+                p, sec = run_cmd(c2, timeout=7200)
             except subprocess.TimeoutExpired:
                 okall = False
                 print("    超时")
