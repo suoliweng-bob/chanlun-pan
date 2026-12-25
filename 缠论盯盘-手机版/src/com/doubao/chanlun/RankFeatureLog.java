@@ -14,8 +14,13 @@ import java.util.List;
 /**
  * ScanEngine 决策时特征快照：只记录，不参与判定或排序。
  * 每轮最多 40 只风险过滤后的候选，本地滚动保留 20 轮，供后续双端对账和影子样本使用。
+ *
+ * 2026-12-25：端上特征快照落盘已关闭（ENABLE=false）。snapshot 代码保留以便日后重启；
+ * 关闭只影响本地写盘，不改动 ScanEngine 的判定、分层、排序与阈值。
  */
 final class RankFeatureLog {
+    /** 端上特征快照是否落盘。false=扫描后不再写 files/rank_features/*.json。 */
+    private static final boolean ENABLE = false;
     private static final int KEEP = 20;
     private RankFeatureLog() {}
 
@@ -107,6 +112,7 @@ final class RankFeatureLog {
     }
 
     static void write(Context c, List<Data.Row> rows, List<Integer> allOrder, List<Integer> listedOrder, String source) {
+        if (!ENABLE) return; // 落盘已关闭：不写本地文件，判定流程不受影响
         try {
             JSONObject snap = snapshot(c, rows, allOrder, listedOrder, source);
             File dir = new File(c.getFilesDir(), "rank_features");
