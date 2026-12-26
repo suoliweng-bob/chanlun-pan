@@ -3426,19 +3426,22 @@ function fmtHM(ts){
   return p(d.getHours()) + ":" + p(d.getMinutes());
 }
 
+function updFail(msg){
+  var last = updLoadLast();
+  if (last && last.d){ showUpdate(last.d, "cached", last.t); return; }
+  var el = $("s-upd");
+  if (el) el.textContent = "检查失败：" + (msg || "无响应");
+}
+
 function checkUpdate(){
   var el = $("s-upd");
   if (updCache){ showUpdate(updCache, "live"); return; }  // 会话内已有最近成功结果，不重复联网
   if (el) el.textContent = "检查中…";
   get("/api/update").then(function(d){
-    if (!d || !d.ok){ showUpdate(d, "live"); return; }
+    if (!d || !d.ok){ updFail((d && d.err) || "无响应"); return; }
     updSaveLast(d);
     showUpdate(d, "live");
-  }).catch(function(e){
-    var last = updLoadLast();
-    if (last && last.d){ showUpdate(last.d, "cached", last.t); }
-    else if (el) el.textContent = "检查失败：" + (e && e.message ? e.message : e);
-  });
+  }).catch(function(e){ updFail(e && e.message ? e.message : e); });
 }
 
 function showUpdate(d, st, lastT){
