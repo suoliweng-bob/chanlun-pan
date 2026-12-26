@@ -1025,6 +1025,13 @@ html[data-theme="light"] .logbox .ln{color:#3C4A5A}
   border-radius:3px;font-size:11.5px;padding:0 4px;
 }
 .rvlist{flex:1;overflow-y:auto;padding:10px 12px 20px}
+/* #675 M1 研究台分区标题 */
+.rs-sec-title{font-weight:400;color:var(--t3);font-size:11px;padding:10px 0 6px}
+.rs-sec-title:first-child{padding-top:0}
+.rs-band{display:flex;align-items:center;gap:10px;padding:4px 0;border-bottom:1px solid rgba(255,255,255,.04)}
+.rs-band .bn{width:64px;color:var(--t1)}
+.rs-band .nn{width:90px;color:var(--t2);font-variant-numeric:tabular-nums}
+.rs-band .st{color:#5F6E7E;font-size:10.5px}
 /* 生成 AI 复盘请求：顶栏一枚按钮 + 一个可复制/可存盘的浮层（内容只有本机事实，不含建议） */
 .rvbtn{
   height:22px;padding:0 10px;background:#16202B;color:var(--t1);border:1px solid var(--line2);
@@ -1881,11 +1888,13 @@ html[data-theme="light"] .mbx{background:#F1F5FB}
     <div class="tab" data-v="demon">妖股</div>
     <!-- C1：低频项复盘/设置收进「更多」下拉；原 .tab[data-v] DOM 保留，复用 switchView 路由与高亮 -->
     <div class="tab tab-extra" data-v="review">复盘</div>
+    <div class="tab tab-extra" data-v="research">研究台</div>
     <div class="tab tab-extra" data-v="set">设置</div>
     <div class="navmore" id="navmore">
       <button class="navmore-btn" id="navmore-btn" type="button">更多 <span class="navmore-caret">▾</span></button>
       <div class="navmore-menu pop-fixed" id="navmore-menu" hidden>
         <div class="navmore-it" data-v="review">复盘</div>
+        <div class="navmore-it" data-v="research">研究台</div>
         <div class="navmore-it" data-v="set">设置</div>
       </div>
     </div>
@@ -2513,6 +2522,33 @@ html[data-theme="light"] .mbx{background:#F1F5FB}
       <div class="rvpane" id="rv-snap"><div class="rvlist" id="rvlist"></div></div>
       <div class="rvpane" id="rv-bt" hidden><div class="rvlist" id="btlist"></div></div>
       <div class="rvpane" id="rv-ledger" hidden><div class="rvlist" id="lglist"></div></div>
+    </div>
+
+    <!-- #675 M1 研究样本对照台：只读事后复盘，独立研究视图；不出排名/预测/推荐/买卖点 -->
+    <div class="view" id="view-research" hidden>
+      <div class="rvbar">
+        <span class="rvonly">样本来源</span>
+        <select id="rs-src" title="按台账来源筛选样本清单；分布卡按当前来源统计">
+          <option value="all">全部</option>
+          <option value="strong">强势</option>
+          <option value="demon">妖股</option>
+          <option value="cyb">创次日</option>
+          <option value="low">低价</option>
+        </select>
+        <span id="rs-meta"></span>
+        <div class="grow"></div>
+        <span style="color:#5F6E7E;font-size:10.5px">事后复盘工具 · 只读陈列 · 不出排名/预测/推荐；事后涨幅不外推为当前票预期</span>
+      </div>
+      <div class="rvpane">
+        <div class="rs-sec-title">特征分布（事后回溯；样本不足不下结论）</div>
+        <div class="rvlist" id="rs-dist"></div>
+        <div class="rs-sec-title">样本库</div>
+        <div class="rvlist" id="rs-list"></div>
+        <div class="rs-sec-title">条件回放（M2 占位）</div>
+        <div class="empty">多维条件历史回放属下一里程碑，暂未开放</div>
+        <div class="rs-sec-title">在榜对照（M4 占位）</div>
+        <div class="empty">当前票与样本档位对照属下一里程碑，暂未开放</div>
+      </div>
     </div>
 
     <div id="airv" hidden>
@@ -7362,6 +7398,82 @@ function loadStrongSilent(){
   return get("/api/strong").then(function(d){ applyStrong(d); }).catch(function(){});
 }
 
+/* ---------------- #675 M1 研究样本对照台（只读事后复盘，独立视图） ----------------
+   不出排名/相似度分/潜力分/倍数预测/推荐名单/买卖点；事后 f5 不外推为当前票预期。 */
+var RS = { samples: [], dist: { price: [], height: [] } };
+var RS_SRC_LABEL = { strong: "强势", demon: "妖股", cyb: "创次日", low: "低价" };
+
+function rsFmt(v){
+  if (v === null || v === undefined || (typeof v === "number" && isNaN(v))) return "—";
+  return v;
+}
+
+function loadResearch(){
+  var src = $("rs-src").value || "all";
+  $("rs-list").innerHTML = '<div class="empty">正在读取…</div>';
+  $("rs-dist").innerHTML = '<div class="empty">正在读取…</div>';
+  Promise.all([
+    get("/api/research/samples?src=" + encodeURIComponent(src)),
+    get("/api/research/dist?dim=price&src=" + encodeURIComponent(src)),
+    get("/api/research/dist?dim=height&src=" + encodeURIComponent(src))
+  ]).then(function(arr){
+    RS.samples = arr[0].samples || [];
+    RS.dist = { price: arr[1].bins || [], height: arr[2].bins || [] };
+    rsRenderList(arr[0]);
+    rsRenderDist();
+  }).catch(function(e){
+    $("rs-list").innerHTML = '<div class="empty">研究接口失败<br>' + esc(e.message) + '</div>';
+    $("rs-dist").innerHTML = '<div class="empty">—</div>';
+  });
+}
+
+function rsRenderList(d){
+  var samples = RS.samples;
+  $("rs-meta").textContent = "样本 " + samples.length + " 只 · asof " + (d.asof || "—");
+  if (!samples.length){ $("rs-list").innerHTML = '<div class="empty">样本为空</div>'; return; }
+  var h = '<table class="ktab"><tr><th>代码</th><th>名称</th><th>来源</th><th>时点</th><th>状态</th>'
+    + '<th>价位</th><th>距高</th><th>量比</th><th>换手/额</th><th>涨幅</th><th>高度</th><th>温度</th><th>主题</th><th>事后f5</th></tr>';
+  samples.forEach(function(x){
+    var f = x.features || {}, ex = x.ex || {};
+    h += '<tr>'
+      + '<td>' + esc(x.code) + '</td>'
+      + '<td>' + esc(x.name || "") + '</td>'
+      + '<td>' + esc(RS_SRC_LABEL[x.src] || x.src) + '</td>'
+      + '<td>' + esc(x.d || "—") + '</td>'
+      + '<td>' + (x.status === "archived" ? "归档" : "在册") + '</td>'
+      + '<td>' + rsFmt(f.price) + '</td>'
+      + '<td>' + rsFmt(f.dd) + '</td>'
+      + '<td>' + rsFmt(f.vr) + '</td>'
+      + '<td>' + rsFmt(f.amt) + '</td>'
+      + '<td>' + rsFmt(f.ch) + '</td>'
+      + '<td>' + rsFmt(f.height) + '</td>'
+      + '<td>' + rsFmt(f.temp) + '</td>'
+      + '<td>' + esc(f.theme || "—") + '</td>'
+      + '<td>' + rsFmt(ex.f5) + '</td>'
+      + '</tr>';
+  });
+  h += '</table>';
+  $("rs-list").innerHTML = h;
+}
+
+function rsBandRow(b){
+  var f5 = b.f5 || {};
+  var stat = b.small
+    ? '<span class="st">样本不足</span>'
+    : '<span class="st">均值 ' + rsFmt(f5.avg) + ' · 中位 ' + rsFmt(f5.p50)
+      + ' · 25/75 ' + rsFmt(f5.p25) + '/' + rsFmt(f5.p75) + '</span>';
+  return '<div class="rs-band"><span class="bn">' + esc(b.band) + '</span><span class="nn">' + b.n + ' 只</span>' + stat + '</div>';
+}
+
+function rsRenderDist(){
+  var h = '<div class="rs-sec-title" style="padding:0">价位档</div>';
+  RS.dist.price.forEach(function(b){ h += rsBandRow(b); });
+  h += '<div class="rs-sec-title">连板高度档</div>';
+  RS.dist.height.forEach(function(b){ h += rsBandRow(b); });
+  h += '<div class="st" style="color:#5F6E7E;font-size:10.5px;padding-top:6px">事后 f5 为 T+4 事后涨幅，仅作历史样本标注，不代表当前票预期；价位档仅含已有价位字段的样本。</div>';
+  $("rs-dist").innerHTML = h;
+}
+
 /* ---------------- 监测段静默定时重拉（A 档） ----------------
    交易时段内，停留监测相关视图时每 45s 取一次最新事件流 / 板块榜 / 首页摘要条；
    非交易时段或停在个股/选股/资金/复盘等视图不发请求；连续失败退避，不清空已渲染。 */
@@ -11023,6 +11135,7 @@ function switchView(v){
   $("view-money").hidden = (v !== "money");
   $("view-strong").hidden = (v !== "strong");
   $("view-demon").hidden = (v !== "demon");
+  $("view-research").hidden = (v !== "research");
   if (prev === "set" && v !== "set" && typeof P_DIRTY !== "undefined" && P_DIRTY > 0){
     // 切走时这个页面会重建参数表，没保存的改动就没了 —— 与其静默丢掉，不如说一句
     toast("参数有 " + P_DIRTY + " 项未保存，切走后这些改动会丢失", true);
@@ -11040,6 +11153,7 @@ function switchView(v){
   if (v === "pick") loadCand();
   if (v === "strong") loadStrong();
   if (v === "demon") loadDemon();
+  if (v === "research") loadResearch();
   if (v === "detail"){
     loadDetail(SEL);
     if (SEL) { loadDFlow(SEL); loadRhy(SEL); }
@@ -11058,7 +11172,7 @@ function switchView(v){
 function syncNavMore(){
   var b = $("navmore-btn");
   if (!b) return;
-  b.classList.toggle("on", VIEWCUR === "review" || VIEWCUR === "set");
+  b.classList.toggle("on", VIEWCUR === "review" || VIEWCUR === "research" || VIEWCUR === "set");
   var m = $("navmore-menu");
   if (m) m.hidden = true;
 }
@@ -11233,6 +11347,7 @@ function bind(){
     }
   });
   if ($("rv-span")) $("rv-span").onchange = function(){ if (VIEWCUR==="review") loadReview(); };
+  if ($("rs-src")) $("rs-src").onchange = function(){ if (VIEWCUR==="research") loadResearch(); };
   // AI 复盘请求：按钮 → 取数拼提示词 → 浮层（复制 / 存 md / 点遮罩关）
   if ($("rv-ai")) $("rv-ai").onclick = aiReview;
   if ($("rv-day")) $("rv-day").onchange = function(){ RVDAY = this.value || ""; loadReview(); };

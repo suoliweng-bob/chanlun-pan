@@ -28,7 +28,7 @@ public class Serve {
        两边的功能集合、发布节奏都不一样，硬合并只会让"这是哪个端的问题"更难问清。
        前端顶栏那个 "ver v12" 是**数据版本号**（每跑一轮 +1），跟这个不是一回事，
        容易看错，所以顶栏改叫"参数"，产品版本挪到设置页「关于」。 */
-    static final String APP = "4.15.26";
+    static final String APP = "4.20.0";
     static final String BUILD = "20261226";
     static volatile int V = 0;          // 数据版本号，前端靠它判断要不要重拉
     static volatile int CYCLE = 0;      // 已成功跑过几轮
@@ -2321,6 +2321,17 @@ public class Serve {
                 send(s, r[0], "application/json; charset=utf-8", r[1].getBytes(StandardCharsets.UTF_8));
                 return;
             }
+            // #675 M1 研究样本对照台：只读样本清单 / 特征分布（旁路归档口径，不回写主表）
+            if (path.startsWith("/api/research/samples")) {
+                String[] r = researchSamplesJson(qs);
+                send(s, r[0], "application/json; charset=utf-8", r[1].getBytes(StandardCharsets.UTF_8));
+                return;
+            }
+            if (path.startsWith("/api/research/dist")) {
+                String[] r = researchDistJson(qs);
+                send(s, r[0], "application/json; charset=utf-8", r[1].getBytes(StandardCharsets.UTF_8));
+                return;
+            }
             if (path.startsWith("/api/ledger")) {
                 String[] r = ledgerJson(qs);
                 send(s, r[0], "application/json; charset=utf-8", r[1].getBytes(StandardCharsets.UTF_8));
@@ -3264,6 +3275,257 @@ public class Serve {
         for (int j = n - w; j < n; j++) sum += main.get(j);
         r.put(nk, r2(sum));
         r.put(dk, sum > 0 ? 1 : (sum < 0 ? -1 : 0));
+    }
+
+    // ---------------- #675 M1 研究样本对照台（只读，旁路归档口径，不回写台账主表） ----------------
+    static final int RESEARCH_SMALL_N = 40;
+
+    static Double rsNum(org.json.JSONObject r, String k) {
+        if (r == null || !r.has(k) || r.isNull(k)) return null;
+        try { double v = r.getDouble(k); return Double.isNaN(v) ? null : v; }
+        catch (Throwable t) { return null; }
+    }
+
+    static void rsPutNum(org.json.JSONObject o, String k, Double v) {
+        if (v != null) o.put(k, r2(v));
+    }
+
+    /** 价位固定档（复用 low_next price_lo=2.0 / price_hi=4.0）；缺值返回 null 不强行分档。 */
+    static String rsPriceBand(Double p) {
+        if (p == null) return null;
+        if (p < 2.0) return "低价";
+        if (p <= 4.0) return "中价";
+        return "高价";
+    }
+
+    /** 连板高度固定档：首板 0–1 / 二板 2 / 三板及以上。 */
+    static String rsHeightBand(Double h) {
+        if (h == null) return null;
+        int x = (int) Math.round(h);
+        if (x <= 1) return "首板";
+        if (x == 2) return "二板";
+        return "三板+";
+    }
+
+    static void rsObsSample(org.json.JSONArray out, org.json.JSONObject r, String src) {
+        if (r == null) return;
+        String code = r.optString("code", "");
+        if (code.length() != 6) return;
+        org.json.JSONObject o = new org.json.JSONObject();
+        o.put("code", code);
+        o.put("name", r.optString("name", ""));
+        o.put("src", src);
+        o.put("d", r.optString("d", ""));
+        o.put("status", "active");
+        org.json.JSONObject f = new org.json.JSONObject();
+        rsPutNum(f, "price", rsNum(r, "price"));
+        rsPutNum(f, "dd", rsNum(r, "dd"));
+        rsPutNum(f, "vr", rsNum(r, "vr"));
+        rsPutNum(f, "amt", rsNum(r, "amt"));
+        rsPutNum(f, "ch", rsNum(r, "ch"));
+        rsPutNum(f, "ma5d", rsNum(r, "ma5d"));
+        rsPutNum(f, "height", rsNum(r, "prev_lu"));
+        rsPutNum(f, "temp", rsNum(r, "hot_score"));
+        String theme = r.optString("theme_name", "");
+        if (!theme.isEmpty()) f.put("theme", theme);
+        org.json.JSONObject fund = new org.json.JSONObject();
+        fund.put("youzi", r.optBoolean("youzi", false));
+        fund.put("main", r.optBoolean("main", false));
+        fund.put("org", r.optBoolean("org", false));
+        fund.put("north", r.optBoolean("north", false));
+        f.put("fund", fund);
+        o.put("features", f);
+        org.json.JSONObject ex = new org.json.JSONObject();
+        rsPutNum(ex, "f5", rsNum(r, "f5"));
+        o.put("ex", ex);
+        out.put(o);
+    }
+
+    static void rsStrongSample(org.json.JSONArray out, org.json.JSONObject r, String d, String status) {
+        if (r == null) return;
+        String code = r.optString("c", "");
+        if (code.length() != 6) return;
+        org.json.JSONObject o = new org.json.JSONObject();
+        o.put("code", code);
+        o.put("name", r.optString("nm", ""));
+        o.put("src", "strong");
+        o.put("d", d == null ? "" : d);
+        o.put("status", status);
+        org.json.JSONObject f = new org.json.JSONObject();
+        rsPutNum(f, "ch", rsNum(r, "ch"));
+        rsPutNum(f, "height", rsNum(r, "prev_lu"));
+        String board = r.optString("board", "");
+        if (!board.isEmpty()) f.put("theme", board);
+        o.put("features", f);
+        org.json.JSONObject ex = new org.json.JSONObject();
+        rsPutNum(ex, "f5", rsNum(r, "f5"));
+        rsPutNum(ex, "nx1", rsNum(r, "nx1"));
+        rsPutNum(ex, "nx4", rsNum(r, "nx4"));
+        rsPutNum(ex, "y10", rsNum(r, "y10"));
+        rsPutNum(ex, "y15", rsNum(r, "y15"));
+        rsPutNum(ex, "y20", rsNum(r, "y20"));
+        o.put("ex", ex);
+        out.put(o);
+    }
+
+    static void rsDemonSample(org.json.JSONArray out, org.json.JSONObject r) {
+        if (r == null) return;
+        String code = r.optString("c", "");
+        if (code.length() != 6) return;
+        String st = r.optString("stage", "active");
+        org.json.JSONObject o = new org.json.JSONObject();
+        o.put("code", code);
+        o.put("name", r.optString("nm", ""));
+        o.put("src", "demon");
+        o.put("d", r.optString("d0", ""));
+        o.put("status", "archived".equals(st) ? "archived" : "active");
+        org.json.JSONObject f = new org.json.JSONObject();
+        rsPutNum(f, "height", rsNum(r, "height"));
+        String netq = r.optString("netQ", "");
+        if (!netq.isEmpty()) f.put("netq", netq);
+        String ind = r.optString("ind", "");
+        if (!ind.isEmpty()) f.put("theme", ind);
+        o.put("features", f);
+        org.json.JSONObject ex = new org.json.JSONObject();
+        rsPutNum(ex, "nx1", rsNum(r, "nx1"));
+        o.put("ex", ex);
+        out.put(o);
+    }
+
+    /** 采集四张台账样本；from/to 为 YYYYMMDD 闭区间，留空不限。只读，不回写主表。 */
+    static org.json.JSONArray researchCollect(String src, String from, String to) {
+        org.json.JSONArray out = new org.json.JSONArray();
+        boolean all = "".equals(src) || "all".equals(src);
+        if (all || "strong".equals(src)) {
+            org.json.JSONObject tr = assetDoc("strong_track.json");
+            if (tr != null) {
+                org.json.JSONArray days = tr.optJSONArray("days");
+                if (days != null) for (int i = 0; i < days.length(); i++) {
+                    org.json.JSONObject d = days.optJSONObject(i);
+                    if (d == null) continue;
+                    String dd = d.optString("d", "");
+                    org.json.JSONArray rows = d.optJSONArray("rows");
+                    if (rows != null) for (int j = 0; j < rows.length(); j++)
+                        rsStrongSample(out, rows.optJSONObject(j), dd, "active");
+                }
+                org.json.JSONArray settled = tr.optJSONArray("settled");
+                if (settled != null) for (int j = 0; j < settled.length(); j++)
+                    rsStrongSample(out, settled.optJSONObject(j), null, "archived");
+            }
+        }
+        if (all || "demon".equals(src)) {
+            org.json.JSONObject dm = assetDoc("demon_pool.json");
+            if (dm != null) {
+                org.json.JSONArray items = dm.optJSONArray("items");
+                if (items != null) for (int j = 0; j < items.length(); j++) rsDemonSample(out, items.optJSONObject(j));
+            }
+        }
+        if (all || "cyb".equals(src)) {
+            org.json.JSONObject cy = assetDoc("cyb_next.json");
+            if (cy != null) {
+                org.json.JSONArray rows = cy.optJSONArray("rows");
+                if (rows != null) for (int j = 0; j < rows.length(); j++) rsObsSample(out, rows.optJSONObject(j), "cyb");
+            }
+        }
+        if (all || "low".equals(src)) {
+            org.json.JSONObject lw = assetDoc("low_next.json");
+            if (lw != null) {
+                org.json.JSONArray rows = lw.optJSONArray("rows");
+                if (rows != null) for (int j = 0; j < rows.length(); j++) rsObsSample(out, rows.optJSONObject(j), "low");
+            }
+        }
+        // 时点闭区间过滤（YYYYMMDD 字符串可比）；缺 d 不剔除。
+        if (!"".equals(from) || !"".equals(to)) {
+            org.json.JSONArray kept = new org.json.JSONArray();
+            for (int i = 0; i < out.length(); i++) {
+                org.json.JSONObject o = out.optJSONObject(i);
+                String d = o.optString("d", "");
+                if ((!"".equals(from) && d.compareTo(from) < 0) || (!"".equals(to) && d.compareTo(to) > 0)) continue;
+                kept.put(o);
+            }
+            return kept;
+        }
+        return out;
+    }
+
+    static String[] researchSamplesJson(String qs) {
+        String src = qp(qs, "src").trim();
+        String from = qp(qs, "from").trim();
+        String to = qp(qs, "to").trim();
+        org.json.JSONArray samples = researchCollect(src, from, to);
+        org.json.JSONObject o = new org.json.JSONObject();
+        org.json.JSONObject cy = assetDoc("cyb_next.json");
+        o.put("asof", cy != null ? cy.optString("day", "") : "");
+        o.put("n", samples.length());
+        o.put("small_n", RESEARCH_SMALL_N);
+        o.put("samples", samples);
+        return new String[]{"200 OK", o.toString()};
+    }
+
+    static double rsPct(java.util.List<Double> xs, double p) {
+        if (xs.isEmpty()) return Double.NaN;
+        java.util.ArrayList<Double> s = new java.util.ArrayList<Double>(xs);
+        java.util.Collections.sort(s);
+        if (s.size() == 1) return s.get(0);
+        double idx = p * (s.size() - 1);
+        int lo = (int) Math.floor(idx), hi = (int) Math.ceil(idx);
+        if (lo == hi) return s.get(lo);
+        return s.get(lo) + (s.get(hi) - s.get(lo)) * (idx - lo);
+    }
+
+    static String[] researchDistJson(String qs) {
+        String dim = qp(qs, "dim").trim();
+        String src = qp(qs, "src").trim();
+        String[] bands;
+        if ("price".equals(dim)) bands = new String[]{"低价", "中价", "高价"};
+        else if ("height".equals(dim)) bands = new String[]{"首板", "二板", "三板+"};
+        else {
+            org.json.JSONObject empty = new org.json.JSONObject();
+            empty.put("dim", dim);
+            empty.put("bins", new org.json.JSONArray());
+            empty.put("note", "该维度固定档待口径锁定，M1 暂不输出分档结论");
+            return new String[]{"200 OK", empty.toString()};
+        }
+        org.json.JSONArray samples = researchCollect(src, "", "");
+        java.util.LinkedHashMap<String, java.util.List<Double>> groups = new java.util.LinkedHashMap<String, java.util.List<Double>>();
+        for (String b : bands) groups.put(b, new java.util.ArrayList<Double>());
+        for (int i = 0; i < samples.length(); i++) {
+            org.json.JSONObject s = samples.optJSONObject(i);
+            org.json.JSONObject f = s.optJSONObject("features");
+            Double key = "price".equals(dim) ? rsNum(f, "price") : rsNum(f, "height");
+            String band = "price".equals(dim) ? rsPriceBand(key) : rsHeightBand(key);
+            if (band == null) continue;
+            Double f5 = rsNum(s.optJSONObject("ex"), "f5");
+            if (f5 != null) groups.get(band).add(f5);
+        }
+        org.json.JSONArray bins = new org.json.JSONArray();
+        for (String b : bands) {
+            java.util.List<Double> xs = groups.get(b);
+            org.json.JSONObject bin = new org.json.JSONObject();
+            bin.put("band", b);
+            bin.put("n", xs.size());
+            boolean small = xs.size() < RESEARCH_SMALL_N;
+            bin.put("small", small);
+            org.json.JSONObject f5 = new org.json.JSONObject();
+            if (!small && !xs.isEmpty()) {
+                f5.put("avg", r2(rsPct(xs, 0.5)));
+                f5.put("p25", r2(rsPct(xs, 0.25)));
+                f5.put("p50", r2(rsPct(xs, 0.5)));
+                f5.put("p75", r2(rsPct(xs, 0.75)));
+            } else {
+                f5.put("avg", org.json.JSONObject.NULL);
+                f5.put("p25", org.json.JSONObject.NULL);
+                f5.put("p50", org.json.JSONObject.NULL);
+                f5.put("p75", org.json.JSONObject.NULL);
+            }
+            bin.put("f5", f5);
+            bins.put(bin);
+        }
+        org.json.JSONObject o = new org.json.JSONObject();
+        o.put("dim", dim);
+        o.put("bins", bins);
+        o.put("note", "事后回溯；样本不足不下结论；不代表当前票预期");
+        return new String[]{"200 OK", o.toString()};
     }
 
     static String[] moneyJson(String qs) {
