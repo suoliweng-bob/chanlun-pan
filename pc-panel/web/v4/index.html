@@ -1301,7 +1301,9 @@ html[data-theme="light"] .logbox .ln{color:#3C4A5A}
 .mrow>div{padding:0 5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .mrow>div.r{text-align:right;font-variant-numeric:tabular-nums}
 .mrow .cd{color:var(--t2);font-size:10.5px}
-.mrow .nm{color:var(--t1)}
+.mrow .nm{color:var(--t1);display:flex;align-items:center}
+.nm-txt{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mrow .nm .tiny{flex:0 0 auto}
 /* T-80：资金榜/多日榜的名称可点，直接进这只票的详情（行点击仍是展开买卖对照，两者不冲突） */
 .mrow .nm.lnk{cursor:pointer;text-decoration:underline;text-decoration-color:#3A4A5A;text-underline-offset:2px}
 .mrow .nm.lnk:hover{color:var(--gold);text-decoration-color:var(--gold)}
@@ -9873,7 +9875,7 @@ function mcols(){
   if (msegNow() === "all") return [
     {k:"c",t:"代码",w:"58",core:1},
     {k:"nm",t:"名称",w:"126",core:1},
-    {k:"ind",t:"板块",w:"106",core:1},
+    {k:"ind",t:"板块",w:"128",core:1},
     // T-111：先给价，再给涨跌——只看"涨了 10%"不知道它是在 5 块还是 500 块
     {k:"px",t:"现价",w:"58",r:1,core:1},
     {k:"chg",t:"涨跌",w:"62",r:1,core:1},
@@ -9918,7 +9920,7 @@ function mcols(){
   ];
   if (mwinNow() > 1) return [
     {k:"c",t:"代码",w:"58",core:1},
-    {k:"nm",t:"名称",w:"84",core:1},
+    {k:"nm",t:"名称",w:"96",core:1},
     {k:"bk",t:"板块",w:"1fr",core:1},
     {k:"px",t:"现价",w:"62",r:1,core:1},
     {k:"net",t:"净买",w:"84",r:1,core:1},
@@ -9933,9 +9935,9 @@ function mcols(){
   ];
   return [
     {k:"c",t:"代码",w:"58",core:1},
-    {k:"nm",t:"名称",w:"84",core:1},
+    {k:"nm",t:"名称",w:"104",core:1},
     // T-84：只看"哪只票净买最多"看不出钱在往哪条线走，板块归属是这个榜缺的最后一块
-    {k:"ind",t:"板块",w:"96",core:1},
+    {k:"ind",t:"板块",w:"128",core:1},
     {k:"px",t:"现价",w:"62",r:1,core:1},
     {k:"chg",t:"涨幅",w:"58",r:1,core:1},
     // 距20线：收盘相对 MA20 的偏离（%）。榜单里唯一的"位置"信息，决定追不追得动
@@ -10587,8 +10589,8 @@ function renderMoney(){
       h += '<div class="mrow' + (on?" on":"") + '" data-k="' + esc(key) + '" data-n="' + esc(r.nm||"")
         + '" data-why="' + esc(mWhy(r, "multi")) + '">'
         + '<div class="cd">' + esc(r.c) + '</div>'
-        + '<div class="nm">' + esc(r.nm) + '</div>'
-        + '<div class="mut indlk">' + esc(r.bk || r.ind || "—") + '</div>'
+        + '<div class="nm" title="' + esc(r.nm || "") + '"><span class="nm-txt">' + esc(r.nm) + '</span></div>'
+        + '<div class="mut indlk" title="' + esc(r.bk || r.ind || "") + '">' + esc(r.bk || r.ind || "—") + '</div>'
         + '<div class="r" data-k="price">' + (r.px==null ? "—" : Number(r.px).toFixed(2)) + '</div>'
         + '<div class="r ' + cls(r.net) + '">' + mnum(r.net) + '</div>'
         + '<div class="r ' + cls(r.org) + '">' + mcell(r.org) + '</div>'
@@ -10605,7 +10607,7 @@ function renderMoney(){
       h += '<div class="mrow' + (on?" on":"") + '" data-k="' + esc(key) + '" data-n="' + esc(r.nm||"")
         + '" data-why="' + esc(mWhy(r, "today")) + '">'
         + '<div class="cd">' + esc(r.c) + '</div>'
-        + '<div class="nm">' + esc(r.nm)
+        + '<div class="nm" title="' + esc(r.nm || "") + '"><span class="nm-txt">' + esc(r.nm) + '</span>'
         + (r.n5 ?
             '<span class="tiny g" title="过去 10 个交易日内上榜的天数：少=新钱，多=老面孔反复进出">'
             + (Number(r.n5) === 1 ? "新" : r.n5) + '</span>' : '')
@@ -10616,7 +10618,7 @@ function renderMoney(){
             if (ct.pulse) t += '<span class="tiny pu" title="窗口内累计净额方向与最新一次相反，属单日脉冲，不代表持续">脉冲</span>';
             return t; })()
         + '</div>'
-        + '<div class="mut indlk">' + esc(r.ind || "—") + '</div>'
+        + '<div class="mut indlk" title="' + esc(r.ind || "") + '">' + esc(r.ind || "—") + '</div>'
         + '<div class="r" data-k="price">' + (r.px==null ? "—" : Number(r.px).toFixed(2)) + '</div>'
         + '<div class="r ' + cls(r.chg) + '" data-k="chgp">' + pct(r.chg) + '</div>'
         + '<div class="r ' + cls(r.m20) + '" title="收盘相对 20 日均线：正值在上方，负值在下方">'
@@ -10678,7 +10680,8 @@ function renderMoney(){
       // T-84：板块名也能点——「钱都进这行了」和「这行里哪只票有钱」是连着问的两个问题
       var indEl = rowEl.querySelector(".indlk");
       if (indEl && indEl.textContent && indEl.textContent !== "—"){
-        indEl.title = "看「" + indEl.textContent + "」这个板块";
+        var _indFull = indEl.textContent;
+        indEl.title = (indEl.scrollWidth > indEl.clientWidth + 1) ? _indFull : ("看「" + _indFull + "」这个板块");
         indEl.onclick = function(ev){
           ev.stopPropagation();
           var b = indEl.textContent;
@@ -10736,8 +10739,8 @@ function mRowHtml(r){
   return '<div class="mrow" data-c="' + esc(r.c) + '" data-n="' + esc(r.nm || "")
     + '" data-why="' + esc(mWhy(r, "all")) + '">'
     + '<div class="cd">' + esc(r.c) + '</div>'
-    + '<div class="nm">' + esc(r.nm || "—") + pill + '</div>'
-    + '<div class="mut indlk">' + esc(r.ind || "—") + '</div>'
+    + '<div class="nm" title="' + esc(r.nm || "") + '"><span class="nm-txt">' + esc(r.nm || "—") + '</span>' + pill + '</div>'
+    + '<div class="mut indlk" title="' + esc(r.ind || "") + '">' + esc(r.ind || "—") + '</div>'
     + '<div class="r ' + cls(r.chg) + '">' + (r.px == null ? "—" : Number(r.px).toFixed(2)) + '</div>'
     + '<div class="r ' + cls(r.chg) + '">' + (r.chg==null ? "—" : pct(r.chg)) + '</div>'
     + '<div class="r ' + cls(r.net) + '">' + (r.net>0?"+":"") + Number(r.net).toFixed(2) + '亿</div>'
@@ -10825,7 +10828,8 @@ function renderMoneyAll(){
     (function(rowEl){
       var indEl = rowEl.querySelector(".indlk");
       if (indEl && indEl.textContent && indEl.textContent !== "—"){
-        indEl.title = "看「" + indEl.textContent + "」这个板块";
+        var _indFull = indEl.textContent;
+        indEl.title = (indEl.scrollWidth > indEl.clientWidth + 1) ? _indFull : ("看「" + _indFull + "」这个板块");
         indEl.onclick = function(ev){
           ev.stopPropagation();
           var b = indEl.textContent;
