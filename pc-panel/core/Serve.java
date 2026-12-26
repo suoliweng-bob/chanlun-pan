@@ -39,6 +39,11 @@ public class Serve {
     static volatile boolean STOP = false;
     static volatile Process CUR;
 
+    /* 更新检测短缓存（60s）：version.json 不常变，重复检查不重复联网；失败不写缓存 */
+    static volatile org.json.JSONObject UPD_CACHE = null;
+    static volatile long UPD_CACHE_AT = 0;
+    static final long UPD_CACHE_TTL = 60_000L;
+
     /* B2 增量事件帧：当前在连的 SSE 连接。emit 新事件时遍历广播一条 ev 帧，
        前端并入本地事件流；版本号全量重拉仍是断线/漏帧兜底。单连接写失败不影响其他。 */
     static final List<Socket> SSE_CLIENTS = new CopyOnWriteArrayList<Socket>();
@@ -1813,6 +1818,12 @@ public class Serve {
                 // 4.5.29（FR-178）：检查更新。原先划掉的唯一理由是"没有稳定的最新版地址"，
                 // 现在 GitHub 固定仓库已就绪，读 pc/version.json 就能说清「本地 vs 线上」。
                 // 只做"告诉你有没有新版"，不自动下载、不自动替换——包换不换由人决定。
+                // #660：短缓存 60s + 本地快照兜底 + 失败原因细分；不改判定口径。
+                if (UPD_CACHE != null && System.currentTimeMillis() - UPD_CACHE_AT < UPD_CACHE_TTL) {
+                    send(s, "200 OK", "application/json; charset=utf-8",
+                            UPD_CACHE.toString().getBytes(StandardCharsets.UTF_8));
+                    return;
+                }
                 org.json.JSONObject o = new org.json.JSONObject();
                 o.put("cur", APP);
                 o.put("ok", false);
@@ -1845,8 +1856,20 @@ public class Serve {
                             last = t;
                         }
                     }
+                    // 联网全失败：读包内本地快照兜底，至少把随包那份版本记录展示出来，不留白
+                    boolean localFallback = false;
+                    if (j == null) {
+                        java.nio.file.Path snap = root.resolve("pc").resolve("version.json");
+                        if (Files.isRegularFile(snap)) {
+                            try {
+                                j = new org.json.JSONObject(new String(Files.readAllBytes(snap), StandardCharsets.UTF_8));
+                                localFallback = true;
+                            } catch (Throwable ignore) { j = null; }
+                        }
+                    }
                     if (j == null) throw last;
-                    o.put("via", used.contains("ghfast.top") ? "ghfast"
+                    if (localFallback) o.put("via", "local");
+                    else o.put("via", used.contains("ghfast.top") ? "ghfast"
                             : used.contains("gh-proxy.com") ? "gh-proxy"
                             : used.equals(raw) ? "raw" : "custom");
                     String latest = j.optString("ver", "");
@@ -1859,8 +1882,10 @@ public class Serve {
                     org.json.JSONArray hh = j.optJSONArray("hist");
                     o.put("hist", hh == null ? new org.json.JSONArray() : hh);
                     o.put("ok", true);
+                    UPD_CACHE = o;
+                    UPD_CACHE_AT = System.currentTimeMillis();
                 } catch (Throwable t) {
-                    o.put("err", t.getClass().getSimpleName() + ": " + t.getMessage());
+                    o.put("err", updErrKind(t) + ": " + t.getMessage());
                 }
                 send(s, "200 OK", "application/json; charset=utf-8", o.toString().getBytes(StandardCharsets.UTF_8));
                 return;
@@ -6935,9 +6960,11 @@ public class Serve {
             // T-68：帧里带上"距下一轮还有几秒"。倒计时是用户唯一能看见的"服务还活着、
             // 正在数秒"的证据；单独开一个接口轮询它，等于为了一个装饰性数字每分钟多打 20 次请求。
             int seen = V;
-            o.write(("data: {\"v\":" + seen + ",\"cycle\":" + CYCLE + ",\"next\":" + NEXT
-                        + ",\"sat\":" + STRUCT_AT + "}\n\n").getBytes(StandardCharsets.UTF_8));
-            o.flush();
+            synchronized (s) {
+                o.write(("data: {\"v\":" + seen + ",\"cycle\":" + CYCLE + ",\"next\":" + NEXT
+                            + ",\"sat\":" + STRUCT_AT + "}\n\n").getBytes(StandardCharsets.UTF_8));
+                o.flush();
+            }
             long lastPing = System.currentTimeMillis();
             while (!STOP) {
                 // 原来是 sleep(500) 轮询版本号：数据变了最多还要再等半秒才推出去，
@@ -6956,9 +6983,11 @@ public class Serve {
                 int nv = V;
                 if (nv != seen) {
                     seen = nv;
-                    o.write(("data: {\"v\":" + nv + ",\"cycle\":" + CYCLE + ",\"next\":" + NEXT
-                        + ",\"sat\":" + STRUCT_AT + "}\n\n").getBytes(StandardCharsets.UTF_8));
-                    o.flush();
+                    synchronized (s) {
+                        o.write(("data: {\"v\":" + nv + ",\"cycle\":" + CYCLE + ",\"next\":" + NEXT
+                            + ",\"sat\":" + STRUCT_AT + "}\n\n").getBytes(StandardCharsets.UTF_8));
+                        o.flush();
+                    }
                     lastPing = System.currentTimeMillis();
                 } else if (System.currentTimeMillis() - lastPing >= 15000) {
                     // 15 秒没话说也要写一下：既是保活，也是唯一可靠的"对面还在不在"探测。
@@ -6966,10 +6995,12 @@ public class Serve {
                     // 触发 onmessage，前端的看门狗就永远不知道"对面还活着"，休眠唤醒后
                     // 半开连接会一直显示绿灯（T-27）。
                     // 顺带捎上当前版本号：假活期间丢掉的更新，下一次心跳就能补上。
-                    o.write(("data: {\"ping\":1,\"v\":" + nv + ",\"cycle\":" + CYCLE + ",\"next\":" + NEXT
-                    + ",\"sat\":" + STRUCT_AT + "}\n\n")
-                            .getBytes(StandardCharsets.UTF_8));
-                    o.flush();
+                    synchronized (s) {
+                        o.write(("data: {\"ping\":1,\"v\":" + nv + ",\"cycle\":" + CYCLE + ",\"next\":" + NEXT
+                        + ",\"sat\":" + STRUCT_AT + "}\n\n")
+                                .getBytes(StandardCharsets.UTF_8));
+                        o.flush();
+                    }
                     lastPing = System.currentTimeMillis();
                 }
             }
@@ -6991,12 +7022,15 @@ public class Serve {
         catch (Throwable ignore) { return; }
         byte[] buf = body.getBytes(StandardCharsets.UTF_8);
         for (Socket s : SSE_CLIENTS) {
-            try {
-                OutputStream o = s.getOutputStream();
-                o.write(buf);
-                o.flush();
-            } catch (Throwable ignore) {
-                // 该连接半开/已关：交由断线重连与版本号全量兜底，不在这里清理。
+            // 与 stream() 主线程的版本/ping 帧串行化，避免两条 SSE 帧字节交错
+            synchronized (s) {
+                try {
+                    OutputStream o = s.getOutputStream();
+                    o.write(buf);
+                    o.flush();
+                } catch (Throwable ignore) {
+                    // 该连接半开/已关：交由断线重连与版本号全量兜底，不在这里清理。
+                }
             }
         }
     }
@@ -7024,6 +7058,18 @@ public class Serve {
             if (xi != yi) return xi < yi ? -1 : 1;
         }
         return 0;
+    }
+
+    /** #660：更新检测失败原因归类——把笼统异常名翻成可读类别，便于前端区分网络/超时/解析 */
+    static String updErrKind(Throwable t) {
+        if (t == null) return "未知错误";
+        String n = t.getClass().getSimpleName();
+        String m = String.valueOf(t.getMessage());
+        if (n.contains("UnknownHost") || n.contains("UnknownService")) return "网络不可达";
+        if (n.contains("Timeout") || m.toLowerCase().contains("timed out") || m.contains("超时")) return "连接超时";
+        if (n.contains("JSON") || n.contains("Json")) return "版本文件解析失败";
+        if (m.contains("内容为空") || m.contains("empty")) return "版本文件为空";
+        return n;
     }
 
     static void send(Socket s, String status, String ctype, byte[] body) throws IOException {
