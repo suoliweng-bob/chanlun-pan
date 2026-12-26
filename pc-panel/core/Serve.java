@@ -28,7 +28,7 @@ public class Serve {
        两边的功能集合、发布节奏都不一样，硬合并只会让"这是哪个端的问题"更难问清。
        前端顶栏那个 "ver v12" 是**数据版本号**（每跑一轮 +1），跟这个不是一回事，
        容易看错，所以顶栏改叫"参数"，产品版本挪到设置页「关于」。 */
-    static final String APP = "4.20.0";
+    static final String APP = "4.20.1";
     static final String BUILD = "20261226";
     static volatile int V = 0;          // 数据版本号，前端靠它判断要不要重拉
     static volatile int CYCLE = 0;      // 已成功跑过几轮
@@ -3508,7 +3508,9 @@ public class Serve {
             bin.put("small", small);
             org.json.JSONObject f5 = new org.json.JSONObject();
             if (!small && !xs.isEmpty()) {
-                f5.put("avg", r2(rsPct(xs, 0.5)));
+                double sum = 0;
+                for (Double x : xs) sum += x;
+                f5.put("avg", r2(sum / xs.size()));
                 f5.put("p25", r2(rsPct(xs, 0.25)));
                 f5.put("p50", r2(rsPct(xs, 0.5)));
                 f5.put("p75", r2(rsPct(xs, 0.75)));
