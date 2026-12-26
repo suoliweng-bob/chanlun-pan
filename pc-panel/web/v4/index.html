@@ -735,6 +735,8 @@ html[data-theme="light"] .logbox .ln{color:#3C4A5A}
 .vhist .vh b{flex:0 0 48px;color:var(--t2);font-variant-numeric:tabular-nums}
 .vhist .vh span{flex:0 0 72px;color:var(--t3)}
 .vhist .vh i{flex:1;color:var(--t2);font-style:normal;line-height:1.55}
+.vhist .vmore{margin-top:5px;font-size:11px;color:var(--t3);cursor:pointer}
+.vhist .vmore:hover{color:var(--t2)}
 /* 版本时间线（4.8.0） */
 .vrow{display:flex;align-items:center;gap:10px;padding:5px 0;font-size:11.5px;
   border-bottom:1px solid rgba(255,255,255,.04)}
@@ -3405,42 +3407,81 @@ function copyDiag(){
 
 /* FR-178（4.5.29）：检查更新。只比对 pc/version.json，不自动下载——
    包换不换是人的事，这里只负责"有没有新版、在哪下"。 */
-function checkUpdate(){
-  var el = $("s-upd");
-  if (el) el.textContent = "检查中…";
-  get("/api/update").then(function(d){
-    if (!d || !d.ok){
-      if (el) el.textContent = "检查失败：" + ((d && d.err) || "无响应");
-      return;
-    }
-    renderHist(d.hist);
-    if (d.hasNew){
-      el.innerHTML = '发现新版 <b>' + esc(d.latest) + '</b>（当前 ' + esc(d.cur) + '）'
-        + (d.url ? ' · <a href="' + esc(d.url) + '" target="_blank" rel="noreferrer">下载</a>'
-                 : ' · 暂无下载地址')
-        + (d.notes ? '<br><span class="dim">' + esc(d.notes) + '</span>' : '')
-        + '<br><span class="dim">换完包要关掉窗口重开：F5 只重拉行情，不会换页面代码</span>';
-    } else {
-      el.textContent = "已是最新（" + d.cur + "）" + (d.at ? " · 线上记录 " + d.at : "");
-    }
-  }).catch(function(e){ if (el) el.textContent = "检查失败：" + (e && e.message ? e.message : e); });
+var UPD_KEY = "v4.upd.last";
+var updCache = null;            // 会话内内存缓存，避免重复点重复联网
+var updHistOpen = false;        // 历史版本展开/收起
+
+function updLoadLast(){
+  try { var raw = localStorage.getItem(UPD_KEY); if (!raw) return null;
+        var o = JSON.parse(raw); return (o && o.d) ? o : null; }
+  catch(e){ return null; }
+}
+function updSaveLast(d){
+  updCache = d;
+  try { localStorage.setItem(UPD_KEY, JSON.stringify({d: d, t: Date.now()})); } catch(e){}
+}
+function fmtHM(ts){
+  if (!ts) return "";
+  var d = new Date(ts), p = function(x){ return (x<10?"0":"")+x; };
+  return p(d.getHours()) + ":" + p(d.getMinutes());
 }
 
-/* 4.9.0 更新日志：线上 version.json 带 hist 时列最近三版，没带就只说"线上没记历史" */
+function checkUpdate(){
+  var el = $("s-upd");
+  if (updCache){ showUpdate(updCache, "live"); return; }  // 会话内已有最近成功结果，不重复联网
+  if (el) el.textContent = "检查中…";
+  get("/api/update").then(function(d){
+    if (!d || !d.ok){ showUpdate(d, "live"); return; }
+    updSaveLast(d);
+    showUpdate(d, "live");
+  }).catch(function(e){
+    var last = updLoadLast();
+    if (last && last.d){ showUpdate(last.d, "cached", last.t); }
+    else if (el) el.textContent = "检查失败：" + (e && e.message ? e.message : e);
+  });
+}
+
+function showUpdate(d, st, lastT){
+  var el = $("s-upd"); if (!el || !d) return;
+  var head = "";
+  if (d.hasNew){
+    head = '发现新版 <b>' + esc(d.latest) + '</b>（当前 ' + esc(d.cur) + '）';
+    head += d.url ? ' · <a href="' + esc(d.url) + '" target="_blank" rel="noreferrer">下载</a>'
+                  : ' · 暂无下载地址';
+    head += (d.notes ? '<br><span class="dim">' + esc(d.notes) + '</span>' : '');
+    head += '<br><span class="dim">换完包要关掉窗口重开：F5 只重拉行情，不会换页面代码</span>';
+  } else {
+    head = "已是最新（" + d.cur + "）" + (d.at ? " · 线上记录 " + d.at : "");
+  }
+  if (st === "cached") head = '<span class="dim">本次未能联网，显示上次结果（' + esc(fmtHM(lastT)) + '）</span><br>' + head;
+  else if (st === "init") head = '<span class="dim">上次检查 ' + esc(fmtHM(lastT)) + '，点「检查更新」刷新</span><br>' + head;
+  el.innerHTML = head;
+  renderHist(d.hist);
+}
+
+/* 4.9.0 更新日志：线上 version.json 带 hist 时列最近版本，没带就只说"线上没记历史"；
+   多于 3 条时折叠，点「展开全部」再展开。 */
 function renderHist(hist){
   var box = $("s-hist"); if (!box) return;
   if (!hist || !hist.length){
     box.innerHTML = '<div class="dim" style="font-size:11px">线上版本文件还没带历史（只看当前一版）</div>';
     return;
   }
-  var h = '<div class="vtit">最近 ' + hist.length + ' 版改了什么</div>';
-  for (var i=0;i<hist.length && i<3;i++){
+  var N = hist.length, show = updHistOpen ? N : Math.min(3, N);
+  var h = '<div class="vtit">最近 ' + N + ' 版改了什么</div>';
+  for (var i=0;i<show;i++){
     var a = hist[i] || {};
+    var dl = a.url ? ' <a href="' + esc(a.url) + '" target="_blank" rel="noreferrer" style="color:var(--t2)">下载</a>' : '';
     h += '<div class="vh"><b>' + esc(a.ver || "?") + '</b>'
        + '<span>' + esc((a.at || "").substr(5)) + '</span>'
-       + '<i>' + esc(a.notes || "") + '</i></div>';
+       + '<i>' + esc(a.notes || "") + dl + '</i></div>';
+  }
+  if (N > 3){
+    h += '<div class="vmore" id="upd-hist-toggle">' + (updHistOpen ? "收起" : "展开全部 " + N + " 版") + '</div>';
   }
   box.innerHTML = h;
+  var t = $("upd-hist-toggle");
+  if (t) t.onclick = function(){ updHistOpen = !updHistOpen; renderHist(hist); };
 }
 
 /* ---------------- 关于（E11 版本号） ----------------
@@ -6631,6 +6672,7 @@ function bindAdd(){
   })();
   if ($("shot-view")) $("shot-view").onclick = shotPage;
   if ($("btn-upd")) $("btn-upd").onclick = checkUpdate;
+  (function(){ var last = updLoadLast(); if (last && last.d) showUpdate(last.d, "init", last.t); })();
   if ($("btn-diag")) $("btn-diag").onclick = copyDiag;
   if ($("p-only")) $("p-only").onclick = saveParamsOnly;
   if ($("p-discard")) $("p-discard").onclick = discardParams;
