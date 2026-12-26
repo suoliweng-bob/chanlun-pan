@@ -29,7 +29,7 @@ public class Serve {
        前端顶栏那个 "ver v12" 是**数据版本号**（每跑一轮 +1），跟这个不是一回事，
        容易看错，所以顶栏改叫"参数"，产品版本挪到设置页「关于」。 */
     static final String APP = "4.15.22";
-    static final String BUILD = "20261224";
+    static final String BUILD = "20261226";
     static volatile int V = 0;          // 数据版本号，前端靠它判断要不要重拉
     static volatile int CYCLE = 0;      // 已成功跑过几轮
     static volatile int NEXT = 0;       // 距下一轮还有几秒（-1 = 不自动跑）
@@ -1815,10 +1815,11 @@ public class Serve {
                 return;
             }
             if ("/api/update".equals(path)) {
-                // 4.5.29（FR-178）：检查更新。原先划掉的唯一理由是"没有稳定的最新版地址"，
-                // 现在 GitHub 固定仓库已就绪，读 pc/version.json 就能说清「本地 vs 线上」。
-                // 只做"告诉你有没有新版"，不自动下载、不自动替换——包换不换由人决定。
+                // 4.5.29（FR-178）：检查更新。只做"告诉你有没有新版"，不自动下载、
+                // 不自动替换——包换不换由人决定。
                 // #660：短缓存 60s + 本地快照兜底 + 失败原因细分；不改判定口径。
+                // #667：不走公网分发，默认只读包内本地快照；仅 data/update_url.txt 显式
+                // 写了 http 地址时才去该自定义源取指针，不再内置公网镜像。
                 if (UPD_CACHE != null && System.currentTimeMillis() - UPD_CACHE_AT < UPD_CACHE_TTL) {
                     send(s, "200 OK", "application/json; charset=utf-8",
                             UPD_CACHE.toString().getBytes(StandardCharsets.UTF_8));
@@ -1828,15 +1829,9 @@ public class Serve {
                 o.put("cur", APP);
                 o.put("ok", false);
                 try {
-                    // 地址按「镜像→镜像→直连」依次试。真机实测：本机直连 raw 要 13 秒，
-                    // 必然超过读超时；加个镜像前缀只要 1 秒。跟手机端取数同一套思路。
-                    String raw = "https://raw.githubusercontent.com/suoliweng-bob/chanlun-ptr/main/pc/version.json";
-                    String[] cand = new String[]{
-                        "https://ghfast.top/" + raw,
-                        "https://gh-proxy.com/" + raw,
-                        raw
-                    };
-                    // 本机想自己指定地址就写 data/update_url.txt，写了就只听它的
+                    // #667：默认不联网，直接走下面的本地快照兜底；只有本机在
+                    // data/update_url.txt 显式写了 http 地址，才把它当作自定义版本源。
+                    String[] cand = new String[0];
                     java.nio.file.Path du = assets.getParent().resolve("data").resolve("update_url.txt");
                     if (Files.isRegularFile(du)) {
                         for (String ln : new String(Files.readAllBytes(du), StandardCharsets.UTF_8).split("\n")) {
@@ -1869,9 +1864,7 @@ public class Serve {
                     }
                     if (j == null) throw last;
                     if (localFallback) o.put("via", "local");
-                    else o.put("via", used.contains("ghfast.top") ? "ghfast"
-                            : used.contains("gh-proxy.com") ? "gh-proxy"
-                            : used.equals(raw) ? "raw" : "custom");
+                    else o.put("via", "custom");
                     String latest = j.optString("ver", "");
                     o.put("latest", latest);
                     o.put("notes", j.optString("notes", ""));
