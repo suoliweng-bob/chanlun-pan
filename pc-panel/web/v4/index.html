@@ -1500,6 +1500,13 @@ html[data-theme="light"] .mbx{background:#F1F5FB}
 .abadge{display:inline-block;font-size:10px;padding:0 5px;border-radius:3px;background:#1B2733;color:#8FA2B5;margin-right:4px}
 .abadge.hot{background:#3A2020;color:#E8806E}
 .abadge.cold{background:#17322A;color:#5BD1A5}
+/* P2-A 归属角标：只读回显当前在册/观察位，非买入/成妖判断；点击跳对应台账段 */
+.otag{display:inline-block;font-size:9.5px;line-height:1.55;padding:0 4px;border-radius:3px;margin-left:3px;vertical-align:middle;cursor:pointer}
+.otag.pool{background:#1B2733;color:#8FA2B5}
+.otag.strong{background:#3A2020;color:#E8806E}
+.otag.demon{background:#2A2416;color:var(--gold)}
+.otag.cyb{background:#17283A;color:var(--blue)}
+.otag.low{background:#17322A;color:#5BD1A5}
 .astat{display:grid;grid-template-columns:34px 1fr 1fr 44px;gap:0 4px;font-size:10.5px;margin-top:3px;color:#8A97A5;font-variant-numeric:tabular-nums}
 .astat .h{color:#5F6E7E;font-size:9.5px}
 .astat .n{text-align:right}
@@ -2819,6 +2826,43 @@ function esc(s){
   return String(s==null?"":s).replace(/[&<>"]/g, function(c){
     return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c];
   });
+}
+/* P2-A 归属角标：tags 由后端按当日/最近一交易日在册回显；只读事实回显，非买入/成妖判断。
+   角标点击跳对应台账段：池→盯盘台，强/创/低→强势段，妖→妖股段。 */
+var OWNER_TAG = {pool:"池", strong:"强", demon:"妖", cyb:"创", low:"低"};
+var OWNER_VIEW = {pool:"watch", strong:"strong", demon:"demon", cyb:"strong", low:"strong"};
+function tagBadges(r){
+  if(!r || !r.own || !r.own.length) return "";
+  var h="";
+  for(var i=0;i<r.own.length;i++){
+    var t=r.own[i];
+    if(!OWNER_TAG[t]) continue;
+    h += '<span class="otag '+t+'" onclick="tagJump(event,\''+t+'\')" title="当前在册/观察位，非买入/成妖判断">'+OWNER_TAG[t]+'</span>';
+  }
+  return h;
+}
+function tagJump(ev, t){
+  if(ev) ev.stopPropagation();
+  var v = OWNER_VIEW[t];
+  if(v) switchView(v);
+}
+/* P2-C：资金榜近 3/5 日主力方向（仅方向，不补净额）。流入=红 ↑ / 流出=绿 ↓ / 平=灰，与资金榜既有连入连出配色一致；仅方向对照，不写成强弱判断。 */
+function dirTiny(d){
+  if(d==null) return '<span class="tiny g">—</span>';
+  if(d>0) return '<span class="tiny r">↑</span>';
+  if(d<0) return '<span class="tiny gn">↓</span>';
+  return '<span class="tiny g">平</span>';
+}
+function dirBeat(r){
+  if(r.d3==null && r.d5==null) return "";
+  return ' <span class="tiny" title="近 3/5 日主力净额方向（本机归档 FlowArch），仅与今日席位进出做方向对照，不写成强弱判断、不代表买卖">3'+dirTiny(r.d3)+' 5'+dirTiny(r.d5)+'</span>';
+}
+/* P2-B：板块行强榜/妖股在榜只数小字（成分总数见 tooltip；当日在榜口径，非板块推荐） */
+function boardCount(r){
+  if(!r || r.c==null) return "";
+  var ns = (r.ns==null?0:r.ns), nd = (r.nd==null?0:r.nd);
+  return ' <span class="tiny" title="成分 '+r.c+' · 强榜在榜 '+ns+' · 妖股在榜 '+nd
+    +'（当日在榜口径，仅成分归属统计，非板块推荐）">强'+ns+' 妖'+nd+'</span>';
 }
 function yi(v){
   if (v==null || v==="") return "—";
@@ -7590,7 +7634,7 @@ function dmRowHtml(it){
   var emDm = emNetHtml(it.c);
   if (emDm) fund.push(emDm);
   return '<div class="card-row" data-code="' + esc(it.c) + '">'
-    + '<div class="cr-main"><div><span class="dm-nm">' + esc(it.nm) + '</span><span class="dm-code">' + esc(it.c) + "</span> " + holdTag + tierTag + poolTag + roleTag + "</div>"
+    + '<div class="cr-main"><div><span class="dm-nm">' + esc(it.nm) + tagBadges(it) + '</span><span class="dm-code">' + esc(it.c) + "</span> " + holdTag + tierTag + poolTag + roleTag + "</div>"
     + dmTrajHtml(it.traj) + "</div>"
     + '<div class="cr-meta">'
     + '<span class="cr-group in"><span>入池 ' + esc(stdDay(it.d0)) + "</span><span>第 " + (it.dayNo || 0) + " 天</span>"
@@ -8256,7 +8300,7 @@ function stRowHtml(r, i){
     + ' title="点进个股详情">'
     + '<div class="r num">' + (i + 1) + '</div>'
     + '<div class="code">' + esc(r.code) + '</div>'
-    + '<div class="name" title="' + esc(r.name) + '">' + esc(r.name) + '</div>'
+    + '<div class="name" title="' + esc(r.name) + '">' + esc(r.name) + tagBadges(r) + '</div>'
     + '<div class="dim" title="' + esc(r.bname || "—") + '">' + (r.bname ? '<span class="indlk" data-board="' + esc(r.bname) + '">' + esc(r.bname) + '</span>' : "—") + '</div>'
     + '<div class="r ' + cls(r.ch) + '" data-k="price">' + fmt2(r.price) + '</div>'
     + '<div class="r ' + cls(r.ch) + '" data-k="chgp">' + pct(r.ch) + '</div>'
@@ -9029,7 +9073,7 @@ function cybRowHtml(r,i,risk){
   var main='<div class="strow cybrow '+(risk?"cyb-risk ":"")+(pool?"pool":"nopool")+'" data-code="'+esc(r.code)+'" title="'+(pool?"点进个股详情":"该票不在当前观察池，仅形态观察")+'">'
     +'<div class="r num">'+(i+1)+'</div>'
     +'<div class="code">'+esc(r.code)+'</div>'
-    +'<div class="name" title="'+esc(r.name)+'">'+esc(r.name)+'</div>'
+    +'<div class="name" title="'+esc(r.name)+'">'+esc(r.name)+tagBadges(r)+'</div>'
     +'<div class="dim" title="'+esc(r.bname||"—")+'">'+(r.bname?'<span class="indlk" data-board="'+esc(r.bname)+'">'+esc(r.bname)+'</span>':"—")+'</div>'
     +'<div class="r '+cls(r.ch)+'">'+fmt2(r.price)+'</div>'
     +'<div class="r '+cls(r.ch)+'">'+pct(r.ch)+'</div>'
@@ -10581,7 +10625,7 @@ function renderMoney(){
       if (on) h += mProfile(r);
     } else if (seg === "board"){
       h += '<div class="mrow" data-k="' + esc(key) + '">'
-        + '<div class="nm">' + esc(r.bk) + '</div>'
+        + '<div class="nm">' + esc(r.bk) + boardCount(r) + '</div>'
         + '<div class="r">' + r.n + '</div>'
         + '<div class="r ' + cls(r.net) + '">' + mnum(r.net) + '</div>'
         + '<div class="r ' + cls(r.org) + '">' + mcell(r.org) + '</div>'
@@ -10594,7 +10638,7 @@ function renderMoney(){
       h += '<div class="mrow' + (on?" on":"") + '" data-k="' + esc(key) + '" data-n="' + esc(r.nm||"")
         + '" data-why="' + esc(mWhy(r, "multi")) + '">'
         + '<div class="cd">' + esc(r.c) + '</div>'
-        + '<div class="nm" title="' + esc(r.nm || "") + '"><span class="nm-txt">' + esc(r.nm) + '</span></div>'
+        + '<div class="nm" title="' + esc(r.nm || "") + '"><span class="nm-txt">' + esc(r.nm) + '</span>' + tagBadges(r) + dirBeat(r) + '</div>'
         + '<div class="mut indlk" title="' + esc(r.bk || r.ind || "") + '">' + esc(r.bk || r.ind || "—") + '</div>'
         + '<div class="r" data-k="price">' + (r.px==null ? "—" : Number(r.px).toFixed(2)) + '</div>'
         + '<div class="r ' + cls(r.net) + '">' + mnum(r.net) + '</div>'
@@ -10612,7 +10656,7 @@ function renderMoney(){
       h += '<div class="mrow' + (on?" on":"") + '" data-k="' + esc(key) + '" data-n="' + esc(r.nm||"")
         + '" data-why="' + esc(mWhy(r, "today")) + '">'
         + '<div class="cd">' + esc(r.c) + '</div>'
-        + '<div class="nm" title="' + esc(r.nm || "") + '"><span class="nm-txt">' + esc(r.nm) + '</span>'
+        + '<div class="nm" title="' + esc(r.nm || "") + '"><span class="nm-txt">' + esc(r.nm) + '</span>' + tagBadges(r) + dirBeat(r) + '</div>'
         + (r.n5 ?
             '<span class="tiny g" title="过去 10 个交易日内上榜的天数：少=新钱，多=老面孔反复进出">'
             + (Number(r.n5) === 1 ? "新" : r.n5) + '</span>' : '')
@@ -10744,7 +10788,7 @@ function mRowHtml(r){
   return '<div class="mrow" data-c="' + esc(r.c) + '" data-n="' + esc(r.nm || "")
     + '" data-why="' + esc(mWhy(r, "all")) + '">'
     + '<div class="cd">' + esc(r.c) + '</div>'
-    + '<div class="nm" title="' + esc(r.nm || "") + '"><span class="nm-txt">' + esc(r.nm || "—") + '</span>' + pill + '</div>'
+    + '<div class="nm" title="' + esc(r.nm || "") + '"><span class="nm-txt">' + esc(r.nm || "—") + '</span>' + tagBadges(r) + dirBeat(r) + pill + '</div>'
     + '<div class="mut indlk" title="' + esc(r.ind || "") + '">' + esc(r.ind || "—") + '</div>'
     + '<div class="r ' + cls(r.chg) + '">' + (r.px == null ? "—" : Number(r.px).toFixed(2)) + '</div>'
     + '<div class="r ' + cls(r.chg) + '">' + (r.chg==null ? "—" : pct(r.chg)) + '</div>'
@@ -12519,7 +12563,7 @@ function fmtPct(v){ return v == null ? "—" : pct(v); }
 function peerRow(x, on){
   var nm = x.n || x.c;
   return '<div class="pr' + (on ? ' on' : '') + '" data-c="' + esc(x.c) + '" data-n="' + esc(nm) + '">'
-    + '<span class="n">' + esc(nm) + '</span>'
+    + '<span class="n">' + esc(nm) + tagBadges(x) + '</span>'
     + '<span class="c ' + (x.chgp==null ? 'fl' : cls(x.chgp)) + '">'
     +   (x.chgp==null ? '—' : pct(x.chgp)) + '</span>'
     + '<span class="c">' + (x.vr==null ? '—' : Number(x.vr).toFixed(2)) + '</span>'
@@ -14808,7 +14852,18 @@ function bdRowFrag(b, isOn){
 
   f.appendChild(bdRhyNode(b));
   f.appendChild(bdc("r mono", (b.flow_in == null ? "—" : b.flow_in) + "/" + (b.flow_n == null ? "—" : b.flow_n)));
-  f.appendChild(bdc("r", b.c == null ? "—" : String(b.c)));
+  // P2-B：成分只数 + 强榜/妖股在榜只数（当日在榜口径，非板块评分/推荐）
+  var compCell = bdc("r", b.c == null ? "—" : String(b.c));
+  var _ns = (b.ns==null?0:b.ns), _nd = (b.nd==null?0:b.nd);
+  if (_ns>0 || _nd>0) {
+    var sw = document.createElement("s");
+    sw.className = "tiny";
+    sw.textContent = " 强" + _ns + " 妖" + _nd;
+    compCell.appendChild(sw);
+  }
+  compCell.title = "成分 " + (b.c==null?"—":b.c) + " · 强榜在榜 " + _ns
+    + " · 妖股在榜 " + _nd + "（当日在榜口径，仅成分归属统计，非板块推荐）";
+  f.appendChild(compCell);
   f.appendChild(bdc("r", String(b.cn == null ? 0 : b.cn)));
   f.appendChild(bdc("", null));
 

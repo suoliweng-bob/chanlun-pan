@@ -28,7 +28,7 @@ public class Serve {
        两边的功能集合、发布节奏都不一样，硬合并只会让"这是哪个端的问题"更难问清。
        前端顶栏那个 "ver v12" 是**数据版本号**（每跑一轮 +1），跟这个不是一回事，
        容易看错，所以顶栏改叫"参数"，产品版本挪到设置页「关于」。 */
-    static final String APP = "4.15.25";
+    static final String APP = "4.15.26";
     static final String BUILD = "20261226";
     static volatile int V = 0;          // 数据版本号，前端靠它判断要不要重拉
     static volatile int CYCLE = 0;      // 已成功跑过几轮
@@ -2582,6 +2582,7 @@ public class Serve {
         o.put("themes", flowName(ts));
         org.json.JSONArray bjn = flowName(bs);
         boardRhy(bjn, o);
+        attachBoardCounts(bjn);   // P2-B：板块行成分/强榜/妖股只数计数
         // 12.71：seq（热度序列，189 个板块合计 3.5KB）前端从未读过，属于纯体积；comp 同上走单取。
         slim(bjn);
         slim(o.optJSONArray("themes"));
@@ -2986,6 +2987,9 @@ public class Serve {
         // T6/G4：按 code 对齐资金口径——当日净额 + 近 3/5 日主力方向；复用 StockFlow/FlowArch 既有口径，缺数留空不补 0。
         attachStrongFund(pbRows);
         attachStrongFund(syRows);
+        // P2-A：强榜行跨榜归属角标（剔除自身 strong 自指，其余四榜回显）
+        attachTags(pbRows, "code", "strong");
+        attachTags(syRows, "code", "strong");
         String day = pb != null && !pb.optString("day", "").isEmpty()
                 ? pb.optString("day", "") : (sy != null ? sy.optString("day", "") : "");
         o.put("pullback", pb != null ? pb : new org.json.JSONObject().put("rows", pbRows));
@@ -2996,17 +3000,27 @@ public class Serve {
         org.json.JSONObject tr = assetDoc("strong_track.json");
         org.json.JSONObject dl = assetDoc("strong_daily.json");
         attachBoardInd(tr);   // T11：在榜台账行按 code 反查所属板块，供前端板块回链
+        if (tr != null) {
+            org.json.JSONArray td = tr.optJSONArray("days");
+            if (td != null) for (int di = 0; di < td.length(); di++) {
+                org.json.JSONObject dd = td.optJSONObject(di);
+                if (dd != null) attachTags(dd.optJSONArray("rows"), "c", "strong");
+            }
+        }
         o.put("track", tr != null ? tr : new org.json.JSONObject());
         o.put("daily", dl != null ? dl : new org.json.JSONObject());
         // 妖股池独立观察台账（分层/连续在册/四态轨迹，只读陈列，与强榜三池物理隔离）；缺表给空壳，前端按空渲染。
         org.json.JSONObject dm = assetDoc("demon_pool.json");
         attachBoardInd(dm);   // T11：妖股池行同口径反查板块
+        if (dm != null) attachTags(dm.optJSONArray("items"), "c", "demon");
         o.put("demon", dm != null ? dm : new org.json.JSONObject());
         // 创业板次日观察（低位未连板 + 资金/公告/题材事实标注，独立观察池）；缺表给空壳，纯陈列不出买卖点。
         org.json.JSONObject cy = assetDoc("cyb_next.json");
+        if (cy != null) attachTags(cy.optJSONArray("rows"), "code", "cyb");
         o.put("cyb", cy != null ? cy : new org.json.JSONObject());
         // 2~4 元低价专项观察（价格区间圈定 + 严格风险剔除，独立观察池）；缺表给空壳，纯陈列不出买卖点。
         org.json.JSONObject lw = assetDoc("low_next.json");
+        if (lw != null) attachTags(lw.optJSONArray("rows"), "code", "low");
         o.put("low", lw != null ? lw : new org.json.JSONObject());
         // T+1 三档对照快照（早盘/午盘/收盘）；缺文件时为空壳，前端按 pending 渲染。
         try {
@@ -3046,6 +3060,129 @@ public class Serve {
         }
     }
 
+    /* ---------------- P2-A 归属标签贯通（只读事实回显，#674） ----------------
+     * code → 归属标签数组；标签键：pool 自选池 / strong 强榜 / demon 妖股池 / cyb 创次日 / low 低价观察。
+     * 口径：当日/最近一交易日在册；archived 归档、回避不入 demon 标签；台账历史在册不重复累计。
+     * volatile 缓存，按各表 mtime 重读；标签只回显"当前在册/观察位"事实，不代表看多、不代表成妖。 */
+    static final HashMap<String, String[]> OWNER = new HashMap<String, String[]>();
+    static volatile long OWNER_MT = 0;
+
+    static void ownAdd(String c, String tag) {
+        if (c == null || c.length() != 6) return;
+        String[] old = OWNER.get(c);
+        if (old == null) { OWNER.put(c, new String[]{tag}); return; }
+        for (String t : old) if (tag.equals(t)) return;
+        String[] n = Arrays.copyOf(old, old.length + 1);
+        n[old.length] = tag;
+        OWNER.put(c, n);
+    }
+
+    static void reloadOwnership() {
+        long mt = 0;
+        String[] files = {"strong_track.json", "demon_pool.json", "cyb_next.json", "low_next.json"};
+        for (String n : files) {
+            Path p = assets.resolve(n);
+            if (Files.isRegularFile(p)) mt = Math.max(mt, p.toFile().lastModified());
+        }
+        if (mt == OWNER_MT && !OWNER.isEmpty()) return;
+        OWNER.clear();
+        // ① 自选池（pool.txt 每行 code:status:qty:group）
+        for (String ln : poolLines()) ownAdd(ln.split(":")[0].trim(), "pool");
+        // ② 强榜：最近一交易日 days[].rows[]；settled 为已结算历史，不入在榜标签
+        org.json.JSONObject tr = assetDoc("strong_track.json");
+        if (tr != null) {
+            org.json.JSONArray days = tr.optJSONArray("days");
+            if (days != null && days.length() > 0) {
+                org.json.JSONObject last = days.optJSONObject(days.length() - 1);
+                org.json.JSONArray rows = last == null ? null : last.optJSONArray("rows");
+                if (rows != null) for (int i = 0; i < rows.length(); i++)
+                    ownAdd(rows.optJSONObject(i) == null ? "" : rows.optJSONObject(i).optString("c", ""), "strong");
+            }
+        }
+        // ③ 妖股池：items[]，stage 取 active/strong/warn；archived 归档不入标签
+        org.json.JSONObject dm = assetDoc("demon_pool.json");
+        if (dm != null) {
+            org.json.JSONArray items = dm.optJSONArray("items");
+            if (items != null) for (int i = 0; i < items.length(); i++) {
+                org.json.JSONObject x = items.optJSONObject(i);
+                if (x == null) continue;
+                String st = x.optString("stage", "");
+                if ("active".equals(st) || "strong".equals(st) || "warn".equals(st))
+                    ownAdd(x.optString("c", ""), "demon");
+            }
+        }
+        // ④ 创业板次日观察
+        org.json.JSONObject cy = assetDoc("cyb_next.json");
+        if (cy != null) {
+            org.json.JSONArray rows = cy.optJSONArray("rows");
+            if (rows != null) for (int i = 0; i < rows.length(); i++)
+                ownAdd(rows.optJSONObject(i) == null ? "" : rows.optJSONObject(i).optString("code", ""), "cyb");
+        }
+        // ⑤ 低价观察
+        org.json.JSONObject lw = assetDoc("low_next.json");
+        if (lw != null) {
+            org.json.JSONArray rows = lw.optJSONArray("rows");
+            if (rows != null) for (int i = 0; i < rows.length(); i++)
+                ownAdd(rows.optJSONObject(i) == null ? "" : rows.optJSONObject(i).optString("code", ""), "low");
+        }
+        OWNER_MT = mt;
+    }
+
+    /**
+     * 给行数组挂归属标签 `tags`。codeKey 为行内代码字段键（c / code）；selfTag 为当前榜单自身标签，
+     * 台账段自身行剔除自指标签，跨榜归属仍回显；资金榜/成分表传 null 全量挂。取不到映射不写键，前端不显空角标。
+     */
+    static void attachTags(org.json.JSONArray rows, String codeKey, String selfTag) {
+        if (rows == null || rows.length() == 0) return;
+        reloadOwnership();
+        for (int i = 0; i < rows.length(); i++) {
+            org.json.JSONObject r = rows.optJSONObject(i);
+            if (r == null) continue;
+            String code = r.optString(codeKey, "");
+            if (code.length() != 6) continue;
+            String[] tags = OWNER.get(code);
+            if (tags == null || tags.length == 0) continue;
+            org.json.JSONArray out = new org.json.JSONArray();
+            for (String t : tags) {
+                if (selfTag != null && selfTag.equals(t)) continue;
+                out.put(t);
+            }
+            if (out.length() > 0) r.put("own", out);   // 独立键 own，避开强榜既有形态标签 tags
+        }
+    }
+
+    /* ---------------- P2-B 板块聚合计数（#674） ----------------
+     * 板块行回显成分只数 / 强榜只数 / 妖股只数；口径当日在榜，与 P2-A 同一时点。
+     * 成分取不到留 NULL（前端显 —），不补 0；计数是成分归属统计，不做板块评分/排序推荐。 */
+    static void attachBoardCounts(org.json.JSONArray rows) {
+        if (rows == null || rows.length() == 0) return;
+        reloadOwnership();
+        Map<String, java.util.List<String>> ix;
+        try { ix = bkIndex(); } catch (Throwable t) { return; }
+        java.util.Set<String> strong = new HashSet<String>(), demon = new HashSet<String>();
+        for (Map.Entry<String, String[]> e : OWNER.entrySet()) {
+            for (String t : e.getValue()) {
+                if ("strong".equals(t)) strong.add(e.getKey());
+                else if ("demon".equals(t)) demon.add(e.getKey());
+            }
+        }
+        for (int i = 0; i < rows.length(); i++) {
+            org.json.JSONObject x = rows.optJSONObject(i);
+            if (x == null) continue;
+            String bk = x.optString("n", "");
+            if (bk.isEmpty()) bk = x.optString("bk", "");
+            java.util.List<String> codes = ix.get(bk);
+            if (codes == null) continue;
+            int ns = 0, nd = 0;
+            for (String c : codes) {
+                if (strong.contains(c)) ns++;
+                if (demon.contains(c)) nd++;
+            }
+            if (ns > 0) x.put("ns", ns);                 // 0 值不挂字段，前端缺省显 0，压缩报文体积
+            if (nd > 0) x.put("nd", nd);
+        }
+    }
+
     /**
      * T6/G4：强榜行按 code 对齐资金口径。
      *  ① sf 当日净额（亿，StockFlow，与资金视图同一明细；缺数 null，不当 0）；
@@ -3076,6 +3213,43 @@ public class Serve {
                 putFundWindow(r, main, 5, "n5", "d5");
             } catch (Throwable ignore) { }
         }
+    }
+
+    /**
+     * P2-C：资金榜行近 3/5 日主力方向（仅方向 d3/d5，不补净额 n3/n5）。
+     * 行内代码键为 c（强榜为 code），此处只做 money 侧适配，不改强榜既有读取。
+     * 样本不足方向 0；方向 = 窗口累计净额符号，1 流入 / -1 流出 / 0 平，只标方向不写成强弱判断。
+     */
+    static void attachMoneyDir(org.json.JSONArray rows) {
+        if (rows == null || rows.length() == 0) return;
+        try { StockFlow.load(octx()); } catch (Throwable ignore) { }
+        for (int i = 0; i < rows.length(); i++) {
+            org.json.JSONObject r = rows.optJSONObject(i);
+            if (r == null) continue;
+            String code = r.optString("c", "");
+            if (code.length() != 6) continue;
+            try {
+                org.json.JSONObject fa = FlowArch.read(dataDir.toFile(), code, 5);
+                org.json.JSONArray days = fa.optJSONArray("days");
+                java.util.List<Double> main = new java.util.ArrayList<Double>();
+                for (int j = 0; days != null && j < days.length(); j++) {
+                    org.json.JSONObject x = days.optJSONObject(j);
+                    if (x == null || x.isNull("main")) continue;
+                    main.add(x.optDouble("main"));
+                }
+                moneyDirWindow(r, main, 3, "d3");
+                moneyDirWindow(r, main, 5, "d5");
+            } catch (Throwable ignore) { }
+        }
+    }
+
+    /** 仅方向窗口：样本不足 w 天方向 0（不写净额数值）。 */
+    static void moneyDirWindow(org.json.JSONObject r, java.util.List<Double> main, int w, String dk) {
+        int n = main.size();
+        if (n < w) { r.put(dk, 0); return; }
+        double sum = 0;
+        for (int j = n - w; j < n; j++) sum += main.get(j);
+        r.put(dk, sum > 0 ? 1 : (sum < 0 ? -1 : 0));
     }
 
     /** 窗口累计净额与方向；样本不足 w 天留空（净额 NULL、方向 0）。 */
@@ -3380,6 +3554,8 @@ public class Serve {
         attachPx(tmp);
         org.json.JSONArray rows = new org.json.JSONArray();
         for (org.json.JSONObject y : tmp) rows.put(y);
+        attachTags(rows, "c", null);   // P2-A：资金当日榜跨榜归属角标（全量五榜）
+        attachMoneyDir(rows);          // P2-C：近 3/5 日主力方向 d3/d5（仅方向，不补净额）
         o.put("rows", rows);
         o.put("n", rows.length());
         return new String[]{"200 OK", o.toString()};
@@ -3466,6 +3642,8 @@ public class Serve {
         attachPx(tmp);
         org.json.JSONArray rows = new org.json.JSONArray();
         for (org.json.JSONObject y : tmp) rows.put(y);
+        attachTags(rows, "c", null);   // P2-A：资金榜跨榜归属角标（全量五榜，资金榜自身不属任一台账）
+        attachMoneyDir(rows);          // P2-C：近 3/5 日主力方向 d3/d5（仅方向，不补净额）
         o.put("rows", rows);
         o.put("n", rows.length());
         return new String[]{"200 OK", o.toString()};
@@ -4500,6 +4678,7 @@ public class Serve {
         o.put("note", src.optString("note", ""));
         org.json.JSONArray out = new org.json.JSONArray();
         for (org.json.JSONObject y : tmp) out.put(y);
+        attachBoardCounts(out);   // P2-B：资金按板块段成分/强榜/妖股只数计数
         o.put("rows", out);
         o.put("n", out.length());
         return new String[]{"200 OK", o.toString()};
@@ -4964,6 +5143,7 @@ public class Serve {
             });
             org.json.JSONArray outRows = new org.json.JSONArray();
             for (org.json.JSONObject x : list) outRows.put(x);
+            attachTags(outRows, "c", null);   // P2-D：板块成分表逐票跨榜归属角标，排序不改
 
             int got = 0;
             for (int i = 0; i < outRows.length(); i++)
@@ -5566,6 +5746,10 @@ public class Serve {
         o.put("sum", round2(sum));
         o.put("in_n", inN);
         o.put("out_n", outN);
+        attachTags(top, "c", null);   // P2-A：全市场主力净额榜跨榜归属角标
+        attachTags(bot, "c", null);
+        attachMoneyDir(top);          // P2-C：近 3/5 日主力方向 d3/d5（仅方向，不补净额）
+        attachMoneyDir(bot);
         o.put("top", top);
         o.put("bot", bot);
         String body = o.toString();
