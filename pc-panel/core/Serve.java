@@ -1875,7 +1875,16 @@ public class Serve {
                     String latest = j.optString("ver", "");
                     o.put("latest", latest);
                     o.put("notes", j.optString("notes", ""));
-                    o.put("url", j.optString("url", ""));
+                    String url = j.optString("url", "");
+                    // 线上/快照未挂公网包时，兜底指向本机 assets/pkg/ 最新归档包（同网升级用）
+                    if (url.isEmpty()) {
+                        String localPkg = latestPkgName();
+                        if (localPkg != null) {
+                            String base = "http://" + ((host == null || host.isEmpty()) ? "127.0.0.1:8898" : host);
+                            url = base + "/api/pkg?f=" + java.net.URLEncoder.encode(localPkg, "UTF-8").replace("+", "%20");
+                        }
+                    }
+                    o.put("url", url);
                     o.put("at", j.optString("at", ""));
                     o.put("hasNew", cmpVer(APP, latest) < 0);
                     // 4.9.0：线上版本文件若带 hist（最近几版），一并吐给界面，省得再抓一次
@@ -2027,6 +2036,29 @@ public class Serve {
                 }
                 byte[] b = java.nio.file.Files.readAllBytes(f.toPath());
                 send(s, "200 OK", "application/json; charset=utf-8", b);
+                return;
+            }
+            if (path.equals("/api/pkg")) {
+                // #665 渠道A：局域网自托管分发包下载口。只读 assets/pkg/ 下归档包，
+                // 文件名白名单字符集 + 后缀(.zip/.apk) + 不含 ..；不列举目录、不执行。
+                String nm = qp(qs, "f");
+                if (!nm.matches("[A-Za-z0-9_.-]{1,64}") || !(nm.endsWith(".zip") || nm.endsWith(".apk"))
+                        || nm.contains("..")) {
+                    send(s, "404 Not Found", "text/plain; charset=utf-8",
+                            "no such package".getBytes(StandardCharsets.UTF_8));
+                    return;
+                }
+                java.io.File f = new java.io.File(assets.resolve("pkg").toFile(), nm);
+                if (!f.isFile()) {
+                    send(s, "404 Not Found", "text/plain; charset=utf-8",
+                            "no such package".getBytes(StandardCharsets.UTF_8));
+                    return;
+                }
+                byte[] pb = java.nio.file.Files.readAllBytes(f.toPath());
+                String fn = java.net.URLEncoder.encode(nm, "UTF-8").replace("+", "%20");
+                String dl = "Content-Disposition: attachment; filename=\"" + nm
+                        + "\"; filename*=UTF-8''" + fn + "\r\n";
+                send(s, "200 OK", "application/octet-stream", dl, pb);
                 return;
             }
             if (path.startsWith("/api/ptr")) {
@@ -7070,6 +7102,22 @@ public class Serve {
         if (n.contains("JSON") || n.contains("Json")) return "版本文件解析失败";
         if (m.contains("内容为空") || m.contains("empty")) return "版本文件为空";
         return n;
+    }
+
+    static String latestPkgName() {
+        try {
+            java.io.File[] fs = assets.resolve("pkg").toFile().listFiles();
+            if (fs == null) return null;
+            String best = null; long mt = -1;
+            for (java.io.File f : fs) {
+                if (!f.isFile()) continue;
+                String nm = f.getName();
+                if (!nm.matches("[A-Za-z0-9_.-]{1,64}") || !(nm.endsWith(".zip") || nm.endsWith(".apk"))
+                        || nm.contains("..")) continue;
+                if (f.lastModified() > mt) { mt = f.lastModified(); best = nm; }
+            }
+            return best;
+        } catch (Throwable t) { return null; }
     }
 
     static void send(Socket s, String status, String ctype, byte[] body) throws IOException {

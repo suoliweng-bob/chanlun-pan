@@ -61,6 +61,9 @@ SKIP_FILES = {"CandTest.java", "PickTest.java", "serve.log", "serve.err", "open.
 
 def skip(rel, name):
     parts = rel.split(os.sep)
+    # assets/pkg/ 是本机分发包归档目录（#665 自托管下载口），不打进新包，避免包套包
+    if parts and parts[0] == "assets" and len(parts) > 1 and parts[1] == "pkg":
+        return "分发包归档目录"
     if any(p in SKIP_DIRS for p in parts):
         return "目录 %s" % name
     if name in SKIP_FILES:
