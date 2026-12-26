@@ -28,7 +28,7 @@ public class Serve {
        两边的功能集合、发布节奏都不一样，硬合并只会让"这是哪个端的问题"更难问清。
        前端顶栏那个 "ver v12" 是**数据版本号**（每跑一轮 +1），跟这个不是一回事，
        容易看错，所以顶栏改叫"参数"，产品版本挪到设置页「关于」。 */
-    static final String APP = "4.15.22";
+    static final String APP = "4.15.23";
     static final String BUILD = "20261226";
     static volatile int V = 0;          // 数据版本号，前端靠它判断要不要重拉
     static volatile int CYCLE = 0;      // 已成功跑过几轮
@@ -1641,7 +1641,8 @@ public class Serve {
                     && !"/api/keys".equals(path)
                     && !"/api/flowscan".equals(path)
                     && !"/api/lhbscan".equals(path)
-                    && !"/api/lan".equals(path)) {
+                    && !"/api/lan".equals(path)
+                    && !"/api/upgrade".equals(path)) {
                 send(s, "405 Method Not Allowed", "text/plain; charset=utf-8",
                         "这个地址只收 GET".getBytes(StandardCharsets.UTF_8));
                 return;
@@ -1812,6 +1813,35 @@ public class Serve {
                     System.out.flush();
                     System.exit(0);
                 }, "quit").start();
+                return;
+            }
+            if ("/api/upgrade".equals(path)) {
+                // #669 本地一键换装：仅本机(writeGuard) + yes=1；预检/备份/派独立部署进程后自退。
+                // 不接公网，包只来自 assets/pkg；换装流程在独立 deploy.ps1 进程里完成，本 JVM 退出后由其接管。
+                if (!"POST".equals(method)) {
+                    send(s, "405 Method Not Allowed", "application/json; charset=utf-8",
+                            "{\"schema\":1,\"ok\":false,\"err\":\"换装请用 POST\"}".getBytes(StandardCharsets.UTF_8));
+                    return;
+                }
+                String g = writeGuard(origin, host, ctype);
+                if (g != null) {
+                    send(s, "403 Forbidden", "application/json; charset=utf-8",
+                            poolErr(g).getBytes(StandardCharsets.UTF_8));
+                    return;
+                }
+                if (!"yes=1".equals(qs)) {
+                    send(s, "400 Bad Request", "application/json; charset=utf-8",
+                            "{\"schema\":1,\"ok\":false,\"err\":\"要 /api/upgrade?yes=1\"}".getBytes(StandardCharsets.UTF_8));
+                    return;
+                }
+                String body = upgradeDispatchJson();
+                send(s, body.contains("\"ok\":true") ? "200 OK" : "400 Bad Request",
+                        "application/json; charset=utf-8", body.getBytes(StandardCharsets.UTF_8));
+                return;
+            }
+            if ("/api/upgrade/status".equals(path)) {
+                send(s, "200 OK", "application/json; charset=utf-8",
+                        upgradeStatusJson().getBytes(StandardCharsets.UTF_8));
                 return;
             }
             if ("/api/update".equals(path)) {
@@ -7111,6 +7141,120 @@ public class Serve {
             }
             return best;
         } catch (Throwable t) { return null; }
+    }
+
+    // ---- #669 本地一键换装（P0，复用 deploy.ps1；不接公网）----
+
+    static Path upgradeStatusFile() { return dataDir.resolve("upgrade.json"); }
+
+    static org.json.JSONObject readUpgradeStatus() {
+        org.json.JSONObject o = new org.json.JSONObject();
+        o.put("stage", "idle");
+        o.put("pkg", "");
+        o.put("backupDir", "");
+        o.put("fromVer", APP);
+        o.put("toVer", "");
+        o.put("ts", "");
+        o.put("exitCode", org.json.JSONObject.NULL);
+        try {
+            Path f = upgradeStatusFile();
+            if (Files.isRegularFile(f)) {
+                org.json.JSONObject j = new org.json.JSONObject(new String(Files.readAllBytes(f), StandardCharsets.UTF_8));
+                for (String k : new String[]{"stage","pkg","backupDir","fromVer","toVer","ts"})
+                    if (j.has(k)) o.put(k, j.get(k));
+                if (j.has("exitCode")) o.put("exitCode", j.get("exitCode"));
+            }
+        } catch (Throwable ignore) { }
+        return o;
+    }
+
+    static void writeUpgradeStatus(org.json.JSONObject o) {
+        try { Files.write(upgradeStatusFile(), o.toString().getBytes(StandardCharsets.UTF_8)); }
+        catch (Throwable ignore) { }
+    }
+
+    static String upgradeStatusJson() { return readUpgradeStatus().toString(); }
+
+    static void copyDirTree(Path src, Path dst) throws IOException {
+        if (!Files.isDirectory(src)) return;
+        try (java.util.stream.Stream<Path> walk = Files.walk(src)) {
+            for (Path p : (Iterable<Path>) walk::iterator) {
+                Path rel = src.relativize(p);
+                Path t = dst.resolve(rel.toString());
+                if (Files.isDirectory(p)) { Files.createDirectories(t); }
+                else { Files.createDirectories(t.getParent()); Files.copy(p, t, StandardCopyOption.REPLACE_EXISTING); }
+            }
+        }
+    }
+
+    static String upgradeDispatchJson() {
+        org.json.JSONObject out = new org.json.JSONObject();
+        try {
+            String pkg = latestPkgName();
+            if (pkg == null) { out.put("ok", false); out.put("err", "assets/pkg 下没有可用归档包"); return out.toString(); }
+            java.io.File pkgFile = new java.io.File(assets.resolve("pkg").toFile(), pkg);
+            if (!pkgFile.isFile()) { out.put("ok", false); out.put("err", "归档包不存在：" + pkg); return out.toString(); }
+
+            // 目标版本：读本地快照 version.json 的 ver，缺则留空（不造数）
+            String toVer = "";
+            try {
+                Path snap = root.resolve("pc").resolve("version.json");
+                if (Files.isRegularFile(snap)) {
+                    org.json.JSONObject j = new org.json.JSONObject(new String(Files.readAllBytes(snap), StandardCharsets.UTF_8));
+                    toVer = j.optString("ver", "");
+                }
+            } catch (Throwable ignore) { }
+
+            // 备份 core/out、web、pc/version.json 到 data/_backup/<时间戳>/（P0 先留档，自动回滚放 P1）
+            String ts = new java.text.SimpleDateFormat("yyyyMMdd-HHmmss").format(new java.util.Date());
+            Path backup = dataDir.resolve("_backup").resolve(ts);
+            Files.createDirectories(backup);
+            copyDirTree(root.resolve("core").resolve("out"), backup.resolve("core").resolve("out"));
+            copyDirTree(root.resolve("web"), backup.resolve("web"));
+            Path snapDst = backup.resolve("pc").resolve("version.json");
+            Files.createDirectories(snapDst.getParent());
+            Path snapSrc = root.resolve("pc").resolve("version.json");
+            if (Files.isRegularFile(snapSrc)) Files.copy(snapSrc, snapDst, StandardCopyOption.REPLACE_EXISTING);
+
+            org.json.JSONObject st = new org.json.JSONObject();
+            st.put("stage", "dispatched");
+            st.put("pkg", pkg);
+            st.put("backupDir", backup.toString());
+            st.put("fromVer", APP);
+            st.put("toVer", toVer);
+            st.put("ts", ts);
+            st.put("exitCode", org.json.JSONObject.NULL);
+            writeUpgradeStatus(st);
+
+            // 派独立部署进程：deploy.ps1 停旧→覆盖→起新→探活；本 JVM 随后退出，由它接管。
+            boolean win = System.getProperty("os.name", "").toLowerCase().contains("win");
+            Path deploy = root.resolve("tools").resolve("deploy.ps1");
+            if (!Files.isRegularFile(deploy)) { out.put("ok", false); out.put("err", "缺部署脚本 tools/deploy.ps1"); return out.toString(); }
+            java.util.List<String> cmd = new java.util.ArrayList<>();
+            cmd.add(win ? "powershell.exe" : "pwsh");
+            cmd.add("-NoProfile"); cmd.add("-ExecutionPolicy"); cmd.add("Bypass");
+            cmd.add("-File"); cmd.add(deploy.toString());
+            cmd.add("-Zip"); cmd.add(pkgFile.getAbsolutePath());
+            cmd.add("-Root"); cmd.add(root.toString());
+            cmd.add("-Port"); cmd.add("8898");
+            ProcessBuilder pb = new ProcessBuilder(cmd);
+            pb.directory(root.toFile());
+            pb.redirectErrorStream(true);
+            pb.redirectOutput(dataDir.resolve("upgrade-deploy.log").toFile());
+            pb.start();
+
+            out.put("ok", true); out.put("accepted", true);
+            out.put("pkg", pkg); out.put("backupDir", backup.toString()); out.put("toVer", toVer);
+            // 回报后延迟退出，让独立部署进程接管（仿 /api/quit）
+            new Thread(() -> {
+                try { Thread.sleep(300); } catch (InterruptedException ignore) { }
+                System.out.flush(); System.exit(0);
+            }, "upgrade-quit").start();
+            return out.toString();
+        } catch (Throwable t) {
+            out.put("ok", false); out.put("err", t.getClass().getSimpleName() + ": " + t.getMessage());
+            return out.toString();
+        }
     }
 
     static void send(Socket s, String status, String ctype, byte[] body) throws IOException {

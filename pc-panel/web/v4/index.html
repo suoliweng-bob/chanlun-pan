@@ -2246,6 +2246,10 @@ html[data-theme="light"] .mbx{background:#F1F5FB}
             <button class="sbtn" id="btn-upd">检查更新</button>
             <span class="dim" id="s-upd">未检查 · 只查程序版本，重拉行情按 F5</span>
           </div>
+          <div class="srowb" style="margin-top:8px">
+            <button class="sbtn" id="btn-upgrade">一键换装</button>
+            <span class="dim" id="s-upgrade">用本机归档包重装面板（会停服重启）</span>
+          </div>
           <div class="vhist" id="s-hist"></div>
           <div class="srowb" style="margin-top:8px">
             <button class="sbtn" id="btn-diag">复制诊断信息</button>
@@ -3442,6 +3446,53 @@ function checkUpdate(){
     updSaveLast(d);
     showUpdate(d, "live");
   }).catch(function(e){ updFail(e && e.message ? e.message : e); });
+}
+
+/* #669 一键换装：两段式确认 → POST /api/upgrade → 轮询状态。仅本机，包来自本机归档。 */
+var UPG = { busy:false, armed:false, poll:null, t0:0 };
+
+function upgradeRender(st){
+  var el = $("s-upgrade"); if (!el) return;
+  var stage = st && st.stage || "idle";
+  if (stage === "dispatched") el.textContent = "换装中：服务将停服重启，请稍候…";
+  else if (stage === "done") el.textContent = "换装完成" + (st.toVer ? "，版本 " + st.toVer : "") + "。";
+  else if (stage === "failed") el.textContent = "换装未成功（退出码 " + (st.exitCode == null ? "?" : st.exitCode) + "），可从备份还原，详见升级日志。";
+  else el.textContent = "用本机归档包重装面板（会停服重启）";
+}
+
+function upgradePoll(){
+  clearTimeout(UPG.poll);
+  get("/api/upgrade/status").then(function(st){
+    upgradeRender(st);
+    var stage = st && st.stage;
+    if (stage === "done" || stage === "failed") { if (stage === "done") loadShell(); return; }
+    if (Date.now() - UPG.t0 > 180000) { $("s-upgrade").textContent = "超过 3 分钟服务未回来，请查看桌面快捷方式或升级日志。"; return; }
+    UPG.poll = setTimeout(upgradePoll, 3000);
+  }).catch(function(){
+    if (Date.now() - UPG.t0 > 180000) { $("s-upgrade").textContent = "超过 3 分钟未收到响应，请查看升级日志。"; return; }
+    UPG.poll = setTimeout(upgradePoll, 3000);
+  });
+}
+
+function startUpgrade(){
+  if (UPG.busy) return;
+  if (!UPG.armed){
+    UPG.armed = true;
+    toast("将停服并用本机归档包重装，再点一次确认（4 秒内）", true);
+    setTimeout(function(){ UPG.armed = false; }, 4000);
+    return;
+  }
+  UPG.armed = false; UPG.busy = true;
+  var btn = $("btn-upgrade"); if (btn) btn.disabled = true;
+  post("/api/upgrade?yes=1").then(function(d){
+    UPG.t0 = Date.now();
+    $("s-upgrade").textContent = "已派发换装进程，等待重启…";
+    upgradePoll();
+  }).catch(function(e){
+    UPG.busy = false;
+    if (btn) btn.disabled = false;
+    toast("换装发起失败：" + e.message, true);
+  });
 }
 
 function showUpdate(d, st, lastT){
@@ -6676,6 +6727,7 @@ function bindAdd(){
   })();
   if ($("shot-view")) $("shot-view").onclick = shotPage;
   if ($("btn-upd")) $("btn-upd").onclick = checkUpdate;
+  if ($("btn-upgrade")) $("btn-upgrade").onclick = startUpgrade;
   (function(){ var last = updLoadLast(); if (last && last.d) showUpdate(last.d, "init", last.t); })();
   if ($("btn-diag")) $("btn-diag").onclick = copyDiag;
   if ($("p-only")) $("p-only").onclick = saveParamsOnly;

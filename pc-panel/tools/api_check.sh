@@ -596,6 +596,12 @@ eq "移出不在池的回 400" "$(curl -s -o /dev/null -w "%{http_code}" -X POST
 eq "GET 打 refresh 回 405" "$(curl -s -o /dev/null -w "%{http_code}" "$B/api/refresh")" "405"
 eq "其它接口不吃 POST" "$(curl -s -o /dev/null -w "%{http_code}" -X POST -H "Content-Type: application/json" "$B/api/version")" "405"
 
+# #669 一键换装：状态只读口 + 派发前校验（不带 yes 不派发，无 JSON 头被写保护挡下）
+UP=$(curl -s "$B/api/upgrade/status")
+echo "$UP" | grep -q '"stage"' && ok "换装状态口吐 stage" || bad "换装状态口缺 stage"
+eq "换装 POST 不带 yes 回 400" "$(curl -s -o /dev/null -w "%{http_code}" -X POST -H "Content-Type: application/json" "$B/api/upgrade")" "400"
+eq "换装 POST 无 JSON 头回 403" "$(curl -s -o /dev/null -w "%{http_code}" -X POST "$B/api/upgrade")" "403"
+
 # 并发：手动轮与定时轮必须互斥，否则两边同时打上游、白烧一轮
 grep -q 'static final java.util.concurrent.Semaphore RUNLOCK' core/Serve.java \
   && ok "跑轮用的是 Semaphore（能跨线程 release）" || bad "RUNLOCK 不是 Semaphore"

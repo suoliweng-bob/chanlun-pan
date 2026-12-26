@@ -1,4 +1,4 @@
-# deploy.ps1 - one-shot upgrade for the green (no-install) build
+﻿# deploy.ps1 - one-shot upgrade for the green (no-install) build
 #
 # Why this exists:
 #   Two things kept going wrong when upgrading by hand:
@@ -25,6 +25,29 @@ param(
 )
 $ErrorActionPreference = 'Continue'
 $base = 'http://127.0.0.1:' + $Port
+
+# #669 回写换装状态（后端派发时写 dispatched，这里按退出码覆盖 done/failed；保留后端已写字段）
+function Write-UpgradeStatus($rc) {
+    try {
+        $sf = Join-Path $Root 'data\upgrade.json'
+        $prev = @{}
+        if (Test-Path -LiteralPath $sf) {
+            try {
+                $pj = Get-Content -LiteralPath $sf -Raw -Encoding UTF8 | ConvertFrom-Json
+                foreach ($k in @('pkg','backupDir','fromVer','toVer','ts')) {
+                    if ($pj.PSObject.Properties.Name -contains $k) { $prev[$k] = $pj.$k }
+                }
+            } catch {}
+        }
+        $obj = [ordered]@{
+            stage = $(if ($rc -eq 0) { 'done' } else { 'failed' })
+            exitCode = $rc
+            pkg = $prev['pkg']; backupDir = $prev['backupDir']; fromVer = $prev['fromVer']
+            toVer = $prev['toVer']; ts = $prev['ts']
+        }
+        $obj | ConvertTo-Json -Compress | Set-Content -LiteralPath $sf -Encoding UTF8
+    } catch {}
+}
 
 if (-not $Zip) {
     if (-not $Url) { Write-Output 'need -Url or -Zip'; exit 2 }
@@ -56,7 +79,15 @@ foreach ($d in @('core', 'web', 'assets', 'tools', 'shell')) {
         if ($rc -ge 8) { $ok = $false }
     }
 }
-if (-not $ok) { Write-Output 'robocopy failed'; exit 4 }
+if (-not $ok) { Write-Output 'robocopy failed'; Write-UpgradeStatus 4; exit 4 }
+
+# #669 补拷版本快照（只覆盖 version.json，不镜像删除 pc/ 下的 .bak 备份）
+$pcSrc = Join-Path $tmp 'pc-panel\pc\version.json'
+$pcDst = Join-Path $Root 'pc\version.json'
+if (Test-Path -LiteralPath $pcSrc) {
+    Copy-Item -LiteralPath $pcSrc -Destination $pcDst -Force
+    Write-Output '  pc\version.json 已补拷'
+}
 
 $run = Join-Path $Root 'shell\run.ps1'
 Start-Process -FilePath 'powershell.exe' `
@@ -71,7 +102,7 @@ for ($i = 0; $i -lt 90; $i++) {
     Start-Sleep -Seconds 2
     try { $j = Invoke-RestMethod -Uri ($base + '/api/shell') -TimeoutSec 6; break } catch { $j = $null }
 }
-if (-not $j) { Write-Output 'service did not come back'; exit 5 }
+if (-not $j) { Write-Output 'service did not come back'; Write-UpgradeStatus 5; exit 5 }
 Write-Output ('app=' + $j.app + ' cycle=' + $j.cycle + ' asof.trade=' + $j.asof.trade)
 
 if ($SkipPull) {
@@ -104,6 +135,7 @@ if ($SkipPull) {
             Write-Output 'note: no delivery folder configured, pages keep the pack-time tables'
         } elseif ($p.failn -gt 0) {
             Write-Output ('tables still failing: ' + $p.failn)
+            Write-UpgradeStatus 6
             exit 6
         }
     } catch { Write-Output ('ptr status failed: ' + $_.Exception.Message) }
@@ -113,4 +145,5 @@ if (Test-Path -LiteralPath $tmp) { Remove-Item -Recurse -Force $tmp }
 $h = $null
 try { $h = Invoke-RestMethod -Uri ($base + '/api/health') -TimeoutSec 25 } catch {}
 if ($h) { Write-Output ('health n=' + $h.items.Count + ' bad=' + $h.bad + ' warn=' + $h.warn) }
+Write-UpgradeStatus 0
 Write-Output 'deploy done'
