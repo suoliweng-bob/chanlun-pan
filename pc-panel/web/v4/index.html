@@ -1312,9 +1312,14 @@ html[data-theme="light"] .logbox .ln{color:#3C4A5A}
 .mrow>div{padding:0 5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .mrow>div.r{text-align:right;font-variant-numeric:tabular-nums}
 .mrow .cd{color:var(--t2);font-size:10.5px}
-.mrow .nm{color:var(--t1);display:flex;align-items:center}
-.nm-txt{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.mrow .nm .tiny{flex:0 0 auto}
+.mrow .nm{color:var(--t1);display:flex;align-items:center;gap:3px;min-width:0}
+.nm-txt{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mrow .nm .tiny,.mrow .nm .otag{flex:0 0 auto}
+/* 10日格：净额柱 + 节奏小字（上榜天数/连入连出/脉冲/近3·5方向）纵向紧凑两行；窄屏该列收起时随列隐藏，不占名称格空间 */
+.mrow .spcell{display:flex;flex-direction:column;align-items:flex-end;justify-content:center;gap:1px;height:26px}
+.mrow .spcell svg.sp{display:block;margin-left:auto}
+.mrow .spcell .sp-badges{display:flex;align-items:center;gap:2px;line-height:1;white-space:nowrap}
+.mrow .spcell .sp-badges .tiny{margin-left:0}
 /* T-80：资金榜/多日榜的名称可点，直接进这只票的详情（行点击仍是展开买卖对照，两者不冲突） */
 .mrow .nm.lnk{cursor:pointer;text-decoration:underline;text-decoration-color:#3A4A5A;text-underline-offset:2px}
 .mrow .nm.lnk:hover{color:var(--gold);text-decoration-color:var(--gold)}
@@ -1512,7 +1517,7 @@ html[data-theme="light"] .mbx{background:#F1F5FB}
 .abadge.hot{background:#3A2020;color:#E8806E}
 .abadge.cold{background:#17322A;color:#5BD1A5}
 /* P2-A 归属角标：只读回显当前在册/观察位，非买入/成妖判断；点击跳对应台账段 */
-.otag{display:inline-block;font-size:9.5px;line-height:1.55;padding:0 4px;border-radius:3px;margin-left:3px;vertical-align:middle;cursor:pointer}
+.otag{display:inline-block;font-size:9.5px;line-height:1.55;padding:0 3px;border-radius:3px;margin-left:0;vertical-align:middle;cursor:pointer}
 .otag.pool{background:#1B2733;color:#8FA2B5}
 .otag.strong{background:#3A2020;color:#E8806E}
 .otag.demon{background:#2A2416;color:var(--gold)}
@@ -10195,7 +10200,7 @@ function mcols(){
   ];
   if (mwinNow() > 1) return [
     {k:"c",t:"代码",w:"58",core:1},
-    {k:"nm",t:"名称",w:"96",core:1},
+    {k:"nm",t:"名称",w:"112",core:1},
     {k:"bk",t:"板块",w:"1fr",core:1},
     {k:"px",t:"现价",w:"62",r:1,core:1},
     {k:"net",t:"净买",w:"84",r:1,core:1},
@@ -10864,7 +10869,7 @@ function renderMoney(){
       h += '<div class="mrow' + (on?" on":"") + '" data-k="' + esc(key) + '" data-n="' + esc(r.nm||"")
         + '" data-why="' + esc(mWhy(r, "multi")) + '">'
         + '<div class="cd">' + esc(r.c) + '</div>'
-        + '<div class="nm" title="' + esc(r.nm || "") + '"><span class="nm-txt">' + esc(r.nm) + '</span>' + tagBadges(r) + dirBeat(r) + '</div>'
+        + '<div class="nm" title="' + esc(r.nm || "") + '"><span class="nm-txt">' + esc(r.nm) + '</span>' + tagBadges(r) + '</div>'
         + '<div class="mut indlk" title="' + esc(r.bk || r.ind || "") + '">' + esc(r.bk || r.ind || "—") + '</div>'
         + '<div class="r" data-k="price">' + (r.px==null ? "—" : Number(r.px).toFixed(2)) + '</div>'
         + '<div class="r ' + cls(r.net) + '">' + mnum(r.net) + '</div>'
@@ -10875,32 +10880,28 @@ function renderMoney(){
         + '<div class="r">' + r.din + '</div>'
         + '<div class="r">' + r.dout + '</div>'
         + '<div class="r">' + (r.lb!=null && r.lb>=0 ? r.lb : "—") + '</div>'
-        + '<div class="r ' + cls(r.chg) + '" data-k="chgp">' + pct(r.chg) + '</div>'
+        + '<div class="r ' + cls(r.chg) + '" data-k="chgp">' + pct(r.chg) + dirBeat(r) + '</div>'
         + '</div>';
       if (on) h += mDayList(r);
     } else {
       h += '<div class="mrow' + (on?" on":"") + '" data-k="' + esc(key) + '" data-n="' + esc(r.nm||"")
         + '" data-why="' + esc(mWhy(r, "today")) + '">'
         + '<div class="cd">' + esc(r.c) + '</div>'
-        + '<div class="nm" title="' + esc(r.nm || "") + '"><span class="nm-txt">' + esc(r.nm) + '</span>' + tagBadges(r) + dirBeat(r) + '</div>'
-        + (r.n5 ?
-            '<span class="tiny g" title="过去 10 个交易日内上榜的天数：少=新钱，多=老面孔反复进出">'
-            + (Number(r.n5) === 1 ? "新" : r.n5) + '</span>' : '')
-        + (function(){ var ct = mCont(r.sp); if (!ct || ct.k < 2) return '';
-            var t = '<span class="tiny ' + (ct.dir > 0 ? 'r' : 'gn')
-              + '" title="最近 ' + ct.k + ' 次上榜净额同向（按上榜日序列，非连续自然日）">'
-              + (ct.dir > 0 ? '连入' : '连出') + ct.k + '</span>';
-            if (ct.pulse) t += '<span class="tiny pu" title="窗口内累计净额方向与最新一次相反，属单日脉冲，不代表持续">脉冲</span>';
-            return t; })()
-        + '</div>'
+        + '<div class="nm" title="' + esc(r.nm || "") + '"><span class="nm-txt">' + esc(r.nm) + '</span>' + tagBadges(r) + '</div>'
         + '<div class="mut indlk" title="' + esc(r.ind || "") + '">' + esc(r.ind || "—") + '</div>'
         + '<div class="r" data-k="price">' + (r.px==null ? "—" : Number(r.px).toFixed(2)) + '</div>'
         + '<div class="r ' + cls(r.chg) + '" data-k="chgp">' + pct(r.chg) + '</div>'
         + '<div class="r ' + cls(r.m20) + '" title="收盘相对 20 日均线：正值在上方，负值在下方">'
         + (r.m20==null ? "—" : pct(r.m20)) + '</div>'
         + '<div class="r ' + cls(r.net) + '">' + mnum(r.net) + '</div>'
-        + '<div class="r" title="过去 10 个交易日内上榜日的净额（红买绿卖），只比方向与相对高低">'
-        + mspark(r.sp) + '</div>'
+        + '<div class="r spcell" title="过去 10 个交易日内上榜日的净额（红买绿卖），只比方向与相对高低">'
+        + mspark(r.sp) + '<span class="sp-badges">'
+        + (r.n5 ? '<span class="tiny g" title="过去 10 个交易日内上榜的天数：少=新钱，多=老面孔反复进出">' + (Number(r.n5) === 1 ? "新" : r.n5) + '</span>' : '')
+        + (function(){ var ct = mCont(r.sp); if (!ct || ct.k < 2) return '';
+            var t = '<span class="tiny ' + (ct.dir > 0 ? 'r' : 'gn') + '" title="最近 ' + ct.k + ' 次上榜净额同向（按上榜日序列，非连续自然日）">' + (ct.dir > 0 ? '连入' : '连出') + ct.k + '</span>';
+            if (ct.pulse) t += '<span class="tiny pu" title="窗口内累计净额方向与最新一次相反，属单日脉冲，不代表持续">脉冲</span>';
+            return t; })()
+        + dirBeat(r) + '</span></div>'
         + '<div class="r mut">' + mwan(r.amt) + '</div>'
         + '<div class="r ' + cls(r.org) + '">' + mcell(r.org) + '</div>'
         + '<div class="r ' + cls(r.north) + '">' + mcell(r.north) + '</div>'
@@ -11009,15 +11010,13 @@ function mQuad(r){
   return {key:"down_out", label:"跌·流出", cls:"q-downout"};
 }
 function mRowHtml(r){
-  var q = mQuad(r);
-  var pill = q.cls ? '<span class="ovt ' + q.cls + '">' + q.label + '</span>' : '';
   return '<div class="mrow" data-c="' + esc(r.c) + '" data-n="' + esc(r.nm || "")
     + '" data-why="' + esc(mWhy(r, "all")) + '">'
     + '<div class="cd">' + esc(r.c) + '</div>'
-    + '<div class="nm" title="' + esc(r.nm || "") + '"><span class="nm-txt">' + esc(r.nm || "—") + '</span>' + tagBadges(r) + dirBeat(r) + pill + '</div>'
+    + '<div class="nm" title="' + esc(r.nm || "") + '"><span class="nm-txt">' + esc(r.nm || "—") + '</span>' + tagBadges(r) + '</div>'
     + '<div class="mut indlk" title="' + esc(r.ind || "") + '">' + esc(r.ind || "—") + '</div>'
     + '<div class="r ' + cls(r.chg) + '">' + (r.px == null ? "—" : Number(r.px).toFixed(2)) + '</div>'
-    + '<div class="r ' + cls(r.chg) + '">' + (r.chg==null ? "—" : pct(r.chg)) + '</div>'
+    + '<div class="r ' + cls(r.chg) + '">' + (r.chg==null ? "—" : pct(r.chg)) + dirBeat(r) + '</div>'
     + '<div class="r ' + cls(r.net) + '">' + (r.net>0?"+":"") + Number(r.net).toFixed(2) + '亿</div>'
     + '<div class="r ' + cls(r.np) + '">' + (r.np==null ? "—" : (r.np>0?"+":"") + Number(r.np).toFixed(2) + "%") + '</div>'
     + '<div class="r mut">' + (r.vr==null ? "—" : Number(r.vr).toFixed(2)) + '</div>'
