@@ -23,7 +23,6 @@
             </intent-filter>
         </activity>
         <activity android:name=".StMainActivity" android:exported="false" />
-        <activity android:name=".HistoryActivity" android:exported="false" />
         <activity android:name=".HelpActivity" android:exported="false" />
         <activity android:name=".StListActivity" android:exported="false" />
         <activity android:name=".DiagListActivity" android:exported="false" />
@@ -42,7 +41,6 @@
         <activity android:name=".ScanLogActivity" android:exported="false" />
         <activity android:name=".StrongActivity" android:exported="false" />
         <activity android:name=".DemonActivity" android:exported="false" />
-        <activity android:name=".IndexActivity" android:exported="false" />
 
         <service android:name=".RefreshService" android:exported="false" android:foregroundServiceType="dataSync" />
 

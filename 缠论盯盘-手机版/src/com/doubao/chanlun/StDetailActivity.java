@@ -2187,7 +2187,7 @@ public class StDetailActivity extends Activity {
         double zgv, zdv;
         if (lvl == 4) {
             // 8.40.5：1 分档的中枢现算，阈值/最小宽度与指数页同一套（当日 240 根实测成形）
-            double[] z1 = Tech.minZS(k, IndexActivity.TH_1M, 3, IndexActivity.MINW_1M);
+            double[] z1 = Tech.minZS(k, Tech.TH_1M, 3, Tech.MINW_1M);
             zgv = z1[0]; zdv = z1[1];
         } else {
             zgv = lvl == 0 ? zgD : (lvl == 1 ? zg60 : (lvl == 2 ? zg30 : zgw));

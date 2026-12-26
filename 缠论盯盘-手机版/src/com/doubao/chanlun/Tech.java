@@ -15,6 +15,9 @@ import java.util.List;
 final class Tech {
     private Tech() { }
 
+    // 1 分档中枢阈值/最小宽度（原 IndexActivity.TH_1M/MINW_1M，2026-12-25 指数页清理时迁出，口径不变）
+    static final double TH_1M = 0.0013, MINW_1M = 0.001;
+
 
     static double[][] kSlice(double[][] a, int n) {
         int m = a[3].length;

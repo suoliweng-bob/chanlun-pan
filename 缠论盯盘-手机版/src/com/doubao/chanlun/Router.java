@@ -77,16 +77,10 @@ class Router {
     static Intent diag(Activity a) { return new Intent(a, DiagListActivity.class); }
     static Intent diagFor(android.content.Context c) { return new Intent(c, DiagListActivity.class); }
     static Intent help(Activity a) { return new Intent(a, HelpActivity.class); }
-    static Intent history(Activity a) { return new Intent(a, HistoryActivity.class); }
     static Intent theme(Activity a) { return new Intent(a, ThemeActivity.class); }
     static Intent lhb(Activity a) { return new Intent(a, LhbActivity.class); }
     static Intent block(Activity a) { return new Intent(a, BlockActivity.class); }
     static Intent blockFor(android.content.Context c) { return new Intent(c, BlockActivity.class); }
-    static Intent index(Activity a, int idx) {
-        Intent i = new Intent(a, IndexActivity.class);
-        i.putExtra("idx", idx);
-        return i;
-    }
     static Intent tacTrack(Activity a) { return new Intent(a, StTacTrackActivity.class); }
     /** 2026-12-15：强势观察榜（回踩承接 / 首阴回调），第三套独立口径 */
     static Intent strong(Activity a) { return new Intent(a, StrongActivity.class); }

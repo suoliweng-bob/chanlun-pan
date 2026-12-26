@@ -41,7 +41,7 @@ final class NavDest {
             {"demon", "DemonActivity", "StMainActivity", "妖股池"},
             // 行情与外盘
             {"detail", "StDetailActivity", "StPickActivity", "个股详情",
-                    "BlockActivity", "DiagSheet", "HistoryActivity", "LhbActivity", "ScanLogActivity",
+                    "BlockActivity", "DiagSheet", "LhbActivity", "ScanLogActivity",
                     "StCompareActivity", "StListActivity", "StMainActivity", "StScanActivity",
                     "StScanPoolActivity", "StTacActivity", "StTrackActivity", "ThemeActivity",
                     "StrongActivity", "DemonActivity"},
@@ -51,11 +51,9 @@ final class NavDest {
             {"lhb", "LhbActivity", "StMainActivity", "龙虎榜", "BlockActivity", "StDetailActivity"},
             {"block", "BlockActivity", "StMainActivity", "板块", "LhbActivity", "ThemeActivity", "StrongActivity"},
             {"blockFor", "BlockActivity", "StMainActivity", "板块", "Ui"},
-            {"index", "IndexActivity", "StMainActivity", "指数"},
             // 设置与说明
             {"settings", "SettingsActivity", "StMainActivity", "设置", "BlockActivity"},
             {"help", "HelpActivity", "SettingsActivity", "帮助", "StMainActivity"},
-            {"history", "HistoryActivity", "StMainActivity", "历史"},
             {"theme", "ThemeActivity", "StMainActivity", "主题", "BlockActivity"},
             {"diag", "DiagListActivity", "SettingsActivity", "数据诊断", "StMainActivity"},
             {"diagFor", "DiagListActivity", "SettingsActivity", "数据诊断", "DiagAlert"},

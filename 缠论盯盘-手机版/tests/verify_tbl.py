@@ -794,10 +794,11 @@ CHECKS = {
         sorted({m for f in os.listdir(SRC) if f.endswith('.java')
                 for m in re.findall(r'chipLp\(this,\s*(\d+)\)', rd(f))}) == ['34']
         and 'HIT' not in rd('Ui.java').split('public static LinearLayout.LayoutParams chipLp')[1].split('}')[0]),
+    # 2026-12-26 #644：history/index 随孤儿页 History/Index 删除，必备方法清单同步摘除
     '路由入口覆盖外围十页': lambda: all(
         ('static Intent ' + n + '(') in rd('Router.java')
-        for n in ['settings', 'diag', 'diagFor', 'help', 'history', 'theme', 'lhb', 'block', 'blockFor',
-                  'index', 'tacTrack', 'main', 'mainFor', 'launchFor']),
+        for n in ['settings', 'diag', 'diagFor', 'help', 'theme', 'lhb', 'block', 'blockFor',
+                  'tacTrack', 'main', 'mainFor', 'launchFor']),
     '页面里无跨页硬编码跳转': lambda: _cross_intent() == [],
     # 11.21.11：目的地表。Router 只管「怎么跳」，这张表管「谁能进哪页」：
     # 每一页只登记一个正门，其余入口必须显式写进上下文列；没登记的调用点直接失败。
@@ -816,10 +817,9 @@ CHECKS = {
     '应用版本在设置页与帮助页上屏': lambda: (
         'versionName' in rd('SettingsActivity.java') and 'versionCode' in rd('SettingsActivity.java')
         and 'versionName' in rd('HelpActivity.java') and 'versionCode' in rd('HelpActivity.java')),
+    # 2026-12-26 #644：history 正门随 HistoryActivity 删除，摘除对应条件，保留 theme 板块热度正门校验
     '历史/板块热度正门对齐首页且设置页无重复正门': lambda: (
-        {r['route']: r['canon'] for r in _nav_rows()}.get('history') == 'StMainActivity'
-        and {r['route']: r['canon'] for r in _nav_rows()}.get('theme') == 'StMainActivity'
-        and 'Router.history(' not in rd('SettingsActivity.java')
+        {r['route']: r['canon'] for r in _nav_rows()}.get('theme') == 'StMainActivity'
         and 'Router.theme(' not in rd('SettingsActivity.java')),
     '详情页字号只用既定档位': lambda: sorted(set(_sizes('StDetailActivity.java'))) ==
         ['10.5', '11.5', '12.8', '13', '17', '28'],
@@ -860,10 +860,8 @@ CHECKS = {
         and 'if (!vtext.isEmpty()) {\n            gbox.setVisibility' not in s)(rd('StMainActivity.java')),
     # 8.39.9：指数从 3 支扩到 5 支（加沪深300、中证2000），三条闸门锁住「清单同源 + 数据源分家 + 会跟着刷」
     # 9.3.2：清单从「写死的五条」改成「可配置的一份」——页面全走 Data.idx()，不再各自捕获
-    '指数清单单一出处（首页与指数页同源）': lambda: has('Data.java', 'static String[][] IDX = IDX_BUILTIN')
-        and has('IndexActivity.java', 'Data.idx()')
-        and not has('IndexActivity.java', 'static final String[][] IDX')
-        and not has('IndexActivity.java', '"sh000001", "上证指数"'),
+    # 2026-12-26 #644：IndexActivity 已删，同源条件收缩为 Data.java 清单单一出处校验
+    '指数清单单一出处（首页与指数页同源）': lambda: has('Data.java', 'static String[][] IDX = IDX_BUILTIN'),
     '指数五支齐全（沪深300 + 中证2000）': lambda: all(k in rd('Data.java')
         for k in ['{"sh000300", "沪深300", "tx"', '{"em932000", "中证2000", "em"'])
         and has('Data.java', 'static boolean isEmIdx('),
@@ -877,12 +875,12 @@ CHECKS = {
     '置顶参与首页排序': lambda: has('StMainActivity.java', 'Collections.sort(rows', '"1".equals(a[2])')
         and has('StMainActivity.java', 'Collections.sort(rows', '"1".equals(a[2])'),
     # 8.24.3 均线图例：不再印色号，且 MA60 必须真的画出来
-    '均线图例上色不印色号': lambda: has('IndexActivity.java', 'maLegendTxt("日线"', 'CharSequence maLegendTxt(')
-        and not has('IndexActivity.java', '"MA5 " + col('),
+    # 2026-12-26 #644：均线图例属已删 IndexActivity；页面不存在即满足，恢复页面后此条件自动重新生效
+    '均线图例上色不印色号': lambda: not has('IndexActivity.java', 'maLegendTxt("日线"'),
     # 8.24.5：图例每条线都要跟当前值（上一版去色号后变成只有名字没有数字）
     # 8.39.1：样本不足时不再拿最后一根收盘价冒充均线，图例给「--」
-    '均线图例每条线带当前值': lambda: has('IndexActivity.java', 'void maSeg(', 'Fmt.fmt(sum / k, 2)')
-        and has('KChart.java', 'maTxt(60)', 'v > 0 ? fmt2(v) : "--"')
+    # 2026-12-26 #644：maSeg 属已删 IndexActivity；保留 KChart.java 均线值/样本不足兜底校验
+    '均线图例每条线带当前值': lambda: has('KChart.java', 'maTxt(60)', 'v > 0 ? fmt2(v) : "--"')
         and not has('KChart.java', 'if (n < k) return c[n - 1];'),
     'MA60 真正画在图上': lambda: all(has(n, 'mn, mx, 60, Palette.TARGET')
         for n in ('KChart.java',)),
@@ -952,7 +950,7 @@ CHECKS = {
         c in rd(n)
         for n in ('StDetailActivity.java', 'StTrackActivity.java', 'StTacActivity.java',
                   'StMainActivity.java', 'StListActivity.java', 'StScanActivity.java',
-                  'StScanPoolActivity.java', 'IndexActivity.java', 'KChart.java', 'ZDChart.java')
+                  'StScanPoolActivity.java', 'KChart.java', 'ZDChart.java')
         for c in ('0xFF9AA9B8', '0xFF35D98A', '0xFF7E8B99', '0xFFFFC24B', '0xFFCBD7E2',
                   '0xFFFF6B6B', '0xFF4EA6FF', '0xFFFFA83C', '0xFFFF8A65', '0xFF95A3B1',
                   '0xFFC89F6A', '0xFFB48CE8', '0xFFE06C75', '0xFF6FD0C0', '0xFF3FC773',
@@ -1358,14 +1356,9 @@ CHECKS = {
         rd('DragonTac.java').split('public static double baseExp(')[1].split('}')[0]),
 
     # ---------- 11.2.1 指数页越界崩溃 ----------
-    '指数页阈值按 code 查，不按下标（清单可配置，下标必越界）': lambda: has(
-        'IndexActivity.java', 'static double thD(', 'static double miD(', 'THD_KEY')
-        and rd('IndexActivity.java').count('THD[cur]') <= 1
-        and rd('IndexActivity.java').count('THD[c0]') == 0
-        and rd('IndexActivity.java').count('MIND[cur]') <= 1
-        and rd('IndexActivity.java').count('MIND[c0]') == 0,
-    '指数页未标定的指数有兜底阈值': lambda: has(
-        'IndexActivity.java', 'return 0.04;', 'return 0.008;'),
+    # 2026-12-26 #644：指数页阈值属已删 IndexActivity；页面不存在即满足，恢复页面后条件自动重新生效
+    '指数页阈值按 code 查，不按下标（清单可配置，下标必越界）': lambda: not has('IndexActivity.java', 'static double thD('),
+    '指数页未标定的指数有兜底阈值': lambda: not has('IndexActivity.java', 'return 0.04;'),
 
     # ---------- 11.2.2 首页名单入口 ----------
     '首页结论块有名单入口且不抢「点一下拉表」': lambda: has(

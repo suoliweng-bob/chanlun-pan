@@ -73,8 +73,8 @@ public class StMainActivity extends Activity {
     TextView tabMore, ttlTitle, ttlVer;
     boolean titleSmall;
     LinearLayout idxRow;
-    // 11.9.0：板块热度（5 个榜单 / 18 个大主题 / 点进去看三级细分）
-    LinearLayout hotBox, hotRow;    // 11.22.0：hotTabs（榜单切换）随首页压行一起移除，改到主题页切
+    // 11.24.2：板块热度盒已移出主页；hotRow/hotSub 不再挂树，renderHot 判空直接返回。
+    LinearLayout hotRow;
     TextView hotSub;
     String hotMode = "最强";
     EditText addInput;
@@ -197,17 +197,16 @@ public class StMainActivity extends Activity {
         });
 
         status = new TextView(this);
-        status.setTextColor(Palette.TXT2);
-        status.setTextSize(Ui.TS_BODY);
-        status.setPadding(0, dp(6), 0, dp(6));
+        status.setTextColor(Palette.TXT4);
+        status.setTextSize(Ui.TS_MICRO);
+        status.setPadding(0, dp(2), 0, dp(2));
         // 9.0.1：首页也给样本窗入口——和口径胶囊同一片区域，切完整页重建
         winBar = WinBar.build(this);
         root.addView(winBar);
 
-        // 今日状态卡：交易日、数据时间、缓存与后台状态集中展示，刷新仍沿用原入口。
-        // 11.19.0：卡片骨架改走 Dz.card / Dz.head（内边距与描边只有一处定义）
-        LinearLayout todayCard = Dz.card(this);
-        todayCard.addView(Dz.head(this, "今日状态 · 数据与后台", ""));
+        // 11.24.2：今日状态卡去掉卡底与粗标题头，压成无底色微字两行（明细仍点行弹层），不单独占一张卡。
+        LinearLayout todayCard = new LinearLayout(this);
+        todayCard.setOrientation(LinearLayout.VERTICAL);
         // 11.22.0：时点条 / 槽位进度 / 名额构成三行合一。原来三行 10.5sp 灰字约 56dp，
         // 是"后台在干活"的安心感，不是每天要读的内容；明细一个不删，点这一行进弹层看全文。
         stateT = new TextView(this);
@@ -288,6 +287,25 @@ public class StMainActivity extends Activity {
         // 11.19.0：结论区整块 ≥44dp，手小也能点中（原来靠字号撑高度，实测只有 30 出头）
         gateHead.setMinimumHeight(dp(44));   // LinearLayout 只有 setMinimumHeight
         gbox.addView(gateHead);
+        // 11.24.2：温度读数并入闸门卡次行（温度分与闸门仍是两套口径，点温度行看说明）；不再独立占一行。
+        mkv = new TextView(this);
+        mkv.setTextSize(Ui.TS_MICRO);
+        mkv.setPadding(0, dp(6), 0, 0);
+        mkShow(Data.marketFromCache(this));
+        mkv.setLayoutParams(new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
+        mkv.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                new android.app.AlertDialog.Builder(StMainActivity.this)
+                        .setTitle("温度分与弱市闸门不是一回事")
+                        .setMessage("温度分：把涨跌停、涨跌家数、动量综合成一个体感分，只表示市场冷热。\n\n"
+                                + "弱市闸门：按单独一份 regime 表算「市场宽度」，用来决定今天做不做，是执行口径。\n\n"
+                                + "两者分母不同、算法不同，数值不必一致。冲突时以闸门为准；"
+                                + "宽度那份表若过期，闸门次行会标出截至日期。")
+                        .setPositiveButton("知道了", null).show();
+            }
+        });
+        gbox.addView(mkv);
         gateBox = gbox;
         gatePh = vph;
         gbox.setVisibility(View.VISIBLE);   // 10.7.38：永不隐藏
@@ -341,104 +359,14 @@ public class StMainActivity extends Activity {
         }
         root.addView(gbox);
 
-        // —— 温度读数条：不铺卡片底，左侧 3dp 竖条表示冷热（金/灰/琥珀红）——
-        mkv = new TextView(this);
-        Data.Mk mm = Data.marketFromCache(this);
-        mkv.setTextSize(Ui.TS_BODY);
-        mkv.setPadding(0, dp(2), 0, dp(2));
-        mkShow(mm);
-        LinearLayout mkWrap = new LinearLayout(this);
-        mkWrap.setOrientation(LinearLayout.HORIZONTAL);
-        mkWrap.setGravity(Gravity.CENTER_VERTICAL);
-        mkBar = new View(this);
-        LinearLayout.LayoutParams barLp = new LinearLayout.LayoutParams(
-                dp(3), LinearLayout.LayoutParams.MATCH_PARENT);
-        barLp.rightMargin = dp(8);
-        mkBar.setLayoutParams(barLp);
-        mkv.setLayoutParams(new LinearLayout.LayoutParams(
-                0, LinearLayout.LayoutParams.WRAP_CONTENT, 1));
-        mkWrap.addView(mkBar);
-        mkWrap.addView(mkv);
-        // 温度分与闸门是两套口径，点一下讲清关系，不点开也不占版面
-        mkv.setOnClickListener(new View.OnClickListener() {
-            @Override public void onClick(View v) {
-                new android.app.AlertDialog.Builder(StMainActivity.this)
-                        .setTitle("温度分与弱市闸门不是一回事")
-                        .setMessage("温度分：把涨跌停、涨跌家数、动量综合成一个体感分，只表示市场冷热。\n\n"
-                                + "弱市闸门：按单独一份 regime 表算「市场宽度」，用来决定今天做不做，是执行口径。\n\n"
-                                + "两者分母不同、算法不同，数值不必一致。冲突时以闸门为准；"
-                                + "宽度那份表若过期，闸门次行会标出截至日期。")
-                        .setPositiveButton("知道了", null).show();
-            }
-        });
-        LinearLayout.LayoutParams mklp = new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-        mklp.bottomMargin = dp(8);
-        mkWrap.setLayoutParams(mklp);
-        root.addView(mkWrap);
-
         // freshT 不再独立成块：新鲜度结论并入闸门次行（renderFresh → renderGateSub）
         renderFresh();
 
-        // —— 指数横评：上证 / 深成 / 创业板 / 沪深300 / 中证2000，点位与涨跌幅带正负号、按涨跌着色 ——
-        // 8.39.9：清单改由 Data.IDX 驱动，格数不再写死；本容器是「竖排的行」，每行最多放 3 格
-        // 11.22.1：指数必须全部看得见，不做横滑。改回「每行 4 格」的网格，但每格压成两行
-        // （名称一行；点位 + 涨跌一行），8 个内置指数刚好两行，最多 12 个也只三行。
-        idxRow = new LinearLayout(this);
-        idxRow.setOrientation(LinearLayout.VERTICAL);
-        LinearLayout.LayoutParams ilp = new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-        ilp.bottomMargin = dp(8);
-        idxRow.setLayoutParams(ilp);
-        root.addView(idxRow);
+        // —— 11.24.2：主页指数横评（H6）已移除；指数详情页 IndexActivity 已随孤儿清理一并删除。
+        // 原 8 格网格容器 idxRow 不再挂树，renderMarket 判空直接返回。
 
-        // —— 11.9.0 板块热度：5 个榜单 × 前 5 个大主题，点格子进主题页 ——
-        // 11.9.3：这里原来没 load，renderHot 一进来就判 ok()==false，首页永远写「热表未取到」
-        try { BoardHot.load(this); } catch (Throwable ignore) { }
-        hotBox = Dz.card(this);
-        LinearLayout.LayoutParams hlp = new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-        hlp.bottomMargin = dp(8);
-        hotBox.setLayoutParams(hlp);
-        root.addView(hotBox);
-        Dz.fadeIn(hotBox, 80);
-        LinearLayout hh = new LinearLayout(this);
-        hh.setOrientation(LinearLayout.HORIZONTAL);
-        hh.setGravity(Gravity.CENTER_VERTICAL);
-        TextView ht = Ui.t(this, Ui.TS_TITLE2, Palette.TXT1);
-        ht.setText("板块热度");
-        ht.setTypeface(null, Typeface.BOLD);
-        hh.addView(ht);
-        TextView hs = Ui.t(this, Ui.TS_MICRO, Palette.TXT5);
-        hs.setText("  " + (BoardHot.ok() ? BoardHot.head() : "热表未取到"));
-        hotSub = hs;
-        hs.setMaxLines(1);
-        hs.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        {
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0,
-                    LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
-            hs.setLayoutParams(lp);
-        }
-        hh.addView(hs);
-        TextView hall = Ui.t(this, Ui.TS_TINY, Palette.ACCENT);
-        hall.setText("全部主题 ›");
-        hall.setOnClickListener(new View.OnClickListener() {
-            @Override public void onClick(View v) { openHot(""); }
-        });
-        hh.addView(hall);
-        hotBox.addView(hh);
-
-        // 11.22.0：首屏只留一行主题条。原来「5 个榜单切换 + 5 个格子 × 3 行」占约 200dp，
-        // 与底部「板块」tab 目的一致；榜单口径切到主题页里切（ThemeActivity 有同一排 chips）。
-        hotRow = new LinearLayout(this);
-        hotRow.setOrientation(LinearLayout.HORIZONTAL);
-        hotRow.setGravity(Gravity.CENTER_VERTICAL);
-        LinearLayout.LayoutParams rlp = new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-        rlp.topMargin = dp(6);
-        hotRow.setLayoutParams(rlp);
-        hotBox.addView(hotRow);
-        renderHot();
+        // —— 11.24.2：主页板块热度盒已移除——板块/主题统一从底部「板块」tab（ThemeActivity）进入。
+        // 板块热表数据类 BoardHot 保留（详情页/主题页仍读）；hotBox/hotRow/hotSub 不再挂树，renderHot 判空直接返回。
 
         // 11.22.0：手动刷新（立即刷新 / 重算结构）搬进设置页「手动刷新」卡。
         // 首页保留三条既能刷新又顺手的手势：下拉、点常驻结论条、拉表回执后重建。
@@ -519,8 +447,9 @@ public class StMainActivity extends Activity {
         hdRow.setOrientation(LinearLayout.HORIZONTAL);
         hdRow.setGravity(Gravity.CENTER_VERTICAL);
         hdRow.addView(hint);
-        TextView allDiag = Ui.t(this, Ui.TS_MICRO, Palette.ACCENT);
-        allDiag.setText("全部诊断 ›");
+        // 11.24.2：「全部诊断」弱化为灰色小字入口（DiagListActivity 保留，不前置金色强调）。
+        TextView allDiag = Ui.t(this, Ui.TS_MICRO, Palette.TXT5);
+        allDiag.setText("诊断 ›");
         allDiag.setPadding(dp(8), dp(10), 0, dp(4));
         allDiag.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) {
@@ -2084,92 +2013,8 @@ public class StMainActivity extends Activity {
     }
 
     void renderMarket() {
-        Data.Mk mm = Data.marketFromCache(this);
-        idxRow.removeAllViews();
-        JSONArray idx = null;
-        try { idx = new JSONObject(Store.cache(this)).optJSONArray("idx"); } catch (Exception ignore) { }
-        String[][] fall = {{"上证", mm.sh > 0 ? Fmt.fmt(mm.sh, 2) : "--", Fmt.fmt(mm.shc, 2)},
-                // 11.8.14：深成原来写死 "--"，而同批行情里 sz399001 一直有取——白白空一格
-                {"深成", mm.sz > 0 ? Fmt.fmt(mm.sz, 2) : "--", Fmt.fmt(mm.szc, 2)},
-                {"创业板", mm.cyb > 0 ? Fmt.fmt(mm.cyb, 2) : "--", Fmt.fmt(mm.cybc, 2)}};
-        final int total = Data.IDX.length;
-        // 11.22.1：全部指数一次铺开，不横滑、不折行内截断。每格两行：
-        // 上行名称（太旧的点位在名字后标日期），下行「点位 + 涨跌%」，涨跌染色。
-        // 11.22.3：列数跟着条数走——能被 4 整除就 4 列（8 个两行），否则能被 3 整除就 3 列，
-        // 9 个（加了纳斯达克）正好 3×3，不留「末行只剩一格」的断口。
-        final int cols = (total % 4 == 0) ? 4 : (total % 3 == 0 ? 3 : 4);
-        LinearLayout line = null;
-        for (int i = 0; i < total; i++) {
-            if (i % cols == 0) {
-                line = new LinearLayout(this);
-                line.setOrientation(LinearLayout.HORIZONTAL);
-                LinearLayout.LayoutParams rlp = new LinearLayout.LayoutParams(
-                        LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-                rlp.topMargin = i == 0 ? 0 : dp(5);
-                idxRow.addView(line, rlp);
-            }
-            String nm = Data.idxShort(Data.IDX[i][0], Data.IDX[i][1]);
-            String px = "--", chg = "--";
-            boolean kfall = false, oldV = false;
-            if (i < fall.length && "--".equals(px)) { px = fall[i][1]; chg = fall[i][2]; nm = fall[i][0]; }
-            JSONObject o = idx == null ? null : Data.findIdx(idx, Data.IDX[i][0], Data.IDX);
-            if (o != null) {
-                double pr = o.optDouble("price");
-                // 11.8.13：实时价缺失时退「最近一次真值」，并在名字旁标出是哪天的点位
-                if (pr <= 0) {
-                    double lp = o.optDouble("last", 0);
-                    if (lp > 0) { pr = lp; oldV = true; }
-                }
-                if (pr > 0) {
-                    px = Fmt.fmt(pr, 2);
-                    chg = Fmt.fmt(o.optDouble("chgp"), 2);
-                    kfall = "kline".equals(o.optString("src"));
-                }
-            }
-            final String nmTag = nm + (kfall ? " 日" : (oldV ? " " + mmdd(o.optString("lastT", "")) : ""));
-            double cv = 0;
-            try { cv = Double.parseDouble(chg); } catch (Exception ignore) { }
-            final int idxSel = i;
-            LinearLayout box = new LinearLayout(this);
-            box.setOrientation(LinearLayout.VERTICAL);
-            box.setPadding(dp(3), dp(5), dp(3), dp(5));
-            box.setBackground(Ui.bg(cv > 0 ? Palette.TINT_UP : (cv < 0 ? Palette.TINT_DOWN : Palette.CARD),
-                    cv > 0 ? Palette.UP_40 : (cv < 0 ? Palette.DOWN_33 : Palette.LINE), Ui.R_CHIP, this));
-            LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1);
-            blp.rightMargin = (i % cols == cols - 1 || i == total - 1) ? 0 : dp(5);
-            box.setLayoutParams(blp);
-            box.setOnClickListener(new View.OnClickListener() {
-                @Override public void onClick(View v) {
-                    startActivity(Router.index(StMainActivity.this, idxSel));
-                }
-            });
-
-            TextView l0 = Ui.t(this, Ui.TS_MICRO, kfall ? Palette.TXT5 : Palette.TXT3);
-            l0.setText(nmTag);
-            l0.setSingleLine(true);
-            l0.setEllipsize(android.text.TextUtils.TruncateAt.END);
-            l0.setGravity(Gravity.CENTER);
-            box.addView(l0);
-
-            LinearLayout val = new LinearLayout(this);
-            val.setOrientation(LinearLayout.HORIZONTAL);
-            val.setGravity(Gravity.CENTER);
-            TextView l1 = Ui.t(this, Ui.TS_NOTE, Palette.TXT1);
-            l1.setText(px);
-            l1.setTypeface(null, Typeface.BOLD);
-            l1.setIncludeFontPadding(false);
-            l1.setSingleLine(true);
-            val.addView(l1);
-            TextView l2 = Ui.t(this, Ui.TS_MICRO, cv > 0 ? Palette.UP : (cv < 0 ? Palette.DOWN : Palette.TXT4));
-            String sign = (!"--".equals(chg) && cv > 0) ? "+" : "";
-            l2.setText(" " + (chg.equals("--") ? "--" : sign + chg + "%"));
-            l2.setTypeface(null, Typeface.BOLD);
-            l2.setIncludeFontPadding(false);
-            l2.setSingleLine(true);
-            val.addView(l2);
-            box.addView(val);
-            line.addView(box);
-        }
+        // 11.24.2：指数横评已移出主页，IndexActivity 随孤儿清理删除；本方法不再被调用，留空壳兜底。
+        if (idxRow == null) return;
     }
 
     @Override protected void onPause() {
@@ -2231,7 +2076,11 @@ public class StMainActivity extends Activity {
         box.addView(hubGroup("选股"));
         box.addView(hubRow("重新扫描", "全市场重新扫描一遍，出新名单（原「选票」）", Router.scan(this), d));
         box.addView(hubRow("观察区", "扫描结果与自选池，看结构", Router.scanPool(this), d));
-        box.addView(hubRow("自选对比", "同屏比两套口径的票与位次", Router.list(this), d));
+        // 11.24.2：「自选对比」一级入口收起（StListActivity 保留，详情页仍可深层进入）。
+
+        box.addView(hubGroup("行情"));
+        box.addView(hubRow("板块", "题材 / 细分行业热度与个股集中度", Router.theme(this), d));
+        box.addView(hubRow("资金", "龙虎榜 · 席位性质 · 今日榜 / 席位画像", Router.lhb(this), d));
 
         box.addView(hubGroup("跟踪"));
         box.addView(hubRow("追踪", "T+N 台账：昨天买的今天怎么处理", Router.track(this), d));
@@ -2242,8 +2091,7 @@ public class StMainActivity extends Activity {
         box.addView(hubGroup("系统"));
         box.addView(hubRow("设置", "刷新 / 推送 / 权限 / 数据源 / 清单",
                 Router.settings(StMainActivity.this), d));
-        box.addView(hubRow("历史", "往期名单与快照，可回看当日",
-                Router.history(StMainActivity.this), d));
+        // 11.24.2：「历史/复盘」一级入口收起；HistoryActivity 已随孤儿清理一并删除。
         box.addView(hubRow("帮助", "怎么用、各口径是什么", Router.help(StMainActivity.this), d));
 
         TextView close = Ui.t(this, Ui.TS_BODY, Palette.CODE);
@@ -2339,21 +2187,10 @@ public class StMainActivity extends Activity {
                 try { startActivity(Router.pick(StMainActivity.this)); } catch (Throwable ignore) { }
             }
         }));
-        // 11.21.3：板块 tab 原来直接起 BlockActivity 却不带 bk——进去就是「查无此板块」空页
-        // （真机截图里那行写着「没有「」」，名字是空的）。板块页必须有一个具体板块名才成立，
-        // 所以这里先去板块总览（18 个题材 + 397 个细分行业），选一个再进。
-        bar.addView(tab("板块", false, new Runnable() {
-            @Override public void run() {
-                try { startActivity(Router.theme(StMainActivity.this)); }
-                catch (Throwable ignore) { }
-            }
-        }));
-        bar.addView(tab("资金", false, new Runnable() {
-            @Override public void run() { startActivity(Router.lhb(StMainActivity.this)); }
-        }));
+        // 11.24.2：板块、资金从底栏下沉进「更多」工作台；底栏只留盯盘/名单/更多，页面不删。
+        // 11.21.3：板块页必须先去板块总览选一个题材/细分，再进具体板块（ThemeActivity）。
         // 11.21.4：「更多」从 AlertDialog 列表升级为半屏工作台。经典原则照旧——底部只放顶层目的地；
-        // 前卫的部分是把「其余页面」当一张可扫的工作台：分组 + 一行副标题，不用「选票（全市场扫描）」
-        // 这种括号解释。硬约束：这里绝不列底部已有的页面，两处都能进＝入口重复的根源。
+        // 两处都能进＝入口重复的根源，工作台与底栏不重复列页面。
         tabMore = tab("更多", false, new Runnable() {
             @Override public void run() { showHub(); }
         });

@@ -345,6 +345,16 @@ details.dm-avoid[open]>summary::before{content:"▾"}
 .dm-chip.blown{color:var(--red);border:1px dashed var(--red)}
 .dm-chip.pullhigh{color:var(--purple);border:1px solid var(--purple)}
 .dm-chip.volbreak{color:var(--blue);border:1px dashed var(--blue)}
+/* #646 方向簇双编码：强 ↑ / 弱 ↓ / 中性 ·，色+形并列，避免仅靠颜色判多空；chip 配色仍沿用既有 */
+.ev-dir{display:inline-flex;align-items:center;justify-content:center;width:14px;height:16px;font-size:11px;font-weight:700;flex:0 0 auto}
+.ev-dir.up{color:var(--red)}
+.ev-dir.down{color:var(--blue)}
+.ev-dir.flat{color:var(--t3)}
+/* #647 P1 事件后演变：守住/失守小标 + 事件时→现价差值（百分点）；缺快照不显，不造值 */
+.ev-defend{font-size:9.5px;border:1px solid;border-radius:3px;padding:0 4px;white-space:nowrap}
+.ev-defend.ok{color:var(--red);border-color:var(--red)}
+.ev-defend.lost{color:var(--blue);border-color:var(--blue)}
+.ev-diff{font-size:10px;font-variant-numeric:tabular-nums;white-space:nowrap}
 .dm-ev-time{color:var(--t3);font-size:10px}
 .ev-rel{color:var(--t3);font-size:10px}
 .ev-chips{display:inline-flex;align-items:center;gap:4px;flex-wrap:wrap}
@@ -356,12 +366,25 @@ details.dm-avoid[open]>summary::before{content:"▾"}
 .ev-fchip.on{color:var(--gold);border-color:var(--gold)}
 .ev-fchip .n{color:var(--t3);font-size:9.5px}
 .ev-fchip.on .n{color:var(--gold)}
+.ev-fsep{width:1px;align-self:stretch;background:var(--line2);margin:2px 2px}
 /* 最近 5 分钟内事件高亮 + 小标；超 1 小时历史事件淡化（不删行，仅降视觉权重） */
 .ev-row.ev-new{background:rgba(224,196,90,.07)}
 .ev-newtag{display:inline-flex;align-items:center;height:14px;padding:0 4px;border-radius:3px;font-size:8.5px;color:var(--gold);border:1px solid var(--gold);margin-left:4px}
 .ev-row.ev-old{opacity:.55}
 .ev-more-btn{padding:7px 6px;font-size:10.5px;color:var(--t3);cursor:pointer;text-align:center;border-top:1px dashed var(--line2)}
 .ev-more-btn:hover{color:var(--gold)}
+/* #651 异动段视图切换：卡片流 / 时间线；时间线竖轴仅陈列时序，不改入选与口径 */
+.ev-mode{margin-left:auto;display:inline-flex;gap:2px}
+.ev-mode button{height:18px;padding:0 7px;border:1px solid var(--line2);border-radius:3px;font-size:10px;color:var(--t3);background:transparent;cursor:pointer}
+.ev-mode button.on{color:var(--gold);border-color:var(--gold)}
+.ev-tl{display:flex;flex-direction:column}
+.ev-tl-item{display:flex;gap:10px;align-items:stretch}
+.ev-tl-axis{flex:0 0 46px;display:flex;flex-direction:column;align-items:center}
+.ev-tl-time{font-size:9.5px;color:var(--t3);padding-top:6px;white-space:nowrap}
+.ev-tl-line{flex:1;width:1px;background:var(--line2);position:relative;min-height:26px}
+.ev-tl-line::before{content:"";position:absolute;left:50%;top:9px;width:7px;height:7px;border-radius:50%;background:var(--gold);transform:translateX(-50%)}
+.ev-tl-body{flex:1;min-width:0}
+.ev-tl-body .card-row{border-bottom:0}
 /* C3 公共行卡骨架（与 .dm-row/.strow 并存过渡，逐视图迁移；任一步可单视图回退旧类）。
    主行 .cr-main 左置名称/代码/状态，右侧 .cr-meta 放行情与入池信息；.cr-group/.cr-tags/.cr-op 为后续分组预留。 */
 .card-row{display:flex;align-items:center;gap:10px;padding:5px 6px;border-bottom:1px solid rgba(255,255,255,.04);cursor:pointer}
@@ -1533,6 +1556,11 @@ html[data-theme="light"] .mbx{background:#F1F5FB}
   .statusbar{height:auto;flex:0 0 auto;min-height:24px;flex-wrap:wrap;padding:3px 10px;row-gap:2px}
   .statusbar > *{flex:0 0 auto}
   .toolbar{overflow-x:auto;overflow-y:hidden}
+  /* 窄屏板块榜：左右双栏改纵向堆叠，题材清单收成上方限高横滚条，榜单占满宽度，
+     让核心列（板块/热度/涨幅中位/今日中位/净额/节奏）一屏放下，不再被左栏挤到 311px。 */
+  .bdbody{flex-direction:column}
+  .bdleft{width:auto;flex:0 0 auto;max-height:128px;border-right:none;border-bottom:1px solid var(--line)}
+  .bdright{flex:1 1 auto;min-width:0}
 }
 /* 矮屏（1920×1080 开 150% 后可用高度只有 672）：
    右栏一屏装不下"判定+五价位+胜率"三块，先把 K 线让出 40px，别让用户一进来就得滚 */
@@ -7588,8 +7616,22 @@ function evRel(e){
   return "";
 }
 /* #615 异动段本地筛选 / 展开 / 高亮状态；仅浏览层，不发请求、不改入选口径 */
-var EVFILT = {strong:"all", demon:"all"};
+/* #648 P2 多维本地筛选：type 类型 / dir 方向簇 / pool 来源池 / slot 时段；本地过滤不发请求，不改口径 */
+var EVFILT = {
+  strong:{type:"all",dir:"all",pool:"all",slot:"all"},
+  demon:{type:"all",dir:"all",pool:"all",slot:"all"}
+};
 var EVEXP = {strong:false, demon:false};
+/* #651 事件段视图模式：card 卡片流（默认，新在前）/ timeline 时间线（早→晚）；仅浏览层切换 */
+var EVMODE = {strong:"card", demon:"card"};
+/* 事件时点分钟数（0–1439）；qt 优先，其次 ts；缺时间返 -1，不造时点 */
+function evtHM(e){
+  if (e.qt && e.qt.length >= 12){ return (+e.qt.substr(8,2))*60 + (+e.qt.substr(10,2)); }
+  if (e.ts){ var d = new Date(Number(e.ts)); return d.getHours()*60 + d.getMinutes(); }
+  return -1;
+}
+/* 早盘档口径（浏览层标签，不改交易规则）：09:30–10:00 之间触发；qt 缺时间不进早盘 */
+function isMorning(e){ var hm = evtHM(e); return hm >= 570 && hm < 600; }
 /* 事件时点毫秒（qt 优先，其次 ts）；缺时间返 0，不造时点 */
 function evtMs(e){
   if (e.qt && e.qt.length >= 12){
@@ -7635,6 +7677,8 @@ function renderEventsInto(metaId, boxId, scope){
     pullhigh:["回落", "pullhigh","高点回落≥3%"],
     volbreak:["突破", "volbreak","放量创当日新高"]
   };
+  /* #646 事件方向簇：up 偏强（板/突破）、down 偏弱（破/回落/开板）、flat 中性（放量）；仅陈列方向提示，不改入选与口径 */
+  var DIR = { limit:"up", volbreak:"up", break:"down", pullhigh:"down", blown:"down", volume:"flat" };
 
   // 同票多事件合并一行：类型 chip 并列，主信息取最新一条；组间按最新时点倒序。
   var byCode = {}, order = [];
@@ -7660,22 +7704,62 @@ function renderEventsInto(metaId, boxId, scope){
     meta.textContent = head.join(" · ");
   }
 
+  // 组方向（与行首方向标同一口径）：含强不含弱=up，含弱不含强=down，并存/中性=flat
+  function gDir(g){
+    var u = g.types.some(function(t){ return DIR[t] === "up"; });
+    var d = g.types.some(function(t){ return DIR[t] === "down"; });
+    return (u && !d) ? "up" : ((d && !u) ? "down" : "flat");
+  }
+  // 方向计数 + 来源池集合（scope 内动态收集，空 pool 不显）
+  var dirCnt = {up:0, down:0, flat:0}, poolSet = {}, r30 = 0, mrn = 0;
+  groups.forEach(function(g){
+    dirCnt[gDir(g)]++;
+    var p = g.rep.pool || ""; if (p) poolSet[p] = (poolSet[p] || 0) + 1;
+    var ms = evtMs(g.rep); if (ms && Date.now() - ms < 30 * 60000) r30++;
+    if (isMorning(g.rep)) mrn++;
+  });
+
   // 类型筛选条（本地过滤，不发请求）；无事件也保留空条占位。
   var FOPT = [["all","全部",total],["limit","板",cnt.limit],["volume","量",cnt.volume],["break","破",cnt.break],
     ["blown","开板",cnt.blown],["pullhigh","回落",cnt.pullhigh],["volbreak","突破",cnt.volbreak]];
+  var DOPT = [["all","方向",total],["up","偏强",dirCnt.up],["down","偏弱",dirCnt.down],["flat","中性",dirCnt.flat]];
+  var POPTS = Object.keys(poolSet).map(function(p){ return [p, evPoolTag(p) || p, poolSet[p]]; });
+  var SOPT = [["all","时段",total],["morning","早盘",mrn],["recent30","近30分",r30]];
   if (filt){
-    filt.innerHTML = FOPT.map(function(f){
-      var on = EVFILT[scope] === f[0];
-      return '<button type="button" class="ev-fchip' + (on ? " on" : "") + '" data-f="' + f[0] + '">' + f[1] + '<span class="n">' + f[2] + '</span></button>';
-    }).join("");
+    function chip(grp, f, on){ return '<button type="button" class="ev-fchip' + (on ? " on" : "") + '" data-grp="' + grp + '" data-f="' + f[0] + '">' + f[1] + '<span class="n">' + f[2] + '</span></button>'; }
+    var f = EVFILT[scope];
+    var html = FOPT.map(function(x){ return chip("type", x, f.type === x[0]); }).join("");
+    html += '<span class="ev-fsep"></span>' + DOPT.map(function(x){ return chip("dir", x, f.dir === x[0]); }).join("");
+    if (POPTS.length) html += '<span class="ev-fsep"></span>' + POPTS.map(function(x){ return chip("pool", x, f.pool === x[0]); }).join("");
+    html += '<span class="ev-fsep"></span>' + SOPT.map(function(x){ return chip("slot", x, f.slot === x[0]); }).join("");
+    var mode = EVMODE[scope];
+    html += '<span class="ev-mode"><button type="button" data-m="card" class="' + (mode === "card" ? "on" : "") + '">卡片</button><button type="button" data-m="timeline" class="' + (mode === "timeline" ? "on" : "") + '">时间线</button></span>';
+    filt.innerHTML = html;
     var btns = filt.querySelectorAll(".ev-fchip");
     for (var bi = 0; bi < btns.length; bi++){
-      btns[bi].onclick = function(){ EVFILT[scope] = this.getAttribute("data-f"); EVEXP[scope] = false; renderEventsInto(metaId, boxId, scope); };
+      btns[bi].onclick = function(){
+        EVFILT[scope][this.getAttribute("data-grp")] = this.getAttribute("data-f");
+        EVEXP[scope] = false; renderEventsInto(metaId, boxId, scope);
+      };
+    }
+    var mbtns = filt.querySelectorAll(".ev-mode button");
+    for (var mi = 0; mi < mbtns.length; mi++){
+      mbtns[mi].onclick = function(){
+        EVMODE[scope] = this.getAttribute("data-m");
+        renderEventsInto(metaId, boxId, scope);
+      };
     }
   }
 
   var fkey = EVFILT[scope];
-  var shown = groups.filter(function(g){ return fkey === "all" || g.types.indexOf(fkey) >= 0; });
+  var shown = groups.filter(function(g){
+    if (fkey.type !== "all" && g.types.indexOf(fkey.type) < 0) return false;
+    if (fkey.dir !== "all" && gDir(g) !== fkey.dir) return false;
+    if (fkey.pool !== "all" && (g.rep.pool || "") !== fkey.pool) return false;
+    if (fkey.slot === "morning"){ if (!isMorning(g.rep)) return false; }
+    if (fkey.slot === "recent30"){ var ms = evtMs(g.rep); if (!ms || Date.now() - ms >= 30 * 60000) return false; }
+    return true;
+  });
 
   if (!shown.length){
     box.innerHTML = '<div class="empty">盘中暂无异动（盘后或在册票未触发触板 / 放量 / 破位 / 开板 / 回落 / 突破）</div>';
@@ -7686,7 +7770,7 @@ function renderEventsInto(metaId, boxId, scope){
   var vis = expanded ? shown : shown.slice(0, COLLAPSE);
   var now = Date.now();
 
-  box.innerHTML = vis.map(function(g){
+  var rowHtml = function(g){
     var rep = g.rep;
     // 行情回填：优先取盘中最新 watch 快照，取不到回退事件当时快照；时点仍显事件时点。
     var last = intraLast(rep.c);
@@ -7696,6 +7780,24 @@ function renderEventsInto(metaId, boxId, scope){
 
     var tlist = g.types.map(function(x){ return T[x] || [x, "", ""]; });
     var chips = tlist.map(function(t){ return '<span class="dm-chip ' + t[1] + '">' + t[0] + '</span>'; }).join("");
+    // #646 主导方向：含强不含弱=↑，含弱不含强=↓，强弱并存或仅中性=·
+    var hasUp = g.types.some(function(t){ return DIR[t] === "up"; });
+    var hasDown = g.types.some(function(t){ return DIR[t] === "down"; });
+    var dirCls = (hasUp && !hasDown) ? "up" : ((hasDown && !hasUp) ? "down" : "flat");
+    var dirSym = dirCls === "up" ? "↑" : (dirCls === "down" ? "↓" : "·");
+    var dirTip = dirCls === "up" ? "偏强" : (dirCls === "down" ? "偏弱" : "中性");
+    var dirTag = '<span class="ev-dir ev-dir-' + dirCls + '" title="' + dirTip + '">' + dirSym + '</span>';
+    // #647 P1 事件后演变：事件时→现价涨幅差值（百分点）；偏强事件标守住/失守（现价≥事件价=守住，否则失守）；缺快照不显，不造值
+    var hasLastChgp = last.chgp != null && last.chgp !== "";
+    var hasRepChgp = rep.chgp != null && rep.chgp !== "";
+    var evDiff = (hasLastChgp && hasRepChgp) ? Number(last.chgp) - Number(rep.chgp) : null;
+    var defend = "";
+    if (hasUp && last.p != null && last.p !== "" && rep.p != null && rep.p !== "") {
+      defend = Number(last.p) >= Number(rep.p) ? "守住" : "失守";
+    }
+    var evTag = "";
+    if (defend) evTag += '<span class="ev-defend ' + (defend === "守住" ? "ok" : "lost") + '">' + defend + '</span>';
+    if (evDiff != null && !isNaN(evDiff)) evTag += '<span class="ev-diff" style="color:' + (evDiff >= 0 ? "var(--red)" : "var(--blue)") + '">' + (evDiff >= 0 ? "+" : "") + evDiff.toFixed(2) + '</span>';
     var conds = tlist.map(function(t){ return t[2]; }).filter(Boolean);
     var cond = conds.join("；");
     var pl = evPoolTag(rep.pool);
@@ -7713,14 +7815,25 @@ function renderEventsInto(metaId, boxId, scope){
     var newTag = isNew ? '<span class="ev-newtag">新</span>' : "";
 
     return '<div class="' + cls + '" data-code="' + esc(rep.c) + '">'
-      + '<span class="ev-chips">' + chips + '</span>'
+      + dirTag + '<span class="ev-chips">' + chips + '</span>'
       + '<div class="cr-main"><div class="dm-nm">' + esc(rep.nm || "") + '<span class="dm-code">' + esc(rep.c) + '</span>' + poolTag + newTag + '</div>'
       + (cond ? '<div class="dm-ev-cond"' + tip + '>' + esc(cond) + '</div>' : '') + '</div>'
       + '<div class="cr-meta"><span class="dm-ev-time">' + evTime(rep) + '</span>'
       + (rel ? '<span class="ev-rel">' + esc(rel) + '</span>' : '')
       + '<span class="ev-price">' + px + '</span>'
-      + '<span style="color:' + col + '">' + pct(chgp) + '</span><span>' + vrTxt + '</span></div></div>';
-  }).join("");
+      + '<span style="color:' + col + '">' + pct(chgp) + '</span><span>' + vrTxt + '</span>'
+      + evTag + '</div></div>';
+  };
+
+  if (EVMODE[scope] === "timeline"){
+    // 时间线：早→晚排列，左置时点竖轴；行内容复用 card-row，不新增数据口径
+    var tl = vis.slice().sort(function(a,b){ return a.stamp < b.stamp ? -1 : (a.stamp > b.stamp ? 1 : 0); });
+    box.innerHTML = '<div class="ev-tl">' + tl.map(function(g){
+      return '<div class="ev-tl-item"><div class="ev-tl-axis"><div class="ev-tl-time">' + evTime(g.rep) + '</div><div class="ev-tl-line"></div></div><div class="ev-tl-body">' + rowHtml(g) + '</div></div>';
+    }).join("") + '</div>';
+  } else {
+    box.innerHTML = vis.map(rowHtml).join("");
+  }
 
   if (shown.length > COLLAPSE){
     var rest = shown.length - COLLAPSE;
@@ -9389,6 +9502,9 @@ function renderPick(){
   if (p.concl) cc.push(p.concl);
   if (p.note) cc.push(p.note);
   if (p.only_sig) cc.push(p.only_sig);
+  // 入选为 0 且后端没有给结论时，补一句中性事实说明：只说结果、不解释落选原因、不改闸门
+  if (!cc.length && p.n_pick != null && p.n_pick === 0)
+    cc.push("今日过闸门入选 0 只；为本轮筛选结果，非页面故障。");
   $("pk-concl").textContent = cc.join("\n");
 }
 
@@ -9445,14 +9561,26 @@ function mpctOr(v){
 function msegNow(){ return (MNY.data && MNY.data.seg) ? MNY.data.seg : MNY.seg; }
 function mwinNow(){ return (MNY.data && MNY.data.win) ? MNY.data.win : MNY.win; }
 /* C2 列显隐：按视图/段记忆次要列勾选；核心列常驻不可关。只调陈列，不改入选/排序/口径；导出仍全列。 */
+/* 窄屏（与既有 @media 1040 断点一致）：次要列默认收起、核心列一屏放下；宽屏恢复全显。
+   只调陈列，不改列口径/排序/阈值；用户在列菜单手动勾过的列以记忆为准，窄屏不覆盖手动选择。 */
+function narrowNow(){ return window.innerWidth <= 1040; }
+var _lastNarrow = narrowNow();
 var MCOLV = {}, MCOLV_K = "v4.mcol.v1";
 try { MCOLV = JSON.parse(localStorage.getItem(MCOLV_K) || "{}") || {}; } catch(e){ MCOLV = {}; }
 function mColKey(){ var s = msegNow(); return (s === "today") ? (mwinNow() > 1 ? "multi" : "today") : s; }
-function mColOn(k){ var s = MCOLV[mColKey()]; return !s || s[k] !== 0; }
+function mColDef(k){ var cs = mcols(); for (var i=0;i<cs.length;i++) if (cs[i].k === k) return cs[i]; return null; }
+function mColOn(k){
+  var def = mColDef(k); if (def && def.core) return true;
+  var s = MCOLV[mColKey()], saved = s ? s[k] : undefined;
+  if (saved !== undefined) return saved !== 0;   // 手动设过：以记忆为准
+  if (narrowNow()) return false;                // 窄屏未手动设过：次要列默认收起
+  return true;
+}
 function mColSet(k, on){
   var key = mColKey();
   if (!MCOLV[key]) MCOLV[key] = {};
-  if (on) delete MCOLV[key][k]; else MCOLV[key][k] = 0;
+  // 开/关都落记忆：窄屏默认收起只对“未设过”的列生效，手动勾过的列以记忆为准（1=开，0=关）
+  MCOLV[key][k] = on ? 1 : 0;
   try { localStorage.setItem(MCOLV_K, JSON.stringify(MCOLV)); } catch(e){}
 }
 /* 该段是否有可收折的次要列（seat/tac 列少，不进列菜单） */
@@ -9522,9 +9650,17 @@ function bdCols(){ return [
   {k:"x", t:"", w:"1fr"}
 ]; }
 var BD_COLS_W = ["minmax(120px,220px)","50px","66px","90px","64px","50px","56px","42px","44px","96px","72px","66px","40px","38px","1fr"];
-function bdColOn(k){ return BDCOLV[k] !== 0; }
+function bdColDef(k){ var cs = bdCols(); for (var i=0;i<cs.length;i++) if (cs[i].k === k) return cs[i]; return null; }
+function bdColOn(k){
+  var def = bdColDef(k); if (def && def.core) return true;
+  var saved = BDCOLV[k];
+  if (saved !== undefined) return saved !== 0;
+  if (narrowNow()) return false;
+  return true;
+}
 function bdColSet(k, on){
-  if (on) delete BDCOLV[k]; else BDCOLV[k] = 0;
+  // 开/关都落记忆：窄屏默认收起只对“未设过”的列生效，手动勾过的列以记忆为准（1=开，0=关）
+  BDCOLV[k] = on ? 1 : 0;
   try { localStorage.setItem(BDCOLV_K, JSON.stringify(BDCOLV)); } catch(e){}
 }
 function bdColsPopHtml(){
@@ -9564,7 +9700,8 @@ function bdColApply(){
   }
   for (i=0;i<cs.length;i++){
     var cc = cs[i], off = cc.k !== "x" && !bdColOn(cc.k);
-    w.push(off ? "0px" : BD_COLS_W[i]);
+    // 隐藏列不占轨道：只给可见列输出宽槽，可见格 auto-flow 与轨道一一对应，不错位不挤窄。
+    if (!off) w.push(BD_COLS_W[i]);
   }
   box.style.setProperty("--bcols", w.join(" "));
 }
@@ -9723,8 +9860,8 @@ function mheadHtml(){
     var c = cs[i];
     var off = (c.k !== "x") && !mColOn(c.k);
     // 列宽写成 "58" 这种裸数字要补 px：grid-template-columns 认 "58px"，不认 "58"
-    // 隐藏列轨道写 0px，表头/行体同格一并 display:none，后续格不占位、不错位
-    w.push(off ? "0px" : (/^[0-9]+$/.test(c.w) ? (c.w + "px") : c.w));
+    // 隐藏列不占轨道：只给可见列输出宽槽，可见格 auto-flow 与轨道一一对应，不错位不挤窄。
+    if (!off) w.push(/^[0-9]+$/.test(c.w) ? (c.w + "px") : c.w);
     var on = (c.k === MNY.sort);
     h += '<div class="'+(c.r?"r ":"")+(on?"sort ":"")+(off?"hide ":"")+'" data-k="'+c.k+'" data-col="'+c.k+'">'
        + esc(c.t) + (on ? (MNY.desc ? " ↓" : " ↑") : "") + '</div>';
@@ -15276,6 +15413,16 @@ function boot(){
   bindSet();
   bindAdd();
   bindMoney();
+  /* 窄屏断点翻转（窄↔宽）后重绘当前资金/板块榜：列显隐按新宽度重算，不动口径与排序。 */
+  window.addEventListener("resize", function(){
+    var n = narrowNow();
+    if (n === _lastNarrow) return;
+    _lastNarrow = n;
+    try {
+      if (!$("view-money").hidden && typeof renderMoney === "function") renderMoney();
+      if (!$("view-board").hidden && typeof renderBoard === "function") renderBoard();
+    } catch(e){}
+  });
   /* 回填本机记忆的筛选/排序/方向/关键词到控件 */
   stCtlSync(); cybCtlSync(); lowCtlSync(); dmCtlSync();
   // 记忆的后端那一份最多等 500ms（本地服务通常几十毫秒就回），换机器时才用得上；

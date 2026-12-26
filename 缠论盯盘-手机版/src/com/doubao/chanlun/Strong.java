@@ -6,6 +6,7 @@ import org.json.JSONArray;
 import org.json.JSONObject;
 
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.Iterator;
 import java.util.LinkedHashMap;
@@ -66,6 +67,15 @@ public final class Strong {
         public double p = 0, chgp = 0, vr = 0;
         public long ts = 0;
     }
+
+    /** #652 同票多事件分组：主信息取最新一条，types 并列；对齐 PC renderEventsInto，仅陈列不改口径。 */
+    public static final class EvtGroup {
+        public Evt rep;
+        public final List<String> types = new ArrayList<String>();
+    }
+
+    // #652 盘中最新快照 last（watch[c].last）：事件后演变差/守住失守引用；缺快照留空，不补 0、不造行情。
+    static final Map<String, JSONObject> LAST = new HashMap<String, JSONObject>();
 
     static String date = "", src = "", ovDate = "";
     static boolean ok = false;
@@ -762,6 +772,7 @@ public final class Strong {
      */
     static void loadIntraday(Context c) {
         EVENTS.clear();
+        LAST.clear();
         intrDate = "";
         intrLive = false;
         intrN = 0;
@@ -773,6 +784,14 @@ public final class Strong {
             intrLive = j.optBoolean("live", false);
             JSONObject watch = j.optJSONObject("watch");
             intrN = watch == null ? 0 : watch.length();
+            if (watch != null) {
+                Iterator<String> wk = watch.keys();
+                while (wk.hasNext()) {
+                    String wc = wk.next();
+                    JSONObject w = watch.optJSONObject(wc);
+                    if (w != null && w.has("last")) LAST.put(wc, w.optJSONObject("last"));
+                }
+            }
             JSONArray ev = j.optJSONArray("events");
             for (int i = 0; ev != null && i < ev.length(); i++) {
                 JSONObject o = ev.optJSONObject(i);
@@ -903,6 +922,43 @@ public final class Strong {
         }
         return new ArrayList<Evt>(by.values());
     }
+
+    /**
+     * #652 同票多事件合并分组（对齐 PC）：组内 types 并列，主信息取最新一条；组间按最新时点倒序。
+     * 先按 scope 分池、先同票同类去重（沿用 N7），不改变既有分池口径。
+     */
+    public static List<EvtGroup> groups(String scope) {
+        Map<String, EvtGroup> by = new LinkedHashMap<String, EvtGroup>();
+        for (Evt e : EVENTS) {
+            if (!("demon".equals(scope) ? "demon".equals(e.pool) : !"demon".equals(e.pool))) continue;
+            EvtGroup g = by.get(e.c);
+            if (g == null) { g = new EvtGroup(); g.rep = e; by.put(e.c, g); }
+            if (evtStamp(e).compareTo(evtStamp(g.rep)) > 0) g.rep = e;
+            if (!g.types.contains(e.type)) g.types.add(e.type);
+        }
+        List<EvtGroup> out = new ArrayList<EvtGroup>(by.values());
+        out.sort(new Comparator<EvtGroup>() {
+            public int compare(EvtGroup a, EvtGroup b) { return evtStamp(b.rep).compareTo(evtStamp(a.rep)); }
+        });
+        return out;
+    }
+
+    /** 盘中最新快照 last（watch[c].last）；缺票返 null，不补 0、不造行情。 */
+    public static JSONObject lastOf(String c) { return LAST.get(c); }
+
+    /** 事件时点分钟数（0–1439）；qt 优先，其次 ts；缺时间返 -1。 */
+    public static int evtHM(Evt e) {
+        if (e.qt != null && e.qt.length() >= 12) return Integer.parseInt(e.qt.substring(8,10))*60 + Integer.parseInt(e.qt.substring(10,12));
+        if (e.ts > 0) {
+            java.util.Calendar cal = java.util.Calendar.getInstance();
+            cal.setTimeInMillis(e.ts);
+            return cal.get(java.util.Calendar.HOUR_OF_DAY)*60 + cal.get(java.util.Calendar.MINUTE);
+        }
+        return -1;
+    }
+
+    /** 早盘档（浏览层标签，不改交易规则）：09:30–10:00 之间触发；缺时间不进早盘。口径同 PC。 */
+    public static boolean isMorning(Evt e) { int hm = evtHM(e); return hm >= 570 && hm < 600; }
     /** N7 去重时点戳：qt(YYYYMMDDHHmm) 字典序可比，其次 ts 毫秒；缺失留空串排最前 */
     private static String evtStamp(Evt e) {
         if (e.qt != null && e.qt.length() >= 12) return e.qt;

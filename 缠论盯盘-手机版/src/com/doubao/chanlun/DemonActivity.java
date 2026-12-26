@@ -31,7 +31,7 @@ public class DemonActivity extends Activity {
 
     static final int BG = Palette.BG, CARD = Palette.CARD, TX = Palette.TXT0,
             GY = Palette.TXT4, GY2 = Palette.TXT5, UP = Palette.UP, DN = Palette.DOWN,
-            BL = Palette.ACCENT, HD = Palette.CELL, KEY = Palette.KEY, STOP = Palette.STOP;
+            BL = Palette.ACCENT, HD = Palette.CELL, KEY = Palette.KEY, PUR = Palette.TARGET, STOP = Palette.STOP;
 
     LinearLayout body;
     TextView status, note;
@@ -205,23 +205,24 @@ public class DemonActivity extends Activity {
 
     /** P2 盘中异动事件流：触板 / 放量 / 破位按时间回看；只读浏览，不回改台账分层档位。scope=demon 只看妖股池在册事件。 */
     void renderEvents(LinearLayout pane, String scope) {
-        List<Strong.Evt> ev = Strong.events(scope);
+        List<Strong.EvtGroup> groups = Strong.groups(scope);
         TextView h = mk(13, TX, true);
-        String meta = (Strong.intradayLive() ? "交易时段" : "盘后") + " · 在册 " + Strong.intradayN() + " 只";
-        h.setText("盘中异动  " + meta);
+        h.setText("盘中异动  " + (Strong.intradayLive() ? "交易时段" : "盘后")
+                + " · 在册 " + Strong.intradayN() + " 只 · 事件 " + groups.size());
         h.setPadding(0, dp(8), 0, dp(4));
         pane.addView(h);
-        if (ev.isEmpty()) {
+        if (groups.isEmpty()) {
             TextView e = mk(11, GY2, false);
-            e.setText("盘中暂无异动（盘后或在册票未触发触板 / 放量 / 破位）");
+            e.setText("盘中暂无异动（盘后或在册票未触发触板 / 放量 / 破位 / 开板 / 回落 / 突破）");
             e.setPadding(dp(2), dp(2), dp(2), dp(6));
             pane.addView(e);
             return;
         }
-        for (Strong.Evt e : ev) pane.addView(evtCard(e));
+        for (Strong.EvtGroup g : groups) pane.addView(evtCard(g));
     }
 
-    View evtCard(final Strong.Evt e) {
+    View evtCard(final Strong.EvtGroup g) {
+        final Strong.Evt e = g.rep;
         LinearLayout card = new LinearLayout(this);
         card.setOrientation(LinearLayout.VERTICAL);
         card.setBackgroundColor(CARD);
@@ -231,17 +232,35 @@ public class DemonActivity extends Activity {
         cp.bottomMargin = dp(5);
         card.setLayoutParams(cp);
 
+        long ms = evtMs(e);
+        long age = ms > 0 ? System.currentTimeMillis() - ms : Long.MAX_VALUE;
+        boolean isNew = age >= 0 && age < 5 * 60000;
+        boolean isOld = age >= 60 * 60000;
+        if (isOld) card.setAlpha(0.6f);
+
         LinearLayout l1 = new LinearLayout(this);
         l1.setOrientation(LinearLayout.HORIZONTAL);
         l1.setGravity(Gravity.CENTER_VERTICAL);
-        TextView chip = mk(10, evtColor(e.type), true);
-        chip.setText(evtLabel(e.type));
-        chip.setPadding(dp(6), dp(1), dp(6), dp(1));
-        l1.addView(chip);
+
+        String dir = dirOf(g.types);
+        TextView dirTag = mk(12, "up".equals(dir) ? UP : ("down".equals(dir) ? DN : GY2), true);
+        dirTag.setText("up".equals(dir) ? "↑" : ("down".equals(dir) ? "↓" : "·"));
+        dirTag.setPadding(0, 0, dp(4), 0);
+        l1.addView(dirTag);
+
+        for (String t : g.types) {
+            TextView chip = mk(10, evtColor(t), true);
+            chip.setText(evtLabel(t));
+            chip.setPadding(dp(6), dp(1), dp(6), dp(1));
+            l1.addView(chip);
+        }
+
         TextView nm = mk(13, TX, false);
-        nm.setText(e.nm + "  " + e.c);
+        String pool = evPoolTag(e.pool);
+        nm.setText(e.nm + "  " + e.c + (pool.isEmpty() ? "" : " · " + pool));
         nm.setLayoutParams(new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1));
         l1.addView(nm);
+        if (isNew) { TextView nt = mk(9, KEY, true); nt.setText("新"); nt.setPadding(dp(3), 0, dp(3), 0); l1.addView(nt); }
         TextView tm = mk(10, GY2, false);
         tm.setText(evtTime(e));
         tm.setPadding(0, 0, dp(6), 0);
@@ -251,7 +270,7 @@ public class DemonActivity extends Activity {
         l1.addView(ch);
         card.addView(l1);
 
-        String condTxt = evtCond(e.type);
+        String condTxt = evtCond(g.types.get(0));
         if (!condTxt.isEmpty()) {
             TextView cond = mk(10, GY2, false);
             cond.setText(condTxt);
@@ -259,10 +278,23 @@ public class DemonActivity extends Activity {
             card.addView(cond);
         }
 
-        TextView m2 = mk(10, GY2, false);
-        m2.setText(e.vr > 0 ? "量比 " + Fmt.fmt(e.vr, 2) : "—");
-        m2.setPadding(0, dp(3), 0, 0);
-        card.addView(m2);
+        JSONObject last = Strong.lastOf(e.c);
+        StringBuilder m2 = new StringBuilder();
+        if (e.vr > 0) m2.append("量比 ").append(Fmt.fmt(e.vr, 2));
+        String rel = evtRel(e);
+        if (!rel.isEmpty()) { if (m2.length() > 0) m2.append(" · "); m2.append(rel); }
+        if (last != null && last.has("chgp") && e.chgp != 0) {
+            double diff = last.optDouble("chgp", 0) - e.chgp;
+            if (m2.length() > 0) m2.append(" · ");
+            m2.append((diff >= 0 ? "+" : "")).append(Fmt.fmt(diff, 2));
+            if ("up".equals(dir) && last.has("p") && e.p > 0) {
+                m2.append(" · ").append(last.optDouble("p", 0) >= e.p ? "守住" : "失守");
+            }
+        }
+        TextView m2v = mk(10, GY2, false);
+        m2v.setText(m2.length() > 0 ? m2.toString() : "—");
+        m2v.setPadding(0, dp(3), 0, 0);
+        card.addView(m2v);
 
         card.setClickable(true);
         card.setOnClickListener(new View.OnClickListener() {
@@ -273,10 +305,53 @@ public class DemonActivity extends Activity {
         return card;
     }
 
+    /** #652 方向簇：含强不含弱=up，含弱不含强=down，并存/中性=flat；口径同 PC。 */
+    static String dirOf(List<String> types) {
+        boolean u = false, d = false;
+        for (String t : types) {
+            if ("limit".equals(t) || "volbreak".equals(t)) u = true;
+            else if ("break".equals(t) || "pullhigh".equals(t) || "blown".equals(t)) d = true;
+        }
+        if (u && !d) return "up";
+        if (d && !u) return "down";
+        return "flat";
+    }
+
+    static String evPoolTag(String p) {
+        if ("pullback".equals(p)) return "回踩";
+        if ("shouyin".equals(p)) return "首阴";
+        if ("cyb".equals(p)) return "创业";
+        if ("low".equals(p)) return "低价";
+        if ("demon".equals(p)) return "妖股";
+        return "";
+    }
+
+    static long evtMs(Strong.Evt e) {
+        if (e.qt != null && e.qt.length() >= 12) {
+            try { return new java.text.SimpleDateFormat("yyyyMMddHHmm", java.util.Locale.US).parse(e.qt).getTime(); }
+            catch (Exception ignore) { }
+        }
+        return e.ts > 0 ? e.ts : 0;
+    }
+
+    static String evtRel(Strong.Evt e) {
+        long ms = evtMs(e);
+        if (ms <= 0) return "";
+        long diff = System.currentTimeMillis() - ms;
+        if (diff < 0) return "刚刚";
+        long min = diff / 60000;
+        if (min < 1) return "刚刚";
+        if (min < 60) return min + " 分钟前";
+        return "";
+    }
+
     static String evtLabel(String t) {
         if ("limit".equals(t)) return "板";
         if ("volume".equals(t)) return "量";
         if ("break".equals(t)) return "破";
+        if ("blown".equals(t)) return "开板";
+        if ("pullhigh".equals(t)) return "回落";
+        if ("volbreak".equals(t)) return "突破";
         return t == null ? "" : t;
     }
 
@@ -284,6 +359,9 @@ public class DemonActivity extends Activity {
         if ("limit".equals(t)) return "触发条件：涨幅≥9.5% 触板";
         if ("volume".equals(t)) return "触发条件：量比≥2.0 放量";
         if ("break".equals(t)) return "触发条件：跌破入榜日MA5";
+        if ("blown".equals(t)) return "触发条件：摸板未封住";
+        if ("pullhigh".equals(t)) return "触发条件：高点回落≥3%";
+        if ("volbreak".equals(t)) return "触发条件：放量创当日新高";
         return "";
     }
 
@@ -291,6 +369,9 @@ public class DemonActivity extends Activity {
         if ("limit".equals(t)) return UP;
         if ("volume".equals(t)) return KEY;
         if ("break".equals(t)) return BL;
+        if ("blown".equals(t)) return UP;
+        if ("pullhigh".equals(t)) return PUR;
+        if ("volbreak".equals(t)) return BL;
         return GY2;
     }
 
