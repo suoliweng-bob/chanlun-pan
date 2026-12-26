@@ -2470,6 +2470,11 @@ html[data-theme="light"] .mbx{background:#F1F5FB}
         <div class="mcols-pop" id="bd-cols-pop" hidden></div>
         <span class="lvchip" title="热度 = 四项百分位（跨天可比）；资金 = 当日收盘快照，与盘中实时是不同时点，分栏陈列、不混算">口径 ⓘ</span>
       </div>
+      <div class="mfilter" id="bdfilter">
+        <input id="bdq" placeholder="表内过滤：板块 / 主题名…（只筛本表，不发请求）" autocomplete="off">
+        <button type="button" id="bd-clear" class="clear-btn" title="清除当前关键词">清除</button>
+        <span class="dim" id="bdn"></span>
+      </div>
       <div id="bd-board-live" class="bdlive" hidden></div>
       <div class="bdbody">
         <aside class="bdleft" id="bd-themes"></aside>
@@ -7353,7 +7358,7 @@ function msTick(){
 
 /* 筛选/排序状态本机记忆：复用主题/密度 localStorage 范式，try/catch 兜底；仅本机，不跨设备跟随。
    只记浏览层筛选/排序/方向/关键词，不记入选闸门、打分、分层与阈值。 */
-var FILT_KEYS = { st:"v4.filter.st", cyb:"v4.filter.cyb", low:"v4.filter.low", dm:"v4.filter.dm", money:"v4.filter.money" };
+var FILT_KEYS = { st:"v4.filter.st", cyb:"v4.filter.cyb", low:"v4.filter.low", dm:"v4.filter.dm", money:"v4.filter.money", bd:"v4.filter.bd" };
 function filtLoad(key, def){ try{ var v=JSON.parse(localStorage.getItem(key)||"null"); return (v && typeof v==="object") ? Object.assign(def, v) : def; }catch(e){ return def; } }
 function filtSave(key, obj){ try{ localStorage.setItem(key, JSON.stringify(obj||{})); }catch(e){} }
 
@@ -10941,6 +10946,21 @@ function bindMoney(){
   };
 }
 
+/* 板块表内过滤：板块名/主题名，空格分词全命中；纯前端、不发请求，关键词本机记忆。 */
+function bindBoard(){
+  var bq = $("bdq");
+  if (bq){
+    bq.value = BD_Q || "";
+    bq.oninput = function(){ BD_Q = this.value.trim(); bdSave(); renderBoard(); };
+  }
+  var bClr = $("bd-clear");
+  if (bClr) bClr.onclick = function(){
+    BD_Q = ""; bdSave();
+    if (bq) bq.value = "";
+    renderBoard();
+  };
+}
+
 function switchView(v){
   if (typeof stipHide === "function") stipHide();   // 4.11.1
   var prev = VIEWCUR;                 // 4.7.0：先把"上一页"留住，后面判断是否离开设置页要用
@@ -13912,7 +13932,18 @@ function renderLedger(){
 }
 
 /* ---------------- 板块（T-19） ---------------- */
-var BD = null, BDT = "all", BDS = "s";
+var BD = null, BDT = "all", BDS = "s", BD_Q = "";
+/* 浏览层筛选/主题/排序/关键词本机记忆（复用 #604 范式）；只记陈列组织，不改入选、分层与阈值。 */
+(function(){ var b=filtLoad(FILT_KEYS.bd,{dt:"all",sort:"s",q:""}); BDT=b.dt||"all"; BDS=b.sort||"s"; BD_Q=b.q||""; })();
+function bdSave(){ filtSave(FILT_KEYS.bd,{dt:BDT,sort:BDS,q:BD_Q}); }
+/* 板块表内过滤：板块名 / 所属主题名，空格分词全命中；纯前端，不发请求。 */
+function bdBoardHit(b, q, themeName){
+  if (!q) return true;
+  var toks = String(q).toLowerCase().split(/\s+/);
+  var s = (String(b.n||"") + " " + String(b.t||"") + " " + String(themeName||"")).toLowerCase();
+  for (var t=0;t<toks.length;t++) if (toks[t] && s.indexOf(toks[t])<0) return false;
+  return true;
+}
 
 var BD_P = null;     // 同一个请求别打两次（switchView 和 openBoardOf 都会调 loadBoard）
 function loadBoard(){
@@ -14887,7 +14918,14 @@ function renderBoard(){
   }
   $("bd-themes").innerHTML = h;
 
-  var lbs = (BD.boards || []).filter(function(b){ return BDT==="all" || b.t===BDT; });
+  var themeNameMap = {};
+  (BD.themes || []).forEach(function(t){ themeNameMap[t.id] = t.n || ""; });
+  var rawLbs = BD.boards || [];
+  var q = (BD_Q || "").toLowerCase().trim();
+  var lbs = rawLbs.filter(function(b){
+    if (BDT !== "all" && b.t !== BDT) return false;
+    return bdBoardHit(b, q, themeNameMap[b.t] || "");
+  });
   lbs.sort(function(a,b){
     // 缺值一律沉底。原来写 Number(a[BDS]||0)：没数变成 0，会排到 -3% 前面，
     // 看着像"这个板块今天正好没动"。这一列的全部意义就是区分强弱，不能拿 0 冒充没数。
@@ -14918,6 +14956,9 @@ function renderBoard(){
     + '<div class="hd r">流入</div><div class="hd r">成分</div>'
     + '<div class="hd r">候选</div><div class="hd"></div>';
 
+  var bn = $("bdn");
+  if (bn) bn.textContent = q ? ("命中 " + lbs.length + " / 共 " + rawLbs.length + " 个板块") : "";
+
   // T-91：行改用 DOM 造，不再拼字符串。
   // 真机（Windows Edge）上每行的「今日中位」格曾被解析成 <div class="r lmc" —<="" div="">，
   // 把后面 9 个格子全吞进它自己里，整张表塌成一竖条；同一个文件在 linux chromium 上正常。
@@ -14931,7 +14972,9 @@ function renderBoard(){
   if (!lbs.length){
     var emp = document.createElement("div");
     emp.style.cssText = "grid-column:1/-1;color:#5F6E7E;padding:16px 6px";
-    emp.textContent = "该主题下没有板块数据";
+    emp.textContent = (q && rawLbs.length > 0)
+      ? "没有符合当前关键词的板块（被当前条件筛掉，不是榜单为空；可清除上方关键词重置）"
+      : "该主题下没有板块数据";
     box.appendChild(emp);
   }
   box.scrollTop = 0;
@@ -14959,7 +15002,7 @@ function renderBoard(){
   for (var q=0;q<ths.length;q++){
     ths[q].onclick = function(){
       BDT = this.getAttribute("data-t");
-      renderBoard();
+      bdSave(); renderBoard();
     };
   }
   var shs = $("bd-rows").querySelectorAll(".hd.sortable");
@@ -14967,7 +15010,7 @@ function renderBoard(){
     shs[r2].onclick = function(){
       var k = this.getAttribute("data-s");
       if (BDS === k) return;
-      BDS = k; renderBoard();
+      BDS = k; bdSave(); renderBoard();
     };
   }
 }
@@ -15515,6 +15558,7 @@ function boot(){
   bindSet();
   bindAdd();
   bindMoney();
+  bindBoard();
   /* 窄屏断点翻转（窄↔宽）后重绘当前资金/板块榜：列显隐按新宽度重算，不动口径与排序。 */
   window.addEventListener("resize", function(){
     var n = narrowNow();
