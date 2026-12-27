@@ -1026,9 +1026,12 @@ html[data-theme="light"] .logbox .ln{color:#3C4A5A}
   border-radius:3px;font-size:11.5px;padding:0 4px;
 }
 .rvlist{flex:1;overflow-y:auto;padding:10px 12px 20px}
-/* 研究台：分布/回放两段摘要按内容自适应，样本库/在榜对照两张表均分剩余高度 */
+/* 研究台：分布/回放两段摘要按内容自适应；样本库/在榜对照两张表均分剩余高度。
+   窄窗一屏装不下四段时 rvpane 整体纵向滚动兜底，两张标的表保底 120px 可视高度，
+   不被摘要段压成单行（flex column 项需 min-height 才能收缩到分配高度并表内自滚）。 */
+#view-research .rvpane{overflow-y:auto}
 #rs-dist,#rs-replay{flex:0 0 auto}
-#rs-list,#rs-now{flex:1 1 0%}
+#rs-list,#rs-now{flex:1 1 220px;min-height:120px}
 /* #675 M1 研究台分区标题 */
 .rs-sec-title{font-weight:400;color:var(--t3);font-size:11px;padding:10px 0 6px}
 .rs-sec-title:first-child{padding-top:0}
