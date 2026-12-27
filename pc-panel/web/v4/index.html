@@ -7493,6 +7493,7 @@ function rsF5Summary(xs){
 }
 
 function loadResearch(){
+  rsTierSync();
   var c = rsCond();
   $("rs-list").innerHTML = '<div class="empty">正在读取…</div>';
   $("rs-dist").innerHTML = '<div class="empty">正在读取…</div>';
@@ -7527,9 +7528,19 @@ function rsTierTag(tier){
   if (tier === "强势") return '<span class="sttier t2">强势</span>';
   return "—";
 }
+// 档位下拉仅历史样本源可用；切到在册源时复位并禁用，避免无 tier 的在册票被误滤空
+function rsTierSync(){
+  var src = $("rs-src") ? $("rs-src").value || "all" : "all";
+  var sel = $("rs-tier");
+  if (!sel) return;
+  if (src !== "hist") { sel.value = ""; sel.disabled = true; }
+  else { sel.disabled = false; }
+}
 function rsRenderList(d){
   var all = RS.samples;
-  var tier = $("rs-tier").value || "";
+  // 档位（翻倍/强势）仅历史样本有；在册源无 tier，非 hist 源不套用档位过滤，避免残留选择把在册票滤空
+  var src = $("rs-src").value || "all";
+  var tier = (src === "hist") ? ($("rs-tier").value || "") : "";
   var samples = tier ? all.filter(function(x){ return ((x.features || {}).tier || "") === tier; }) : all;
   $("rs-meta").textContent = "样本 " + samples.length + " 只 · asof " + (d.asof || "—");
   if (!samples.length){ $("rs-list").innerHTML = '<div class="empty">样本为空或被当前条件筛掉</div>'; return; }
@@ -11505,7 +11516,7 @@ function bind(){
     }
   });
   if ($("rv-span")) $("rv-span").onchange = function(){ if (VIEWCUR==="review") loadReview(); };
-  if ($("rs-src")) $("rs-src").onchange = function(){ if (VIEWCUR==="research") loadResearch(); };
+  if ($("rs-src")) $("rs-src").onchange = function(){ rsTierSync(); if (VIEWCUR==="research") loadResearch(); };
   if ($("rs-status")) $("rs-status").onchange = function(){ if (VIEWCUR==="research") loadResearch(); };
   if ($("rs-pb")) $("rs-pb").onchange = function(){ if (VIEWCUR==="research") loadResearch(); };
   if ($("rs-hb")) $("rs-hb").onchange = function(){ if (VIEWCUR==="research") loadResearch(); };
