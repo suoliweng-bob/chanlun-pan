@@ -1025,6 +1025,10 @@ html[data-theme="light"] .logbox .ln{color:#3C4A5A}
   flex-shrink:0;height:22px;background:var(--panel3);color:var(--t1);border:1px solid var(--line2);
   border-radius:3px;font-size:11.5px;padding:0 4px;
 }
+.rvbar input{
+  flex-shrink:0;height:22px;width:86px;background:var(--panel3);color:var(--t1);border:1px solid var(--line2);
+  border-radius:3px;font-size:11.5px;padding:0 5px;
+}
 .rvlist{flex:1;overflow-y:auto;padding:10px 12px 20px}
 /* 研究台：分布/回放两段摘要按内容自适应；样本库/在榜对照两张表均分剩余高度。
    窄窗一屏装不下四段时 rvpane 整体纵向滚动兜底，两张标的表保底 120px 可视高度，
@@ -2571,6 +2575,10 @@ html[data-theme="light"] .mbx{background:#F1F5FB}
           <option value="active">在册</option>
           <option value="archived">归档</option>
         </select>
+        <span class="rvonly">起</span>
+        <input id="rs-from" type="text" placeholder="YYYYMMDD" title="时点闭区间起（含当日，YYYYMMDD；留空不限）；仅过滤样本库/分布/回放，不影响在榜对照">
+        <span class="rvonly">止</span>
+        <input id="rs-to" type="text" placeholder="YYYYMMDD" title="时点闭区间止（含当日，YYYYMMDD；留空不限）；仅过滤样本库/分布/回放，不影响在榜对照">
         <span class="rvonly">价位档</span>
         <select id="rs-pb" title="条件回放：按价位档筛选（缺价位样本不纳入）">
           <option value="">全部</option>
@@ -7459,19 +7467,51 @@ function rsFmt(v){
   return v;
 }
 
+// 样本库列定义：base 列恒显；其余列按当前样本集是否存在任一非空值自适应隐藏，全空列不陈列（数据不删、不补 0）
+function rsNotEmpty(v){ return v !== null && v !== undefined && v !== "" && !(typeof v === "number" && isNaN(v)); }
+function rsColVal(x, col){
+  var f = x.features || {}, e = x.ex || {};
+  if (col.f) return f[col.f];
+  if (col.ex) return e[col.ex];
+  return null;
+}
+var RS_COLS = [
+  {id:"code",    th:"代码",    base:1, cell:function(x){ return esc(x.code); }},
+  {id:"name",    th:"名称",    base:1, cell:function(x){ return esc(x.name || ""); }},
+  {id:"src",     th:"来源",    base:1, cell:function(x){ return esc(RS_SRC_LABEL[x.src] || x.src); }},
+  {id:"tier",    th:"档位",    base:1, cell:function(x){ return rsTierTag((x.features || {}).tier); }},
+  {id:"d",       th:"时点",    base:1, cell:function(x){ return esc(x.d || "—"); }},
+  {id:"status",  th:"状态",    base:1, cell:function(x){ return x.status === "archived" ? "归档" : "在册"; }},
+  {id:"price",   th:"价位",    f:"price",  cell:function(x,f){ return rsFmt(f.price); }},
+  {id:"dd",      th:"距高",    f:"dd",     cell:function(x,f){ return rsFmt(f.dd); }},
+  {id:"vr",      th:"量比",    f:"vr",     cell:function(x,f){ return rsFmt(f.vr); }},
+  {id:"amt",     th:"换手/额", f:"amt",    cell:function(x,f){ return rsFmt(f.amt); }},
+  {id:"ch",      th:"涨幅",    f:"ch",     cell:function(x,f){ return rsFmt(f.ch); }},
+  {id:"height",  th:"高度",    f:"height", cell:function(x,f){ return rsFmt(f.height); }},
+  {id:"temp",    th:"温度",    f:"temp",   cell:function(x,f){ return rsFmt(f.temp); }},
+  {id:"theme",   th:"主题",    f:"theme",  cell:function(x,f){ return esc(f.theme || "—"); }},
+  {id:"hi20",    th:"20日高",  ex:"hi20",  cell:function(x,f,e){ return rsFmt(e.hi20); }},
+  {id:"hi60",    th:"60日高",  ex:"hi60",  cell:function(x,f,e){ return rsFmt(e.hi60); }},
+  {id:"f5",      th:"事后f5",  ex:"f5",    cell:function(x,f,e){ return rsFmt(e.f5); }}
+];
+
 function rsCond(){
   return {
     src: $("rs-src").value || "all",
     status: $("rs-status").value || "all",
     pb: $("rs-pb").value || "",
-    hb: $("rs-hb").value || ""
+    hb: $("rs-hb").value || "",
+    from: ($("rs-from").value || "").trim(),
+    to: ($("rs-to").value || "").trim()
   };
 }
 function rsQs(c){
   return "src=" + encodeURIComponent(c.src)
     + "&status=" + encodeURIComponent(c.status)
     + "&priceBand=" + encodeURIComponent(c.pb)
-    + "&heightBand=" + encodeURIComponent(c.hb);
+    + "&heightBand=" + encodeURIComponent(c.hb)
+    + "&from=" + encodeURIComponent(c.from)
+    + "&to=" + encodeURIComponent(c.to);
 }
 function rsPct(xs, p){
   if (!xs.length) return NaN;
@@ -7554,34 +7594,19 @@ function rsRenderList(d){
   }
   $("rs-meta").textContent = meta;
   if (!samples.length){ $("rs-list").innerHTML = '<div class="empty">样本为空或被当前条件筛掉</div>'; return; }
-  var h = '<table class="ktab rs-tbl"><tr><th>代码</th><th>名称</th><th>来源</th><th>档位</th><th>时点</th><th>状态</th>'
-    + '<th>价位</th><th>距高</th><th>量比</th><th>换手/额</th><th>涨幅</th><th>高度</th><th>温度</th><th>主题</th>'
-    + '<th>20日高</th><th>60日高</th><th>事后f5</th></tr>';
+  var cols = RS_COLS.filter(function(c){
+    if (c.base) return true;
+    for (var i = 0; i < samples.length; i++){ if (rsNotEmpty(rsColVal(samples[i], c))) return true; }
+    return false;
+  });
+  var h = '<table class="ktab rs-tbl"><tr>' + cols.map(function(c){ return '<th>' + c.th + '</th>'; }).join("") + '</tr>';
   var shown = samples.slice(0, RS_RENDER_N);
   shown.forEach(function(x){
-    var f = x.features || {}, ex = x.ex || {};
-    h += '<tr>'
-      + '<td>' + esc(x.code) + '</td>'
-      + '<td>' + esc(x.name || "") + '</td>'
-      + '<td>' + esc(RS_SRC_LABEL[x.src] || x.src) + '</td>'
-      + '<td>' + rsTierTag(f.tier) + '</td>'
-      + '<td>' + esc(x.d || "—") + '</td>'
-      + '<td>' + (x.status === "archived" ? "归档" : "在册") + '</td>'
-      + '<td>' + rsFmt(f.price) + '</td>'
-      + '<td>' + rsFmt(f.dd) + '</td>'
-      + '<td>' + rsFmt(f.vr) + '</td>'
-      + '<td>' + rsFmt(f.amt) + '</td>'
-      + '<td>' + rsFmt(f.ch) + '</td>'
-      + '<td>' + rsFmt(f.height) + '</td>'
-      + '<td>' + rsFmt(f.temp) + '</td>'
-      + '<td>' + esc(f.theme || "—") + '</td>'
-      + '<td>' + rsFmt(ex.hi20) + '</td>'
-      + '<td>' + rsFmt(ex.hi60) + '</td>'
-      + '<td>' + rsFmt(ex.f5) + '</td>'
-      + '</tr>';
+    var f = x.features || {}, e = x.ex || {};
+    h += '<tr>' + cols.map(function(c){ return '<td>' + c.cell(x, f, e) + '</td>'; }).join("") + '</tr>';
   });
   if (samples.length > RS_RENDER_N) {
-    h += '<tr><td colspan="17" class="rs-more">仅显示前 ' + RS_RENDER_N + ' / 共 ' + samples.length + ' 只；其余样本不逐条陈列，特征分布与条件回放按全量统计</td></tr>';
+    h += '<tr><td colspan="' + cols.length + '" class="rs-more">仅显示前 ' + RS_RENDER_N + ' / 共 ' + samples.length + ' 只；其余样本不逐条陈列，特征分布与条件回放按全量统计</td></tr>';
   }
   h += '</table>';
   $("rs-list").innerHTML = h;
@@ -7613,9 +7638,10 @@ function rsRenderReplay(){
     return typeof v === "number" && !isNaN(v);
   });
   var s = rsF5Summary(xs);
+  var rangeTxt = (c.from || c.to) ? (" · 时点 " + (c.from || "起") + "~" + (c.to || "止")) : "";
   var condTxt = "来源 " + (RS_SRC_LABEL[c.src] || c.src)
     + " · 状态 " + (c.status === "active" ? "在册" : c.status === "archived" ? "归档" : "全部")
-    + " · 价位档 " + (c.pb || "全部") + " · 高度档 " + (c.hb || "全部");
+    + " · 价位档 " + (c.pb || "全部") + " · 高度档 " + (c.hb || "全部") + rangeTxt;
   var stat = s.small
     ? '<span class="st">样本不足（有f5 ' + s.nf5 + '），不下统计结论</span>'
     : '<span class="st">有f5 ' + s.nf5 + ' · 均值 ' + rsFmt(s.avg) + ' · 中位 ' + rsFmt(s.p50)
@@ -11531,6 +11557,8 @@ function bind(){
   if ($("rs-status")) $("rs-status").onchange = function(){ if (VIEWCUR==="research") loadResearch(); };
   if ($("rs-pb")) $("rs-pb").onchange = function(){ if (VIEWCUR==="research") loadResearch(); };
   if ($("rs-hb")) $("rs-hb").onchange = function(){ if (VIEWCUR==="research") loadResearch(); };
+  if ($("rs-from")) $("rs-from").onchange = function(){ if (VIEWCUR==="research") loadResearch(); };
+  if ($("rs-to")) $("rs-to").onchange = function(){ if (VIEWCUR==="research") loadResearch(); };
   if ($("rs-tier")) $("rs-tier").onchange = function(){ if (VIEWCUR==="research") rsRenderList({asof: RS.asof}); };
   // AI 复盘请求：按钮 → 取数拼提示词 → 浮层（复制 / 存 md / 点遮罩关）
   if ($("rv-ai")) $("rv-ai").onclick = aiReview;
