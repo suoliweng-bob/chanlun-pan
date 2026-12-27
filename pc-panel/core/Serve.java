@@ -3401,6 +3401,40 @@ public class Serve {
         out.put(o);
     }
 
+    static void rsHistSample(org.json.JSONArray out, org.json.JSONObject r) {
+        if (r == null) return;
+        String code = r.optString("c", "");
+        if (code.length() != 6) return;
+        org.json.JSONObject o = new org.json.JSONObject();
+        o.put("code", code);
+        o.put("name", r.optString("nm", ""));
+        o.put("src", "hist");
+        o.put("d", r.optString("d", ""));
+        o.put("status", "archived"); // 历史归档样本，非在册；不进在榜对照
+        org.json.JSONObject f = new org.json.JSONObject();
+        rsPutNum(f, "price", rsNum(r, "price"));
+        rsPutNum(f, "ch", rsNum(r, "ch"));
+        rsPutNum(f, "vr", rsNum(r, "vr"));
+        rsPutNum(f, "dd", rsNum(r, "dd"));
+        String board = r.optString("board", "");
+        if (!board.isEmpty()) f.put("theme", board);
+        String year = r.optString("year", "");
+        if (!year.isEmpty()) f.put("year", year);
+        o.put("features", f);
+        org.json.JSONObject ex = new org.json.JSONObject();
+        // 事后长窗口（T+20/T+60）：区间最高/收盘/最低涨幅，仅历史归档标注，不参与当前票打分/匹配/排名
+        rsPutNum(ex, "hi20", rsNum(r, "hi20"));
+        rsPutNum(ex, "nx20", rsNum(r, "nx20"));
+        rsPutNum(ex, "dd20", rsNum(r, "dd20"));
+        rsPutNum(ex, "hi60", rsNum(r, "hi60"));
+        rsPutNum(ex, "nx60", rsNum(r, "nx60"));
+        rsPutNum(ex, "dd60", rsNum(r, "dd60"));
+        ex.put("w20", r.optBoolean("w20", false));
+        ex.put("w60", r.optBoolean("w60", false));
+        o.put("ex", ex);
+        out.put(o);
+    }
+
     /** 采集四张台账样本；from/to 为 YYYYMMDD 闭区间，留空不限；status/pb/hb 为可选条件过滤（M2 回放口径）。只读，不回写主表。 */
     static org.json.JSONArray researchCollect(String src, String from, String to, String status, String pb, String hb) {
         org.json.JSONArray out = new org.json.JSONArray();
@@ -3441,6 +3475,14 @@ public class Serve {
             if (lw != null) {
                 org.json.JSONArray rows = lw.optJSONArray("rows");
                 if (rows != null) for (int j = 0; j < rows.length(); j++) rsObsSample(out, rows.optJSONObject(j), "low");
+            }
+        }
+        if (all || "hist".equals(src)) {
+            org.json.JSONObject hs = assetDoc("hist_samples.json");
+            if (hs != null) {
+                org.json.JSONArray items = hs.optJSONArray("samples");
+                if (items != null) for (int j = 0; j < items.length(); j++)
+                    rsHistSample(out, items.optJSONObject(j));
             }
         }
         // 条件过滤：时点闭区间（YYYYMMDD 字符串可比；缺 d 不剔除）→ 状态 → 价位档 → 高度档。缺条件值的样本在条件命中时被筛出，不补 0。
@@ -3517,6 +3559,8 @@ public class Serve {
         if (cy != null) { String v = cy.optString("day", ""); if (v.compareTo(mx) > 0) mx = v; }
         org.json.JSONObject lw = assetDoc("low_next.json");
         if (lw != null) { String v = lw.optString("day", ""); if (v.compareTo(mx) > 0) mx = v; }
+        org.json.JSONObject hs = assetDoc("hist_samples.json");
+        if (hs != null) { String v = hs.optString("asof", ""); if (v.compareTo(mx) > 0) mx = v; }
         return mx;
     }
 
