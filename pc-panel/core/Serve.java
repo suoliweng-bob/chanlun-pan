@@ -3370,6 +3370,13 @@ public class Serve {
         rsPutNum(ex, "y10", rsNum(r, "y10"));
         rsPutNum(ex, "y15", rsNum(r, "y15"));
         rsPutNum(ex, "y20", rsNum(r, "y20"));
+        // 事后长窗口（T+20/T+60）：区间最高/收盘/最低涨幅，仅在册样本事后标注，不参与当前票打分/匹配/排名；未到期留空不补 0。
+        rsPutNum(ex, "hi20", rsNum(r, "hi20"));
+        rsPutNum(ex, "nx20", rsNum(r, "nx20"));
+        rsPutNum(ex, "dd20", rsNum(r, "dd20"));
+        rsPutNum(ex, "hi60", rsNum(r, "hi60"));
+        rsPutNum(ex, "nx60", rsNum(r, "nx60"));
+        rsPutNum(ex, "dd60", rsNum(r, "dd60"));
         o.put("ex", ex);
         out.put(o);
     }
