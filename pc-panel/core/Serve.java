@@ -3427,6 +3427,8 @@ public class Serve {
         if (!board.isEmpty()) f.put("theme", board);
         String year = r.optString("year", "");
         if (!year.isEmpty()) f.put("year", year);
+        String tier = r.optString("tier", "");
+        if (!tier.isEmpty()) f.put("tier", tier);
         o.put("features", f);
         org.json.JSONObject ex = new org.json.JSONObject();
         // 事后长窗口（T+20/T+60）：区间最高/收盘/最低涨幅，仅历史归档标注，不参与当前票打分/匹配/排名

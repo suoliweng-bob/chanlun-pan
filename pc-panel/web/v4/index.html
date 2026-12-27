@@ -1042,6 +1042,7 @@ html[data-theme="light"] .logbox .ln{color:#3C4A5A}
 /* 研究台表格：列宽按短词收紧，避免 14 列在窄窗被固定列宽挤压 */
 .rs-tbl th:nth-child(2),.rs-tbl td:nth-child(2){width:110px}
 .rs-tbl th:nth-child(3),.rs-tbl td:nth-child(3){width:64px}
+.rs-tbl .rs-more{color:#5F6E7E;font-size:10.5px;padding:6px 0}
 /* 生成 AI 复盘请求：顶栏一枚按钮 + 一个可复制/可存盘的浮层（内容只有本机事实，不含建议） */
 .rvbtn{
   flex-shrink:0;white-space:nowrap;height:22px;padding:0 10px;background:#16202B;color:var(--t1);border:1px solid var(--line2);
@@ -2556,7 +2557,13 @@ html[data-theme="light"] .mbx{background:#F1F5FB}
           <option value="demon">妖股</option>
           <option value="cyb">创次日</option>
           <option value="low">低价</option>
-          <option value="hist">历史翻倍</option>
+          <option value="hist">历史样本</option>
+        </select>
+        <span class="rvonly">档位</span>
+        <select id="rs-tier" title="历史样本档位：翻倍（区间最高≥100%）/强势（50%–100%）；仅过滤样本库列表，不影响分布统计">
+          <option value="">全部</option>
+          <option>翻倍</option>
+          <option>强势</option>
         </select>
         <span class="rvonly">状态</span>
         <select id="rs-status" title="在册 / 归档样本筛选">
@@ -7443,8 +7450,9 @@ function loadStrongSilent(){
 
 /* ---------------- #675 M1 研究样本对照台（只读事后复盘，独立视图） ----------------
    不出排名/相似度分/潜力分/倍数预测/推荐名单/买卖点；事后 f5 不外推为当前票预期。 */
-var RS = { samples: [], dist: { price: [], height: [] }, now: [], nowDist: { price: {}, height: {} } };
-var RS_SRC_LABEL = { strong: "强势", demon: "妖股", cyb: "创次日", low: "低价", hist: "历史翻倍" };
+var RS = { asof: "", samples: [], dist: { price: [], height: [] }, now: [], nowDist: { price: {}, height: {} } };
+var RS_SRC_LABEL = { strong: "强势", demon: "妖股", cyb: "创次日", low: "低价", hist: "历史样本" };
+var RS_RENDER_N = 200; // 样本库列表单次渲染上限；分布/回放按全量统计，列表仅限量陈列防卡顿
 
 function rsFmt(v){
   if (v === null || v === undefined || (typeof v === "number" && isNaN(v))) return "—";
@@ -7496,6 +7504,7 @@ function loadResearch(){
     get("/api/research/dist?dim=height&" + rsQs(c)),
     get("/api/research/now")
   ]).then(function(arr){
+    RS.asof = arr[0].asof || "";
     RS.samples = arr[0].samples || [];
     RS.dist = { price: arr[1].bins || [], height: arr[2].bins || [] };
     RS.now = arr[3].now || [];
@@ -7513,19 +7522,28 @@ function loadResearch(){
   });
 }
 
+function rsTierTag(tier){
+  if (tier === "翻倍") return '<span class="sttier t1">翻倍</span>';
+  if (tier === "强势") return '<span class="sttier t2">强势</span>';
+  return "—";
+}
 function rsRenderList(d){
-  var samples = RS.samples;
+  var all = RS.samples;
+  var tier = $("rs-tier").value || "";
+  var samples = tier ? all.filter(function(x){ return ((x.features || {}).tier || "") === tier; }) : all;
   $("rs-meta").textContent = "样本 " + samples.length + " 只 · asof " + (d.asof || "—");
   if (!samples.length){ $("rs-list").innerHTML = '<div class="empty">样本为空或被当前条件筛掉</div>'; return; }
-  var h = '<table class="ktab rs-tbl"><tr><th>代码</th><th>名称</th><th>来源</th><th>时点</th><th>状态</th>'
+  var h = '<table class="ktab rs-tbl"><tr><th>代码</th><th>名称</th><th>来源</th><th>档位</th><th>时点</th><th>状态</th>'
     + '<th>价位</th><th>距高</th><th>量比</th><th>换手/额</th><th>涨幅</th><th>高度</th><th>温度</th><th>主题</th>'
     + '<th>20日高</th><th>60日高</th><th>事后f5</th></tr>';
-  samples.forEach(function(x){
+  var shown = samples.slice(0, RS_RENDER_N);
+  shown.forEach(function(x){
     var f = x.features || {}, ex = x.ex || {};
     h += '<tr>'
       + '<td>' + esc(x.code) + '</td>'
       + '<td>' + esc(x.name || "") + '</td>'
       + '<td>' + esc(RS_SRC_LABEL[x.src] || x.src) + '</td>'
+      + '<td>' + rsTierTag(f.tier) + '</td>'
       + '<td>' + esc(x.d || "—") + '</td>'
       + '<td>' + (x.status === "archived" ? "归档" : "在册") + '</td>'
       + '<td>' + rsFmt(f.price) + '</td>'
@@ -7541,6 +7559,9 @@ function rsRenderList(d){
       + '<td>' + rsFmt(ex.f5) + '</td>'
       + '</tr>';
   });
+  if (samples.length > RS_RENDER_N) {
+    h += '<tr><td colspan="17" class="rs-more">仅显示前 ' + RS_RENDER_N + ' / 共 ' + samples.length + ' 只；其余样本不逐条陈列，特征分布与条件回放按全量统计</td></tr>';
+  }
   h += '</table>';
   $("rs-list").innerHTML = h;
 }
@@ -11488,6 +11509,7 @@ function bind(){
   if ($("rs-status")) $("rs-status").onchange = function(){ if (VIEWCUR==="research") loadResearch(); };
   if ($("rs-pb")) $("rs-pb").onchange = function(){ if (VIEWCUR==="research") loadResearch(); };
   if ($("rs-hb")) $("rs-hb").onchange = function(){ if (VIEWCUR==="research") loadResearch(); };
+  if ($("rs-tier")) $("rs-tier").onchange = function(){ if (VIEWCUR==="research") rsRenderList({asof: RS.asof}); };
   // AI 复盘请求：按钮 → 取数拼提示词 → 浮层（复制 / 存 md / 点遮罩关）
   if ($("rv-ai")) $("rv-ai").onclick = aiReview;
   if ($("rv-day")) $("rv-day").onchange = function(){ RVDAY = this.value || ""; loadReview(); };
