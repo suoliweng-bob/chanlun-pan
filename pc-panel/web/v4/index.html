@@ -7536,13 +7536,23 @@ function rsTierSync(){
   if (src !== "hist") { sel.value = ""; sel.disabled = true; }
   else { sel.disabled = false; }
 }
-function rsRenderList(d){
-  var all = RS.samples;
-  // 档位（翻倍/强势）仅历史样本有；在册源无 tier，非 hist 源不套用档位过滤，避免残留选择把在册票滤空
-  var src = $("rs-src").value || "all";
+// 档位（翻倍/强势）仅历史样本有；在册源无 tier，非 hist 源不套用档位过滤，避免残留选择把在册票滤空
+function rsFiltered(){
+  var src = $("rs-src") ? $("rs-src").value || "all" : "all";
   var tier = (src === "hist") ? ($("rs-tier").value || "") : "";
-  var samples = tier ? all.filter(function(x){ return ((x.features || {}).tier || "") === tier; }) : all;
-  $("rs-meta").textContent = "样本 " + samples.length + " 只 · asof " + (d.asof || "—");
+  if (!tier) return RS.samples;
+  return RS.samples.filter(function(x){ return ((x.features || {}).tier || "") === tier; });
+}
+function rsRenderList(d){
+  var src = $("rs-src") ? $("rs-src").value || "all" : "all";
+  var samples = rsFiltered();
+  var meta = "样本 " + samples.length + " 只 · asof " + (d.asof || "—");
+  if (src === "hist") {
+    var db = RS.samples.filter(function(x){ return ((x.features || {}).tier || "") === "翻倍"; }).length;
+    var qs = RS.samples.filter(function(x){ return ((x.features || {}).tier || "") === "强势"; }).length;
+    meta += " · 翻倍 " + db + " · 强势 " + qs;
+  }
+  $("rs-meta").textContent = meta;
   if (!samples.length){ $("rs-list").innerHTML = '<div class="empty">样本为空或被当前条件筛掉</div>'; return; }
   var h = '<table class="ktab rs-tbl"><tr><th>代码</th><th>名称</th><th>来源</th><th>档位</th><th>时点</th><th>状态</th>'
     + '<th>价位</th><th>距高</th><th>量比</th><th>换手/额</th><th>涨幅</th><th>高度</th><th>温度</th><th>主题</th>'
@@ -7626,7 +7636,7 @@ function rsStatCell(stat){
 function rsRenderNow(d){
   var now = RS.now;
   if (!now.length){ $("rs-now").innerHTML = '<div class="empty">当前无在册样本</div>'; return; }
-  var h = '<table class="ktab rs-tbl"><tr><th>代码</th><th>名称</th><th>来源</th><th>时点</th><th>价位档</th><th>高度档</th>'
+  var h = '<table class="ktab rs-tbl"><tr><th>代码</th><th>名称</th><th>来源</th><th>时点</th><th>主题</th><th>价位档</th><th>高度档</th>'
     + '<th>价位档样本/f5中位</th><th>高度档样本/f5中位</th></tr>';
   now.forEach(function(x){
     var bnd = x.bands || {}, f = x.features || {};
@@ -7638,6 +7648,7 @@ function rsRenderNow(d){
       + '<td>' + esc(x.name || "") + '</td>'
       + '<td>' + esc(RS_SRC_LABEL[x.src] || x.src) + '</td>'
       + '<td>' + esc(x.d || "—") + '</td>'
+      + '<td>' + esc(f.theme || "—") + '</td>'
       + '<td>' + rsFmt(pb) + '</td>'
       + '<td>' + rsFmt(hb) + '</td>'
       + '<td>' + rsStatCell(ps) + '</td>'
