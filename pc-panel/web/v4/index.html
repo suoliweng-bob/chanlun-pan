@@ -7580,16 +7580,23 @@ function rsRenderReplay(){
   $("rs-replay").innerHTML = h;
 }
 
+function rsStatCell(stat){
+  if(!stat || stat.n === undefined) return "—";
+  var f5 = stat.f5 || {};
+  if(stat.small) return "样本 " + stat.n + " · 样本不足";
+  return "样本 " + stat.n + " · f5中位 " + rsFmt(f5.p50);
+}
+
 function rsRenderNow(d){
   var now = RS.now;
   if (!now.length){ $("rs-now").innerHTML = '<div class="empty">当前无在册样本</div>'; return; }
   var h = '<table class="ktab rs-tbl"><tr><th>代码</th><th>名称</th><th>来源</th><th>时点</th><th>价位档</th><th>高度档</th>'
-    + '<th>价位档历史样本量</th><th>高度档历史样本量</th></tr>';
+    + '<th>价位档样本/f5中位</th><th>高度档样本/f5中位</th></tr>';
   now.forEach(function(x){
     var bnd = x.bands || {}, f = x.features || {};
     var pb = bnd.price, hb = bnd.height;
-    var pn = (pb && RS.nowDist.price[pb] !== undefined) ? RS.nowDist.price[pb] : null;
-    var hn = (hb && RS.nowDist.height[hb] !== undefined) ? RS.nowDist.height[hb] : null;
+    var ps = (pb && RS.nowDist.price[pb] !== undefined) ? RS.nowDist.price[pb] : null;
+    var hs = (hb && RS.nowDist.height[hb] !== undefined) ? RS.nowDist.height[hb] : null;
     h += '<tr>'
       + '<td>' + esc(x.code) + '</td>'
       + '<td>' + esc(x.name || "") + '</td>'
@@ -7597,12 +7604,12 @@ function rsRenderNow(d){
       + '<td>' + esc(x.d || "—") + '</td>'
       + '<td>' + rsFmt(pb) + '</td>'
       + '<td>' + rsFmt(hb) + '</td>'
-      + '<td>' + rsFmt(pn) + '</td>'
-      + '<td>' + rsFmt(hn) + '</td>'
+      + '<td>' + rsStatCell(ps) + '</td>'
+      + '<td>' + rsStatCell(hs) + '</td>'
       + '</tr>';
   });
   h += '</table>';
-  h += '<div class="st" style="color:#5F6E7E;font-size:10.5px;padding-top:6px">仅陈列当前票所属档位与历史样本量；无相似度分/潜力分/排名；历史样本档位分布不代表当前票预期。</div>';
+  h += '<div class="st" style="color:#5F6E7E;font-size:10.5px;padding-top:6px">仅陈列当前票所属档位、历史样本量与事后 f5 中位分位；无相似度分/潜力分/排名；历史样本档位与事后分位不代表当前票预期。</div>';
   $("rs-now").innerHTML = h;
 }
 

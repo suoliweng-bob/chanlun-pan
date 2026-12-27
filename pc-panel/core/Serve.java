@@ -3531,6 +3531,31 @@ public class Serve {
         return s.get(lo) + (s.get(hi) - s.get(lo)) * (idx - lo);
     }
 
+    /** 档位事后 f5 统计：n 档内全部样本、nf5 有 f5 样本、small 样本不足；f5 均值/分位仅基于 nf5。 */
+    static org.json.JSONObject rsBandStat(int n, java.util.List<Double> xs) {
+        org.json.JSONObject b = new org.json.JSONObject();
+        int nf5 = xs == null ? 0 : xs.size();
+        b.put("n", n);
+        b.put("nf5", nf5);
+        boolean small = nf5 < RESEARCH_SMALL_N;
+        b.put("small", small);
+        org.json.JSONObject f5 = new org.json.JSONObject();
+        if (!small && nf5 > 0) {
+            double sum = 0; for (Double x : xs) sum += x;
+            f5.put("avg", r2(sum / nf5));
+            f5.put("p25", r2(rsPct(xs, 0.25)));
+            f5.put("p50", r2(rsPct(xs, 0.5)));
+            f5.put("p75", r2(rsPct(xs, 0.75)));
+        } else {
+            f5.put("avg", org.json.JSONObject.NULL);
+            f5.put("p25", org.json.JSONObject.NULL);
+            f5.put("p50", org.json.JSONObject.NULL);
+            f5.put("p75", org.json.JSONObject.NULL);
+        }
+        b.put("f5", f5);
+        return b;
+    }
+
     static String[] researchDistJson(String qs) {
         String dim = qp(qs, "dim").trim();
         String src = qp(qs, "src").trim();
@@ -3565,30 +3590,13 @@ public class Serve {
         }
         org.json.JSONArray bins = new org.json.JSONArray();
         for (String b : bands) {
-            int n = cnt.get(b);
-            java.util.List<Double> xs = groups.get(b);
-            int nf5 = xs.size();
+            org.json.JSONObject stat = rsBandStat(cnt.get(b), groups.get(b));
             org.json.JSONObject bin = new org.json.JSONObject();
             bin.put("band", b);
-            bin.put("n", n);
-            bin.put("nf5", nf5);
-            boolean small = nf5 < RESEARCH_SMALL_N;
-            bin.put("small", small);
-            org.json.JSONObject f5 = new org.json.JSONObject();
-            if (!small && !xs.isEmpty()) {
-                double sum = 0;
-                for (Double x : xs) sum += x;
-                f5.put("avg", r2(sum / xs.size()));
-                f5.put("p25", r2(rsPct(xs, 0.25)));
-                f5.put("p50", r2(rsPct(xs, 0.5)));
-                f5.put("p75", r2(rsPct(xs, 0.75)));
-            } else {
-                f5.put("avg", org.json.JSONObject.NULL);
-                f5.put("p25", org.json.JSONObject.NULL);
-                f5.put("p50", org.json.JSONObject.NULL);
-                f5.put("p75", org.json.JSONObject.NULL);
-            }
-            bin.put("f5", f5);
+            bin.put("n", stat.getInt("n"));
+            bin.put("nf5", stat.getInt("nf5"));
+            bin.put("small", stat.getBoolean("small"));
+            bin.put("f5", stat.getJSONObject("f5"));
             bins.put(bin);
         }
         org.json.JSONObject o = new org.json.JSONObject();
@@ -3598,13 +3606,15 @@ public class Serve {
         return new String[]{"200 OK", o.toString()};
     }
 
-    /** M4 在榜对照：当前在册票客观档位 ↔ 历史样本各档样本量；只给档位与样本量，不算相似度分/潜力分/排名。 */
+    /** M4 在榜对照：当前在册票客观档位 ↔ 历史样本各档样本量与事后 f5 分位；只给档位/样本量/分位事实，不算相似度分/潜力分/排名。 */
     static String[] researchNowJson(String qs) {
         org.json.JSONArray all = researchCollect("all", "", "", "", "", "");
         java.util.LinkedHashMap<String, Integer> priceCnt = new java.util.LinkedHashMap<String, Integer>();
         java.util.LinkedHashMap<String, Integer> heightCnt = new java.util.LinkedHashMap<String, Integer>();
-        for (String b : new String[]{"低价", "中价", "高价"}) priceCnt.put(b, 0);
-        for (String b : new String[]{"首板", "二板", "三板+"}) heightCnt.put(b, 0);
+        java.util.LinkedHashMap<String, java.util.List<Double>> priceF5 = new java.util.LinkedHashMap<String, java.util.List<Double>>();
+        java.util.LinkedHashMap<String, java.util.List<Double>> heightF5 = new java.util.LinkedHashMap<String, java.util.List<Double>>();
+        for (String b : new String[]{"低价", "中价", "高价"}) { priceCnt.put(b, 0); priceF5.put(b, new java.util.ArrayList<Double>()); }
+        for (String b : new String[]{"首板", "二板", "三板+"}) { heightCnt.put(b, 0); heightF5.put(b, new java.util.ArrayList<Double>()); }
         org.json.JSONArray now = new org.json.JSONArray();
         for (int i = 0; i < all.length(); i++) {
             org.json.JSONObject s = all.optJSONObject(i);
@@ -3613,8 +3623,15 @@ public class Serve {
             Double h = f != null ? rsNum(f, "height") : null;
             String pb = price != null ? rsPriceBand(price) : null;
             String hb = h != null ? rsHeightBand(h) : null;
-            if (pb != null) priceCnt.put(pb, priceCnt.get(pb) + 1);
-            if (hb != null) heightCnt.put(hb, heightCnt.get(hb) + 1);
+            Double f5 = rsNum(s.optJSONObject("ex"), "f5");
+            if (pb != null) {
+                priceCnt.put(pb, priceCnt.get(pb) + 1);
+                if (f5 != null) priceF5.get(pb).add(f5);
+            }
+            if (hb != null) {
+                heightCnt.put(hb, heightCnt.get(hb) + 1);
+                if (f5 != null) heightF5.get(hb).add(f5);
+            }
             if (!"active".equals(s.optString("status", ""))) continue;
             org.json.JSONObject bnd = new org.json.JSONObject();
             bnd.put("price", pb == null ? org.json.JSONObject.NULL : pb);
@@ -3629,11 +3646,15 @@ public class Serve {
             row.put("ex", s.optJSONObject("ex"));
             now.put(row);
         }
+        org.json.JSONObject priceDist = new org.json.JSONObject();
+        org.json.JSONObject heightDist = new org.json.JSONObject();
+        for (String b : new String[]{"低价", "中价", "高价"}) priceDist.put(b, rsBandStat(priceCnt.get(b), priceF5.get(b)));
+        for (String b : new String[]{"首板", "二板", "三板+"}) heightDist.put(b, rsBandStat(heightCnt.get(b), heightF5.get(b)));
         org.json.JSONObject o = new org.json.JSONObject();
         o.put("asof", rsAsof());
         o.put("now", now);
-        o.put("dist", new org.json.JSONObject().put("price", new org.json.JSONObject(priceCnt)).put("height", new org.json.JSONObject(heightCnt)));
-        o.put("note", "仅陈列当前票所属档位与历史样本量；无相似度分/潜力分/排名；历史样本档位不代表当前票预期");
+        o.put("dist", new org.json.JSONObject().put("price", priceDist).put("height", heightDist));
+        o.put("note", "仅陈列当前票所属档位、历史样本量与事后 f5 分位；无相似度分/潜力分/排名；历史样本档位与事后分位不代表当前票预期");
         return new String[]{"200 OK", o.toString()};
     }
 
