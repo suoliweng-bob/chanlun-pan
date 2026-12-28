@@ -905,8 +905,8 @@ html[data-theme="light"] .logbox .ln{color:#3C4A5A}
      窄屏（1920 屏开 150% → 可用约 941）让名字列收窄、数值列不动，正好整表装下；
      真要更窄，.bdright 上有横向滚动兜着。固定 min-width 反而把最后 3 列推出屏幕。 */
 }
-.bdgrid>div{padding:2px 6px;line-height:1.42;border-bottom:1px solid #12181F;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.bdgrid>div.hide{display:none!important}
+.bdgrid>div,.bd-row>div{padding:2px 6px;line-height:1.42;border-bottom:1px solid #12181F;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bdgrid .hide{display:none!important}
 /* 今日中位：主值用正常字号带涨跌色，上涨占比缩成 10px 灰字跟在后面。
    两个值放一格是因为它们必须一起读——只报中位会被"一只票拉起来"骗过去。 */
 .bdgrid .lmc b{font-weight:500}
@@ -10296,13 +10296,12 @@ function bdColApply(){
     heads[i].setAttribute("data-col", hc.k);
     heads[i].classList.toggle("hide", hoff);
   }
-  // 板块行 15 格全为平级直接子节点（首格带 .rowb），展开卡根节点 .bw 不参与分组
-  var rowCells = Array.prototype.filter.call(box.children, function(el){
-    return !el.classList.contains("hd") && !el.classList.contains("bw");
-  });
-  var per = cs.length;
-  for (var ri=0;ri*per < rowCells.length;ri++){
-    var grp = rowCells.slice(ri*per, ri*per+per);
+  // 每行 15 格在 .bd-row（display:contents）包裹层内部；展开卡 .bw 是 row 内额外子节点，不参与列分组
+  var rowNodes = box.querySelectorAll(":scope > .bd-row");
+  for (var ri=0;ri<rowNodes.length;ri++){
+    var grp = Array.prototype.filter.call(rowNodes[ri].children, function(el){
+      return !el.classList.contains("bw");
+    });
     for (i=0;i<cs.length && i<grp.length;i++){
       var c = cs[i], off = c.k !== "x" && !bdColOn(c.k);
       grp[i].setAttribute("data-col", c.k);

@@ -4,7 +4,7 @@
   "version": "1.0",
   "updated": "2026-12-29",
   "policy": "只停用不删行；合并条目留 off 行并写 merged_to；变更写 功能变更记录.jsonl；校验结果回写 last_check；改动后必须跑校验、related 一并回归，FAIL 不升版本；每版必须写《版本日志.jsonl》（verlog.py end），pending 或未登记改动 → 校验 FAIL",
-  "n_features": 218
+  "n_features": 219
  },
  "features": [
   {
@@ -5862,6 +5862,33 @@
     "F-229",
     "F-230",
     "F-213"
+   ],
+   "last_ver": ""
+  },
+  {
+   "id": "F-238",
+   "name": "PC 板块表列收起错位修复：行包裹层内格遍历与隐藏选择器收口",
+   "side": "pc",
+   "cat": "fix",
+   "code": "pc-panel/web/v4/index.html；pc-panel/core/Serve.java（版本号常量）；pc-panel/pc/version.json",
+   "spec": "4.20.26。修复 F-237 P1-B 把板块行包进 .bd-row（display:contents）后引入的列错位：①bdColApply 原先按 box.children 平铺取行格，包裹层内行格是 .bd-row 子节点、未被遍历，次要列 .hide 未挂上；改为遍历每个 .bd-row 内部各列格（剔除展开卡 .bw）。②CSS .bdgrid>div.hide 只认直接子节点，包裹层内行格隐藏不生效；放宽为后代选择器 .bdgrid .hide，基础单元格样式同步补 .bd-row>div。核心列（板块/热度/涨幅中位/今日中位/净额亿/资金节奏）常驻，次要列收起不占位，表头与行格一一对应。红线（锁定）：纯陈列层修复，未动入选闸门、打分、分层、排序、阈值、榜序与取数口径；缺数留 — 不补 0 不造行情；净买≠建仓；不输出买卖点/目标价/评级/收益承诺。",
+   "deps": "F-237",
+   "since": "11.37.53",
+   "status": "active",
+   "checks": [
+    "表头与行格格序一一对应，收起/勾选双向进入行包裹层内格处理",
+    "隐藏格 display:none 不占轨道，净额亿/资金节奏/板块名不再串行错位",
+    "整行点击展开成分、成分卡跨整行不顶破轨道",
+    "资金视图列对齐与席位净买数据在位，未受本修复影响",
+    "缺数留空显 —，不补 0 不造行情；不输出买卖点/目标价/评级/概率/收益承诺"
+   ],
+   "last_check": {
+    "date": "2026-12-29",
+    "result": "manual"
+   },
+   "risk": "纯前端陈列层 bug 修复；真机已核验板块表对齐、整行展开、列勾选/复位、资金视图正常；离线夜间 api/dedup 既有失败基线一致，非本轮新增",
+   "related": [
+    "F-237"
    ],
    "last_ver": ""
   }
