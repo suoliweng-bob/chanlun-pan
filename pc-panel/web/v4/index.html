@@ -2331,7 +2331,7 @@ html[data-theme="light"] .mbx{background:#F1F5FB}
             <div class="sg" data-s="seat">席位画像</div>
             <div class="sg" data-s="tac" title="把当日上榜票按「位置 + 营业部方向」分四类：打板追高 / 连板接力 / 逆势接货 / 高位出货">手法</div>
             <div class="sg" data-s="board">按板块</div>
-            <div class="sg" data-s="all" title="全市场 5000+ 只逐股主力净额（新浪口径），不是龙虎榜">全市场</div>
+            <div class="sg" data-s="all" title="全市场 5000+ 只逐股大单净额（超大单+大单，新浪口径），不是龙虎榜席位净买">全市场</div>
           </div>
           <div class="winbar" id="mwin">
             <div class="wn on" data-w="1">当日</div>
@@ -10581,7 +10581,7 @@ function mWhy(r, kind){
   var dt = (MNY.data && MNY.data.date) ? MNY.data.date : "";
   var p = [], win = mwinNow();
   if (kind === "all"){
-    p.push(dt + " 全市场主力净额 " + (r.net > 0 ? "+" : "") + Number(r.net).toFixed(2) + "亿（新浪口径）");
+    p.push(dt + " 全市场大单净额 " + (r.net > 0 ? "+" : "") + Number(r.net).toFixed(2) + "亿（新浪口径）");
     if (r.chg != null) p.push("涨 " + Number(r.chg).toFixed(2) + "%");
     if (r.amt != null) p.push("成交 " + Number(r.amt).toFixed(2) + "亿");
     if (r.turn != null) p.push("换手 " + Number(r.turn).toFixed(2) + "%");
@@ -10666,7 +10666,7 @@ function renderTac(){
 }
 function tacDetail(b, rule){
   var c = b.codes || [], h = '<div class="mbx"><div class="cap">' + esc(b.nm) + ' · 上榜 ' + b.n
-    + ' 只里的前 ' + c.length + ' 只 · 营业部净额 ' + mnum(b.net) + ' · ' + b.nseat + ' 个营业部</div><div class="mday">';
+    + ' 只里的前 ' + c.length + ' 只 · 游资净买 ' + mnum(b.net) + ' · ' + b.nseat + ' 个营业部</div><div class="mday">';
   for (var i=0;i<c.length;i++){
     var x = c[i];
     h += '<span>' + esc(x.nm) + ' <i>' + esc(x.c) + '</i> '
