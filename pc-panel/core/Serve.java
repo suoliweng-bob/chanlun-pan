@@ -28,7 +28,7 @@ public class Serve {
        两边的功能集合、发布节奏都不一样，硬合并只会让"这是哪个端的问题"更难问清。
        前端顶栏那个 "ver v12" 是**数据版本号**（每跑一轮 +1），跟这个不是一回事，
        容易看错，所以顶栏改叫"参数"，产品版本挪到设置页「关于」。 */
-    static final String APP = "4.20.22";
+    static final String APP = "4.20.23";
     static final String BUILD = "20261228";
     static volatile int V = 0;          // 数据版本号，前端靠它判断要不要重拉
     static volatile int CYCLE = 0;      // 已成功跑过几轮
@@ -4952,10 +4952,13 @@ public class Serve {
             a.put("span", ds2.last() - ds2.first() + 1);
         }
         ArrayList<org.json.JSONObject> al = new ArrayList<org.json.JSONObject>(agg.values());
+        // 时间线优先：最近上榜日 last 新→旧（缺日期沉底）；同日再按上榜次数 n、|净额| 降序。
         java.util.Collections.sort(al, new java.util.Comparator<org.json.JSONObject>() {
             @Override
             public int compare(org.json.JSONObject a, org.json.JSONObject b) {
-                int r = Integer.compare(b.optInt("n"), a.optInt("n"));
+                int r = b.optString("last").compareTo(a.optString("last"));
+                if (r != 0) return r;
+                r = Integer.compare(b.optInt("n"), a.optInt("n"));
                 if (r != 0) return r;
                 return Double.compare(Math.abs(b.optDouble("net")), Math.abs(a.optDouble("net")));
             }
