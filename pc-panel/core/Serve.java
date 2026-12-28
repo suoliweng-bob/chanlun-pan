@@ -28,7 +28,7 @@ public class Serve {
        两边的功能集合、发布节奏都不一样，硬合并只会让"这是哪个端的问题"更难问清。
        前端顶栏那个 "ver v12" 是**数据版本号**（每跑一轮 +1），跟这个不是一回事，
        容易看错，所以顶栏改叫"参数"，产品版本挪到设置页「关于」。 */
-    static final String APP = "4.20.18";
+    static final String APP = "4.20.19";
     static final String BUILD = "20261228";
     static volatile int V = 0;          // 数据版本号，前端靠它判断要不要重拉
     static volatile int CYCLE = 0;      // 已成功跑过几轮
@@ -2249,7 +2249,7 @@ public class Serve {
             }
             // 强势观察榜：断板承接/高标回踩（pullback）+ 首阴回调（shouyin），只读形态观察，不进首选
             if ("/api/strong".equals(path)) {
-                String[] r = strongJson();
+                String[] r = strongJson(qp(qs, "seg"));
                 send(s, r[0], "application/json; charset=utf-8", r[1].getBytes(StandardCharsets.UTF_8));
                 return;
             }
@@ -2992,9 +2992,14 @@ public class Serve {
      * 强势观察榜：pullback（断板承接/高标回踩）+ shouyin（首阴回调）。
      * 两张表原样透传，缺表给空壳；只做形态观察，不进首选、不出买卖点。
      */
-    static String[] strongJson() {
+    // seg=light 仅返回盘中轻量段（pullback/shouyin/demon/cyb/low/overlay/intraday/events），不含 track/daily 台账重段；
+    // seg=heavy 仅返回 track/daily 台账段；空/其他值返回全量，兼容旧调用。台账 T+4 离线回溯、盘中不变，静默节拍只拉 light。
+    static String[] strongJson(String seg) {
+        boolean wantLight = "light".equals(seg);
+        boolean wantHeavy = "heavy".equals(seg);
         org.json.JSONObject o = new org.json.JSONObject();
         o.put("schema", 1);
+        if (!wantHeavy) {
         org.json.JSONObject pb = assetDoc("pullback.json");
         org.json.JSONObject sy = assetDoc("shouyin.json");
         org.json.JSONArray pbRows = pb != null && pb.optJSONArray("rows") != null
@@ -3013,19 +3018,6 @@ public class Serve {
         o.put("shouyin", sy != null ? sy : new org.json.JSONObject().put("rows", syRows));
         o.put("day", day);
         o.put("n", pbRows.length() + syRows.length());
-        // 跨批跟踪台账（streak 连续在榜 / 已结算 T+1/T+4 / 承接档）与逐日对比表（复现 / 同板接力 / 承接去向）；缺表给空壳，前端按空渲染，不补 0、不编造。
-        org.json.JSONObject tr = assetDoc("strong_track.json");
-        org.json.JSONObject dl = assetDoc("strong_daily.json");
-        attachBoardInd(tr);   // T11：在榜台账行按 code 反查所属板块，供前端板块回链
-        if (tr != null) {
-            org.json.JSONArray td = tr.optJSONArray("days");
-            if (td != null) for (int di = 0; di < td.length(); di++) {
-                org.json.JSONObject dd = td.optJSONObject(di);
-                if (dd != null) attachTags(dd.optJSONArray("rows"), "c", "strong");
-            }
-        }
-        o.put("track", tr != null ? tr : new org.json.JSONObject());
-        o.put("daily", dl != null ? dl : new org.json.JSONObject());
         // 妖股池独立观察台账（分层/连续在册/四态轨迹，只读陈列，与强榜三池物理隔离）；缺表给空壳，前端按空渲染。
         org.json.JSONObject dm = assetDoc("demon_pool.json");
         attachBoardInd(dm);   // T11：妖股池行同口径反查板块
@@ -3052,6 +3044,23 @@ public class Serve {
         } catch (Throwable ignore) {
             o.put("intraday", new org.json.JSONObject());
             o.put("events", new org.json.JSONArray());
+        }
+        }
+        // 跨批跟踪台账（streak 连续在榜 / 已结算 T+1/T+4 / 承接档）与逐日对比表；缺表给空壳，前端按空渲染，不补 0、不编造。
+        // 台账重段仅全量 / seg=heavy 组装；seg=light 跳过，静默节拍不传输这 156KB+ 台账。
+        if (!wantLight) {
+        org.json.JSONObject tr = assetDoc("strong_track.json");
+        org.json.JSONObject dl = assetDoc("strong_daily.json");
+        attachBoardInd(tr);   // T11：在榜台账行按 code 反查所属板块，供前端板块回链
+        if (tr != null) {
+            org.json.JSONArray td = tr.optJSONArray("days");
+            if (td != null) for (int di = 0; di < td.length(); di++) {
+                org.json.JSONObject dd = td.optJSONObject(di);
+                if (dd != null) attachTags(dd.optJSONArray("rows"), "c", "strong");
+            }
+        }
+        o.put("track", tr != null ? tr : new org.json.JSONObject());
+        o.put("daily", dl != null ? dl : new org.json.JSONObject());
         }
         return new String[]{"200 OK", o.toString()};
     }

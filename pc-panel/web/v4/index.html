@@ -7438,7 +7438,8 @@ var ST_TIER = {
 };
 
 function applyStrong(d){
-  STRONG = d;
+  // 分段合并：静默节拍只拉 light（无 track/daily 台账重段），保留已缓存台账；全量/heavy 响应再覆盖对应段。
+  STRONG = Object.assign({}, STRONG, d);
   renderStrong();
   renderWatchIntra();
   // 停在板块/妖股视图时，顺带刷新板块聚合榜与妖股段；其余视图各自渲染。
@@ -7457,7 +7458,8 @@ function loadStrong(){
 /* 静默重拉：定时器 / SSE 顺带刷新监测段；失败保留旧 STRONG 与已渲染内容，不清空、不弹空壳。
    只取后端已落盘结果，不改判定/阈值/入选口径。 */
 function loadStrongSilent(){
-  return get("/api/strong").then(function(d){ applyStrong(d); }).catch(function(){});
+  // 静默节拍/SSE 只拉 light 盘中轻量段；台账 track/daily 盘中不变，保留首屏全量缓存，不随 45s 节拍重复传输。
+  return get("/api/strong?seg=light").then(function(d){ applyStrong(d); }).catch(function(){});
 }
 
 /* ---------------- #675 M1 研究样本对照台（只读事后复盘，独立视图） ----------------
