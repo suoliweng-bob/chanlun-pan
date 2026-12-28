@@ -7366,7 +7366,8 @@ function openStream(){
       if (d.v != null && d.v !== lastV){
         lastV = d.v;
         PERF_T0 = performance.now();   // 从"收到新版本"开始算，到界面更新完为止
-        refreshAll().then(function(){ loadStrongSilent(); });
+        // P1-B：版本变更后按当前视图静默补拉对应段（board 快照 / money），与 MS 节拍去重
+        refreshAll().then(function(){ silentRefreshView(); });
       }
       if (d.cycle != null) $("cycle").textContent = d.cycle;
       // 帧里带着"距下一轮还有几秒"：每收到一帧就重置本地倒计时，包括 15 秒保活帧
@@ -7694,6 +7695,24 @@ function rsRenderNow(d){
    非交易时段或停在个股/选股/资金/复盘等视图不发请求；连续失败退避，不清空已渲染。 */
 var MS = {timer:null, ms:45000, fails:0};
 var MS_VIEWS = ["watch", "strong", "board", "demon", "money"];
+/* P1-B：静默刷新去重。SSE 信号与 MS 节拍共用同一入口，同一去重窗口内不叠加两次请求。
+   last 段名 -> 上次拉取时间戳；gap 为去重窗口（ms）。 */
+var SRV = { last:{} };
+function srvFresh(seg, gap){
+  var now = Date.now();
+  if (SRV.last[seg] && now - SRV.last[seg] < gap) return false;
+  SRV.last[seg] = now; return true;
+}
+function srvDone(){
+  MS.fails = 0;
+  var ni = (STRONG && STRONG.intraday) || {};
+  if (ni.live === false && MS.ms !== 60000) msSetMs(60000);
+  else if (ni.live === true && MS.ms !== 45000) msSetMs(45000);
+}
+function srvFail(){
+  MS.fails++;
+  if (MS.fails >= 3 && MS.ms !== 15000) msSetMs(15000);   // 网络退避，别每 45s 撞一次
+}
 function msStart(){
   if (location.search.indexOf("nosse") >= 0) return;
   if (MS.timer) return;
@@ -7704,27 +7723,29 @@ function msSetMs(ms){
   if (MS.timer) clearInterval(MS.timer);
   MS.timer = setInterval(msTick, ms);
 }
-function msTick(){
-  if (MS_VIEWS.indexOf(VIEWCUR) < 0) return;
+/* 按当前停留视图静默重拉对应段：
+   - money：仅全市场/席位当前段；
+   - board：板块快照段（force 重拉）+ STRONG 盘中聚合；
+   - watch/strong/demon：STRONG（含事件流、妖股池）。
+   只拉当前视图所需；失败保留旧缓存、不清空、不弹空壳。 */
+function silentRefreshView(){
+  if (MS_VIEWS.indexOf(VIEWCUR) < 0) return Promise.resolve();
   var intr = (STRONG && STRONG.intraday) || {};
-  if (intr.live === false) return;            // 明确盘后：不发请求
+  if (intr.live === false) return Promise.resolve();      // 明确盘后：不发请求
   if (VIEWCUR === "money"){
-    // 资金页纳入同节拍轮询：重拉当前段已落盘的扫描结果；盘后 live=false 已在上方拦截
-    loadMoney().then(function(){ MS.fails = 0; }).catch(function(){
-      MS.fails++;
-      if (MS.fails >= 3 && MS.ms !== 15000) msSetMs(15000);
-    });
-    return;
+    if (!srvFresh("money", 30000)) return Promise.resolve();
+    return loadMoney().then(srvDone).catch(srvFail);
   }
-  loadStrongSilent().then(function(){
-    MS.fails = 0;
-    var ni = (STRONG && STRONG.intraday) || {};
-    if (ni.live === false && MS.ms !== 60000) msSetMs(60000);
-    else if (ni.live === true && MS.ms !== 45000) msSetMs(45000);
-  }).catch(function(){
-    MS.fails++;
-    if (MS.fails >= 3 && MS.ms !== 15000) msSetMs(15000);   // 网络退避，别每 45s 撞一次
-  });
+  if (VIEWCUR === "board"){
+    var jobs = [];
+    if (srvFresh("board", 30000)) jobs.push(loadBoard(true));
+    jobs.push(loadStrongSilent());
+    return Promise.all(jobs).then(srvDone).catch(srvFail);
+  }
+  return loadStrongSilent().then(srvDone).catch(srvFail);
+}
+function msTick(){
+  silentRefreshView();
 }
 
 /* 筛选/排序状态本机记忆：复用主题/密度 localStorage 范式，try/catch 兜底；仅本机，不跨设备跟随。
@@ -11188,7 +11209,10 @@ function renderMoneyAll(){
   var winLabel = win > 1 ? ("近 " + win + " 日累计") : "当日";
   var range = (d.from && d.to) ? ("（" + mdate(d.from).slice(5) + " ~ " + mdate(d.to).slice(5) + "）") : "";
   var dt = d8(d.d || "");
-  $("minfo").textContent = (win > 1 ? winLabel + range : dt + " · 当日") + " · 全市场 " + d.total + " 只（流入 " + d.in_n
+  // P2-D：单日净额是盘后快照；盘中最新一份为上一交易日，标清不冒充盘中实时。
+  var dayLabel = win > 1 ? (winLabel + range)
+    : (d.stale ? (dt + " · 上一交易日盘后快照 · 净额非盘中实时") : (dt + " · 当日"));
+  $("minfo").textContent = dayLabel + " · 全市场 " + d.total + " 只（流入 " + d.in_n
     + " / 流出 " + d.out_n + "） · 合计 " + (d.sum > 0 ? "+" : "") + Number(d.sum).toFixed(2) + " 亿";
   // T-111：口径说明压成一行（鼠标停上去看全文），表格行才是信息主体，不该被解释挤掉两行高度
   var winNote = win > 1
@@ -14398,9 +14422,12 @@ function bdBoardHit(b, q, themeName){
 }
 
 var BD_P = null;     // 同一个请求别打两次（switchView 和 openBoardOf 都会调 loadBoard）
-function loadBoard(){
-  if (BD){ renderBoard(); return Promise.resolve(); }
-  if (BD_P) return BD_P;
+// force=true：忽略已持有 BD 快照强制重拉（P1-A：静默节拍/SSE 信号下刷新板块快照段）；
+// 不传 force 时维持原缓存行为，已加载则直接渲染、不发请求。
+function loadBoard(force){
+  if (!force && BD){ renderBoard(); return Promise.resolve(); }
+  if (BD_P && !force) return BD_P;
+  if (force) BD_P = null;
   BD_P = get("/api/board").then(function(d){
     BD = d;
     renderBoard();

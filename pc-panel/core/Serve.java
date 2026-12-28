@@ -28,7 +28,7 @@ public class Serve {
        两边的功能集合、发布节奏都不一样，硬合并只会让"这是哪个端的问题"更难问清。
        前端顶栏那个 "ver v12" 是**数据版本号**（每跑一轮 +1），跟这个不是一回事，
        容易看错，所以顶栏改叫"参数"，产品版本挪到设置页「关于」。 */
-    static final String APP = "4.20.17";
+    static final String APP = "4.20.18";
     static final String BUILD = "20261228";
     static volatile int V = 0;          // 数据版本号，前端靠它判断要不要重拉
     static volatile int CYCLE = 0;      // 已成功跑过几轮
@@ -4258,7 +4258,11 @@ public class Serve {
      */
     static org.json.JSONObject EMO = null;
     static long EMO_T = 0;
-    static final long EMO_TTL = 300000L;
+    // P2-A：情绪扫描结果缓存分档——盘中 2 分钟（情绪/涨跌家数近实时），盘后 5 分钟（价已不动，省一次全市场扫描）。
+    // 一次扫约 5194 只、60 只一组、8 路并发，实测 5 秒上下；缩短 TTL 后频次受上游限流约束，失败保留旧缓存不造数。
+    static final long EMO_TTL_MKT = 120000L;
+    static final long EMO_TTL_OFF = 300000L;
+    static long emoTtl(){ return Data.isTradingSession() ? EMO_TTL_MKT : EMO_TTL_OFF; }
 
     static double dbl(String s) {
         try { return Double.parseDouble(s.trim()); } catch (Throwable t) { return 0; }
@@ -4266,7 +4270,7 @@ public class Serve {
 
     static String[] emotionJson(String qs) {
         boolean force = "1".equals(qp(qs, "force").trim());
-        if (!force && EMO != null && System.currentTimeMillis() - EMO_T < EMO_TTL)
+        if (!force && EMO != null && System.currentTimeMillis() - EMO_T < emoTtl())
             return new String[]{"200 OK", EMO.toString()};
         try {
             EMO = emoScan();
@@ -6234,6 +6238,10 @@ public class Serve {
         o.put("win", win);
         o.put("d", day);
         o.put("src", src);
+        o.put("live", Data.isTradingSession());
+        // P2-D：单日净额是 FlowScan 盘后落盘快照；盘中最新文件是上一交易日的，标 stale 让前端写清「上一交易日快照」，
+        // 不拿盘后台账冒充盘中实时净额。归档累计段（win>1）日期由 from/to 表达，不置 stale。
+        o.put("stale", win == 1 && !day.isEmpty() && !day.equals(today8()));
         o.put("from", fromDay);
         o.put("to", toDay);
         o.put("total", list.size());
