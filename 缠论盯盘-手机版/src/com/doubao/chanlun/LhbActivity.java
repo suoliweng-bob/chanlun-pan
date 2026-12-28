@@ -865,7 +865,7 @@ public class LhbActivity extends Activity {
 
     /** 席位是否通过搜索与通道筛选 */
     boolean seatHit(String nm) {
-        if (seatQ.length() > 0 && !nm.contains(seatQ)) return false;
+        if (seatQ.length() > 0 && !nm.contains(seatQ) && !Seat.aliasHit(nm, seatQ)) return false;
         if (seatKind == 1) return nm.contains("机构专用");
         if (seatKind == 2) return nm.contains("股通");
         if (seatKind == 3) return !Seat.channel(nm);
@@ -896,6 +896,17 @@ public class LhbActivity extends Activity {
             n.setLayoutParams(new LinearLayout.LayoutParams(0,
                     LinearLayout.LayoutParams.WRAP_CONTENT, 1));
             r1.addView(n);
+            // #742：名号灰字旁注（本机私有对照，非官方、可能错配漂移）；无映射留空不补
+            String alias = Seat.alias(nm);
+            if (!alias.isEmpty()) {
+                TextView al = Ui.t(this, Ui.TS_MICRO, Palette.TXT4, false);
+                al.setText("· " + alias);
+                al.setSingleLine(true);
+                al.setEllipsize(android.text.TextUtils.TruncateAt.END);
+                al.setPadding(0, 0, dp(6), 0);
+                al.setContentDescription("名号「" + alias + "」为市场流传对照，非官方，可能错配漂移");
+                r1.addView(al);
+            }
             TextView lb = Ui.t(this, Ui.TS_MICRO, Palette.KEY);
             lb.setText(Seat.label(nm));
             lb.setPadding(0, 0, dp(8), 0);
@@ -958,8 +969,10 @@ public class LhbActivity extends Activity {
                 + "所以「现身率」是下限，只能说明跑得快，不能说明会持有。";
         String n3 = "上榜口径：只有进买卖前五的席位才看得见，净额是下限，不是全市场主力净额；"
                 + "净买不等于建仓，同时看「买 N 天卖 M 天」。";
+        String n4 = "席位后附的名号是市场流传对照、非官方，同一营业部可能被多个主体共用，"
+                + "可能错配或随时间漂移；名号只作名称陈列，不代表本人，也不据此判断实力或买卖方向。";
         new android.app.AlertDialog.Builder(this).setTitle("口径说明")
-                .setMessage(n1 + "\n\n" + n2 + "\n\n" + n3)
+                .setMessage(n1 + "\n\n" + n2 + "\n\n" + n3 + "\n\n" + n4)
                 .setPositiveButton("知道了", null).show();
     }
 

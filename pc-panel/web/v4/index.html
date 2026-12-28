@@ -10478,7 +10478,9 @@ function mNote(){
       + "机构专用 / 沪股通 / 深股通 / 总部是<b>通道</b>，同日买卖来自不同客户，不贴手法标签。"
       + "「今日 / 近5日」是<b>本机龙虎榜明细</b>里的实际上榜金额（万元，只看得见买卖前五，是下限），"
       + "与「上榜」那一列的 90 日样本窗口不是一回事：左边问「他历来怎么样」，这两列问「他今天在不在、买了多少」。"
-      + "产线只输出样本 20 次以上的席位，所以这张表里没有「样本太少」的行。";
+      + "产线只输出样本 20 次以上的席位，所以这张表里没有「样本太少」的行。"
+      + " 席位后附的名号是市场流传对照、非官方，同一营业部可能被多个主体共用，可能错配或漂移，"
+      + "只作名称陈列，不代表本人，也不据此判断实力或买卖方向。";
     return;
   }
   if (seg === "tac"){
@@ -10763,6 +10765,8 @@ function renderSeat(d){
   var pool = (SH && SH.pool) ? SH.pool : [], inPool = [];
   for (i=0;i<a.length;i++) if (pool.indexOf(a[i].c) >= 0) inPool.push(a[i].c);
   $("sbname").textContent = d.seat;
+  var sbAl = $("sbalias");
+  if (sbAl) sbAl.textContent = d.alias ? "· " + d.alias : "";
   var sbp = $("sbprof"), pf = d.prof || null;
   if (sbp){
     if (pf && pf.local){
@@ -11016,9 +11020,13 @@ function renderMoney(){
       // 样本不足：产线画像的 n < 20，且本机明细最近 5 天也没怎么露脸 —— 这种席位的"次日收涨"多半是 2 次样本算出来的。
       // 不参与好坏判读，但仍然显示（用户能自己点开看），只把整行调暗 + 展开卡里写明。
       var las = r.hlast ? (String(r.hlast).slice(4,6) + "-" + String(r.hlast).slice(6,8)) : "";
+      var qq = (MNY.q || "").toLowerCase().trim();
+      if (qq && r.s.toLowerCase().indexOf(qq) < 0 && (r.alias || "").toLowerCase().indexOf(qq) < 0) continue;
       h += '<div class="mrow' + (on?" on":"") + '" data-k="' + esc(key) + '">'
         + '<div class="nm"><a href="javascript:;" class="slk" data-seat="' + esc(r.s) + '">'
-        + esc(r.s) + '</a></div>'
+        + esc(r.s) + '</a>'
+        + (r.alias ? '<span class="tiny g" title="名号为市场流传对照、非官方，可能错配漂移；不代表本人，也不据此判断实力或方向">· ' + esc(r.alias) + '</span>' : '')
+        + '</div>'
         + '<div' + (r.label==="--"?' class="mut"':'') + '>' + esc(r.label) + '</div>'
         + '<div class="r">' + r.n + '</div>'
         + '<div class="r ' + cls(r.hnet) + '" title="' + (las ? "本机明细最新一天（" + las + "）这一席上榜买卖前五的净额合计，万元；正=净买、负=净卖" : "本机明细里没有今天这一笔") + '">'
@@ -16159,7 +16167,7 @@ else boot();
 <!-- T-85：席位反查浮层——点买卖对照 / 席位画像里的席位名打开 -->
 <div id="seatbox" hidden>
   <div class="sbz" id="sbz" title="拖动改宽（双击复位）"></div>
-  <div class="sbh"><b>席位反查</b><span class="sn" id="sbname"></span><span class="x" id="sbx" title="关闭">×</span></div>
+  <div class="sbh"><b>席位反查</b><span class="sn" id="sbname"></span><span class="tiny g" id="sbalias" style="margin-left:6px" title="名号为市场流传对照、非官方，可能错配漂移"></span><span class="x" id="sbx" title="关闭">×</span></div>
   <div class="sbprof" id="sbprof" hidden></div>
   <div class="sbm" id="sbmeta">—</div>
   <div class="sbf2" id="sbfilt"></div>

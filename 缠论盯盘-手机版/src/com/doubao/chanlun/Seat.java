@@ -48,6 +48,17 @@ public final class Seat {
     static int baseN = 0;
     static final HashMap<String, F> M = new HashMap<String, F>();
 
+    /**
+     * 名号对照（#742，落法 A：本机私有备注，不随包、不进产线 assets）。
+     * 表在 filesDir/seat_alias.json，结构 {schema, note, map:{席位:[名号,...]}}；
+     * 读不到 / 解析失败一律降级空壳，不影响席位主流程。
+     * 纪律：名号是市场流传对照、非官方、可能错配漂移；只作名称陈列，不进选股/排序/打分，
+     * 不推断实力或方向；通道席位（机构专用/股通/总部）不挂名号。
+     */
+    static final HashMap<String, ArrayList<String>> ALIAS = new HashMap<String, ArrayList<String>>();
+    static boolean aliasLoaded = false;
+    static final String ALIAS_FILE = "seat_alias.json";
+
     public static boolean ok() { return ok; }
     public static String date() { return date; }
     public static int minN() { return minN; }
@@ -109,6 +120,7 @@ public final class Seat {
                 }
             }
             ok = !M.isEmpty();
+            loadAlias(c);
             return ok;
         } catch (Throwable e) {
             ok = false;
@@ -125,6 +137,73 @@ public final class Seat {
         if (seat.contains("机构专用")) return true;
         if (seat.contains("沪股通") || seat.contains("深股通")) return true;
         if (seat.contains("总部")) return true;
+        return false;
+    }
+
+    /** 读本机私有名号表（filesDir/seat_alias.json）；任何异常都降级空壳，不抛给上层 */
+    static void loadAlias(Context c) {
+        aliasLoaded = true;
+        ALIAS.clear();
+        try {
+            java.io.File f = new java.io.File(c.getFilesDir(), ALIAS_FILE);
+            if (!f.exists()) return;
+            byte[] b = new byte[(int) f.length()];
+            java.io.FileInputStream in = new java.io.FileInputStream(f);
+            int n = in.read(b);
+            in.close();
+            if (n <= 0) return;
+            JSONObject o = new JSONObject(new String(b, 0, n, "UTF-8"));
+            JSONObject m = o.optJSONObject("map");
+            if (m == null) return;
+            Iterator<String> it = m.keys();
+            while (it.hasNext()) {
+                String k = it.next();
+                org.json.JSONArray a = m.optJSONArray(k);
+                if (a == null) continue;
+                ArrayList<String> list = new ArrayList<String>();
+                for (int i = 0; i < a.length(); i++) {
+                    String x = a.optString(i, "").trim();
+                    if (!x.isEmpty()) list.add(x);
+                }
+                if (!list.isEmpty()) ALIAS.put(k, list);
+            }
+        } catch (Throwable ignore) {
+            ALIAS.clear();
+        }
+    }
+
+    /** 别名表键：先直取，再按去括号分店回退（与 get() 同一口径） */
+    private static String aliasKey(String seat) {
+        if (seat == null) return null;
+        if (ALIAS.containsKey(seat)) return seat;
+        int i = seat.indexOf('(');
+        if (i > 0) {
+            String t = seat.substring(0, i).trim();
+            if (ALIAS.containsKey(t)) return t;
+        }
+        return null;
+    }
+
+    /** 旁注名号串（多号用「、」连）；通道席位 / 缺映射返回空串，不补猜 */
+    public static String alias(String seat) {
+        if (seat == null || channel(seat)) return "";
+        ArrayList<String> l = ALIAS.get(aliasKey(seat));
+        if (l == null || l.isEmpty()) return "";
+        StringBuilder sb = new StringBuilder();
+        for (String x : l) {
+            if (sb.length() > 0) sb.append('、');
+            sb.append(x);
+        }
+        return sb.toString();
+    }
+
+    /** 名号反查：该席位的名号是否含关键字（忽略大小写）；通道席位不参与 */
+    public static boolean aliasHit(String seat, String q) {
+        if (seat == null || channel(seat) || q == null || q.isEmpty()) return false;
+        ArrayList<String> l = ALIAS.get(aliasKey(seat));
+        if (l == null || l.isEmpty()) return false;
+        String ql = q.toLowerCase();
+        for (String x : l) if (x.toLowerCase().contains(ql)) return true;
         return false;
     }
 

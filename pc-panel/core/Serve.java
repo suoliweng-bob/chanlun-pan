@@ -28,7 +28,7 @@ public class Serve {
        两边的功能集合、发布节奏都不一样，硬合并只会让"这是哪个端的问题"更难问清。
        前端顶栏那个 "ver v12" 是**数据版本号**（每跑一轮 +1），跟这个不是一回事，
        容易看错，所以顶栏改叫"参数"，产品版本挪到设置页「关于」。 */
-    static final String APP = "4.20.23";
+    static final String APP = "4.20.24";
     static final String BUILD = "20261228";
     static volatile int V = 0;          // 数据版本号，前端靠它判断要不要重拉
     static volatile int CYCLE = 0;      // 已成功跑过几轮
@@ -62,6 +62,8 @@ public class Serve {
     static volatile org.json.JSONObject NAMES;
     /** code -> 大写拼音首字母（离线由 tools/gen_pinyin.py 生成）；缺失时首字母搜索自动关闭 */
     static volatile org.json.JSONObject PY;    // 全市场 code->名称，启动载一次（5194 条 / 130KB）
+    /** #742 名号对照：本机私有备注（data/seat_alias.json，不随包、不进库）；读不到为空表。只作名称陈列，不进选股/排序/打分 */
+    static volatile org.json.JSONObject ALIAS;
     static final int POOL_MAX = 30;               // 每只票每轮要拉一遍 K 线；上限由 20 放宽到 30，若一轮跑到下一轮再压回（只调池上限，不改选股口径）
     // 手动"立刻跑一轮"要跨线程交接：主线程抢到、跑轮的线程释放。
     // ReentrantLock 只许持有者自己释放（第一版用它，结果每次都抛
@@ -112,6 +114,7 @@ public class Serve {
         pool = readPool();
         loadNames();
         loadPinyin();
+        loadAlias();
         try {
             POOL_MT = Files.getLastModifiedTime(root.resolve("pool.txt")).toMillis();
         } catch (Throwable ignore) { }
@@ -274,6 +277,20 @@ public class Serve {
             if (m != null && m.length() > 0) PY = m;
         } catch (Throwable t) {
             System.out.println("pinyin.json 读不了（首字母搜索关闭）：" + t.getMessage());
+        }
+    }
+
+    /** #742：读本机私有名号表 data/seat_alias.json；任何异常降级空表，不影响席位主流程 */
+    static void loadAlias() {
+        try {
+            Path p = dataDir.resolve("seat_alias.json");
+            if (!Files.isRegularFile(p)) return;
+            org.json.JSONObject o = new org.json.JSONObject(
+                    new String(Files.readAllBytes(p), StandardCharsets.UTF_8));
+            org.json.JSONObject m = o.optJSONObject("map");
+            if (m != null && m.length() > 0) ALIAS = m;
+        } catch (Throwable t) {
+            System.out.println("seat_alias.json 读不了（名号旁注关闭）：" + t.getMessage());
         }
     }
 
@@ -2989,6 +3006,46 @@ public class Serve {
     }
 
     /**
+     * #742 名号旁注（本机私有对照，非官方、可能错配漂移）。通道席位 / 缺映射返回空串，不补猜。
+     * 与手机 Seat.alias 同一口径：先直取，再按去括号分店回退。
+     */
+    static String seatAlias(String nm) {
+        if (nm == null || nm.isEmpty() || seatChannel(nm)) return "";
+        if (ALIAS == null) return "";
+        org.json.JSONArray a = ALIAS.optJSONArray(nm);
+        if (a == null) {
+            int i = nm.indexOf('(');
+            if (i > 0) a = ALIAS.optJSONArray(nm.substring(0, i).trim());
+        }
+        if (a == null || a.length() == 0) return "";
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < a.length(); i++) {
+            String x = a.optString(i, "").trim();
+            if (x.isEmpty()) continue;
+            if (sb.length() > 0) sb.append('、');
+            sb.append(x);
+        }
+        return sb.toString();
+    }
+
+    /** 名号反查：该席位名号是否含关键字（忽略大小写）；通道席位不参与 */
+    static boolean seatAliasHit(String nm, String q) {
+        if (nm == null || seatChannel(nm) || q == null || q.isEmpty()) return false;
+        if (ALIAS == null) return false;
+        org.json.JSONArray a = ALIAS.optJSONArray(nm);
+        if (a == null) {
+            int i = nm.indexOf('(');
+            if (i > 0) a = ALIAS.optJSONArray(nm.substring(0, i).trim());
+        }
+        if (a == null || a.length() == 0) return false;
+        String ql = q.toLowerCase();
+        for (int i = 0; i < a.length(); i++) {
+            if (a.optString(i, "").toLowerCase().contains(ql)) return true;
+        }
+        return false;
+    }
+
+    /**
      * 强势观察榜：pullback（断板承接/高标回踩）+ shouyin（首阴回调）。
      * 两张表原样透传，缺表给空壳；只做形态观察，不进首选、不出买卖点。
      */
@@ -4144,6 +4201,7 @@ public class Serve {
                 y.put("up", x.optInt("up", -1));
                 y.put("chan", seatChannel(nm));
                 y.put("label", seatLabel(nm, x));
+                y.put("alias", seatAlias(nm));
                 tmp.add(y);
             }
         }
@@ -4974,6 +5032,7 @@ public class Serve {
         // 通道席位（机构专用 / 沪深股通 / 总部）同一天买卖来自很多客户，反查只能看资金动向，
         // 不能读成"某个主体在买"——这个判断跟席位段用同一个函数，两边不许各说各话。
         o.put("chan", seatChannel(name));
+        o.put("alias", seatAlias(name));
         o.put("d0", d0);
         o.put("d1", d1);
         o.put("days", SEAT_IX_N);
