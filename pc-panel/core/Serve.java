@@ -28,8 +28,8 @@ public class Serve {
        两边的功能集合、发布节奏都不一样，硬合并只会让"这是哪个端的问题"更难问清。
        前端顶栏那个 "ver v12" 是**数据版本号**（每跑一轮 +1），跟这个不是一回事，
        容易看错，所以顶栏改叫"参数"，产品版本挪到设置页「关于」。 */
-    static final String APP = "4.20.16";
-    static final String BUILD = "20261227";
+    static final String APP = "4.20.17";
+    static final String BUILD = "20261228";
     static volatile int V = 0;          // 数据版本号，前端靠它判断要不要重拉
     static volatile int CYCLE = 0;      // 已成功跑过几轮
     static volatile int NEXT = 0;       // 距下一轮还有几秒（-1 = 不自动跑）
@@ -6088,32 +6088,78 @@ public class Serve {
     static final int FR_N = 30;
 
     static String[] flowRankJson(String qs) throws Exception {
-        java.nio.file.Path f = FlowScan.latest();
-        if (f == null)
-            return new String[]{"200 OK", "{\"ok\":false,\"err\":\"当日全市场资金还没落盘\"}"};
-        String key = f.toString() + "|" + java.nio.file.Files.getLastModifiedTime(f).toMillis();
-        if (FR_CACHE != null && key.equals(FR_KEY)) return new String[]{"200 OK", FR_CACHE};
+        int win = 1;
+        String ws = qp(qs, "win").trim();
+        if (!ws.isEmpty()) { try { win = Integer.parseInt(ws); } catch (Throwable ignore) { } }
+        if (win != 1 && win != 5 && win != 10) win = 1;
 
-        org.json.JSONObject doc = new org.json.JSONObject(new String(
-                java.nio.file.Files.readAllBytes(f), StandardCharsets.UTF_8));
-        org.json.JSONObject st = doc.optJSONObject("s");
-        if (st == null)
-            return new String[]{"200 OK", "{\"ok\":false,\"err\":\"资金文件里没有逐股数据\"}"};
-
+        org.json.JSONObject doc = null;
+        String day = "", src = "";
         java.util.List<Object[]> list = new java.util.ArrayList<Object[]>();
         double sum = 0; int inN = 0, outN = 0;
-        java.util.Iterator<String> it = st.keys();
-        while (it.hasNext()) {
-            String c = it.next();
-            if (!c.matches("\\d{6}")) continue;
-            Object ov = st.opt(c);
-            if (ov == null || ov == org.json.JSONObject.NULL) continue;
-            double v;
-            try { v = ((Number) ov).doubleValue(); } catch (Throwable e) { continue; }
-            sum += v;
-            if (v > 0) inN++; else if (v < 0) outN++;
-            list.add(new Object[]{c, Double.valueOf(v)});
+        String fromDay = "", toDay = "";
+        String cacheKey = "";
+
+        if (win == 1) {
+            // 单日榜：FlowScan 收盘落盘的逐股净额快照（现有口径）
+            java.nio.file.Path f = FlowScan.latest();
+            if (f == null)
+                return new String[]{"200 OK", "{\"ok\":false,\"err\":\"当日全市场资金还没落盘\"}"};
+            cacheKey = "w1|" + f.toString() + "|" + java.nio.file.Files.getLastModifiedTime(f).toMillis();
+            if (FR_CACHE != null && cacheKey.equals(FR_KEY)) return new String[]{"200 OK", FR_CACHE};
+
+            doc = new org.json.JSONObject(new String(
+                    java.nio.file.Files.readAllBytes(f), StandardCharsets.UTF_8));
+            org.json.JSONObject st = doc.optJSONObject("s");
+            if (st == null)
+                return new String[]{"200 OK", "{\"ok\":false,\"err\":\"资金文件里没有逐股数据\"}"};
+            day = doc.optString("d", "");
+            src = doc.optString("src", "");
+            java.util.Iterator<String> it = st.keys();
+            while (it.hasNext()) {
+                String c = it.next();
+                if (!c.matches("\\d{6}")) continue;
+                Object ov = st.opt(c);
+                if (ov == null || ov == org.json.JSONObject.NULL) continue;
+                double v;
+                try { v = ((Number) ov).doubleValue(); } catch (Throwable e) { continue; }
+                sum += v;
+                if (v > 0) inN++; else if (v < 0) outN++;
+                list.add(new Object[]{c, Double.valueOf(v)});
+            }
+        } else {
+            // 近 5/10 日榜：FlowArch 逐票本机归档序列，尾部 win 日主力净额累计。
+            // 样本不足 win 天（含 main 缺数）的票剔除，不入榜、不补 0；归档是本机口径，非外部接口。
+            java.io.File dir = dataDir.resolve("flow").toFile();
+            java.io.File[] fs = dir.isDirectory() ? dir.listFiles() : null;
+            if (fs != null) {
+                for (java.io.File fx : fs) {
+                    String fn = fx.getName();
+                    if (!fn.matches("\\d{6}\\.json")) continue;
+                    String code = fn.substring(0, 6);
+                    org.json.JSONObject fa = com.doubao.chanlun.FlowArch.read(dataDir.toFile(), code, win);
+                    org.json.JSONArray days = fa.optJSONArray("days");
+                    java.util.List<Double> main = new java.util.ArrayList<Double>();
+                    String lastD = "";
+                    for (int j = 0; days != null && j < days.length(); j++) {
+                        org.json.JSONObject x = days.optJSONObject(j);
+                        if (x == null || x.isNull("main")) continue;
+                        main.add(Double.valueOf(x.optDouble("main")));
+                        lastD = x.optString("d", "");
+                    }
+                    if (main.size() < win) continue;
+                    double net = 0;
+                    for (int j = main.size() - win; j < main.size(); j++) net += main.get(j).doubleValue();
+                    if (net > 0) inN++; else if (net < 0) outN++;
+                    sum += net;
+                    list.add(new Object[]{code, Double.valueOf(net)});
+                    String fd = fa.optString("from", "");
+                    if (!fd.isEmpty() && fromDay.isEmpty()) fromDay = fd;
+                    toDay = lastD;
+                }
+            }
         }
+
         java.util.Collections.sort(list, new java.util.Comparator<Object[]>() {
             public int compare(Object[] a, Object[] b) {
                 return Double.compare(((Double) b[1]).doubleValue(), ((Double) a[1]).doubleValue());
@@ -6185,8 +6231,11 @@ public class Serve {
         org.json.JSONObject o = new org.json.JSONObject();
         o.put("schema", 1);
         o.put("seg", "all");
-        o.put("d", doc.optString("d", ""));
-        o.put("src", doc.optString("src", ""));
+        o.put("win", win);
+        o.put("d", day);
+        o.put("src", src);
+        o.put("from", fromDay);
+        o.put("to", toDay);
         o.put("total", list.size());
         o.put("sum", round2(sum));
         o.put("in_n", inN);
@@ -6198,7 +6247,9 @@ public class Serve {
         o.put("top", top);
         o.put("bot", bot);
         String body = o.toString();
-        FR_CACHE = body; FR_KEY = key;
+        // 只有单日榜随 FlowScan 文件落盘变化可缓存；归档累计每轮都可能追加，win>1 不缓存避免陈旧。
+        if (win == 1) { FR_CACHE = body; FR_KEY = cacheKey; }
+        else { FR_CACHE = null; FR_KEY = ""; }
         return new String[]{"200 OK", body};
     }
 

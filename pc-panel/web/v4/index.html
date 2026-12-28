@@ -2335,8 +2335,9 @@ html[data-theme="light"] .mbx{background:#F1F5FB}
           </div>
           <div class="winbar" id="mwin">
             <div class="wn on" data-w="1">当日</div>
-            <div class="wn" data-w="3">近 3 日</div>
+            <div class="wn" data-w="3" data-only="today">近 3 日</div>
             <div class="wn" data-w="5">近 5 日</div>
+            <div class="wn" data-w="10">近 10 日</div>
           </div>
           <div class="mnyinfo" id="minfo">—</div>
           <button class="mexp" id="mexp" title="导出当前这一段榜单为 CSV（带 BOM，Excel 直接打开不乱码）">导出</button>
@@ -2366,6 +2367,7 @@ html[data-theme="light"] .mbx{background:#F1F5FB}
         </div>
         <div class="sttabs" id="st-tabs">
           <div class="stab on" data-s="today">今日观察</div>
+          <div class="stab" data-s="week" title="按已归档的逐日强势榜归并：近周反复在榜的票，只陈列在榜天数/方向/板块归属，不排强弱名次">近周在榜</div>
           <div class="stab" data-s="track">台账跟踪</div>
           <div class="stab" data-s="cyb">创业板次日</div>
           <div class="stab" data-s="low">低价观察</div>
@@ -2410,6 +2412,7 @@ html[data-theme="light"] .mbx{background:#F1F5FB}
         </div>
         <div class="stpane" id="stp-chain" hidden></div>
         <div class="stpane" id="stp-link" hidden></div>
+        <div class="stpane" id="stp-week" hidden></div>
         <div class="stpane" id="stp-track" hidden></div>
         <div class="stpane" id="stp-cyb" hidden>
           <div class="st-speed" id="st-cyb-speed"></div>
@@ -8773,6 +8776,7 @@ function renderStrong(){
   renderChains();
   renderLink();
   renderTrack();
+  renderStrongWeek();
   renderCyb();
   renderLow();
   renderEventsInto("st-ev-meta", "st-ev-rows", "strong");
@@ -9369,6 +9373,60 @@ function renderTrack(){
   box.innerHTML=h; bindStdRows(box);
 }
 
+/* 近周在榜：把 strong_daily 已归档逐日强势榜按 code 归并，只陈列在榜天数 / 池别 / 板块 / 最近方向。
+   不排强弱名次、不出潜力分/推荐名单；归档不足的日子不补、不造数。 */
+function strongWeekRows(){
+  var dl=(STRONG&&STRONG.daily)||{};
+  var days=dl.days||[];
+  var map={}, order=[];
+  days.forEach(function(dd){
+    var d=dd.d||"";
+    (dd.rows||[]).forEach(function(r){
+      var c=r.c; if(!c) return;
+      var a=map[c];
+      if(!a){ a={c:c,nm:r.nm||"",board:r.board||"",cnt:0,pools:{},latest:null,days:[]}; map[c]=a; order.push(c); }
+      a.cnt++;
+      if(r.nm) a.nm=r.nm;
+      if(r.board) a.board=r.board;
+      if(r.pool) a.pools[r.pool]=1;
+      a.days.push(d);
+      a.latest=r;   // daily.days 按日期升序，后出现覆盖到最后即最近一日
+    });
+  });
+  var rows=order.map(function(c){ return map[c]; });
+  function lastCh(a){ var ch=a.latest&&a.latest.ch; return (ch==null||isNaN(ch))?-1e18:ch; }
+  rows.sort(function(x,y){ return y.cnt-x.cnt || lastCh(y)-lastCh(x); });
+  return { rows:rows, days:days.length, from:days.length?days[0].d:"", to:days.length?days[days.length-1].d:"" };
+}
+function renderStrongWeek(){
+  var box=$("stp-week"); if(!box) return;
+  if(!STRONG){ box.innerHTML='<div class="std-empty">—</div>'; return; }
+  var w=strongWeekRows();
+  if(!w.rows.length){
+    box.innerHTML='<div class="std-empty">近周强势归档为空（strong_daily 还没跑出归档批次，不补 0、不造数）</div>'; return;
+  }
+  var h='<div class="std-head">近周在榜 <span class="dim" style="font-weight:400">（仅按在榜天数陈列，不排强弱名次、不构成推荐）</span></div>';
+  h+='<div class="std-sub">归档区间 '+stdDay(w.from)+' ~ '+stdDay(w.to)+' · 共 '+w.days+' 个交易日 · 归并 '+w.rows.length+' 只在榜票</div>';
+  w.rows.forEach(function(a){
+    var r=a.latest||{};
+    var ch=r.ch;
+    var meta=['在榜 <b>'+a.cnt+'</b> 天'];
+    if(a.board) meta.push('<span class="indlk" data-board="'+esc(a.board)+'">'+esc(a.board)+'</span>');
+    var poolName=Object.keys(a.pools).map(function(p){ return p==="pb"?"回踩":"首阴"; }).join('/');
+    if(poolName) meta.push(poolName);
+    if(r.lu>0) meta.push('昨'+r.lu+'板');
+    if(r.streak>1) meta.push('连榜 '+r.streak);
+    meta.push('最近 '+(ch==null?'—':stdSigned(ch)+'%'));
+    meta.push(stdDay(a.days[a.days.length-1]));
+    h+='<div class="std-row" data-code="'+esc(a.c)+'" title="'+((SH&&SH.pool&&SH.pool.indexOf(a.c)>=0)?"点进个股详情":"该票不在当前观察池，仅形态观察")+'">'
+      +'<div class="std-l1"><span class="std-nm">'+esc(a.nm)+'<span class="code">'+esc(a.c)+'</span></span>'
+      +'<span class="std-ch '+(ch!=null?cls(ch):'')+'">'+(ch==null?'—':stdSigned(ch)+'%')+'</span></div>'
+      +'<div class="std-meta">'+meta.join(' · ')+'</div></div>';
+  });
+  box.innerHTML=h;
+  bindStdRows(box);
+}
+
 /* 创业板次日观察：低位未连板 + 资金/公告/题材事实陈列；独立观察池，纯展示，不出买卖点。 */
 var CYB_ROLE_CLS={youzi:"cy-yz",main:"cy-mn",org:"cy-org",north:"cy-nth"};
 var CYB_ROLE_NAME={youzi:"游资",main:"主力",org:"机构",north:"北向"};
@@ -9495,7 +9553,7 @@ function switchStTab(s){
   for(var i=0;i<tabs.length;i++) tabs[i].classList.toggle('on', tabs[i].getAttribute('data-s')===STTAB);
   var mb=$("st-more-btn");
   if(mb) mb.classList.toggle('on', STTAB==='chain'||STTAB==='link');
-  ['today','chain','link','track','cyb','low'].forEach(function(k){ var p=$('stp-'+k); if(p) p.hidden=(k!==STTAB); });
+  ['today','week','chain','link','track','cyb','low'].forEach(function(k){ var p=$('stp-'+k); if(p) p.hidden=(k!==STTAB); });
 }
 
 /* "成交 2.28亿 · 量比 1.1 · π 33%" → amt(亿) / vr / pi，并把剩下的文字留在 desc2 */
@@ -10329,15 +10387,18 @@ function mcols(){
 }
 function mheadHtml(){
   var cs = mcols(), h = "", w = [];
+  var allWin = (msegNow() === "all" && (MNY.data && MNY.data.win || 1) > 1);
   for (var i=0;i<cs.length;i++){
     var c = cs[i];
+    var ct = c.t;
+    if (allWin && c.k === "net") ct = "累计净额";
     var off = (c.k !== "x") && !mColOn(c.k);
     // 列宽写成 "58" 这种裸数字要补 px：grid-template-columns 认 "58px"，不认 "58"
     // 隐藏列不占轨道：只给可见列输出宽槽，可见格 auto-flow 与轨道一一对应，不错位不挤窄。
     if (!off) w.push(/^[0-9]+$/.test(c.w) ? (c.w + "px") : c.w);
     var on = (c.k === MNY.sort);
     h += '<div class="'+(c.r?"r ":"")+(on?"sort ":"")+(off?"hide ":"")+'" data-k="'+c.k+'" data-col="'+c.k+'">'
-       + esc(c.t) + (on ? (MNY.desc ? " ↓" : " ↑") : "") + '</div>';
+       + esc(ct) + (on ? (MNY.desc ? " ↓" : " ↑") : "") + '</div>';
   }
   var el = $("mhead");
   el.style.setProperty("--mcols", w.join(" "));
@@ -11067,10 +11128,10 @@ function renderMoney(){
    资金榜来自龙虎榜，一天只有 70 多只**异动**票；而"钱到底在哪些票里"的答案在
    5000 多只逐股净额里——那份数据 T-76 起每天收盘后已经落盘（data/flow/YYYYMMDD.json）。
    数据在手上，不摆出来等于白扫。 */
-function loadFlowRank(){
+function loadFlowRank(win){
   var my = ++MNY.req;
   $("minfo").textContent = "读取中…";
-  return get("/api/flowrank").then(function(d){
+  return get("/api/flowrank?win=" + (win || 1)).then(function(d){
     if (my !== MNY.req) return;
     if (!d || !d.top){ throw new Error((d && d.err) || "没有数据"); }
     MNY.data = d; MNY.open = {};
@@ -11123,14 +11184,20 @@ function mRowHtml(r){
 function renderMoneyAll(){
   var d = MNY.data;
   if (!d) return;
+  var win = d.win || 1;
+  var winLabel = win > 1 ? ("近 " + win + " 日累计") : "当日";
+  var range = (d.from && d.to) ? ("（" + mdate(d.from).slice(5) + " ~ " + mdate(d.to).slice(5) + "）") : "";
   var dt = d8(d.d || "");
-  $("minfo").textContent = dt + " · 全市场 " + d.total + " 只（流入 " + d.in_n
+  $("minfo").textContent = (win > 1 ? winLabel + range : dt + " · 当日") + " · 全市场 " + d.total + " 只（流入 " + d.in_n
     + " / 流出 " + d.out_n + "） · 合计 " + (d.sum > 0 ? "+" : "") + Number(d.sum).toFixed(2) + " 亿";
   // T-111：口径说明压成一行（鼠标停上去看全文），表格行才是信息主体，不该被解释挤掉两行高度
-  $("mnote").innerHTML = '口径：新浪主力净额（超大单+大单），与「资金榜」龙虎榜席位净额不是同一个东西'
+  var winNote = win > 1
+    ? '近周榜为<b>本机归档序列</b>逐日主力净额累计（非外部接口）；归档不足 ' + win + ' 天的票不入榜、不补 0。'
+    : '口径：新浪主力净额（超大单+大单），与「资金榜」龙虎榜席位净额不是同一个东西';
+  $("mnote").innerHTML = winNote
     + ' · <span style="color:var(--gold)">点行看详情 · 右键加池 · Ctrl/⌘ 多选</span>'
     + ' · <span style="opacity:.65">价 / 量比 / 市值 / 振幅为同轮实时快照</span>';
-  $("mnote").title = "口径：新浪主力净额（超大单 + 大单），与「资金榜」的龙虎榜席位净额不是同一个东西，"
+  $("mnote").title = "口径：" + (win > 1 ? "近周累计为本机归档逐日主力净额求和，归档不足窗口天数的票不入榜、不补 0；" : "新浪主力净额（超大单 + 大单），与「资金榜」的龙虎榜席位净额不是同一个东西，")
     + "两者不可相加、不能互相校验。榜单只取净流入前 30 与净流出前 30；点一行打开详情，右键可加进主线 / 观察，"
     + "点板块名跳到那个板块，Ctrl/⌘ 点行可多选后一次加进池子。"
     + "「净额/市值」= 主力净额 ÷ 总市值，跨市值可比；不用净额÷成交额——那个比值会让小盘票天然占优。";
@@ -11161,9 +11228,12 @@ function renderMoneyAll(){
     });
   }
   if (!topArr.length && !botArr.length){
-    h += q && rawN > 0
-      ? '<div class="empty">没有符合当前关键词的票<br><span style="color:#5F6E7E">是被当前条件筛掉，不是榜单为空；可清除上方关键词重置</span></div>'
-      : '<div class="empty">全市场资金榜暂无数据（当日净额未落盘或行情未取到，不造数）</div>';
+    var emptyMsg = q && rawN > 0
+      ? '没有符合当前关键词的票<br><span style="color:#5F6E7E">是被当前条件筛掉，不是榜单为空；可清除上方关键词重置</span>'
+      : (win > 1
+        ? ('近周归档样本不足（累计满 ' + win + ' 个交易日的票为 0），本窗口暂不出榜，不补 0、不造数')
+        : '全市场资金榜暂无数据（当日净额未落盘或行情未取到，不造数）');
+    h += '<div class="empty">' + emptyMsg + '</div>';
   } else {
     h += msecRow("主力净流入前 " + topArr.length + (q ? "（过滤后）" : ""), "按净额降序");
     appendQuad(topArr, ["up_in", "down_in", "na"], "价涨流入 / 价跌承接");
@@ -11210,8 +11280,8 @@ function renderMoneyAll(){
 }
 
 function loadMoney(){
-  var seg = MNY.seg, win = (seg === "today") ? MNY.win : 5;
-  if (seg === "all") return loadFlowRank();
+  var seg = MNY.seg, win = (seg === "today") ? MNY.win : ((seg === "all") ? MNY.win : 5);
+  if (seg === "all") return loadFlowRank(win);
   // 谁后发谁作数：hash 直达 #money/seat 时 switchView 会先发一次 today，再发一次 seat，
   // 两个都在路上。旧响应如果后到就会把席位数据盖掉，页面拿当日榜的行去渲染——
   // 席位名那列拿到的是卖五档数组，join 出来是"机构专用,机,-17586.4;…"，
@@ -11238,12 +11308,24 @@ function loadMoney(){
       + '<br>多半是 assets 里缺 lhb.json / lhb5.json / seats.json（产线还没跑）</div>';
   });
 }
+function winBarVisible(seg){ return seg === "today" || seg === "all"; }
+function refreshWinBar(){
+  var seg = MNY.seg, show = winBarVisible(seg);
+  $("mwin").style.display = show ? "flex" : "none";
+  var bs = document.querySelectorAll("#mwin .wn");
+  for (var i=0;i<bs.length;i++){
+    var only = bs[i].getAttribute("data-only");
+    bs[i].style.display = (!only || only === seg) ? "" : "none";
+    bs[i].classList.toggle("on", Number(bs[i].getAttribute("data-w")) === MNY.win);
+  }
+}
 function mnySeg(s){
   MNY.seg = s;
   var bs = document.querySelectorAll("#mseg .sg");
   for (var i=0;i<bs.length;i++) bs[i].classList.toggle("on", bs[i].getAttribute("data-s") === s);
-  // 全市场榜只有"当日收盘这一份快照"，近 3/5 日窗口对它没有意义，别摆一个按不出反应的开关
-  $("mwin").style.display = (s === "today") ? "flex" : "none";
+  // 全市场主力榜只支持 1/5/10 日；席位榜才给 3 日。切到 all 时若停在 3 日，回退当日。
+  if (s === "all" && MNY.win === 3) MNY.win = 1;
+  refreshWinBar();
   // T-111：表内过滤条只服务全市场榜（5000 只里 top/bot 30 之外没有入口）
   if ($("mfilt")) $("mfilt").hidden = (s !== "all");
   if ($("mcols-pop")) $("mcols-pop").hidden = true;
@@ -11251,8 +11333,7 @@ function mnySeg(s){
 }
 function mnyWin(w){
   MNY.win = Number(w);
-  var bs = document.querySelectorAll("#mwin .wn");
-  for (var i=0;i<bs.length;i++) bs[i].classList.toggle("on", Number(bs[i].getAttribute("data-w")) === MNY.win);
+  refreshWinBar();
   loadMoney();
 }
 function bindMoney(){
