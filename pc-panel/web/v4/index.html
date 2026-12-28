@@ -10344,10 +10344,10 @@ function mcols(){
     {k:"x",t:"",w:"1fr"}
   ];
   if (msegNow() === "seat") return [
-    {k:"s",t:"席位",w:"minmax(190px,1fr)"},
-    {k:"label",t:"手法",w:"70"},
-    {k:"n",t:"上榜",w:"54",r:1},
-    {k:"hnet",t:"今日净买",w:"82",r:1,tip:"席位主体今日实际上榜净买额（龙虎榜前五可见，下限）；与左侧 90 日样本窗口不是一回事"},
+    {k:"s",t:"席位",w:"minmax(190px,1fr)",core:1},
+    {k:"label",t:"手法",w:"70",core:1},
+    {k:"n",t:"上榜",w:"54",r:1,core:1},
+    {k:"hnet",t:"今日净买",w:"82",r:1,core:1,tip:"席位主体今日实际上榜净买额（龙虎榜前五可见，下限）；与左侧 90 日样本窗口不是一回事"},
     {k:"h5net",t:"近5日净买",w:"88",r:1,tip:"席位主体近 5 日上榜净买累计（龙虎榜前五可见，下限）；窗口按已出榜交易日算"},
     {k:"nxt",t:"次日现身",w:"64",r:1},
     {k:"two",t:"两日现身",w:"64",r:1},
@@ -10356,7 +10356,7 @@ function mcols(){
     {k:"ex",t:"超额",w:"56",r:1}
   ];
   if (msegNow() === "tac") return [
-    {k:"nm",t:"打法",w:"minmax(110px,1fr)"},
+    {k:"nm",t:"打法",w:"minmax(110px,1fr)",core:1},
     {k:"n",t:"票数",w:"56",r:1},
     {k:"nseat",t:"席位",w:"56",r:1},
     {k:"net",t:"游资净买",w:"104",r:1,tip:"该打法下游资席位上榜净买额聚合（龙虎榜前五可见，下限）；一类净额为正只说明前五档合计净买，不证明是同一伙人"},
@@ -11320,7 +11320,7 @@ function loadMoney(){
     if (!d || (d.seg && d.seg !== seg)) return;
     MNY.data = d;
     MNY.open = {};
-    if (seg === "seat") MNY.sort = "n";
+    if (seg === "seat") MNY.sort = "hlast";
     else if (seg === "tac") MNY.sort = "net";
     else MNY.sort = "net";
     MNY.desc = true;
