@@ -375,8 +375,11 @@ details.dm-avoid[open]>summary::before{content:"▾"}
 .ev-more-btn:hover{color:var(--gold)}
 /* #651 异动段视图切换：卡片流 / 时间线；时间线竖轴仅陈列时序，不改入选与口径 */
 .ev-mode{margin-left:auto;display:inline-flex;gap:2px}
+.ev-mode + .ev-mode{margin-left:2px}
 .ev-mode button{height:18px;padding:0 7px;border:1px solid var(--line2);border-radius:3px;font-size:10px;color:var(--t3);background:transparent;cursor:pointer}
 .ev-mode button.on{color:var(--gold);border-color:var(--gold)}
+.ev-mode.off button{opacity:.35;cursor:default}
+.ev-mode.off button.on{opacity:.6}
 .ev-tl{display:flex;flex-direction:column}
 .ev-tl-item{display:flex;gap:10px;align-items:stretch}
 .ev-tl-axis{flex:0 0 46px;display:flex;flex-direction:column;align-items:center}
@@ -500,13 +503,15 @@ details.std-chain-fold[open]>summary::before{content:"▾"}
 .lk-legend{font-size:9.5px;color:var(--t3);line-height:1.5}
 .lk-mtx{display:grid;grid-template-columns:52px repeat(4,minmax(0,1fr)) 1.1fr;gap:2px 8px;align-items:start;font-size:10px;color:var(--t3);margin-top:5px}
 .lk-mtx .m-lab{color:var(--t2)}
-.lk-mtx .m-cell{background:var(--panel3);border-radius:3px;text-align:left;padding:3px 5px;color:var(--t1);display:flex;flex-direction:column;gap:2px}
+.lk-mtx .m-cell{background:var(--panel3);border-radius:3px;text-align:left;padding:3px 5px;color:var(--t1);display:flex;flex-direction:column;gap:2px;min-width:0}
 .lk-mtx .m-cell.small{color:var(--t3)}
 .lk-mtx .m-cell.zero{opacity:.38}
 .lk-mtx .m-cell.out{background:var(--panel2)}
 .lk-mtx .m-n{font-size:10px;color:var(--t1);text-align:center}
-.lk-mtx .m-list,.lk-hgt .h-list{display:flex;flex-direction:column;gap:1px}
+.lk-mtx .m-list,.lk-hgt .h-list{display:flex;flex-direction:column;gap:1px;min-width:0}
 .lk-mtx .m-list .lk-pline,.lk-hgt .h-list .lk-pline{font-size:9.5px}
+.lk-exp{align-self:flex-start;font-size:9.5px;color:var(--gold);background:none;border:0;padding:1px 0;cursor:pointer}
+.lk-exp:hover{color:var(--t1)}
 .lk-mtx .m-cap{font-size:9.5px;color:var(--t3);line-height:1.5;margin-top:2px}
 .lk-dual{display:grid;grid-template-columns:1fr 56px 1fr;gap:6px 6px}
 .lk-col{display:flex;flex-direction:column;gap:4px}
@@ -540,14 +545,14 @@ details.std-chain-fold[open]>summary::before{content:"▾"}
 .lk-rest{margin-top:4px}
 .lk-rest summary{font-size:10px;color:var(--t3);cursor:pointer;padding:2px 0}
 .lk-rest[open] summary{color:var(--t2)}
-.lk-pline{display:flex;justify-content:space-between;gap:10px;font-size:10px;padding:1px 0}
-.lk-pnm{color:var(--t1)}
+.lk-pline{display:flex;justify-content:space-between;gap:10px;font-size:10px;padding:1px 0;min-width:0}
+.lk-pnm{color:var(--t1);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1 1 auto}
 .lk-pnm .code{color:var(--t3);margin-left:4px}
 .lk-tip{font-size:9.5px;color:var(--t3);padding:2px 0}
 /* 高度横条 */
 .lk-hgt{display:grid;grid-template-columns:52px repeat(4,minmax(0,1fr));gap:2px 8px;align-items:start;font-size:10px;color:var(--t3)}
 .lk-hgt .h-lab{color:var(--t2)}
-.lk-hgt .h-cell{background:var(--panel2);border-radius:3px;padding:3px 6px;display:flex;flex-direction:column;gap:3px}
+.lk-hgt .h-cell{background:var(--panel2);border-radius:3px;padding:3px 6px;display:flex;flex-direction:column;gap:3px;min-width:0}
 .lk-hgt .h-cell.h-head{flex-direction:row;justify-content:center;color:var(--t2);padding:3px 0}
 .lk-hgt .h-top{display:flex;align-items:center;gap:6px}
 .lk-hgt .h-barwrap{flex:1;height:8px;background:var(--panel3);border-radius:2px;overflow:hidden}
@@ -919,9 +924,14 @@ html[data-theme="light"] .logbox .ln{color:#3C4A5A}
 .lvchip.cbad{color:#F0736E;border-color:#5A2A28}
 .bdgrid .hd{color:var(--t3);font-size:10.5px;background:#0E1319;position:sticky;top:0;z-index:1}
 .sec[hidden],.sixbox[hidden]{display:none}
+/* #748 整行可点：.bd-row 用 display:contents 不生成盒子，子格直接参与 .bdgrid 布局 */
+.bd-row{display:contents}
+.bd-row>div{cursor:pointer}
 .bdgrid>div.rowb{cursor:pointer}
 .bdgrid>div.rowb:hover{background:#141B23}
 .bdgrid>div.rowb.on{background:#141B23;box-shadow:inset 2px 0 0 var(--gold)}
+.bd-arrow{color:var(--t3);margin-right:3px;font-size:9px}
+.bd-row.on .bd-arrow{color:var(--gold)}
 /* 成分展开带：跨满 12 列，自己带内边距，不继承单元格的 nowrap */
 .bw{grid-column:1/-1;background:#0B1015;border-bottom:1px solid #1A232D;padding:7px 10px 9px;white-space:normal}
 .bwh{display:flex;align-items:center;gap:12px;font-size:11px;color:var(--t3);margin-bottom:6px}
@@ -1282,6 +1292,8 @@ html[data-theme="light"] .logbox .ln{color:#3C4A5A}
 .mcol-item input{cursor:pointer}
 .mcol-item.core{color:var(--t3)}
 .mcol-item .dim{font-size:10px;color:var(--t3);margin-left:auto}
+.mcol-grp{font-size:10px;color:var(--t3);margin:4px 0 2px}
+.mcol-grp:first-child{margin-top:0}
 .mcol-item input:disabled{opacity:.45}
 .segsw,.winbar{display:flex;gap:2px;background:var(--panel2);border:1px solid var(--line);border-radius:4px;padding:2px}
 .sg,.wn{font-size:11px;padding:3px 9px;border-radius:3px;cursor:pointer;color:var(--t2);white-space:nowrap;user-select:none}
@@ -8121,8 +8133,10 @@ var EVFILT = {
   demon:{type:"all",dir:"all",pool:"all",slot:"all"}
 };
 var EVEXP = {strong:false, demon:false};
-/* #651 事件段视图模式：card 卡片流（默认，新在前）/ timeline 时间线（早→晚）；仅浏览层切换 */
+/* #651 事件段视图模式：card 卡片流（默认，新在前）/ timeline 时间线；仅浏览层切换 */
 var EVMODE = {strong:"card", demon:"card"};
+/* #748 时间线方向：desc 最新在上（默认）/ asc 最早在上；仅浏览层，内存态，与 EVMODE 同款不持久化 */
+var EVDIR = {strong:"desc", demon:"desc"};
 /* 事件时点分钟数（0–1439）；qt 优先，其次 ts；缺时间返 -1，不造时点 */
 function evtHM(e){
   if (e.qt && e.qt.length >= 12){ return (+e.qt.substr(8,2))*60 + (+e.qt.substr(10,2)); }
@@ -8232,7 +8246,10 @@ function renderEventsInto(metaId, boxId, scope){
     if (POPTS.length) html += '<span class="ev-fsep"></span>' + POPTS.map(function(x){ return chip("pool", x, f.pool === x[0]); }).join("");
     html += '<span class="ev-fsep"></span>' + SOPT.map(function(x){ return chip("slot", x, f.slot === x[0]); }).join("");
     var mode = EVMODE[scope];
+    var dir = EVDIR[scope];
+    var tlOn = mode === "timeline";
     html += '<span class="ev-mode"><button type="button" data-m="card" class="' + (mode === "card" ? "on" : "") + '">卡片</button><button type="button" data-m="timeline" class="' + (mode === "timeline" ? "on" : "") + '">时间线</button></span>';
+    html += '<span class="ev-mode' + (tlOn ? "" : " off") + '"><button type="button" data-d="desc" title="最新事件排在最前" class="' + (dir === "desc" ? "on" : "") + '">最新</button><button type="button" data-d="asc" title="最早事件排在最前" class="' + (dir === "asc" ? "on" : "") + '">最早</button></span>';
     filt.innerHTML = html;
     var btns = filt.querySelectorAll(".ev-fchip");
     for (var bi = 0; bi < btns.length; bi++){
@@ -8241,10 +8258,18 @@ function renderEventsInto(metaId, boxId, scope){
         EVEXP[scope] = false; renderEventsInto(metaId, boxId, scope);
       };
     }
-    var mbtns = filt.querySelectorAll(".ev-mode button");
+    var mbtns = filt.querySelectorAll(".ev-mode button[data-m]");
     for (var mi = 0; mi < mbtns.length; mi++){
       mbtns[mi].onclick = function(){
         EVMODE[scope] = this.getAttribute("data-m");
+        renderEventsInto(metaId, boxId, scope);
+      };
+    }
+    var dbtns = filt.querySelectorAll(".ev-mode button[data-d]");
+    for (var di = 0; di < dbtns.length; di++){
+      dbtns[di].onclick = function(){
+        if (EVMODE[scope] !== "timeline") return;
+        EVDIR[scope] = this.getAttribute("data-d");
         renderEventsInto(metaId, boxId, scope);
       };
     }
@@ -8325,8 +8350,12 @@ function renderEventsInto(metaId, boxId, scope){
   };
 
   if (EVMODE[scope] === "timeline"){
-    // 时间线：早→晚排列，左置时点竖轴；行内容复用 card-row，不新增数据口径
-    var tl = vis.slice().sort(function(a,b){ return a.stamp < b.stamp ? -1 : (a.stamp > b.stamp ? 1 : 0); });
+    // 时间线：默认最新在上（desc），可切最早在上（asc）；左置时点竖轴；行内容复用 card-row，不新增数据口径
+    var tlDesc = EVDIR[scope] !== "asc";
+    var tl = vis.slice().sort(function(a,b){
+      var d = a.stamp < b.stamp ? -1 : (a.stamp > b.stamp ? 1 : 0);
+      return tlDesc ? -d : d;
+    });
     box.innerHTML = '<div class="ev-tl">' + tl.map(function(g){
       return '<div class="ev-tl-item"><div class="ev-tl-axis"><div class="ev-tl-time">' + evTime(g.rep) + '</div><div class="ev-tl-line"></div></div><div class="ev-tl-body">' + rowHtml(g) + '</div></div>';
     }).join("") + '</div>';
@@ -9025,19 +9054,28 @@ function lkPick(rows, by, key){
   });
   return out;
 }
+/* #748 矩阵/高度卡格内清单：默认前 6 只，超出就地展开/收起；仅浏览层，不改分组口径 */
+var LK_EXP = {};
+var LK_LIMIT = 6;
+function lkRowsHtml(rows, cellKey, by){
+  if(!rows||!rows.length) return "";
+  var expanded = !!LK_EXP[by + "|" + cellKey];
+  var shown = expanded ? rows : rows.slice(0, LK_LIMIT);
+  var lines = shown.map(function(r){
+    return '<div class="lk-pline lk-row" data-code="'+esc(r.c||"")+'" title="'+esc((SH&&SH.pool&&SH.pool.indexOf(r.c)>=0)?"点进个股详情":"该票不在当前观察池，仅形态观察")+'">'
+      +'<span class="lk-pnm">'+esc(r.nm||"")+'<span class="code">'+esc(r.c||"")+'</span></span>'
+      +'<span class="'+cls(r.ch)+'">'+stdSigned(r.ch)+'%</span></div>';
+  }).join("");
+  if(rows.length > LK_LIMIT){
+    var lbl = expanded ? "收起" : ("共 " + rows.length + " 只 · 展开");
+    lines += '<button type="button" class="lk-exp" data-by="'+esc(by)+'" data-cell="'+esc(cellKey)+'">'+lbl+'</button>';
+  }
+  return lines;
+}
 function lkPickHtml(rows){
   if(!rows||!rows.length) return '<div class="lk-tip">本组无票（缺数显 —，不补 0）</div>';
   return rows.map(function(r){
     return '<div class="lk-pline"><span class="lk-pnm">'+esc(r.nm||"")+'<span class="code">'+esc(r.c||"")+'</span></span>'
-      +'<span class="'+cls(r.ch)+'">'+stdSigned(r.ch)+'%</span></div>';
-  }).join("");
-}
-/* 格子内直显票名清单：轻量行挂 data-code，复用 std-row 进详情链路；空组不出清单行 */
-function lkRowsHtml(rows){
-  if(!rows||!rows.length) return "";
-  return rows.map(function(r){
-    return '<div class="lk-pline lk-row" data-code="'+esc(r.c||"")+'" title="'+esc((SH&&SH.pool&&SH.pool.indexOf(r.c)>=0)?"点进个股详情":"该票不在当前观察池，仅形态观察")+'">'
-      +'<span class="lk-pnm">'+esc(r.nm||"")+'<span class="code">'+esc(r.c||"")+'</span></span>'
       +'<span class="'+cls(r.ch)+'">'+stdSigned(r.ch)+'%</span></div>';
   }).join("");
 }
@@ -9065,7 +9103,7 @@ function lkMatrix(daysMap, lk){
       body+='<div class="m-cell lk-hit'+(zero?" zero":"")+(small?" small":"")+(ck==="out"?" out":"")+'"'
         +' data-by="mtx" data-pk="'+pk+'" data-ck="'+ck+'">'
         +'<div class="m-n">'+n+(small?"*":"")+'</div>'
-        +'<div class="m-list">'+lkRowsHtml(cell.rows)+'</div></div>';
+        +'<div class="m-list">'+lkRowsHtml(cell.rows, pk+"|"+ck, "mtx")+'</div></div>';
     });
   });
   return {html:'<div class="lk-mtx">'+head+body+'</div>', prevN:prevN, repeatN:repeatN, cur:cur};
@@ -9080,7 +9118,7 @@ function lkHgtCard(hP, hC, prevRows, curRows){
       var grp=lkPick(rows, "lu", x[0]);
       return '<div class="h-cell lk-hit" data-by="hgt" data-src="'+src+'" data-key="'+x[0]+'">'
         +'<div class="h-top"><div class="h-barwrap">'+bar+'</div><span class="h-num">'+n+'</span></div>'
-        +'<div class="h-list">'+lkRowsHtml(grp)+'</div></div>';
+        +'<div class="h-list">'+lkRowsHtml(grp, src+"|"+x[0], "hgt")+'</div></div>';
     }).join("");
     return '<div class="h-lab">'+lab+'</div>'+cells;
   }
@@ -9232,6 +9270,20 @@ function bindLinkHover(box, daysMap, links){
     stipOpen('<div class="sh"><b>本组票名</b><i class="cd">'+el.getAttribute("data-by")+'</i></div>'+lkPickHtml(rows), ev.clientX, ev.clientY, rr, "");
   });
   box.addEventListener("click", function(ev){
+    // #748 格内清单展开/收起：切本地展开态，局部重绘当前对照卡，不动分组与取数口径
+    var exp=ev.target.closest&&ev.target.closest(".lk-exp");
+    if(exp){
+      ev.stopPropagation();
+      var eby=exp.getAttribute("data-by"), ecell=exp.getAttribute("data-cell");
+      var ek=eby+"|"+ecell;
+      LK_EXP[ek]=!LK_EXP[ek];
+      var egc=exp.closest(".lk-groupcard");
+      if(egc){
+        var egi=Number(egc.getAttribute("data-i")), elk=links[egi];
+        if(elk) egc.innerHTML=lkOverview(elk,daysMap)+lkDual(daysMap,elk);
+      }
+      return;
+    }
     var t=ev.target.closest&&ev.target.closest(".lk-tab");
     if(!t) return;
     var gi=Number(t.getAttribute("data-i")), g=box.querySelector("#lk-g"+gi);
@@ -10184,7 +10236,7 @@ function mColApply(){
 
 /* C2 板块榜列显隐：与资金榜同机制，独立记忆段；核心常驻、次要可收，初始全显。
    列序与 bdRowFrag / 表头一一对应；x 为尾余量轨道，不进菜单。纯陈列组织，不改榜单口径/排序/阈值。 */
-var BDCOLV = {}, BDCOLV_K = "v4.mcol.bd.v1";
+var BDCOLV = {}, BDCOLV_K = "v4.mcol.bd.v2";
 try { BDCOLV = JSON.parse(localStorage.getItem(BDCOLV_K) || "{}") || {}; } catch(e){ BDCOLV = {}; }
 function bdCols(){ return [
   {k:"nm", t:"板块", core:1},
@@ -10209,8 +10261,8 @@ function bdColOn(k){
   var def = bdColDef(k); if (def && def.core) return true;
   var saved = BDCOLV[k];
   if (saved !== undefined) return saved !== 0;
-  if (narrowNow()) return false;
-  return true;
+  // #748 次要列默认收起（未手动勾过的列不显示），用户可在列弹窗自行打开
+  return false;
 }
 function bdColSet(k, on){
   // 开/关都落记忆：窄屏默认收起只对“未设过”的列生效，手动勾过的列以记忆为准（1=开，0=关）
@@ -10218,11 +10270,16 @@ function bdColSet(k, on){
   try { localStorage.setItem(BDCOLV_K, JSON.stringify(BDCOLV)); } catch(e){}
 }
 function bdColsPopHtml(){
-  var cs = bdCols(), h = "";
+  var cs = bdCols(), h = "", grp = "";
   for (var i=0;i<cs.length;i++){
     var c = cs[i];
     if (c.k === "x") continue;
     var core = !!c.core, on = bdColOn(c.k);
+    var g = core ? "core" : "sub";
+    if (g !== grp){
+      grp = g;
+      h += '<div class="mcol-grp">' + (core ? "核心列（常驻）" : "次要列（默认收起，可勾选）") + "</div>";
+    }
     h += '<label class="mcol-item' + (core ? " core" : "") + '">'
       + '<input type="checkbox" data-colk="' + c.k + '" ' + (on ? "checked" : "") + (core ? " disabled" : "") + ">"
       + "<span>" + esc(c.t) + "</span>" + (core ? '<i class="dim">常驻</i>' : "")
@@ -11042,7 +11099,7 @@ function renderMoney(){
       if (on) h += mProfile(r);
     } else if (seg === "board"){
       h += '<div class="mrow" data-k="' + esc(key) + '">'
-        + '<div class="nm">' + esc(r.bk) + boardCount(r) + '</div>'
+        + '<div class="nm"><span class="indlk" title="看「' + esc(r.bk) + '」板块成分">' + esc(r.bk) + '</span>' + boardCount(r) + '</div>'
         + '<div class="r">' + r.n + '</div>'
         + '<div class="r ' + cls(r.net) + '">' + mnum(r.net) + '</div>'
         + '<div class="r ' + cls(r.org) + '">' + mcell(r.org) + '</div>'
@@ -14580,11 +14637,12 @@ function openBoardOf(ind){
     if (BDT !== "all"){ BDT = "all"; }
     BEXP = null;
     renderBoard();
-    var row = document.querySelector('#bd-rows .rowb[data-b="' + hit.replace(/"/g, '\\"') + '"]');
+    var row = document.querySelector('#bd-rows .bd-row[data-b="' + hit.replace(/"/g, '\\"') + '"]');
     if (row){
-      row.classList.add("hit");
+      var hl = row.querySelector(".rowb") || row;
+      hl.classList.add("hit");
       if (row.scrollIntoView) row.scrollIntoView({block:"center"});
-      setTimeout(function(){ row.classList.remove("hit"); }, 1700);
+      setTimeout(function(){ hl.classList.remove("hit"); }, 1700);
     }
     toggleComps(hit);
   });
@@ -15255,14 +15313,23 @@ function bdRhyNode(b){
 /** T-91：把板块这一行造成 15 个格子（展开时再追加成分块）。 */
 function bdRowFrag(b, isOn){
   var f = document.createDocumentFragment();
+  // #748 整行可点：.bd-row 用 display:contents 不生成盒子，子格仍直接参与 .bdgrid 布局；
+  // 点击整行触发展开/收起，成分 chip 等内部可点元素自行 stopPropagation。
+  var row = document.createElement("div");
+  row.className = "bd-row" + (isOn ? " on" : "");
+  row.setAttribute("data-b", b.n || "");
   var c0 = bdc("rowb" + (isOn ? " on" : ""));
-  c0.setAttribute("data-b", b.n || "");
-  c0.title = "点开看成分股";
-  c0.innerHTML = esc(b.n || "") + shChip(b) + (isOn ? ' <span class="tiny">▲</span>' : "");
-  f.appendChild(c0);
+  c0.title = isOn ? "点击收起成分股" : "点开看成分股";
+  var arrow = document.createElement("span");
+  arrow.className = "bd-arrow";
+  arrow.textContent = isOn ? "▾" : "▸";
+  c0.appendChild(arrow);
+  c0.appendChild(document.createTextNode(" " + (b.n || "")));
+  var chip = shChip(b); if (chip){ var _ct = document.createElement("div"); _ct.innerHTML = chip; while (_ct.firstChild) c0.appendChild(_ct.firstChild); }
+  row.appendChild(c0);
 
-  f.appendChild(bdc("r", b.s == null ? "—" : Number(b.s).toFixed(1)));
-  f.appendChild(bdc("r " + cls(b.m1), pct(b.m1)));
+  row.appendChild(bdc("r", b.s == null ? "—" : Number(b.s).toFixed(1)));
+  row.appendChild(bdc("r " + cls(b.m1), pct(b.m1)));
 
   var lmc = bdc("r lmc");
   if (b.lm1 == null){ lmc.textContent = "—"; }
@@ -15278,13 +15345,13 @@ function bdRowFrag(b, isOn){
       lmc.appendChild(sb);
     }
   }
-  f.appendChild(lmc);
+  row.appendChild(lmc);
 
-  f.appendChild(bdc("r " + cls(b.m5), b.m5 == null ? "—" : pct(b.m5)));
-  f.appendChild(bdc("r", b.u == null ? "—" : Number(b.u).toFixed(0) + "%"));
-  f.appendChild(bdc("r", b.a == null ? "—" : Number(b.a).toFixed(2) + "×"));
-  f.appendChild(bdc("r", String(b.zt || 0)));
-  f.appendChild(bdc("r", b.onb == null ? "—" : String(b.onb)));
+  row.appendChild(bdc("r " + cls(b.m5), b.m5 == null ? "—" : pct(b.m5)));
+  row.appendChild(bdc("r", b.u == null ? "—" : Number(b.u).toFixed(0) + "%"));
+  row.appendChild(bdc("r", b.a == null ? "—" : Number(b.a).toFixed(2) + "×"));
+  row.appendChild(bdc("r", String(b.zt || 0)));
+  row.appendChild(bdc("r", b.onb == null ? "—" : String(b.onb)));
 
   var mf = bdc("r " + cls(b.mf), b.mf == null ? "—" : (b.mf > 0 ? "+" : "") + Number(b.mf).toFixed(2));
   if (b.t1 != null && Number(b.t1) >= 0.6 && Math.abs(Number(b.mf || 0)) >= 5){
@@ -15294,10 +15361,10 @@ function bdRowFrag(b, isOn){
     sp.textContent = "单票";
     mf.appendChild(sp);
   }
-  f.appendChild(mf);
+  row.appendChild(mf);
 
-  f.appendChild(bdRhyNode(b));
-  f.appendChild(bdc("r mono", (b.flow_in == null ? "—" : b.flow_in) + "/" + (b.flow_n == null ? "—" : b.flow_n)));
+  row.appendChild(bdRhyNode(b));
+  row.appendChild(bdc("r mono", (b.flow_in == null ? "—" : b.flow_in) + "/" + (b.flow_n == null ? "—" : b.flow_n)));
   // P2-B：成分只数 + 强榜/妖股在榜只数（当日在榜口径，非板块评分/推荐）
   var compCell = bdc("r", b.c == null ? "—" : String(b.c));
   var _ns = (b.ns==null?0:b.ns), _nd = (b.nd==null?0:b.nd);
@@ -15309,15 +15376,16 @@ function bdRowFrag(b, isOn){
   }
   compCell.title = "成分 " + (b.c==null?"—":b.c) + " · 强榜在榜 " + _ns
     + " · 妖股在榜 " + _nd + "（当日在榜口径，仅成分归属统计，非板块推荐）";
-  f.appendChild(compCell);
-  f.appendChild(bdc("r", String(b.cn == null ? 0 : b.cn)));
-  f.appendChild(bdc("", null));
+  row.appendChild(compCell);
+  row.appendChild(bdc("r", String(b.cn == null ? 0 : b.cn)));
+  row.appendChild(bdc("", null));
 
   if (isOn){
     var tmp = document.createElement("div");
     tmp.innerHTML = compsHtml(b);
-    while (tmp.firstChild) f.appendChild(tmp.firstChild);
+    while (tmp.firstChild) row.appendChild(tmp.firstChild);
   }
+    f.appendChild(row);
   return f;
 }
 
@@ -15482,9 +15550,10 @@ function renderBoard(){
   bdBindCols();
   bdColApply();
 
-  var rbs = $("bd-rows").querySelectorAll(".rowb");
-  for (var w=0;w<rbs.length;w++){
-    rbs[w].onclick = function(){ toggleComps(this.getAttribute("data-b")); };
+  // #748 整行可点：行容器代理展开/收起；成分 chip / 排序 / 关闭按钮在各自处理器里 stopPropagation
+  var rows = $("bd-rows").querySelectorAll(".bd-row");
+  for (var w=0;w<rows.length;w++){
+    rows[w].onclick = function(){ toggleComps(this.getAttribute("data-b")); };
   }
   var sbs = $("bd-rows").querySelectorAll(".bwh .bs");
   for (var sb=0;sb<sbs.length;sb++){
@@ -15496,7 +15565,7 @@ function renderBoard(){
   }
   var cbs = $("bd-rows").querySelectorAll(".bc");
   for (var y=0;y<cbs.length;y++){
-    cbs[y].onclick = function(){ openStock(this.getAttribute("data-code"), this.getAttribute("data-nm")); };
+    cbs[y].onclick = function(ev){ ev.stopPropagation(); openStock(this.getAttribute("data-code"), this.getAttribute("data-nm")); };
   }
 
   var ths = $("bd-themes").querySelectorAll(".th");
