@@ -856,11 +856,13 @@ html[data-theme="light"] .logbox .ln{color:#3C4A5A}
   background:var(--panel2);border-bottom:1px solid var(--line);font-size:11px;color:var(--t2);
 }
 .bdbar .warn{color:#8A7B4A}
-.bdlive{flex:0 0 auto;padding:6px 12px;border-bottom:1px solid var(--line);background:var(--panel)}
+.bdlive{flex:0 1 auto;min-height:0;max-height:36%;overflow-y:auto;padding:6px 12px;border-bottom:1px solid var(--line);background:var(--panel)}
 .bl-head{font-size:11px;color:var(--t2);margin-bottom:4px}
 .bl-head .dim{color:var(--t3)}
-.bl-grid{display:block}
-.bl-row{display:flex;align-items:center;gap:8px;font-size:11px;padding:2px 0;overflow:hidden}
+.bl-grid{display:block;overflow-y:auto;min-height:0}
+.bl-row{display:flex;align-items:center;gap:8px;font-size:11px;padding:2px 0;overflow:hidden;cursor:pointer;border-radius:3px}
+.bl-row:hover{background:var(--panel2)}
+.bl-arrow{font-size:9px;color:var(--t3);width:10px;flex:0 0 10px}
 .bl-nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--t1)}
 .bl-chg{width:46px;text-align:right;font-weight:500}
 .bl-up{width:52px;text-align:right;color:var(--t3)}
@@ -871,6 +873,8 @@ html[data-theme="light"] .logbox .ln{color:#3C4A5A}
 .bl-sort{font-size:10.5px;color:var(--t3);cursor:pointer;padding:0 6px;border-radius:3px}
 .bl-sort:hover{background:var(--panel3);color:var(--t2)}
 .bl-sort.on{color:var(--gold);background:var(--panel3)}
+.bl-more{font-size:10.5px;color:var(--gold);cursor:pointer;padding:3px 6px 0;margin-top:2px}
+.bl-more:hover{text-decoration:underline}
 .bdbody{flex:1;display:flex;min-height:0}
 .bdleft{
   width:288px;flex:0 0 288px;overflow-y:auto;border-right:1px solid var(--line);
@@ -1610,7 +1614,7 @@ html[data-theme="light"] .mbx{background:#F1F5FB}
   /* 窄屏板块榜：左右双栏改纵向堆叠，题材清单收成上方限高横滚条，榜单占满宽度，
      让核心列（板块/热度/涨幅中位/今日中位/净额/节奏）一屏放下，不再被左栏挤到 311px。 */
   .bdbody{flex-direction:column}
-  .bdleft{width:auto;flex:0 0 auto;max-height:128px;border-right:none;border-bottom:1px solid var(--line)}
+  .bdleft{width:auto;flex:0 1 auto;min-height:0;max-height:96px;border-right:none;border-bottom:1px solid var(--line)}
   .bdright{flex:1 1 auto;min-width:0}
   /* 设置列宽配置三列在窄屏放不下：先降两列，列宽允许收缩，避免撑出横向滚动条 */
   #s-cols{grid-template-columns:repeat(2,minmax(0,1fr))}
@@ -14541,17 +14545,22 @@ function renderWatchIntra(){
    只陈列价/量/家数/内外盘差，不做板块评级、不代表个股受益；缺表/盘后空榜即隐藏。
    排序切换为浏览层重排（涨幅均值 / 上涨占比 / 成交额），不改后端聚合与入选口径。 */
 var bdLiveSort = "chg";
+/* #756：聚合榜默认限量 BLIVE_LIMIT 行，超出给「展开全部」（对齐 P1-D 限量+展开范式），
+   避免 15 行铺满把下方板块主表挤出可视区；整行可点下钻到对应板块成分，复用 openBoardOf 的归一化/模糊兜底。 */
+var bdLiveExpanded = false;
+var BLIVE_LIMIT = 6;
 function renderBoardLive(){
   var box=$("bd-board-live"); if(!box) return;
   var intr=(STRONG&&STRONG.intraday)||{};
   var boards=intr.boards||[];
-  if(!boards.length){ box.hidden=true; box.innerHTML=""; return; }
+  if(!boards.length){ box.hidden=true; box.innerHTML=""; bdLiveExpanded=false; return; }
   var qt=intr.boardsQt||"";
   var sortK = ["chg","upR","amt"].indexOf(bdLiveSort) >= 0 ? bdLiveSort : "chg";
   var ranks = boards.slice().sort(function(a,b){
     return (Number(b[sortK])||0) - (Number(a[sortK])||0);
   });
-  var top=ranks.slice(0,15);
+  var limit = bdLiveExpanded ? ranks.length : Math.min(BLIVE_LIMIT, ranks.length);
+  var top=ranks.slice(0,limit);
   var keys=[["chg","涨幅"],["upR","占比"],["amt","成交"]];
   var tabs=keys.map(function(k){
     return '<span class="bl-sort'+(k[0]===sortK?" on":"")+'" data-k="'+k[0]+'">'+k[1]+'</span>';
@@ -14572,7 +14581,8 @@ function renderBoardLive(){
       ioCls=cls(nio);
       ioTxt=(nio>=0?"+":"−")+volTxt(Math.abs(nio));
     }
-    h+='<div class="bl-row">'
+    h+='<div class="bl-row" data-b="'+esc(b.name)+'" title="点开看该板块成分股">'
+      +'<span class="bl-arrow">▸</span>'
       +'<span class="bl-nm" title="'+esc(b.name)+'">'+esc(b.name)+'</span>'
       +'<span class="bl-chg" style="color:'+col+'">'+pct(b.chg)+'</span>'
       +'<span class="bl-up">'+(b.up||0)+'/'+(b.total||0)+' 涨</span>'
@@ -14582,12 +14592,21 @@ function renderBoardLive(){
       +'</div>';
   });
   h+='</div>';
+  if(boards.length>BLIVE_LIMIT){
+    h+='<div class="bl-more">'+(bdLiveExpanded?"收起 ▴":"展开全部 "+boards.length+" 个 ▾")+'</div>';
+  }
   box.innerHTML=h;
   box.hidden=false;
   var sk=box.querySelectorAll(".bl-sort");
   for(var i=0;i<sk.length;i++){
-    sk[i].onclick=function(){ bdLiveSort=this.getAttribute("data-k"); renderBoardLive(); };
+    sk[i].onclick=function(ev){ ev.stopPropagation(); bdLiveSort=this.getAttribute("data-k"); renderBoardLive(); };
   }
+  var rows=box.querySelectorAll(".bl-row");
+  for(var r=0;r<rows.length;r++){
+    rows[r].onclick=function(){ openBoardOf(this.getAttribute("data-b")); };
+  }
+  var mr=box.querySelector(".bl-more");
+  if(mr){ mr.onclick=function(){ bdLiveExpanded=!bdLiveExpanded; renderBoardLive(); }; }
 }
 
 /* 从个股跳到它所在的板块（FR-154 的另一半：板块 → 个股上去，个股 → 板块下来）。
